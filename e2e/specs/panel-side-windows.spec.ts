@@ -66,6 +66,8 @@ test("a routine pushes the page it is opened from, the list or its chat", async 
   await page.locator("main").getByText("Northwind morning summary").first().click();
   await expect(page.getByRole("complementary", { name: "Northwind morning summary" })).toBeVisible();
   await apart(page, "main .page, main .secpage", ".drawer");
+  // Its row keeps its controls in sight in the narrower list.
+  await apart(page, ".rtrow.is-open .rtrow__actions", ".drawer");
 
   await open(page, `#routine=${routine.id}`);
   await page.getByRole("button", { name: "Ver rutina", exact: true }).click();
@@ -152,7 +154,7 @@ test("a task that says what it is about has its icon, though its agent gave it n
 });
 
 test("an idea is dropped from its foot, in sight", async ({ page }) => {
-  const idea = await rpc<Task>("tasks.create", { title: "Film the workshop", kind: "idea" });
+  const idea = await rpc<Task>("tasks.create", { title: "Film the workshop" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `#view=tasks&task=${idea.id}`);
   const drawer = page.getByRole("complementary", { name: idea.title });

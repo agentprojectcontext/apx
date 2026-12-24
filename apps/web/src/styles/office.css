@@ -51,6 +51,8 @@
 
 /* ── Routines: one row each (flow, activation bars, next); its detail opens in a drawer ─ */
 .rtlist {
+  /* A routine open beside the list leaves it narrow in a wide window: its own width decides the columns. */
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--apx-border);
@@ -371,15 +373,22 @@
 .rtbars.is-large .rtbar.is-skipped {
   height: 12px;
 }
-@media (max-width: 900px) {
+@container (max-width: 780px) {
   .rtlist__head {
     display: none;
   }
   .rtrow__line {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 132px auto;
   }
   .rtrow__flow,
-  .rtrow__line > .rtbars,
+  .rtrow__line > .rtbars {
+    display: none;
+  }
+}
+@container (max-width: 460px) {
+  .rtrow__line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
   .rtrow__next {
     display: none;
   }
