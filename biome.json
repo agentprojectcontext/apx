@@ -271,6 +271,7 @@
                       "**/AnswerTasks.tsx",
                       "**/SubthreadPart.tsx",
                       "**/ChannelBundle.tsx",
+                      "**/NewChatPicker.tsx",
                       "**/TaskPeek.tsx",
                       "**/TaskToChat.tsx",
                       "**/McpPeek.tsx",

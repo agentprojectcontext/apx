@@ -254,6 +254,9 @@ export const CornerCards = lazy(() => import("./shell/CornerCards.tsx").then((m)
 export const CommandPalette = lazy(() =>
   import("./shell/CommandPalette.tsx").then((m) => ({ default: m.CommandPalette })),
 );
+export const NewChatPicker = lazy(() =>
+  import("./inbox/NewChatPicker.tsx").then((m) => ({ default: m.NewChatPicker })),
+);
 export const PicksBar = lazy(() => import("./inbox/PicksBar.tsx").then((m) => ({ default: m.PicksBar })));
 export const ThreadDialogs = lazy(() =>
   import("./inbox/ThreadDialogs.tsx").then((m) => ({ default: m.ThreadDialogs })),
