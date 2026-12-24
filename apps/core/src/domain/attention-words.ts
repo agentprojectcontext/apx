@@ -165,6 +165,8 @@ const KNOWN = [PERSONAL, PICKS, SOMEONES, ALWAYS_ASKS, CODE, SEARCH];
 /** The word itself, or stuck to another one known here: "userid", "sendmessage". */
 const knows = (w: string, words: ReadonlySet<string>): boolean => {
   if (has(words, w)) return true;
+  // Nobody sticks two words together that long, and every split of it would be tried.
+  if (w.length > 40) return false;
   for (let i = 2; i <= w.length - 2; i++) {
     const [a, b] = [w.slice(0, i), w.slice(i)];
     if (has(words, a) && KNOWN.some((k) => has(k, b))) return true;

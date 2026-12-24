@@ -13,7 +13,7 @@ const MOBILE_DIGIT = [/^(54)9(\d{10})$/, /^(52)1(\d{10})$/];
  * A number with its country, digits only. One written without its country is only read with the one the owner gave:
  * the same digits are somebody else's in another country.
  */
-function phoneKey(text: string, country?: string): string | undefined {
+export function phoneKey(text: string, country?: string): string | undefined {
   const t = text.trim();
   if (!/^(\+|00)?[\d\s().-]+$/.test(t)) return undefined;
   const whole = /^(\+|00)/.test(t);

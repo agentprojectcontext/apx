@@ -1,20 +1,32 @@
 // What is handed over of an answer that proved to belong to who is writing (attention-proof.ts): what is theirs, and of
 // the rest only what names nobody else (DECISIONS.md#d-331).
 import type { AttentionProof } from "@apx/protocol";
-import { record, same } from "./attention-proof.ts";
-import { hasAny, MAIL, PERSONAL, PHONE, wordsOf } from "./attention-words.ts";
+import { phoneKey, record, same } from "./attention-proof.ts";
+import { AMOUNTS, hasAny, MAIL, PERSONAL, PHONE, wordsOf } from "./attention-words.ts";
 
-/** What is somebody's whatever its field is called, inside other words too: a mail, or a phone with its country. */
-const MAILS = /[^\s@<>,;:"'()]+@[^\s@<>,;:"'()]+\.[^\s@<>,;:"'()]*[^\s@<>,;:"'().!?]/g;
-const PHONES = /\+\d[\d\s().-]{6,}\d/g;
+// Every length is bounded: a service's answer is text of anybody's, up to megabytes of it.
+const MAILS =
+  /(?<![^\s<>,;:"'()/])[^\s@<>,;:"'()/]{1,64}@[^\s@<>,;:"'()/.!?]{1,63}(?:\.[^\s@<>,;:"'()/.!?]{1,63}){1,8}/g;
+const DOMAIN = /\.\p{L}[^.]*$/u;
+const PICTURE = /\.(?:png|jpe?g|gif|webp|svg|avif)$/i;
+/** With its country, a phone is one wherever it is written. */
+const PHONES = /\+\d[\d\s().-]{6,24}\d/g;
+/** In a field that says it is one, also without it. */
+const IN_PHONE = /\+?\d(?:[\s().-]{0,3}\d){6,14}/g;
+const DATE = /^\d{4}-\d{2}-\d{2}/;
+const isMail = (x: string) => DOMAIN.test(x) && !PICTURE.test(x);
+const mailsIn = (text: string): string[] => (text.includes("@") ? (text.match(MAILS) ?? []).filter(isMail) : []);
+const phonesIn = (text: string): string[] => (text.includes("+") ? (text.match(PHONES) ?? []) : []);
 /** Long enough to be a phone; a date is not one. */
 const LONG_NUMBER = /^(?!\d{4}-\d{2}-\d{2})(?:[\s().-]*\d){10,15}$/;
 const PHONE_SHAPE = /^\+?(?:[\s().-]*\d){7,15}$/;
 /** Names that say nothing of whose they are: "id" is a person's inside "customer", and an order's inside "order". */
 const NUMBERS = new Set([
   ...["id", "uuid", "uid", "guid", "code", "number", "ref", "reference", "document"],
-  ...["codigo", "numero", "nro", "referencia", "documento", "dni"],
+  ...["codigo", "numero", "nro", "referencia", "documento"],
 ]);
+/** The number a country gives a person. */
+const PAPERS = new Set(["dni", "passport", "pasaporte", "cedula", "curp", "cpf", "ssn"]);
 const ANYTHINGS = new Set([...NUMBERS, "value", "name", "key"]);
 const LEFT_OUT = "(left out)";
 
@@ -23,7 +35,13 @@ const plain = (v: unknown) => typeof v !== "object" || v === null;
 const flat = (v: unknown): v is unknown[] => Array.isArray(v) && v.every(plain);
 const everyWord = (key: string, sets: ReadonlySet<string>[]) => wordsOf(key).every((w) => sets.some((s) => s.has(w)));
 /** A name that is the person's and nobody else's beside them: "customer_phone", not "courier_phone". */
-const direct = (key: string) => everyWord(key, [PERSONAL, NUMBERS]);
+const direct = (key: string) => everyWord(key, [PERSONAL, NUMBERS, PAPERS]);
+/** Which number of a person it is, the same said beside them or inside their record: "customer_id", "customer: { id }". */
+const which = (key: string, holder: string): string => {
+  const words = wordsOf(key);
+  const whose = words.filter((w) => !NUMBERS.has(w));
+  return [...(whose.length ? whose : wordsOf(holder)), ":", ...words.filter((w) => NUMBERS.has(w))].join(" ");
+};
 const numbered = (key: string) => wordsOf(key).some((w) => NUMBERS.has(w));
 
 /**
@@ -38,9 +56,18 @@ type Where = "own" | "near" | "far";
 function person(answer: unknown, proof: AttentionProof, who: string) {
   const byPhone = proof.from === "phone" || proof.from === "phone_digits";
   const is = (v: unknown) => same(v, who, proof.from, proof.country);
-  const phones = new Set<string>(byPhone ? [digits(who)] : []);
+  const phoneOf = (v: unknown) => phoneKey(String(v), proof.country) ?? digits(v);
+  const phones = new Set<string>(byPhone ? [phoneOf(who.startsWith("+") ? who : `+${who}`)] : []);
   const mails = new Set<string>(proof.from === "email" ? [who.toLowerCase()] : []);
-  const ids = new Set<string>();
+  const ids = new Map<string, Set<string>>();
+  const papers = new Set<string>();
+  const holder = proof.path.at(-2) ?? "";
+  /** Their own number, not the account or the seller they share with others. */
+  const ofTheirs = (key: string) => {
+    const whose = wordsOf(key).filter((w) => !NUMBERS.has(w));
+    return !whose.length || whose.join(" ") === wordsOf(holder).join(" ");
+  };
+  const says = (v: unknown) => /[1-9\p{L}]/u.test(String(v));
   const learn = (v: unknown, path: readonly string[]): void => {
     if (Array.isArray(v)) for (const x of v) learn(x, path);
     else if (!record(v)) return;
@@ -48,38 +75,46 @@ function person(answer: unknown, proof: AttentionProof, who: string) {
     else
       for (const [k, x] of Object.entries(v)) {
         if ((typeof x !== "string" && typeof x !== "number") || !direct(k)) continue;
-        if (hasAny(k, PHONE) && PHONE_SHAPE.test(String(x).trim())) phones.add(digits(x));
-        else if (hasAny(k, MAIL)) mails.add(String(x).trim().toLowerCase());
-        else if (numbered(k)) ids.add(String(x).trim());
+        if (hasAny(k, PHONE) && PHONE_SHAPE.test(String(x).trim())) {
+          if (digits(x).length >= 7) phones.add(phoneOf(x));
+        } else if (hasAny(k, MAIL)) for (const mail of mailsIn(String(x))) mails.add(mail.toLowerCase());
+        else if (hasAny(k, PAPERS)) {
+          if (digits(x).length >= 5) papers.add(digits(x));
+        } else if (numbered(k) && ofTheirs(k) && says(x)) {
+          const same = which(k, holder);
+          ids.set(same, (ids.get(same) ?? new Set()).add(String(x).trim()));
+        }
       }
   };
-  if (hasAny(proof.path.at(-2) ?? "", PERSONAL)) learn(answer, proof.path);
+  if (hasAny(holder, PERSONAL)) learn(answer, proof.path);
   return {
     is,
-    knows: (what: "phone" | "mail") => (what === "phone" ? phones : mails).size > 0,
-    id: (v: unknown) => is(v) || ids.has(String(v).trim()),
+    knows: { phone: phones.size > 0, mail: mails.size > 0, paper: papers.size > 0 },
+    /** Whether that number of theirs is this one; undefined when the answer never said theirs. */
+    number: (key: string, inside: string, v: unknown) => ids.get(which(key, inside))?.has(String(v).trim()),
+    called: (key: string) => ids.get(which("id", holder))?.has(key) ?? false,
+    paper: (v: unknown) => papers.has(digits(v)),
     mail: (v: string) => mails.has(v.trim().toLowerCase()),
-    phone: (v: unknown) => (byPhone && is(v)) || phones.has(digits(v)),
-    /** Written without its country it may be theirs, or the same one somewhere else. */
+    phone: (v: unknown) => (byPhone && is(v)) || phones.has(phoneOf(v)),
+    /** Written the way it is dialled there it may be theirs, or the same one somewhere else. */
     perhaps: (v: unknown) =>
-      digits(v).length >= 8 && [...phones].some((p) => p.endsWith(digits(v)) || digits(v).endsWith(p)),
+      digits(v).length >= 8 && [...phones].some((p) => p.length >= 8 && p.slice(-8) === digits(v).slice(-8)),
   };
 }
 
 export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string): unknown {
   const them = person(answer, proof, who);
   const last = proof.path.at(-1) ?? "";
-  const foreign = (text: string) => [
-    ...(text.match(MAILS) ?? []).filter((x) => !them.mail(x)),
-    ...(text.match(PHONES) ?? []).filter((x) => !them.phone(x)),
-  ];
+  const foreign = (text: string): boolean =>
+    mailsIn(text).some((x) => !them.mail(x)) || phonesIn(text).some((x) => !them.phone(x));
   /** Someone else's number or mail among other words goes, and the words stay. */
-  const cleaned = (v: unknown): unknown =>
-    typeof v === "string"
-      ? foreign(v).reduce((text, x) => text.replaceAll(x, LEFT_OUT), v)
-      : flat(v)
-        ? v.map(cleaned)
-        : v;
+  const cleaned = (v: unknown): unknown => {
+    if (flat(v)) return v.map(cleaned);
+    if (typeof v !== "string" || !foreign(v)) return v;
+    return v
+      .replace(MAILS, (x) => (!isMail(x) || them.mail(x) ? x : LEFT_OUT))
+      .replace(PHONES, (x) => (them.phone(x) ? x : LEFT_OUT));
+  };
 
   const says = (v: unknown, key: string, holder: string, about: string | undefined): Said => {
     if (v === null || v === undefined || v === "" || typeof v === "boolean") return undefined;
@@ -87,17 +122,28 @@ export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string):
     const proves = key === last && (!ANYTHINGS.has(key.toLowerCase()) || holder === proof.path.at(-2));
     const differs = (known: boolean): Said =>
       !proves && hasAny(key, PERSONAL) && !direct(key) ? "aside" : known ? "other" : "strange";
-    if (PHONE_SHAPE.test(text) && (hasAny(key, PHONE) || (about !== undefined && hasAny(about, PHONE))))
-      return them.phone(v) ? "theirs" : them.perhaps(v) ? "someone" : differs(them.knows("phone"));
-    const mails = text.match(MAILS);
-    if (mails && (hasAny(key, MAIL) || (about !== undefined && hasAny(about, MAIL))))
-      return mails.every(them.mail) ? "theirs" : differs(them.knows("mail"));
+    const isAbout = (words: ReadonlySet<string>) => hasAny(key, words) || (about !== undefined && hasAny(about, words));
+    if (isAbout(PHONE)) {
+      const phones = (text.slice(0, 200).match(IN_PHONE) ?? []).filter((x) => !DATE.test(x) && digits(x).length >= 7);
+      if (phones.length) {
+        if (phones.every(them.phone)) return "theirs";
+        return phones.every((x) => them.phone(x) || them.perhaps(x)) ? "someone" : differs(them.knows.phone);
+      }
+    }
+    const mails = mailsIn(text);
+    if (mails.length && isAbout(MAIL)) return mails.every(them.mail) ? "theirs" : differs(them.knows.mail);
     if (hasAny(key, PHONE) || hasAny(key, MAIL)) return undefined;
     if (proves) return them.is(v) ? "theirs" : "other";
-    if (them.phone(text) && text.startsWith("+")) return "theirs";
-    if (foreign(text).length) return "mention";
-    if (mails) return "theirs";
-    if (numbered(key) && (hasAny(key, PERSONAL) || hasAny(holder, PERSONAL)) && them.id(v)) return "theirs";
+    if (hasAny(key, PAPERS)) return them.paper(v) ? "theirs" : differs(them.knows.paper);
+    if (text.startsWith("+") && them.phone(text)) return "theirs";
+    if (foreign(text)) return "mention";
+    if (mails.length) return "theirs";
+    if (numbered(key) && direct(key) && (hasAny(key, PERSONAL) || hasAny(holder, PERSONAL))) {
+      const matches = them.number(key, holder, v);
+      if (matches !== undefined) return matches ? "theirs" : "other";
+    }
+    // How many people it is for names none of them.
+    if (typeof v === "number" && (/s$/i.test(key) || hasAny(key, AMOUNTS))) return undefined;
     return hasAny(key, PERSONAL) || about !== undefined ? "someone" : undefined;
   };
   /** Whether what was said lets a record, a row or a value stay. */
@@ -109,8 +155,8 @@ export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string):
   };
   /** A field called by somebody: "balances": { "+54…": 3000 }. In what is theirs, a bare number is a thing's. */
   const calledBySomeone = (key: string, about: string | undefined, where: Where): boolean => {
-    if (them.is(key) || them.id(key)) return false;
-    if (foreign(key).length) return true;
+    if (them.is(key) || them.called(key)) return false;
+    if (foreign(key)) return true;
     if (where !== "far" || them.phone(key)) return where !== "own" && about !== undefined && /^\d+$/.test(key);
     return LONG_NUMBER.test(key) || (about !== undefined && /^\d+$/.test(key));
   };

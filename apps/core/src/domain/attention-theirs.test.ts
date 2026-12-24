@@ -192,3 +192,88 @@ test("other people inside their own record are not handed over, whether or not i
     });
   }
 });
+
+test("a number of someone else's gives them away however it is written, and says nothing of an order", () => {
+  const mine = "+5491122223333";
+  const proof = { path: ["customer", "phone"], from: "phone" as const };
+  const left = (customer: object, more: object = {}) => {
+    const answer = { customer: { id: 77, account_id: 1, phone: mine, ...customer }, ...more };
+    const { customer: c, ...rest } = onlyTheirs(answer, proof, mine) as typeof answer;
+    const { id: _id, account_id: _account, phone: _phone, ...own } = c;
+    return { ...own, ...rest };
+  };
+  const theirs = { id: 1, customer_id: 77, account_id: 1 };
+  // The account they share says less than the customer that is another one.
+  assert.deepEqual(left({}, { orders: [theirs, { id: 2, customer_id: 78, account_id: 1, ship_to: "Bob, PRIVATE" }] }), {
+    orders: [theirs],
+  });
+  assert.deepEqual(left({ bookings: [{ id: 3, attendees: [{ customer_id: 78, name: "Bob", address: "PRIVATE" }] }] }), {
+    bookings: [{ id: 3, attendees: [] }],
+  });
+  assert.deepEqual(left({ companions: [{ name: "Bob", dni: "30111222" }] }), { companions: [] });
+  for (const more of [{ phone: "+5491155550000 (WhatsApp)" }, { whatsapp: "5491155550000@s.whatsapp.net" }])
+    assert.deepEqual(left({}, { recent: [{ ...more, name: "Bob", address: "PRIVATE" }] }), { recent: [] });
+});
+
+test("what they share with others, or an empty value, is not theirs alone; their phone is, however it is written", () => {
+  const mine = "+5491122223333";
+  const proof = { path: ["customer", "phone"], from: "phone" as const };
+  const bob = { name: "Bob", address: "PRIVATE" };
+  const shared = {
+    customer: { id: 77, account_id: 1, user_id: 3, phone: mine },
+    orders: [{ id: 2, account_id: 1, user_id: 3, client_id: 78, ship_to: "PRIVATE" }],
+  };
+  assert.deepEqual(onlyTheirs(shared, proof, mine), { ...shared, orders: [] });
+  const empty = { phone: mine, mobile: "0000000000", passport: "N/A" };
+  const others = [
+    { ...bob, phone: "11 5555-0000" },
+    { ...bob, passport: "pending 1" },
+  ];
+  assert.deepEqual(onlyTheirs({ customer: { ...empty, referrals: others } }, proof, mine), {
+    customer: { ...empty, referrals: [] },
+  });
+  const note = (text: string) => ({ customer: { phone: mine, orders: [{ id: 1, note: text }] } });
+  assert.deepEqual(onlyTheirs(note("Bob/bob@example.com"), proof, mine), note("Bob/(left out)"));
+  assert.deepEqual(onlyTheirs(note("npm/pkg@1.2.3"), proof, mine), note("npm/pkg@1.2.3"));
+  for (const contact_phone of [mine, "011 15 2222-3333", "+54 11 2222-3333"]) {
+    const orders = [{ id: 1, contact_phone }];
+    const byId = { customer: { id: "77", phone: "+54 11 2222-3333", orders } };
+    assert.deepEqual(onlyTheirs(byId, { path: ["customer", "id"], from: "code" }, "77"), byId, contact_phone);
+    assert.deepEqual(onlyTheirs({ customer: { phone: mine, orders } }, proof, mine), {
+      customer: { phone: mine, orders },
+    });
+  }
+});
+
+test("a picture's name and how many people it is for are nobody's data", () => {
+  const mine = "+5491122223333";
+  const answer = {
+    order: {
+      phone: mine,
+      items: [{ sku: "A", image: "https://cdn.example.com/mate@2x.png", icon: "mate@2x.png" }],
+      rooms: [{ type: "double", guests: 2 }],
+    },
+  };
+  assert.deepEqual(onlyTheirs(answer, { path: ["order", "phone"], from: "phone" }, mine), answer);
+});
+
+test("megabytes of odd text are read at once", () => {
+  const mine = "+5491122223333";
+  const named = { customer: { phone: mine }, more: { ["a".repeat(1_000_000)]: 1 } };
+  assert.ok(onlyTheirs(named, { path: ["customer", "phone"], from: "phone" }, mine));
+  const big = 1_000_000;
+  for (const text of [
+    "A".repeat(big),
+    `a@${".".repeat(big)}`,
+    "a@b.".repeat(big / 4),
+    "+1".repeat(big / 2),
+    "1 ".repeat(big / 2),
+  ])
+    for (const key of ["photo", "phone_note", "email"]) {
+      const answer = { customer: { phone: mine, [key]: text } };
+      assert.equal(
+        (onlyTheirs(answer, { path: ["customer", "phone"], from: "phone" }, mine) as typeof answer).customer.phone,
+        mine,
+      );
+    }
+});

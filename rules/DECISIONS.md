@@ -8534,7 +8534,9 @@ the runs' own steps and cards (`attention.log`), which is also what the contact'
 Rejected: a tick per server (a server adds tools later), letting the model pass the identity or judge whose an answer is
 (one miss shows someone else's data), a list of abilities per trade (the list is what the owner connected), and trusting a service's read-only or harmless claim for changes.
 
-**Known limits.** Another person's data elsewhere in an answer is noticed only by a field that names them. A courier's name
+**Known limits.** Another person's data elsewhere in an answer is noticed only by a field that names them: by the names
+and shapes of what a service answers, which are many, so the owner looks at a real answer before allowing the tool, and one
+that brings only what was asked is the safest. A courier's name
 alone, a second mail in the record that is theirs, or a phone with neither its country nor a field that says it is one, passes.
 A file can still read data and run it as code, a zip opened by hand included: the owner read that it does. What a pinned file or a Flow's command goes on to run by itself
 (another script a shell file includes, a program, one that leaves its process group) is not pinned nor stopped. APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
