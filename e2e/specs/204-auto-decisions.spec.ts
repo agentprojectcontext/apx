@@ -106,7 +106,7 @@ auto("the step says what Auto decided and the settings list every decision", asy
       const judged = list.locator(".autodels__row").nth(1);
       await expect(judged).toContainText("Auto lo aprobó");
       await expect(judged.locator(".autodels__who")).toHaveText(
-        `Roby · Ejecutó ${env.runnerCommand.replace(" 'docker ps'", "")}`,
+        `Roby · Ejecutó ${env.runnerCommand.replace(" 'docker ps'", "…")}`,
       );
       await judged.getByRole("button").first().click();
       await expect(judged).toContainText("fake-1 · para revisar el runner");

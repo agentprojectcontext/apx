@@ -14,6 +14,7 @@ function fixture(cwd = "") {
   const calls: unknown[] = [];
   const store = {
     projects: { list: () => [] },
+    threads: { context: () => ({}) },
     projectProtection: { list: () => [] },
     agentMigrationPending: { list: () => [] },
   } as unknown as Store;

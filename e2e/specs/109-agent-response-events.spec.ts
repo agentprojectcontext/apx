@@ -2,11 +2,11 @@ import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engin
 import { waitFor } from "../../apps/core/src/testkit/platform.ts";
 import { expect, test } from "./kit.ts";
 
+/** The chat a task is worked in: only its agent speaks there, so it is the one that consults (DECISIONS.md#d-331). */
 async function taskSession(env: Awaited<ReturnType<typeof startCore>>, task: string) {
   await waitFor(() => !!env.core.store.threads.byTask(task)[0], "the assigned session exists");
   const session = (await env.client.call("tasks.get", { task })).primary_session;
   if (!session) throw new Error("The assigned session is missing");
-  await env.settle(session.id);
   return session;
 }
 
@@ -17,15 +17,18 @@ test("a task consult shows as one closed row where it was asked, survives reload
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let asked = false;
   const env = await startCore({
     port: 0,
-    llm: scriptedLlm(async (_req, { system, said, afterTool }) => {
+    llm: scriptedLlm(async (req, { system, afterTool }) => {
       if (system.startsWith("You are Nora")) {
         await held;
         return say("Consult evidence: tests passed.");
       }
-      if (!afterTool && said === "Ask Nora for a review")
+      if (!asked && req.tools.length) {
+        asked = true;
         return callTool("consult", "delegate", { agent: "nora", task: "check the tests", wait_s: 45 });
+      }
       return say(afterTool ? "Holder consolidated the report." : "Ready to review.");
     }),
   });
@@ -40,7 +43,6 @@ test("a task consult shows as one closed row where it was asked, survives reload
     });
     const chat = await taskSession(env, created.id);
     await page.goto(`${env.core.url}/#thread=${chat.id}`);
-    await env.client.call("threads.send", { thread: chat.id, text: "Ask Nora for a review" });
     // The question shows where it was asked, while she works on it.
     const event = page.locator(".transcript .apx-subthread");
     await expect(event).toHaveCount(1);
@@ -122,9 +124,10 @@ test("a task consult shows as one closed row where it was asked, survives reload
 
 for (const outcome of ["empty", "failed", "step_limit"] as const) {
   test(`a ${outcome} consult keeps its outcome from the core through reload`, async ({ page }) => {
+    let asked = false;
     const env = await startCore({
       port: 0,
-      llm: scriptedLlm((req, { system, said, afterTool }) => {
+      llm: scriptedLlm((req, { system }) => {
         if (system.startsWith("You are Nora")) {
           if (outcome === "failed") throw new Error("Consult unavailable");
           if (outcome === "step_limit")
@@ -135,8 +138,10 @@ for (const outcome of ["empty", "failed", "step_limit"] as const) {
               : say("Progress before the step limit.");
           return say("");
         }
-        if (!afterTool && said === "Ask Nora to check the outcome")
+        if (!asked && req.tools.length) {
+          asked = true;
           return callTool("consult", "delegate", { agent: "nora", task: "check the change", wait_s: 5 });
+        }
         return say("Holder received the outcome.");
       }),
     });
@@ -150,7 +155,6 @@ for (const outcome of ["empty", "failed", "step_limit"] as const) {
       });
       const chat = await taskSession(env, created.id);
       await page.goto(`${env.core.url}/#thread=${chat.id}`);
-      await env.client.call("threads.send", { thread: chat.id, text: "Ask Nora to check the outcome" });
       const event = page.locator(".transcript .apx-subthread");
       const status = outcome === "empty" ? "Terminó sin respuesta" : outcome === "failed" ? "Falló" : "Sin pasos";
       await expect(event).toContainText("Roby → Nora");
