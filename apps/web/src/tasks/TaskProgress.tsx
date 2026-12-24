@@ -122,7 +122,7 @@ function Ahead({ title, when }: { title: string; when: string }) {
       <div>
         <h4>{title}</h4>
         <p className="progress__when">
-          <time>{when}</time>
+          <time className="progress__ahead">{when}</time>
         </p>
       </div>
     </li>

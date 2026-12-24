@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Linking, Text, View } from "react-native";
-import { ago, ahead, untilDay } from "../format";
+import { ago, ahead, sentenceCase, untilDay } from "../format";
 import type { Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import type { TaskStage } from "../protocol";
@@ -66,7 +66,9 @@ export function TaskProgress({
       {active && task.look_at && task.look_at < task.active_until ? (
         <Line state="pending" title={t("tkLookAgain")} at={ahead(task.look_at)} last={false} />
       ) : null}
-      {active ? <Line state="pending" title={t("tkTellEnd")} at={untilDay(task.active_until).day} last /> : null}
+      {active ? (
+        <Line state="pending" title={t("tkTellEnd")} at={sentenceCase(untilDay(task.active_until).day)} last />
+      ) : null}
       {stages.length || active ? null : <Text style={type.muted}>{t("tkNoStages")}</Text>}
     </View>
   );
