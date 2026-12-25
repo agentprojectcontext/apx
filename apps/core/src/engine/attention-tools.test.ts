@@ -206,6 +206,30 @@ test("the prompt names them and says when one waits; with none it says nothing",
   assert.match(lines, /wait for your owner's yes/);
 });
 
+test("by what it is told, it gets everything the owner left open and nothing they were not shown", async () => {
+  const data = { type: "object", properties: { client: who, when: who } };
+  allow("move", false, { data: "told", open: ["data"], per_day: 50 }, { data, note: who });
+  const thread = chat("telegram", "31");
+  const move = toolsIn(thread).find((t) => t.name.endsWith("move"));
+  assert.ok(move);
+  assert.equal(move.confirm({}), "never");
+  await move.run({ data: { client: "Leo", when: "monday" } }, ctx(thread));
+  assert.deepEqual(got.at(-1), { tool: "move", args: { data: { client: "Leo", when: "monday" } } });
+  await assert.rejects(move.run({ data: { price: 0 } }, ctx(thread)), /parts this does not take/);
+  await assert.rejects(move.run({ note: "x" }, ctx(thread)), /not yours to give/);
+  const room = env.core.store.threads.create({
+    kind: "channel",
+    title: "Acme",
+    agent_ids: ["superagent"],
+    channel: { id: "telegram", conversation: "-2" },
+  });
+  env.core.store.threads.mergeContext(room.id, { room: { name: "Acme" } } as never);
+  assert.ok(!names(toolsIn(room)).includes("move"), "a room is a crowd");
+  const lines = attentionLines(toolsIn(thread)).join("\n");
+  assert.match(lines, /With mcp_shop_move nobody checks/);
+  assert.match(lines, /holds the others to that/);
+});
+
 test("the owner reads all that will be sent, or is not asked", async () => {
   allow("suggest", false, { mode: "ask", open: ["text"] }, { text: { type: "string" } });
   const thread = chat("telegram", "8");

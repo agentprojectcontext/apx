@@ -14,6 +14,7 @@ import { accountsFor, accountsOf, answering, identitiesOf } from "../domain/atte
 import { answerFields } from "../domain/attention-proof.ts";
 import {
   alwaysAsks,
+  cannotUndo,
   choiceProblem,
   reads,
   SHOWN_DESCRIPTION,
@@ -168,9 +169,16 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
               ...described(tool),
               reads: reads(tool),
               params: toolParams(tool).map(({ plain: _plain, narrow: _narrow, ...p }) => p),
-              ...("choice" in s
-                ? { suggested: s.choice, doubts: s.doubts, needs_proof: s.needsProof, public_ok: s.publicOk }
-                : { doubts: [], blocked: s.blocked, needs_proof: false, public_ok: false }),
+              ...("blocked" in s
+                ? { doubts: [], blocked: s.blocked, needs_proof: false, public_ok: false, told_ok: false }
+                : {
+                    ...(s.choice ? { suggested: s.choice } : {}),
+                    doubts: s.doubts,
+                    needs_proof: s.needsProof,
+                    public_ok: s.publicOk,
+                    told_ok: s.toldOk,
+                  }),
+              cannot_undo: cannotUndo(tool),
               ...(lock ? { always_asks: lock } : {}),
               ...(had ? { allowed: had.id } : {}),
             };

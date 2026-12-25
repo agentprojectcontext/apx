@@ -105,14 +105,22 @@ test("the owner gives an agent tools for other people, and it answers with them"
     await add.getByRole("button", { name: "Sumar", exact: true }).click();
     await expect(editor.getByRole("button", { name: /Estado de pedido/ })).toBeVisible();
 
-    // One that cannot be undone asks, whatever is picked.
+    // One that cannot be undone starts asking, and says so before it is let go alone.
     await editor.getByRole("button", { name: "Sumar algo" }).click();
     await add.getByText("tienda").click();
     await add.getByText("Cancel order").click();
-    await expect(add.getByText("No se puede deshacer, así que siempre te pregunta.")).toBeVisible();
+    await expect(add.getByText("¿De quién es lo que puede cambiar?")).toBeVisible();
+    await both("7a-cambio");
+    const pick = (name: string) => add.getByRole("radio", { name }).or(add.getByRole("button", { name })).first();
+    await pick("Según la charla").click();
+    await pick("Lo hace solo").click();
+    await expect(add.getByText(/Esto no se puede deshacer/)).toBeVisible();
+    await both("7b-segun-la-charla");
+    await pick("Solo lo suyo").click();
+    await pick("Te pregunta antes").click();
     await add.getByRole("combobox", { name: "Order id" }).click();
     await page.getByRole("option", { name: "Lo completa el agente según la charla" }).click();
-    await both("7-siempre-pregunta");
+    await both("7c-pregunta");
     await add.getByRole("button", { name: "Sumar", exact: true }).click();
     await expect(editor.getByRole("button", { name: /Cancel order/ })).toBeVisible();
 
@@ -120,7 +128,7 @@ test("the owner gives an agent tools for other people, and it answers with them"
     await hat.click();
     const words = page.getByRole("dialog", { name: "Writes the copy" });
     await expect(words.getByText(/Write in short sentences/)).toBeVisible();
-    await both("7b-sombrero");
+    await both("7d-sombrero");
     await words.getByRole("button", { name: "Usar para atender" }).click();
     await expect(hat).toHaveAttribute("aria-pressed", "true");
     await editor.getByRole("textbox", { name: "Cómo atiende" }).fill("Pedí el número antes de buscar un pedido.");

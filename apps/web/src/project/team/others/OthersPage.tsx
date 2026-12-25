@@ -76,7 +76,7 @@ function OthersPageBody({ agent, onCount, ownPlace }: Props) {
           g.state !== "ready" ? (
             <Badge tone="warning">{t(g.state === "changed" ? "others.changed" : "others.off")}</Badge>
           ) : (
-            g.choice.data === "own" && <Tag>{t("others.own")}</Tag>
+            g.choice.data !== "public" && <Tag>{t(g.choice.data === "own" ? "others.own" : "others.told")}</Tag>
           )
         }
         onClick={() => setOpen(g)}

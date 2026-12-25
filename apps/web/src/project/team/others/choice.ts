@@ -29,33 +29,49 @@ type Param = AttentionOffer["params"][number];
 
 export function formOf(offer: AttentionOffer, had?: AttentionTool): Form {
   const c = had?.choice ?? offer.suggested;
+  // A change nobody was tied to goes by what the agent is told.
+  const told = offer.told_ok && (c ? c.data === "public" && !offer.reads : true);
   const fill = (p: Param): Fill => {
     const bound = c?.bind.find((b) => b.param === p.name);
     if (bound) return { by: "who", from: bound.from };
     const fixed = c?.fixed[p.name];
     if (fixed !== undefined) return { by: "value", value: String(fixed) };
-    return { by: c?.open.includes(p.name) ? "chat" : "none" };
+    return { by: (c ? c.open.includes(p.name) : p.sayable) ? "chat" : "none" };
   };
   return {
-    data: c?.data ?? "own",
+    data: told ? "told" : (c?.data ?? "own"),
     fills: Object.fromEntries(offer.params.map((p) => [p.name, fill(p)])),
     proof: c?.proof,
-    mode: c?.mode ?? "ask",
-    perDay: String(c?.per_day ?? 5),
+    mode: c?.mode ?? (offer.reads ? "alone" : "ask"),
+    perDay: String(c?.per_day ?? (offer.reads ? 30 : 5)),
   };
 }
 
 const bound = (f: Form) => Object.values(f.fills).some((x) => x.by === "who");
 
-/** The owner chooses whose data it shows only where nothing in the tool already settles it. */
-export const whoseIsOpen = (o: AttentionOffer, f: Form): boolean => o.reads && o.public_ok && !bound(f);
+/** Whose it may be, for the owner to choose; one way is no choice. */
+export const whoseWays = (o: AttentionOffer): Form["data"][] => {
+  const careful = o.suggested && o.suggested.data !== "told" ? o.suggested : undefined;
+  return [
+    ...(o.reads && o.public_ok ? (["public"] as const) : []),
+    ...(careful && (careful.data === "own" || o.reads) ? (["own"] as const) : []),
+    ...(o.told_ok ? (["told"] as const) : []),
+  ];
+};
+
+/** The form once whose it is changes: by what the agent is told, it fills in everything; else, as the owner started. */
+export function withWhose(o: AttentionOffer, f: Form, data: Form["data"]): Form {
+  const start = formOf(o);
+  const fill = (p: Param): Fill => {
+    const now = f.fills[p.name];
+    if (now?.by === "value" && !p.personal) return now;
+    return data === "told" ? { by: p.sayable ? "chat" : "none" } : (start.fills[p.name] ?? { by: "none" });
+  };
+  return { ...f, data, proof: undefined, fills: Object.fromEntries(o.params.map((p) => [p.name, fill(p)])) };
+}
 
 /** Its answer has to be checked: it shows someone's things and nothing it is asked says whose. */
 export const wantsProof = (o: AttentionOffer, f: Form): boolean => o.reads && f.data === "own" && !bound(f);
-
-/** Why it asks every time, whatever was chosen. */
-export const askedWhy = (o: AttentionOffer, f: Form): "lock" | "untied" | undefined =>
-  o.always_asks ? "lock" : !o.reads && !bound(f) ? "untied" : undefined;
 
 /** A fixed value as its input takes it; undefined when it does not. */
 function typed(p: Param, raw: string): string | number | boolean | undefined {
@@ -95,7 +111,7 @@ export function choiceOf(o: AttentionOffer, f: Form): AttentionChoice {
   const entries = o.params.map((p) => [p, f.fills[p.name] ?? { by: "none" }] as const);
   const tied = bound(f);
   return {
-    data: tied || (o.reads && f.data === "own") ? "own" : "public",
+    data: f.data === "told" ? "told" : tied || (o.reads && f.data === "own") ? "own" : "public",
     bind: entries.flatMap(([p, x]) => (x.by === "who" ? [{ param: p.name, from: x.from }] : [])),
     fixed: Object.fromEntries(
       entries.flatMap(([p, x]) => {
@@ -105,7 +121,7 @@ export function choiceOf(o: AttentionOffer, f: Form): AttentionChoice {
     ),
     open: entries.flatMap(([p, x]) => (x.by === "chat" ? [p.name] : [])),
     ...(wantsProof(o, f) && f.proof ? { proof: f.proof } : {}),
-    mode: askedWhy(o, f) ? "ask" : f.mode,
+    mode: o.always_asks ? "ask" : f.mode,
     per_day: Number(f.perDay),
   };
 }

@@ -108,25 +108,37 @@ export const NAMED = new Set([
   ...["name", "fullname", "firstname", "lastname", "surname", "nick", "nickname", "alias"],
   ...["nombre", "apellido", "apodo", "nome", "nom"],
 ]);
-/** A question written in a language of the service's own: with it, whose data is asked for is not ours to hold. */
-export const CODE = new Set([
-  ...["sql", "graphql", "gql", "jql", "soql", "odata", "where", "expression", "script", "command", "cmd"],
-  ...[
-    "filter",
-    "filtro",
-    "statement",
-    "path",
-    "url",
-    "uri",
-    "endpoint",
-    "file",
-    "folder",
-    "table",
-    "column",
-    "database",
-  ],
-  ...["ruta", "archivo", "carpeta", "tabla", "columna"],
+/** A language of its own to ask in. */
+const LANGUAGES = new Set([
+  ...["sql", "graphql", "gql", "jql", "soql", "odata", "cypher", "dialect", "xpath", "regex", "regexp", "glob"],
+  ...["shell", "bash", "zsh", "powershell", "python", "javascript", "typescript", "interpreter", "eval"],
 ]);
+/** It says what to run or where to look, in the owner's things or anywhere: nobody outside ever writes one. */
+export const RAW = new Set([
+  ...LANGUAGES,
+  ...["where", "expression", "script", "command", "cmd", "statement", "database"],
+  ...["path", "url", "uri", "endpoint", "file", "folder", "ruta", "archivo", "carpeta"],
+  ...["dir", "directory", "filepath", "link", "href", "cmdline", "args", "argv", "exec", "comando", "directorio"],
+  "enlace",
+]);
+const SAYS_RAW = new Set(["command", "script", "url", "uri", "comando"]);
+const inALanguage = (text: string): boolean =>
+  wordsOf(text).some((w) => has(LANGUAGES, w) || w.includes("sql")) || /big ?query/i.test(text);
+/** What is said of an input makes it one of those, whatever it is called. */
+export const saysRaw = (description: string): boolean =>
+  inALanguage(description) || wordsOf(description).some((w) => has(SAYS_RAW, w));
+
+const RUNS = new Set(["query", "execute", "exec", "run", "database", "db", "ejecutar"]);
+const RUNS_ON = new Set(["execute", "database"]);
+/** Whether a tool runs what it is given: `all` when it says in which language, `asked` when it may. */
+export function runsWhat(names: string[], description: string): "all" | "asked" | undefined {
+  if ([...names, description].some(inALanguage)) return "all";
+  const may =
+    names.some((n) => wordsOf(n).some((w) => has(RUNS, w))) || wordsOf(description).some((w) => has(RUNS_ON, w));
+  return may ? "asked" : undefined;
+}
+/** A question written in a language of the service's own: with it, whose data is asked for is not ours to hold. */
+export const CODE = new Set([...RAW, "filter", "filtro", "table", "column", "tabla", "columna"]);
 /** Words to look for: fine in a catalog, and a way to ask about someone else where people's things are. */
 export const SEARCH = new Set([
   ...["query", "search", "q", "keyword", "term", "question", "prompt"],
@@ -154,13 +166,26 @@ export const PICKS = new Set([
   ],
   ...["address", "cod", "codigo", "numero", "nro", "clave", "referencia", "nombre", "direccion"],
 ]);
-/** It moves money, writes to someone or takes something away: it always asks, whatever its service says of it. */
-export const ALWAYS_ASKS = new Set([
+/** It moves money: it always asks, whatever its service says of it. */
+export const MONEY = new Set([
   ...["pay", "payment", "charge", "refund", "invoice", "bill", "purchase", "buy", "checkout", "transfer", "payout"],
+  ...["withdraw", "pagar", "pago", "cobrar", "cobro", "reembolsar", "reembolso", "facturar", "factura", "comprar"],
+  ...["transferir", "deposit", "wire", "donate", "debit", "credit", "topup", "recharge"],
+  ...["depositar", "donar", "debitar", "acreditar", "recargar"],
+]);
+/** It writes to someone else in the owner's name: it always asks too. */
+export const WRITES_TO = new Set([
   ...["send", "email", "mail", "sms", "message", "notify", "publish", "post", "invite", "call", "reply", "share"],
-  ...["delete", "remove", "destroy", "erase", "purge", "cancel", "void", "drop", "close", "terminate", "revoke"],
-  ...["pagar", "pago", "cobrar", "cobro", "reembolsar", "reembolso", "facturar", "factura", "comprar", "transferir"],
   ...["enviar", "mandar", "mensaje", "correo", "avisar", "notificar", "publicar", "invitar", "llamar", "compartir"],
+  ...["dm", "broadcast", "push", "remind", "reminder", "tweet", "whatsapp", "telegram"],
+  ...["responder", "contestar", "escribir", "recordar", "recordatorio"],
+]);
+/** What a tool says it does first, and after each "and": "Cancels the visit and refunds it". */
+export const doesFirst = (description: string): string[] =>
+  description.split(/[.;\n]|\band\b|\by\b/i).flatMap((part) => wordsOf(part)[0] ?? []);
+/** It takes something away: the owner is told so, and decides. */
+export const TAKES_AWAY = new Set([
+  ...["delete", "remove", "destroy", "erase", "purge", "cancel", "void", "drop", "close", "terminate", "revoke"],
   ...["borrar", "eliminar", "cancelar", "anular", "cerrar", "quitar"],
 ]);
 
@@ -205,7 +230,7 @@ export const CATALOG = new Set([
   ...["producto", "catalogo", "tienda", "local", "sucursal", "carta", "novedad", "clima", "promocion", "promotion"],
 ]);
 
-const KNOWN = [PERSONAL, PICKS, SOMEONES, ALWAYS_ASKS, CODE, SEARCH];
+const KNOWN = [PERSONAL, PICKS, SOMEONES, MONEY, WRITES_TO, TAKES_AWAY, CODE, SEARCH];
 /** The word itself, or stuck to another one known here: "userid", "sendmessage". */
 const knows = (w: string, words: ReadonlySet<string>): boolean => {
   if (has(words, w)) return true;

@@ -11,8 +11,11 @@ import { Id } from "./domain.ts";
 export const ContactIdentity = z.enum(["phone", "phone_digits", "email", "address", "code"]);
 export type ContactIdentity = z.infer<typeof ContactIdentity>;
 
-/** Whose data a tool shows or changes: anyone's (a catalog, opening hours), or only that of who is writing. */
-export const AttentionData = z.enum(["public", "own"]);
+/**
+ * Whose data a tool shows or changes: anyone's (a catalog, opening hours), only that of who is writing, which APX makes
+ * sure of, or whatever the agent works out from the chat and its owner's instructions (`told`), which APX does not check.
+ */
+export const AttentionData = z.enum(["public", "own", "told"]);
 export type AttentionData = z.infer<typeof AttentionData>;
 export const AttentionMode = z.enum(["alone", "ask"]);
 export type AttentionMode = z.infer<typeof AttentionMode>;
@@ -64,8 +67,8 @@ export const AttentionChoice = z
   .strict();
 export type AttentionChoice = z.infer<typeof AttentionChoice>;
 
-/** Why a tool always asks, or cannot be allowed at all. */
-export const AttentionLock = z.enum(["cannot_undo", "money_or_others"]);
+/** Why a tool always asks (it moves money, or writes to someone else), or cannot be allowed at all. */
+export const AttentionLock = z.enum(["money", "others"]);
 export type AttentionLock = z.infer<typeof AttentionLock>;
 export const AttentionBlock = z.enum(["unclear_inputs"]);
 export type AttentionBlock = z.infer<typeof AttentionBlock>;
@@ -75,8 +78,10 @@ const Param = z.object({
   description: z.string().optional(),
   type: z.string().optional(),
   required: z.boolean(),
-  /** It says whose data is asked for: filled in by the core or never sent, not the agent's to choose. */
+  /** It says whose data is asked for: with `own` and `public`, filled in by the core or never sent. */
   personal: z.boolean(),
+  /** With `told`, the agent may fill it in from the chat. */
+  sayable: z.boolean(),
 });
 
 export const AttentionTool = z.object({
@@ -109,7 +114,7 @@ export const AttentionOffer = z.object({
   description: z.string().optional(),
   reads: z.boolean(),
   params: z.array(Param),
-  /** Where the owner starts from; absent when it cannot be allowed. */
+  /** Where the owner starts from; absent when it cannot be allowed, or only by what the agent is told (`told_ok`). */
   suggested: AttentionChoice.optional(),
   /** Inputs `suggested` leaves out because anything can be written in them: the owner opens each, or nobody. */
   doubts: z.array(z.string()).default([]),
@@ -120,8 +125,12 @@ export const AttentionOffer = z.object({
   needs_proof: z.boolean(),
   /** The owner may say that what it shows is for anyone. */
   public_ok: z.boolean(),
+  /** The owner may leave whose it is to the agent and the chat; APX checks nothing then. */
+  told_ok: z.boolean(),
   /** It asks every time, whatever the owner would choose. */
   always_asks: AttentionLock.optional(),
+  /** What it does stays done: said before it is let go alone. */
+  cannot_undo: z.boolean(),
   blocked: AttentionBlock.optional(),
   /** The grant it already has with this agent. */
   allowed: z.string().optional(),

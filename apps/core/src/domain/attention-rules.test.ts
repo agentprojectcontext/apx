@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AttentionChoice } from "@apx/protocol";
 import type { ServiceTool } from "./attention-grants.ts";
-import { alwaysAsks, choiceProblem, reads, suggestedChoice, toolParams } from "./attention-rules.ts";
+import {
+  alwaysAsks,
+  cannotUndo,
+  choiceProblem,
+  onlyNamed,
+  reads,
+  suggestedChoice,
+  toolParams,
+} from "./attention-rules.ts";
 
 const str = { type: "string" };
 const num = { type: "integer" };
@@ -28,6 +36,12 @@ const choice = (c: Partial<AttentionChoice>): AttentionChoice => ({
   per_day: 5,
   ...c,
 });
+/** Where the owner starts from, when there is a careful way at all. */
+const startsAt = (t: ServiceTool, careful = false) => {
+  const s = suggestedChoice(t, careful);
+  assert.ok("choice" in s && s.choice, `${t.name}: ${JSON.stringify(s)}`);
+  return { ...s, choice: s.choice };
+};
 const bound = (param: string) => choice({ data: "own", bind: [{ param, from: "phone" }] });
 
 test("an input that says whose data it is starts tied to who is writing, never open", () => {
@@ -42,8 +56,7 @@ test("an input that says whose data it is starts tied to who is writing, never o
     "clientes",
   ]) {
     const t = tool("get_orders", { [name]: str, page: { type: "integer" } }, { required: [name] });
-    const s = suggestedChoice(t);
-    assert.ok("choice" in s, name);
+    const s = startsAt(t);
     assert.equal(s.choice.data, "own", name);
     assert.deepEqual(
       s.choice.bind.map((b) => b.param),
@@ -52,6 +65,12 @@ test("an input that says whose data it is starts tied to who is writing, never o
     assert.deepEqual(s.choice.open, ["page"]);
     assert.match(String(choiceProblem(t, choice({ open: [name] }))), /whose data/, name);
   }
+});
+
+test("an input's own words count beside the shape it points to, and the owner reads them", () => {
+  const who = { $ref: "#/$defs/S", description: "The customer's email" };
+  const [p] = toolParams(tool("details", { id: who }, { schema: { $defs: { S: str } } }));
+  assert.deepEqual([p?.personal, p?.description], [true, "The customer's email"]);
 });
 
 test("someone else cannot be named from inside another input", () => {
@@ -76,15 +95,17 @@ test("with someone's own data, no free search and no input that cannot be told a
   for (const k of ["anyOf", "oneOf", "allOf"]) {
     const odd = tool("orders", p, { required: ["customer_phone"], schema: { [k]: [{ required: ["query"] }] } });
     assert.match(String(choiceProblem(odd, bound("customer_phone"))), /told apart/);
-    assert.deepEqual(suggestedChoice(odd), { blocked: "unclear_inputs" });
+    // Nothing careful is left to suggest: only going by the chat, for the owner to pick.
+    const s = suggestedChoice(odd);
+    assert.ok("toldOk" in s && s.toldOk && !s.choice);
   }
 });
 
 test("a reading tool about people's things needs its answer to say whose they are", () => {
   for (const name of ["get_order", "list_bookings", "customers", "getInvoice", "ver_turnos"]) {
     const t = tool(name, { order_id: str }, { required: ["order_id"] });
-    const s = suggestedChoice(t);
-    assert.ok("choice" in s && s.needsProof, name);
+    const s = startsAt(t);
+    assert.ok(s.needsProof, name);
     assert.deepEqual([s.choice.data, s.choice.open, s.doubts], ["own", ["order_id"], []], name);
     assert.match(String(choiceProblem(t, s.choice)), /who is writing/, name);
     assert.match(String(choiceProblem(t, { ...s.choice, data: "public" })), /someone's things/, name);
@@ -101,10 +122,10 @@ test("a reading tool about people's things needs its answer to say whose they ar
   );
   // One the owner made says nothing of whose its answers are.
   const made = tool("consulta_web", { dato: str }, { required: ["dato"] });
-  const careful = suggestedChoice(made, true);
-  assert.ok("choice" in careful && careful.needsProof && careful.choice.data === "own");
+  const careful = startsAt(made, true);
+  assert.ok(careful.needsProof && careful.choice.data === "own");
   for (const name of ["store_hours", "search_products", "available_appointments", "order_types", "turnos_disponibles"])
-    assert.ok("choice" in suggestedChoice(tool(name, { day: str })), name);
+    startsAt(tool(name, { day: str }));
 });
 
 test("a tool that can be asked for something in particular never starts as anyone's, and the owner is asked", () => {
@@ -115,41 +136,53 @@ test("a tool that can be asked for something in particular never starts as anyon
     ["product_lookup", "Products and who bought them, by customer"],
   ] as const) {
     const t = { ...tool(name, { id: about }, { required: ["id"] }), ...(description ? { description } : {}) };
-    const s = suggestedChoice(t);
-    assert.ok("choice" in s && s.needsProof && s.publicOk, name);
+    const s = startsAt(t);
+    assert.ok(s.needsProof && s.publicOk, name);
     assert.deepEqual([s.choice.data, s.choice.open], ["own", ["id"]], name);
   }
   // One a catalog needs says so too: it is the owner who opens it.
-  const s = suggestedChoice(tool("product_price", { product_id: str }, { required: ["product_id"] }));
-  assert.ok("choice" in s && !s.needsProof && s.publicOk);
+  const s = startsAt(tool("product_price", { product_id: str }, { required: ["product_id"] }));
+  assert.ok(!s.needsProof && s.publicOk);
   assert.deepEqual([s.choice.open, s.doubts], [[], ["product_id"]]);
 });
 
-test("money, messages to others and what takes something away always ask, whatever the service says of it", () => {
+test("money and messages to others always ask, whatever the service says of it; the rest is the owner's to decide", () => {
   const own = { customer_phone: str };
-  for (const name of [
-    "send_message",
-    "refundOrder",
-    "delete-address",
-    "cancel_booking",
-    "pagar_cuota",
-    "createPayment",
-  ]) {
+  for (const [name, why] of [
+    ["send_message", "others"],
+    ["refundOrder", "money"],
+    ["pagar_cuota", "money"],
+    ["createPayment", "money"],
+  ] as const) {
     const t = tool(name, own, { reads: false, destructive: false });
-    assert.equal(alwaysAsks(t), "money_or_others", name);
+    assert.equal(alwaysAsks(t), why, name);
     assert.match(String(choiceProblem(t, bound("customer_phone"))), /always asks/, name);
     assert.equal(choiceProblem(t, { ...bound("customer_phone"), mode: "ask" }), undefined, name);
   }
-  assert.equal(alwaysAsks(tool("set_size", own, { reads: false, destructive: true })), "cannot_undo");
+  for (const [description, why] of [
+    ["Sends a note to the driver", "others"],
+    ["Cancels the visit and refunds what was paid", "money"],
+  ] as const)
+    assert.equal(alwaysAsks({ ...tool("do_it", own, { reads: false }), description }), why, description);
+  for (const name of ["wire_money", "deposit_funds", "slack_dm", "remind_customer", "responder_cliente"])
+    assert.ok(alwaysAsks(tool(name, own, { reads: false })), name);
+  // What cannot be undone is said, and theirs to let go alone.
+  for (const name of ["delete-address", "cancel_booking", "cancelar_turno", "cerrar_caso"]) {
+    const t = tool(name, { ...own, id: str }, { reads: false, destructive: false });
+    assert.deepEqual([alwaysAsks(t), cannotUndo(t)], [undefined, true], name);
+    assert.equal(choiceProblem(t, { ...bound("customer_phone"), open: ["id"] }), undefined, name);
+    assert.equal(startsAt(t).choice.mode, "ask", name);
+  }
+  assert.ok(cannotUndo(tool("set_size", own, { reads: false, destructive: true })));
   // One that claims to only read and to destroy is a change.
-  assert.equal(alwaysAsks(tool("sizes", own, { reads: true, destructive: true })), "cannot_undo");
+  assert.ok(cannotUndo(tool("sizes", own, { reads: true, destructive: true })));
   const add = tool("add_wish", { ...own, product: str }, { reads: false, destructive: false });
   assert.equal(choiceProblem(add, { ...bound("customer_phone"), open: ["product"] }), undefined);
-  const start = suggestedChoice(add);
-  assert.equal("choice" in start && start.choice.mode, "ask", "it starts asking; the owner may let it act alone");
+  const start = startsAt(add);
+  assert.equal(start.choice.mode, "ask", "it starts asking; the owner may let it act alone");
   assert.match(
     String(choiceProblem(tool("add_lead_note", { text: str }, { reads: false }), choice({ open: ["text"] }))),
-    /asks you/,
+    /told/,
   );
 });
 
@@ -170,20 +203,17 @@ test("a number that is not an amount may be somebody's: it never starts as anyon
     ["get_data", "n", undefined],
   ] as const) {
     const t = { ...tool(name, { [param]: num }, { required: [param] }), ...(description ? { description } : {}) };
-    const s = suggestedChoice(t);
-    assert.ok("choice" in s, name);
+    const s = startsAt(t);
     const anyones = s.choice.data === "public" && s.choice.open.includes(param);
     assert.ok(!anyones && (s.needsProof || s.doubts.includes(param)), `${name}: ${JSON.stringify(s)}`);
   }
-  const s = suggestedChoice(tool("catalog", { page: num, max_price: num, nights: num, year: num }));
-  assert.ok("choice" in s);
+  const s = startsAt(tool("catalog", { page: num, max_price: num, nights: num, year: num }));
   assert.deepEqual([s.choice.open, s.doubts], [["page", "max_price", "nights", "year"], []]);
 });
 
 test("nothing that may name someone or search freely starts open; code to run is never allowed", () => {
   const start = (t: ServiceTool) => {
-    const s = suggestedChoice(t);
-    assert.ok("choice" in s, `${t.name}: ${JSON.stringify(s)}`);
+    const s = startsAt(t);
     return { open: s.choice.open, doubts: s.doubts };
   };
   // Any free text is a doubt, whatever its name: only what cannot name anyone starts open.
@@ -242,8 +272,8 @@ test("an input that says whose data it is is told by its words stuck together, o
     { customer_phone: str, search: str, useremail: str },
     { required: ["customer_phone"] },
   );
-  const s = suggestedChoice(orders);
-  assert.deepEqual("choice" in s && [s.choice.data, s.choice.open], ["own", []]);
+  const s = startsAt(orders);
+  assert.deepEqual([s.choice.data, s.choice.open], ["own", []]);
   assert.match(String(choiceProblem(orders, { ...bound("customer_phone"), open: ["search"] })), /free searches/);
 });
 
@@ -275,7 +305,7 @@ test("a tool that says it only reads and is named for paying, sending or deletin
   ]) {
     const t = tool(name, { customer_phone: str });
     assert.equal(reads(t), false, name);
-    assert.ok(alwaysAsks(t), name);
+    assert.ok(alwaysAsks(t) || cannotUndo(t), name);
   }
   for (const name of ["get_refund_policy", "delivery_zones", "sending_options"])
     assert.equal(reads(tool(name, {})), true, name);
@@ -287,24 +317,99 @@ test("a tool the owner made goes by its whole name, not only by the short one th
     title,
   });
   const change = { reads: false, destructive: false };
-  for (const title of ["Pedir turno y cobrar la seña", "Cancelar turno"])
-    assert.equal(alwaysAsks(made("pedir_turno", title, change)), "money_or_others", title);
+  assert.equal(alwaysAsks(made("pedir_turno", "Pedir turno y cobrar la seña", change)), "money");
+  assert.ok(cannotUndo(made("pedir_turno", "Cancelar turno", change)));
   assert.ok(!reads(made("aviso", "Mandar aviso")));
   // Whose what it shows is, only its owner knows: it starts asking for a proof, unless it is named for anyone.
   for (const title of ["Ventas por fecha", "Agenda del día", "Lista de espera"]) {
-    const s = suggestedChoice(made("consulta", title), true);
-    assert.ok("choice" in s && s.needsProof && s.publicOk && s.choice.data === "own", title);
+    const s = startsAt(made("consulta", title), true);
+    assert.ok(s.needsProof && s.publicOk && s.choice.data === "own", title);
   }
-  const hours = suggestedChoice(made("consulta", "Horarios de atención"), true);
-  assert.ok("choice" in hours && !hours.needsProof && hours.choice.data === "public");
+  const hours = startsAt(made("consulta", "Horarios de atención"), true);
+  assert.ok(!hours.needsProof && hours.choice.data === "public");
   // Renamed, or named for anyone and for someone at once, it is not for anyone.
   for (const [name, title] of [
     ["horarios", "Fichas"],
     ["consulta", "Estado por tipo de cliente"],
   ] as const) {
-    const s = suggestedChoice(made(name, title), true);
-    assert.ok("choice" in s && s.needsProof && s.choice.data === "own", title);
+    const s = startsAt(made(name, title), true);
+    assert.ok(s.needsProof && s.choice.data === "own", title);
   }
-  const order = suggestedChoice(made("consulta", "Estado de pedido"), true);
-  assert.ok("choice" in order && order.needsProof && !order.publicOk);
+  const order = startsAt(made("consulta", "Estado de pedido"), true);
+  assert.ok(order.needsProof && !order.publicOk);
+});
+
+const told = (open: string[], more: Partial<AttentionChoice> = {}) => choice({ data: "told", open, ...more });
+
+test("a change nobody is tied to goes by what the agent is told, whatever the trade, and starts asking", () => {
+  for (const name of ["cancel_visit", "cancelar_turno", "book_table", "open_claim", "mover_entrega", "update_case"]) {
+    const t = tool(name, { reference: str, customer_name: str }, { reads: false, required: ["reference"] });
+    // With an input that says whose, tying it is still what it starts with.
+    assert.equal(startsAt(t).choice.data, "own", name);
+    assert.equal(startsAt(t).toldOk, true, name);
+    assert.equal(choiceProblem(t, told(["reference", "customer_name"])), undefined, name);
+    const loose = startsAt(tool(name, { reference: str }, { reads: false, required: ["reference"] }));
+    assert.deepEqual([loose.choice.data, loose.choice.mode, loose.choice.open], ["told", "ask", ["reference"]], name);
+  }
+});
+
+test("by what it is told, a reading tool opens every input, and never starts so", () => {
+  const t = tool("find_customer", { customer_phone: str, search: str });
+  assert.equal(startsAt(t).choice.data, "own");
+  assert.equal(choiceProblem(t, told(["customer_phone", "search"])), undefined);
+  // One APX has no way to hold: nothing is suggested, and the owner may still say it.
+  const odd = tool("orders", { customer_phone: str }, { schema: { anyOf: [{ required: ["customer_phone"] }] } });
+  const s = suggestedChoice(odd);
+  assert.ok("toldOk" in s && s.toldOk && s.choice === undefined);
+  assert.match(String(choiceProblem(t, told([], { bind: [{ param: "customer_phone", from: "phone" }] }))), /either/);
+  assert.match(
+    String(choiceProblem(t, told(["search"], { proof: { path: ["a"], from: "phone", reads: [["b"]] } }))),
+    /either/,
+  );
+});
+
+test("nobody outside writes what to run or where to look, however the owner allows it", () => {
+  const runs = { ...tool("ask", { text: str }), description: "Runs a SQL query" };
+  for (const [t, name] of [
+    [tool("report", { sql: str }), "sql"],
+    [tool("report", { command: str }), "command"],
+    [tool("report", { url: str }), "url"],
+    [tool("report", { archivo: str }), "archivo"],
+    [tool("report", { data: { type: "object" } }), "data"],
+    [tool("report", { data: { type: "object", properties: { where: str } } }), "data"],
+    [tool("report", { data: { type: "array" } }), "data"],
+    [tool("report", { data: {} }), "data"],
+    [tool("report", { text: { ...str, description: "A JQL expression" } }), "text"],
+    [runs, "text"],
+    [{ ...tool("read_query", { query: str }), description: "Execute a SELECT query on the SQLite database" }, "query"],
+    [{ ...tool("execute-query", { query: str }), description: "Uses the BigQuery dialect" }, "query"],
+    [tool("execute_query", { text: str }), "text"],
+    [tool("run_python", { code: str }), "code"],
+    [{ ...tool("do", { input: str }), description: "Run it in a shell" }, "input"],
+    [tool("browse", { page_link: str }), "page_link"],
+    [tool("browse", { target: { ...str, format: "uri" } }), "target"],
+    [tool("list_all", { directory: str }), "directory"],
+    [
+      tool("report", { text: { $ref: "#/$defs/S", description: "SQL to run" } }, { schema: { $defs: { S: str } } }),
+      "text",
+    ],
+    [tool("report", { text: { $ref: "#/$defs/S", pattern: "x" } }, { schema: { $defs: { S: str } } }), "text"],
+  ] as const)
+    assert.match(String(choiceProblem(t, told([name]))), /not for anyone outside/, JSON.stringify(t.inputSchema));
+  assert.match(String(choiceProblem(tool("pagar", { n: str }, { reads: false }), told(["n"]))), /always asks/);
+  // What people do say stays theirs to say.
+  for (const [name, input, description] of [
+    ["book_table", "table", "Books a table and sends a confirmation"],
+    ["search_products", "query", "Finds products; the search query is free text"],
+    ["track_parcel", "code", "How a parcel is going"],
+    ["update_case", "notes", "Changes a case, by its number"],
+  ] as const) {
+    const t = { ...tool(name, { [input]: str }, { reads: false }), description };
+    assert.equal(choiceProblem(t, told([input])), undefined, name);
+  }
+  const nested = { type: "object", properties: { who: str, days: { type: "array", items: str } } };
+  assert.equal(choiceProblem(tool("book", { data: nested }, { reads: false }), told(["data"])), undefined);
+  assert.ok(onlyNamed({ who: "Ana", days: ["monday"] }, nested, {}));
+  assert.ok(!onlyNamed({ who: "Ana", discount: 90 }, nested, {}));
+  assert.ok(!onlyNamed({ days: [{ price: 0 }] }, nested, {}));
 });

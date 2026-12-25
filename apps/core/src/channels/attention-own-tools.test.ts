@@ -256,9 +256,11 @@ test("a Flow said to be undoable adds a row and never writes over one", async ()
   h.store.flows.write(id, "77", "someone else's");
   assert.match(await says("own_bookings", { number: "77" }), /could not|not available|unavailable/i);
   assert.equal(row(), "someone else's");
-  // One that writes over what is there is for good, and asks.
+  // One that writes over what is there is for good: the owner is told, and may let it go alone.
   await make("for_good");
-  await assert.rejects(allow("bookings", { bind, proof: undefined }), /always asks/);
+  const { tools } = await h.call("attention.offers", { agent: h.lead, service: "own" });
+  assert.equal(tools.find((t) => t.title === "Bookings")?.cannot_undo, true);
+  await allow("bookings", { bind, proof: undefined });
 });
 
 test("a file outside the project, or one reached through a link, is no tool", async () => {

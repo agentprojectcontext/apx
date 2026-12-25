@@ -3,21 +3,27 @@
 import type { AttentionBlock, AttentionChoice, AttentionLock, ContactIdentity } from "@apx/protocol";
 import type { ServiceTool } from "./attention-grants.ts";
 import {
-  ALWAYS_ASKS,
   AMOUNTS,
   CATALOG,
   CODE,
   describesSomeone,
+  doesFirst,
   FOR_ANYONE,
   hasAny,
   MAIL,
   MOMENTS,
+  MONEY,
   namedForDoing,
   PERSONAL,
   PHONE,
   PICKS,
+  RAW,
+  runsWhat,
   SEARCH,
   SOMEONES,
+  saysRaw,
+  TAKES_AWAY,
+  WRITES_TO,
 } from "./attention-words.ts";
 
 /** As much of what a tool, or one of its inputs, says of itself as the owner is shown; the model reads no more. */
@@ -38,6 +44,8 @@ export type ToolParam = {
   plain: boolean;
   /** It cannot name anyone, so it may start open. */
   narrow: boolean;
+  /** The agent may fill it in with what people tell it, when the owner leaves whose it is to the chat. */
+  sayable: boolean;
 };
 
 const record = (v: unknown): Record<string, unknown> | undefined =>
@@ -52,12 +60,23 @@ function resolved(v: unknown, root: Record<string, unknown>, depth = 0): Record<
   return ref && depth < 5 ? resolved(record(root[ref[1] ?? ""])?.[ref[2] ?? ""], root, depth + 1) : undefined;
 }
 
+/** What an input says of itself: beside a `$ref`, its own words are the ones the model reads. */
+const saidOf = (v: unknown, s: Record<string, unknown> | undefined): string => {
+  const said = record(v)?.description ?? s?.description;
+  return typeof said === "string" ? said : "";
+};
+/** Beside a `$ref` only words: any other key would reach the model and not the checks. */
+const cleanRef = (v: unknown): boolean => {
+  const s = record(v);
+  return !s || !("$ref" in s) || Object.keys(s).every((k) => ["$ref", "description", "title", "default"].includes(k));
+};
+
 /** Whether an input, or anything inside it, says whose data is asked for; one that cannot be read counts as yes. */
 function asksWhose(name: string, v: unknown, root: Record<string, unknown>, depth = 0): boolean {
   if (hasAny(name, PERSONAL)) return true;
   const s = resolved(v, root);
   if (!s || depth > 6) return true;
-  if (typeof s.description === "string" && describesSomeone(s.description)) return true;
+  if (describesSomeone(saidOf(v, s))) return true;
   const inside = [
     s.items,
     ...["anyOf", "oneOf", "allOf"].flatMap((k) => (Array.isArray(s[k]) ? (s[k] as unknown[]) : [])),
@@ -99,6 +118,39 @@ function plainSchema(v: unknown, root: Record<string, unknown>, lists = true): b
   return types.every((t) => SCALARS.has(String(t)) || (t === "array" && lists && plainSchema(s.items, root, false)));
 }
 
+/** Whether every value inside can be written from a chat: all of them named, and none says what to run or where to look. */
+function sayable(name: string, v: unknown, root: Record<string, unknown>, depth = 0): boolean {
+  const s = resolved(v, root);
+  if (!s || depth > 6 || !cleanRef(v) || hasAny(name, RAW) || saysRaw(saidOf(v, s))) return false;
+  if (/^(ur[il]|iri|regex)/i.test(String(s.format ?? ""))) return false;
+  if (Array.isArray(s.enum) || "const" in s) return true;
+  const options = ["anyOf", "oneOf"].flatMap((k) => (Array.isArray(s[k]) ? (s[k] as unknown[]) : []));
+  if (options.length) return options.every((x) => record(x)?.type === "null" || sayable(name, x, root, depth + 1));
+  const types = (Array.isArray(s.type) ? s.type : [s.type]).filter((t) => t !== "null");
+  const inside = Object.entries(record(s.properties) ?? {});
+  return (
+    types.length > 0 &&
+    types.every(
+      (t) =>
+        SCALARS.has(String(t)) ||
+        (t === "array" && sayable(name, s.items, root, depth + 1)) ||
+        (t === "object" && inside.length > 0 && inside.every(([k, x]) => sayable(k, x, root, depth + 1))),
+    )
+  );
+}
+
+/** Whether a value has only the parts its input names; what a service would take besides was never shown to the owner. */
+export function onlyNamed(value: unknown, v: unknown, root: Record<string, unknown>, depth = 0): boolean {
+  if (!value || typeof value !== "object") return true;
+  const s = resolved(v, root);
+  if (!s || depth > 6) return false;
+  const options = ["anyOf", "oneOf"].flatMap((k) => (Array.isArray(s[k]) ? (s[k] as unknown[]) : []));
+  if (options.length) return options.some((x) => onlyNamed(value, x, root, depth + 1));
+  if (Array.isArray(value)) return value.every((x) => onlyNamed(x, s.items, root, depth + 1));
+  const named = record(s.properties) ?? {};
+  return Object.entries(value).every(([k, x]) => Object.hasOwn(named, k) && onlyNamed(x, named[k], root, depth + 1));
+}
+
 /** A schema whose inputs are all named at its top: only there can one be hidden for sure. */
 function clearInputs(schema: Record<string, unknown>): boolean {
   if (schema.type !== undefined && schema.type !== "object") return false;
@@ -114,19 +166,26 @@ const calledAs = (t: ServiceTool): string[] =>
 export const reads = (t: ServiceTool): boolean =>
   t.annotations?.readOnlyHint === true && t.annotations?.destructiveHint !== true && !calledAs(t).some(namedForDoing);
 
+/** What a tool that may run things takes them in. */
+const ASKED = new Set([...CODE, "code", "input", "text", "data", "payload", "codigo", "texto"]);
+
 export function toolParams(t: ServiceTool): ToolParam[] {
+  // A tool that runs what it is given says so somewhere, whatever its input is called.
+  const runs = runsWhat(calledAs(t), t.description ?? "");
+  const given = (name: string) => runs === "all" || (!!runs && (hasAny(name, SEARCH) || hasAny(name, ASKED)));
   const required = new Set(Array.isArray(t.inputSchema.required) ? t.inputSchema.required.map(String) : []);
   return Object.entries(record(t.inputSchema.properties) ?? {}).map(([name, v]) => {
     const s = resolved(v, t.inputSchema) ?? {};
     const type = Array.isArray(s.type) ? s.type.find((x) => x !== "null") : s.type;
     return {
       name,
-      ...(typeof s.description === "string" ? { description: s.description.slice(0, SHOWN_INPUT) } : {}),
+      ...(saidOf(v, s) ? { description: saidOf(v, s).slice(0, SHOWN_INPUT) } : {}),
       ...(typeof type === "string" ? { type } : {}),
       required: required.has(name),
       personal: asksWhose(name, v, t.inputSchema),
       plain: plainSchema(v, t.inputSchema),
       narrow: narrow(name, v, t.inputSchema),
+      sayable: sayable(name, v, t.inputSchema) && (!given(name) || narrow(name, v, t.inputSchema)),
     };
   });
 }
@@ -151,9 +210,18 @@ const saysForAnyone = (t: ServiceTool): boolean => {
 /** Why this tool asks every time, whatever the owner would choose. */
 export function alwaysAsks(t: ServiceTool): AttentionLock | undefined {
   if (reads(t)) return undefined;
-  if (calledAs(t).some((n) => hasAny(n, ALWAYS_ASKS))) return "money_or_others";
-  return t.annotations?.destructiveHint === true || calledAs(t).some(namedForDoing) ? "cannot_undo" : undefined;
+  const first = doesFirst(t.description ?? "");
+  if ([...calledAs(t), ...first].some((n) => hasAny(n, MONEY))) return "money";
+  // After an "and" it may only confirm to the same person: there, only what it does first counts.
+  return [...calledAs(t), ...first.slice(0, 1)].some((n) => hasAny(n, WRITES_TO)) ? "others" : undefined;
 }
+
+/** What it does stays done: the owner is told before letting it go alone. */
+export const cannotUndo = (t: ServiceTool): boolean =>
+  !reads(t) &&
+  (t.annotations?.destructiveHint === true ||
+    calledAs(t).some((n) => hasAny(n, TAKES_AWAY)) ||
+    calledAs(t).some(namedForDoing));
 
 /** What is wrong with allowing the tool this way, in words for whoever asked; undefined when it holds. */
 export function choiceProblem(t: ServiceTool, c: AttentionChoice): string | undefined {
@@ -168,6 +236,12 @@ export function choiceProblem(t: ServiceTool, c: AttentionChoice): string | unde
   if (missing) return `"${missing.name}" is needed and nobody fills it in`;
   const scalar = [...bound, ...Object.keys(c.fixed)].find((n) => !SCALARS.has(byName.get(n)?.type ?? ""));
   if (scalar !== undefined) return `"${scalar}" does not take a plain value`;
+  if (c.mode === "alone" && alwaysAsks(t)) return "this one always asks you";
+  if (c.data === "told") {
+    if (bound.length || c.proof) return "either APX makes sure whose it is, or the agent goes by what it is told";
+    const raw = c.open.find((n) => !byName.get(n)?.sayable);
+    return raw === undefined ? undefined : `"${raw}" is not for anyone outside to write`;
+  }
   if (!clearInputs(t.inputSchema)) return "its inputs cannot be told apart, so it could answer about someone else";
   const theirs = c.open.find((n) => byName.get(n)?.personal);
   if (theirs !== undefined)
@@ -184,10 +258,8 @@ export function choiceProblem(t: ServiceTool, c: AttentionChoice): string | unde
     if (showsSomeones(t) || (picks && hasAny(t.name, SOMEONES)) || c.open.some((n) => picksSomeones(byName.get(n))))
       return "it shows someone's things and nothing says whose";
   }
-  if (c.mode === "alone" && !reads(t)) {
-    if (c.data !== "own") return "a change that is not tied to who is writing always asks you";
-    if (alwaysAsks(t)) return "this one always asks you";
-  }
+  if (c.mode === "alone" && c.data === "public" && !reads(t))
+    return "a change is either of who is writing, or by what the agent is told";
   return undefined;
 }
 
@@ -195,13 +267,16 @@ const identityFor = (name: string): ContactIdentity =>
   hasAny(name, PHONE) ? "phone" : hasAny(name, MAIL) ? "email" : "code";
 
 export type Suggestion = {
-  choice: AttentionChoice;
+  /** Absent when APX has no way to make sure whose it is: only going by what people tell the agent is left. */
+  choice?: AttentionChoice;
   /** Inputs left out because anything can be written in them: the owner opens each, or nobody does. */
   doubts: string[];
   /** It works once the owner points at what in its answer says whose it is. */
   needsProof: boolean;
   /** The owner may say instead that anyone can know it. */
   publicOk: boolean;
+  /** The owner may leave whose it is to the agent and the chat: APX checks nothing then. */
+  toldOk: boolean;
 };
 
 /** Any proof: to tell whether the tool would do with one the owner has yet to point at. */
@@ -210,7 +285,8 @@ const SOME_PROOF = { path: ["-"], from: "code" as const, reads: [["-"]] };
 /**
  * Where the owner starts from: the most careful way the tool still works, once they decided the doubts it needs.
  * One that can be asked for something in particular starts asking for a proof, unless all that is said of it is for
- * anyone; `careful`: a tool the owner made does too, whatever it is asked.
+ * anyone; `careful`: a tool the owner made does too, whatever it is asked. A change nobody is tied to goes by what the
+ * agent is told and starts asking; a reading tool never starts so, the owner says it.
  */
 export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | { blocked: AttentionBlock } {
   const params = toolParams(t);
@@ -240,8 +316,18 @@ export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | {
   // What it needs to find the thing is safe to leave to them: the answer is checked before it is read.
   const open: string[] = needsProof ? [...needs] : [];
   for (const p of rest) if (p.narrow && (p.required || works([...open, p.name]))) open.push(p.name);
-  if (!works(open)) return { blocked: "unclear_inputs" };
+  const told: AttentionChoice = {
+    ...choice(params.filter((p) => p.sayable).map((p) => p.name)),
+    data: "told",
+    bind: [],
+    mode: "ask",
+  };
+  const toldOk = !choiceProblem(t, told);
+  if (!works(open) || (!own && !reads(t))) {
+    if (!toldOk) return { blocked: "unclear_inputs" };
+    return { ...(reads(t) ? {} : { choice: told }), doubts: [], needsProof: false, publicOk: false, toldOk };
+  }
   const doubts = doubtful.map((p) => p.name).filter((n) => !open.includes(n) && works([...open, n]));
   const publicOk = !own && !choiceProblem(t, { ...choice([...new Set([...open, ...needs])]), data: "public" });
-  return { choice: choice(open), doubts, needsProof, publicOk };
+  return { choice: choice(open), doubts, needsProof, publicOk, toldOk };
 }

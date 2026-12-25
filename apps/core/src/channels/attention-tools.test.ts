@@ -18,6 +18,7 @@ const SHOP = path.join(import.meta.dirname, "..", "mcp", "fake-shop.test-support
 const OWNER = { id: 9000, name: "Owner", username: "owner_acme" };
 const ANA = { id: 9001, name: "Ana", username: "ana_acme" };
 const LEO = { id: 9002, name: "Leo", username: "leo_acme" };
+const MIA = { id: 9003, name: "Mia", username: "mia_acme" };
 type Who = typeof ANA;
 
 /** What the model does with words holding "DO <tool> <json>": calls that tool, then says what it got. */
@@ -244,7 +245,7 @@ test("a change that can be undone runs alone on the contact's own things, up to 
   assert.equal(calls().length, 3);
 });
 
-test("what cannot be undone waits for the owner's yes in any mode, and runs once with it", async () => {
+test("what asks first waits for the owner's yes, and runs once with it", async () => {
   await allow("cancel_order", { ...mine, mode: "ask", open: ["order_id"] });
   const first = await does(ANA, "mcp_shop_cancel_order", { order_id: "1042" });
   assert.match(first, /has not answered/, "the contact hears back without waiting for the owner");
@@ -280,6 +281,26 @@ test("what cannot be undone waits for the owner's yes in any mode, and runs once
   await does(ANA, "mcp_shop_cancel_order", { order_id: "1043" });
   assert.equal(calls().length, 1);
   assert.equal(store().inputs.pending(chatOf(ANA)).length, 1);
+});
+
+test("what the owner lets go by the chat goes alone with what the person says, even for good", async () => {
+  const offer = (await env.client.call("attention.offers", { agent: desk, service: shop })).tools.find(
+    (t) => t.tool === "cancel_order",
+  );
+  assert.deepEqual([offer?.told_ok, offer?.cannot_undo, offer?.always_asks], [true, true, undefined]);
+  await allow("cancel_order", { data: "told", mode: "alone", open: ["customer_id", "order_id"], per_day: 1 });
+  assert.match(await does(MIA, "mcp_shop_cancel_order", { customer_id: "9003", order_id: "1042" }), /1042 cancelled/);
+  assert.equal(store().inputs.pending(chatOf(MIA)).length, 0, "nobody is asked");
+  const system = JSON.stringify(llm.calls.at(-1)?.messages[0]);
+  assert.match(system, /nobody checks whose it is/);
+  assert.doesNotMatch(system, /APX knows who is writing/);
+  assert.match(await does(MIA, "mcp_shop_cancel_order", { customer_id: "9003", order_id: "1043" }), /as many times/);
+  assert.deepEqual(calls(), [{ tool: "cancel_order", args: { customer_id: "9003", order_id: "1042" } }]);
+  const { entries } = await env.client.call("attention.log", { person: personOf(MIA) });
+  assert.ok(
+    entries.some((e) => e.state === "done"),
+    "it is on their card",
+  );
 });
 
 test("one contact's refused calls take nobody else's turn", async () => {
@@ -321,10 +342,9 @@ test("taken away, turned off or changed by its service: it is gone from the next
   assert.equal((await env.client.call("attention.tools", { agent: desk })).tools.length, 1);
 });
 
-test("what would show someone else's data, or act unasked on what cannot be undone, is refused to the owner too", async () => {
+test("what would show someone else's data is refused to the owner too, while they say APX makes sure", async () => {
   await assert.rejects(allow("order_status", { data: "public", mode: "alone", open: ["customer_id"] }), /whose data/);
   await assert.rejects(allow("order_status", { data: "own", mode: "alone", bind: [] }), /nobody fills it in/);
-  await assert.rejects(allow("cancel_order", { ...mine, mode: "alone", open: ["order_id"] }), /always asks you/);
   await assert.rejects(allow("list_customers", { data: "public", mode: "alone" }), /nothing says whose/);
 });
 

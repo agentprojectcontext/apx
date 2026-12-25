@@ -2,7 +2,7 @@ import type { AttentionOffer, AttentionTool, ContactIdentity } from "@apx/protoc
 import { Field, Input, SegmentedControl, Select, Switch } from "@apx/ui";
 import type { ReactNode } from "react";
 import { useT } from "../../../i18n/index.ts";
-import { askedWhy, choiceOf, type Fill, type Form, wantsProof, whoseIsOpen, worded } from "./choice.ts";
+import { choiceOf, type Fill, type Form, wantsProof, whoseWays, withWhose, worded } from "./choice.ts";
 import { useIdentityOptions } from "./identities.ts";
 import { ProofField } from "./ProofField.tsx";
 
@@ -37,8 +37,9 @@ export function ToolForm({
     const f = form.fills[p.name];
     return f?.by === "who" ? [{ p, from: f.from }] : [];
   });
-  const rest = offer.params.filter((p) => !p.personal);
-  const why = askedWhy(offer, form);
+  const told = form.data === "told";
+  const rest = offer.params.filter((p) => told || !p.personal);
+  const whose = whoseWays(offer);
   // How it goes on each account was worked out for the way it is allowed now.
   const now = choiceOf(offer, form);
   const asSaved =
@@ -55,22 +56,19 @@ export function ToolForm({
 
   return (
     <div className="others__form">
-      {whoseIsOpen(offer, form) &&
+      {(whose.length > 1 || told) &&
         part(
-          t("others.whose"),
+          t(offer.reads ? "others.whose" : "others.whoseChanges"),
           <>
-            <SegmentedControl
-              label={t("others.whose")}
-              value={form.data}
-              options={[
-                { value: "public", label: t("others.whosePublic") },
-                { value: "own", label: t("others.whoseOwn") },
-              ]}
-              onValueChange={(v) => set({ data: v as Form["data"], proof: undefined })}
-            />
-            <p className="config__hint">
-              {t(form.data === "public" ? "others.whosePublicHint" : "others.whoseOwnHint")}
-            </p>
+            {whose.length > 1 && (
+              <SegmentedControl
+                label={t(offer.reads ? "others.whose" : "others.whoseChanges")}
+                value={form.data}
+                options={whose.map((value) => ({ value, label: t(`others.whose.${value}`) }))}
+                onValueChange={(v) => onChange(withWhose(offer, form, v as Form["data"]))}
+              />
+            )}
+            <p className="config__hint">{t(`others.whoseHint.${form.data}`)}</p>
           </>,
         )}
       {tied.length > 0 &&
@@ -104,7 +102,7 @@ export function ToolForm({
           t("others.asked"),
           rest.map((p) => {
             const f = form.fills[p.name] ?? { by: "none" };
-            const loose = f.by === "chat" && offer.doubts.includes(p.name);
+            const loose = !told && f.by === "chat" && offer.doubts.includes(p.name);
             return (
               <Field
                 key={p.name}
@@ -116,7 +114,7 @@ export function ToolForm({
                   value={f.by === "none" && p.required ? null : f.by}
                   placeholder={t("others.whoFills")}
                   options={[
-                    { value: "chat", label: t("others.openRow") },
+                    ...(told && !p.sayable ? [] : [{ value: "chat", label: t("others.openRow") }]),
                     { value: "value", label: t("others.fixedValue") },
                     ...(p.required ? [] : [{ value: "none", label: t("others.notUsed") }]),
                   ]}
@@ -151,8 +149,8 @@ export function ToolForm({
       {part(
         t("others.when"),
         <>
-          {why ? (
-            <p className="config__hint">{t(why === "lock" ? "others.alwaysAsks" : "others.asksOnTied")}</p>
+          {offer.always_asks ? (
+            <p className="config__hint">{t(`others.alwaysAsks.${offer.always_asks}`)}</p>
           ) : (
             <SegmentedControl
               label={t("others.when")}
@@ -164,7 +162,10 @@ export function ToolForm({
               onValueChange={(v) => set({ mode: v as Form["mode"] })}
             />
           )}
-          {labels("asks") && !why && form.mode === "alone" && (
+          {offer.cannot_undo && !offer.always_asks && form.mode === "alone" && (
+            <p className="config__hint">{t("others.cannotUndo")}</p>
+          )}
+          {labels("asks") && form.mode === "alone" && (
             <p className="config__hint">{t("others.on.asks", { accounts: labels("asks") })}</p>
           )}
           {labels("unknown") && (

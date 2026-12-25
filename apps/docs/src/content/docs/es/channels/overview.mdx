@@ -153,7 +153,7 @@ servicio entero, en la ficha del agente › **Qué puede hacer con la gente** �
   recibe lo que le piden en JSON por su entrada estándar y contesta con lo que imprime; tiene un minuto y ninguna de tus claves.
 
 Lo que sumás va en una de dos listas: **Lo hace solo** y **Te pregunta antes**. Consultar va solo. Un cambio va solo
-únicamente si se puede deshacer, está atado a quien escribe y vos lo decís. Lo que no se puede deshacer, cobra o le escribe a otra persona
+si vos lo decís; arranca preguntando, y la página te avisa cuando no se puede deshacer. Lo que cobra o le escribe a otra persona
 siempre te pregunta, elijas lo que elijas. Te llega una tarjeta con todo lo que va a mandar: la
 contestás desde el aviso o en la charla con esa persona, que no la ve. La persona se entera de que
 lo están viendo.
@@ -161,16 +161,24 @@ lo están viendo.
 Tu superagente habla solo con vos: un agente nunca lo consulta en nombre de otra persona. Lo que un agente no sepa o no
 pueda resolverle a un contacto te queda como pedido, donde aceptes pedidos suyos; en un grupo dice que no lo sabe.
 
-Cuando no está claro de quién son los datos que muestra algo, arranca en **Solo de quien escribe**. Elegí vos **De
-cualquiera** para lo que todos pueden saber, como precios u horarios.
+De cada una decís de quién puede tocar cosas:
 
-**Cada persona ve solo lo suyo.** APX completa quién escribe, por su teléfono, su mail, su usuario en el canal o el
+- **De cualquiera**: lo que todos pueden saber, como precios u horarios.
+- **Solo lo suyo**: APX se asegura, como se explica abajo. Cuando no está claro de quién son los datos que muestra algo,
+  arranca acá.
+- **Según la charla**: el agente se guía por lo que la persona le dice y por tus instrucciones, sea cual sea tu rubro.
+  Sirve cuando tu sistema no conoce a la gente por su teléfono, su mail o un número. **APX no comprueba que lo que piden
+  sea suyo**: alguien que sepa el número de pedido de otra persona, por ejemplo, podría consultarlo o cambiarlo. Escribí
+  en **Cómo atiende** qué tiene que preguntar antes, y dejalo en **Te pregunta antes** hasta que confíes en cómo va.
+  Nadie puede usarlo para escribir consultas, comandos, direcciones ni archivos.
+
+**Con Solo lo suyo, cada persona ve solo lo que es de ella.** APX completa quién escribe, por su teléfono, su mail, su usuario en el canal o el
 número de cliente que le diste a APX; el agente no lo ve ni lo elige. Si algo se busca por un número que cualquiera puede escribir,
 como el de un pedido, lo probás una vez con uno de verdad y elegís qué dice de quién es en la respuesta. Desde ahí APX lo
 compara antes de que el agente lea nada. Ahí también marcás **qué puede leer el agente** de la respuesta: lo que puede ser de otra persona, como casi todas las listas, arranca sin marcar: mirá de quién es y marcá lo que el agente necesita para contestar. Y lo que el servicio agregue después no lo lee hasta que lo pruebes de nuevo y lo marques. Si no es suyo, no existe o falla, la respuesta es la misma: no lo encontró. Lo demás de la respuesta que nombre a otra persona queda afuera. Si tu sistema guarda los
 teléfonos sin el país, escribí su código o ninguno va a coincidir.
 
-Donde alguien puede hacerse pasar por otro, como en el mail, todo lo que sea de una persona te pregunta antes. Donde la cuenta no
+Donde alguien puede hacerse pasar por otro, como en el mail, lo que pusiste en **Solo lo suyo** te pregunta antes. Donde la cuenta no
 dice quién escribe de la forma que hace falta, no se usa.
 
 Si un servicio, un Flow o un archivo cambia después de que lo permitiste, se apaga hasta que lo mires (**Cambió:

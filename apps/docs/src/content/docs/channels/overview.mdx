@@ -150,7 +150,7 @@ time, never a whole service, in the agent's card › **What it can do with peopl
   as JSON on its standard input and answers with what it prints; it has a minute, and none of your keys.
 
 What you add goes in one of two lists: **Does it alone** and **Asks you first**. Looking things up goes alone. A change goes
-alone only when it can be undone, it is tied to who writes and you say so. What cannot be undone, charges, or writes to
+alone when you say so; it starts asking, and the page warns you when it cannot be undone. What charges or writes to
 someone else always asks you, whatever you choose. You get a card with everything it is about to send, and
 answer it from its notice or in the chat with that person; they never see it. The person hears it is being
 checked.
@@ -159,16 +159,24 @@ Your super-agent talks only with you: an agent never asks it on someone else's b
 cannot do for a contact is left for you as a request, where you take requests from them; in a group it says it does not
 know.
 
-When it is not clear whose data something shows, it starts as **Only of who writes**. Choose **Anyone's** yourself for
-what everybody may know, such as prices or opening hours.
+For each one you say whose things it may touch:
 
-**Each person sees only what is theirs.** APX fills in who is writing, by their phone, their mail, their user on the
+- **Anyone's**: what everybody may know, such as prices or opening hours.
+- **Only theirs**: APX makes sure of it, as explained below. When it is not clear whose data something shows, it starts
+  here.
+- **By the chat**: the agent goes by what the person tells it and by your instructions, whatever your trade. Use it when
+  your system does not know people by their phone, mail or number. **APX does not check that what they ask for is
+  theirs**: someone who knows another person's order number, for instance, could ask about it or change it. Write in
+  **How it serves** what the agent has to ask before, and leave it in **Asks you first** until you trust how it goes.
+  Nobody can use it to write queries, commands, addresses or files.
+
+**With Only theirs, each person sees only what is theirs.** APX fills in who is writing, by their phone, their mail, their user on the
 channel or the customer number you gave APX for them; the agent neither sees nor chooses it. If something is looked up by a number
 anyone can write, such as an order's, you try it once with a real one and pick what in the answer says whose it is.
 From then on APX compares it before the agent reads anything. There you also mark **what the agent can read** of the answer: what may be about someone else, such as most lists, starts unmarked: look at whose it is and mark what the agent needs to answer. Anything the service adds later is not read until you try it again and mark it. When it is not theirs, does not exist or fails, the answer is the same: it could
 not find it. Anything else in the answer that names another person is left out. If your system keeps phones without the country, write its code or none will match.
 
-Where a sender can be made up, such as mail, anything of theirs asks you first. Where the account does not say who
+Where a sender can be made up, such as mail, what you set as **Only theirs** asks you first. Where the account does not say who
 writes in the way it needs, it is not used there.
 
 If a service, a Flow or a file changes after you allowed it, it turns off until you look again (**Changed: check it**).

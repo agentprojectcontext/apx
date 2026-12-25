@@ -8604,6 +8604,9 @@ Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in E
 <a id="d-336"></a>
 ## D-336 — 2026-12-23 — An agent that serves other people has tools of its own, allowed one by one
 
+*Amended by [D-340](#d-340) (2026-12-25): the owner may leave whose it is to the chat, and let go alone what cannot be
+undone.*
+
 *Amended by [D-339](#d-339) (2026-12-24): an agent made for a channel takes one hat of the owner's as its personality,
 through the same mark.*
 
@@ -8812,3 +8815,35 @@ Left out: hats shared between people, and choosing a hat for a call.
 
 Docs impact: updated `concepts/hats.mdx`, `concepts/agents.mdx` and `channels/overview.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-340"></a>
+## D-340 — 2026-12-25 — Attention knows no trade: whose it is may be left to the chat
+
+The owner's words: cancelling an appointment is not something the system brings; it has to be more agnostic, done through
+the agent's instructions and the tools it was given, and the risk is theirs. This amends [D-336](#d-336), whose locks
+only fitted a service that knows people by a phone, a mail or a number.
+
+- **A third answer to whose it is: `told`.** With `public` and `own` nothing changes. With `told` the agent fills in
+  every input from the chat, a person's own ones too, and nobody checks that it is theirs. The screen says so before it is
+  picked. APX's own check stays offered first wherever it can be made, and a reading tool never starts as `told`.
+- **What cannot be undone is a warning, not a lock.** A change starts asking; the owner may let it go alone, tied to who
+  writes or `told`. Moving money and writing to someone else in the owner's name still always ask (AGENTS.md rule 10).
+- **Never written by an outsider, whoever allows it**: what runs or says where to look (a query, a command, a path, an
+  address, a file), told by its name, by what is said of it or by what the tool says it runs, and any input whose parts
+  are not all named. A value with a part its schema does not name is refused
+  before the service hears of it.
+- **Unchanged**: the tool pinned to what the owner saw, the caps, the cards, the record on the person's card, refusing
+  files and hidden characters, and rooms, which get only what is public, reads and goes alone.
+- **The agent is told which is which.** For a `told` tool its prompt says nobody checks, to ask for what its owner says
+  first, and never to try numbers itself. That is guidance, not a guarantee.
+
+These go by words, so a service that hides what it does behind harmless ones is not caught: the owner reads what it says
+of itself before allowing it, as with any other. Money is also looked for in what the tool says it does ("cancels the
+visit and refunds it").
+
+Accepted by the owner: with `told`, someone who knows or guesses another person's number may read or change what is
+theirs, on mail too, where the sender can be made up. The caps bound how many tries a day.
+
+Rejected: flows for one trade (appointments, orders), and assuming a service ties an order to a phone.
+
+Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
