@@ -530,6 +530,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       home: d.app.home,
       secrets: d.secrets,
       mcp: d.mcp.config,
+      desktop: d.desktop,
       runtimeHomes: d.runtimeHomes,
       providerIds: () => d.providers.all().map((p) => p.id),
     }),

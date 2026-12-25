@@ -1,8 +1,10 @@
+import type { SkillOrigin } from "@apx/protocol";
 import {
   AgentChip,
   Badge,
   Button,
   Dialog,
+  IconButton,
   Icons,
   MarkdownView,
   SegmentedControl,
@@ -13,15 +15,15 @@ import {
 } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { useMarkdownLabels } from "../common/useMarkdownLabels.ts";
+import { coreOnThisComputer } from "../data/files.ts";
 import { projectName } from "../data/identity.ts";
-import { getSkill, type SkillInfo, saveSkill, toggleSkill } from "../data/resources.ts";
+import { notify } from "../data/notices.ts";
+import { getSkill, revealSkill, type SkillInfo, saveSkill, toggleSkill } from "../data/resources.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { ByProject, OriginChip } from "./ByProject.tsx";
 import { copyTag, ENGINE_LABEL, engineOf, sourceTag } from "./labels.ts";
-
-/** The body without its frontmatter, for the rendered view. */
-const bodyOf = (text: string) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
+import { bodyOf, SkillReader } from "./SkillReader.tsx";
 
 /**
  * One skill: where it comes from, who uses it, where it is on, and its SKILL.md to read or edit. A global skill edited
@@ -52,11 +54,18 @@ export function SkillDetail({
   const [content, setContent] = useState<string>();
   const [draft, setDraft] = useState<string>();
   const [mode, setMode] = useState(editing ? "source" : "view");
+  const [files, setFiles] = useState<string[]>([]);
+  const [from, setFrom] = useState<SkillOrigin>();
+  const [reading, setReading] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const context = projectId ?? skill.project_id;
   useEffect(() => {
-    void getSkill(skill.name, context).then((r) => setContent(r?.content ?? ""));
+    void getSkill(skill.name, context).then((r) => {
+      setContent(r?.content ?? "");
+      setFiles(r?.files ?? []);
+      setFrom(r?.from);
+    });
   }, [skill.name, context]);
 
   const inherited = Boolean(projectId) && skill.scope === "global";
@@ -105,6 +114,21 @@ export function SkillDetail({
       {inherited && (
         <p className="resd__note">{t("res.skillInheritedNote", { name: projectName(projects, projectId) })}</p>
       )}
+      <div className="resd__buttons">
+        <Button size="sm" leadingIcon={<Icons.BookOpen size={14} />} onClick={() => setReading(true)}>
+          {t("res.skillRead")}
+        </Button>
+        {coreOnThisComputer() && (
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<Icons.FolderOpen size={14} />}
+            onClick={() => void revealSkill(skill.name, context)}
+          >
+            {t("files.reveal")}
+          </Button>
+        )}
+      </div>
 
       <dl className="resd__facts">
         <dt>{t("res.loads")}</dt>
@@ -117,6 +141,27 @@ export function SkillDetail({
             <Tag>{t("res.everyone")}</Tag>
           )}
         </dd>
+        {from && (
+          <>
+            <dt>{t("res.from")}</dt>
+            <dd className="resd__from">
+              <a href={from.url} target="_blank" rel="noreferrer noopener">
+                {from.label}
+              </a>
+              <IconButton
+                size="sm"
+                label={t("link.copy")}
+                icon={<Icons.Copy size={13} />}
+                onClick={() =>
+                  void navigator.clipboard.writeText(from.url).then(
+                    () => notify(t("link.copied"), "info"),
+                    () => {},
+                  )
+                }
+              />
+            </dd>
+          </>
+        )}
         <dt>{t("res.path")}</dt>
         <dd className="resd__mono">{skill.path}</dd>
         {skill.copies.length > 0 && (
@@ -213,6 +258,15 @@ export function SkillDetail({
         <p className="resd__note">{t(apx ? "res.apxSkillNote" : "res.extensionReadOnly")}</p>
       )}
 
+      {reading && content !== undefined && (
+        <SkillReader
+          name={skill.name}
+          projectId={context}
+          main={draft ?? content}
+          files={files}
+          onClose={() => setReading(false)}
+        />
+      )}
       {asking && (
         <Dialog
           open

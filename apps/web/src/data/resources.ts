@@ -26,6 +26,14 @@ export const listSkills = (project?: string) =>
 export const getSkill = (name: string, project?: string) =>
   attempt(() => client.call("skills.get", { name, ...scoped(project) }));
 
+/** One of its files, to read; without `text` it cannot be shown here. */
+export const getSkillFile = (name: string, file: string, project?: string) =>
+  attempt(() => client.call("skills.file", { name, file, ...scoped(project) }));
+
+/** Shows its SKILL.md in Finder, on the core's computer. */
+export const revealSkill = (name: string, project?: string) =>
+  attempt(() => client.call("skills.reveal", { name, ...scoped(project) }));
+
 export const saveSkill = (name: string, target: "global" | "project", content: string, project?: string) =>
   attempt(async () => (await client.call("skills.save", { name, target, content, ...scoped(project) })).skill);
 

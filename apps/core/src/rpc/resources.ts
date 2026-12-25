@@ -3,6 +3,7 @@
 
 import path from "node:path";
 import { projectDir } from "../apc/folder.ts";
+import type { DesktopOps } from "../desktop.ts";
 import { lineage } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, conflict, errorMessage, notFound } from "../errors.ts";
@@ -12,6 +13,7 @@ import { systemSecretOwner } from "../secret-names.ts";
 import { projectSecretName, type Secrets, splitSecretName } from "../secrets.ts";
 import { skillInfo, writeSkill } from "../skills/edit.ts";
 import { type GitRunner, type ImportTarget, importSkills, previewSkills } from "../skills/import.ts";
+import { skillOrigin } from "../skills/origin.ts";
 import { type RuntimeHomes, syncRuntimeSkills } from "../skills/runtimes.ts";
 import {
   allSkills,
@@ -19,8 +21,9 @@ import {
   NO_GLOBALS,
   readSkillFile,
   setSkillOn,
-  skillFiles,
   skillsOff,
+  skillText,
+  skillTree,
 } from "../skills/skills.ts";
 import type { Handlers } from "./router.ts";
 
@@ -47,6 +50,7 @@ export function resourceHandlers(deps: {
   home: string;
   secrets: Secrets;
   mcp: McpConfig;
+  desktop: DesktopOps;
   /** The model providers' ids: each keeps its key under its own id. */
   providerIds?: () => string[];
   runtimeHomes: RuntimeHomes;
@@ -144,7 +148,24 @@ export function resourceHandlers(deps: {
       } catch (err) {
         throw badRequest(errorMessage(err));
       }
-      return { skill: skillInfo(store, s, project), content, files: skillFiles(s) };
+      return {
+        skill: skillInfo(store, s, project),
+        content,
+        files: skillTree(s),
+        from: skillOrigin(s, deps.runtimeHomes.home),
+      };
+    },
+    "skills.file": ({ name, project, file }) => {
+      const s = find(name, project);
+      try {
+        return { text: skillText(s, file) };
+      } catch (err) {
+        throw badRequest(errorMessage(err));
+      }
+    },
+    "skills.reveal": async ({ name, project }) => {
+      await deps.desktop.reveal(path.join(find(name, project).dir, "SKILL.md"));
+      return { ok: true as const };
     },
     "skills.save": ({ name, target, project, content }) => {
       const current = allSkills(store, roots, project).find((x) => x.name === name);

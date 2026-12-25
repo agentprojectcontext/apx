@@ -9,6 +9,7 @@ import {
   SkillImportSource,
   SkillInfo,
   SkillName,
+  SkillOrigin,
 } from "./resource-methods-schemas.ts";
 export const resourceMethodsPart1 = {
   /** Names and usage, never values; with project, one effective entry per name (project, parent, global). */
@@ -139,9 +140,44 @@ export const resourceMethodsPart1 = {
       z.object({
         skill: SkillInfo,
         content: z.string(),
+        /** Every other file it brings, by its path inside the skill. */
         files: z.array(z.string()),
+        from: SkillOrigin.optional(),
       }),
     effect: false,
+    access: "human",
+  }),
+  /** One of a skill's files to read; no `text` when it is not text or is too long to show. */
+  "skills.file": deferMethod({
+    params: () =>
+      z
+        .object({
+          name: SkillName,
+          project: Id.optional(),
+          file: z.string().min(1).max(1000),
+        })
+        .strict(),
+    result: () =>
+      z.object({
+        text: z.string().optional(),
+      }),
+    effect: false,
+    access: "human",
+  }),
+  /** Shows a skill's SKILL.md in its folder (Finder, Explorer, the file manager) on the core's computer. */
+  "skills.reveal": deferMethod({
+    params: () =>
+      z
+        .object({
+          name: SkillName,
+          project: Id.optional(),
+        })
+        .strict(),
+    result: () =>
+      z.object({
+        ok: z.literal(true),
+      }),
+    effect: true,
     access: "human",
   }),
   /**

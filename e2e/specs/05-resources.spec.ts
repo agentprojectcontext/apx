@@ -214,6 +214,13 @@ test("APX's own skills are listed with an APX tag, always on and read-only", asy
   }
   await expect(detail.getByText(/^Viene con APX y les enseña a los agentes a cambiar APX/)).toBeVisible();
   await expect(detail.getByText(/apx mcps add/).first()).toBeVisible();
+  // Its whole text one click away, without going past the projects; and its folder.
+  await expect(detail.getByRole("button", { name: "Mostrar en Finder" })).toBeVisible();
+  await detail.getByRole("button", { name: "Ver completa" }).click();
+  const reader = page.getByRole("dialog", { name: "apx-mcps" });
+  await expect(reader.getByText(/apx mcps add/).first()).toBeVisible();
+  await reader.getByRole("button", { name: "Cerrar" }).click();
+  await expect(reader).toBeHidden();
 });
 
 test("other apps' skills show their tag and duplicates; the engines filter narrows; a folder is read, then imported", async ({
@@ -266,7 +273,12 @@ test("other apps' skills show their tag and duplicates; the engines filter narro
   await expect(page.getByRole("article").getByText("Igual")).toBeVisible();
 
   const source = path.join(dir, "import-src");
-  skill(source, "northwind-notes", "Takes Northwind notes.", { "scripts/run.sh": "echo hi\n" });
+  skill(source, "northwind-notes", "Takes Northwind notes.", {
+    "SKILL.md":
+      "---\nname: northwind-notes\ndescription: Takes Northwind notes.\nhomepage: https://example.com/notes\n---\nRead [the format](reference/format.md).\n",
+    "reference/format.md": "One idea per line.\n",
+    "scripts/run.sh": "echo hi\n",
+  });
   await page.getByRole("button", { name: "Skill", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: "Importar" }).click();
@@ -279,7 +291,20 @@ test("other apps' skills show their tag and duplicates; the engines filter narro
   );
   await dialog.getByRole("button", { name: "Importar 1" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: /^northwind-notes/ })).toBeVisible();
+  await page.getByRole("button", { name: /^northwind-notes/ }).click();
+  await page.getByRole("button", { name: "Ver completa" }).click();
+  // The whole skill: a link in its text and the list beside it open its other files.
+  const reader = page.getByRole("dialog", { name: "northwind-notes" });
+  await reader.getByRole("link", { name: "the format" }).click();
+  await expect(reader.getByText("One idea per line.")).toBeVisible();
+  await reader.getByRole("button", { name: "scripts/run.sh" }).click();
+  await expect(reader.getByText("echo hi")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reader).toBeHidden();
+  await expect(page.getByRole("article").getByRole("link", { name: "example.com/notes" })).toHaveAttribute(
+    "href",
+    "https://example.com/notes",
+  );
   expect(fs.readFileSync(path.join(dir, "apx-home", "skills", "northwind-notes", "scripts", "run.sh"), "utf8")).toBe(
     "echo hi\n",
   );

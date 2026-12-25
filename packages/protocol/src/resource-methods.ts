@@ -14,6 +14,7 @@ export {
   SkillCandidate,
   SkillImportSource,
   SkillInfo,
+  SkillOrigin,
   SkillSource,
 } from "./resource-methods-schemas.ts";
 export const resourceMethods = { ...resourceMethodsPart1, ...resourceMethodsPart2, ...resourceMethodsPart3 } as const;

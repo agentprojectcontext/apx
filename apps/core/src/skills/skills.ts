@@ -5,6 +5,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { FILE_READ_LIMIT } from "@apx/protocol";
 import { ownDir } from "../apc/folder.ts";
 import { parseFrontmatter, textField } from "../apc/frontmatter.ts";
 import type { AgentRecord } from "../domain/agents.ts";
@@ -257,8 +258,8 @@ export function skillCatalog(skills: Skill[]): string {
   ].join("\n");
 }
 
-/** A skill's SKILL.md, or another file inside its folder (never outside it). */
-export function readSkillFile(skill: Skill, file?: string): string {
+/** A file of the skill on disk (SKILL.md unless another is named), never one outside its folder. */
+function fileIn(skill: Skill, file: string | undefined): { name: string; target: string } {
   const root = realpath(skill.dir);
   const inside = (p: string) => isInside(root, p);
   // Models often send an optional argument as "" or "."; both mean the skill itself.
@@ -268,6 +269,12 @@ export function readSkillFile(skill: Skill, file?: string): string {
   if (!inside(asked)) throw new Error(`${name} is outside the skill`);
   const target = realpath(asked);
   if (!inside(target)) throw new Error(`${name} is outside the skill`);
+  return { name, target };
+}
+
+/** A skill's SKILL.md, or another file inside its folder (never outside it). */
+export function readSkillFile(skill: Skill, file?: string): string {
+  const { name, target } = fileIn(skill, file);
   if (fs.statSync(target).isDirectory()) {
     const files = fs.readdirSync(target).filter((f) => !f.startsWith("."));
     return `${name} is a folder, not a file. Its files: ${files.join(", ") || "none"}. Load one with file=${name}/<file>.`;
@@ -291,4 +298,41 @@ export function skillFiles(skill: Skill): string[] {
   } catch {
     return [];
   }
+}
+
+/** A skill's file for the owner to read: its text, or none when it is not text or too long to show. */
+export function skillText(skill: Skill, file: string): string | undefined {
+  const { name, target } = fileIn(skill, file);
+  const st = fs.statSync(target);
+  if (!st.isFile()) throw new Error(`${name} is not a file`);
+  if (st.size > FILE_READ_LIMIT) return undefined;
+  const bytes = fs.readFileSync(target);
+  return bytes.subarray(0, 8000).includes(0) ? undefined : bytes.toString("utf8");
+}
+
+const TREE_FILES = 300;
+const TREE_DEPTH = 6;
+
+/** Every file a skill brings besides SKILL.md, folder by folder; hidden files, installed packages and links left out. */
+export function skillTree(skill: Skill): string[] {
+  const out: string[] = [];
+  const walk = (rel: string, depth: number) => {
+    const entries = fs
+      .readdirSync(path.join(skill.dir, rel), { withFileTypes: true })
+      .filter((e) => !e.name.startsWith(".") && e.name !== "node_modules" && e.name !== "__pycache__")
+      .sort((a, b) => Number(a.isDirectory()) - Number(b.isDirectory()) || a.name.localeCompare(b.name));
+    for (const e of entries) {
+      if (out.length >= TREE_FILES) return;
+      const at = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        if (depth < TREE_DEPTH) walk(at, depth + 1);
+      } else if (e.isFile() && at !== "SKILL.md") out.push(at);
+    }
+  };
+  try {
+    walk("", 0);
+  } catch {
+    // A folder that cannot be read ends the list there: SKILL.md still shows.
+  }
+  return out;
 }

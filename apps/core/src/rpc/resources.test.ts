@@ -10,6 +10,12 @@ import { skillsFor } from "../skills/skills.ts";
 import { removeDir } from "../testkit/platform.ts";
 
 const SERVER = path.join(import.meta.dirname, "..", "mcp", "fake-server.test-support.mjs");
+const revealed: string[] = [];
+const desktop = {
+  reveal: async (abs: string) => void revealed.push(abs),
+  open: async () => {},
+  trash: async () => {},
+};
 let env: Awaited<ReturnType<typeof startCore>>;
 let home = "";
 let repo = "";
@@ -23,7 +29,7 @@ const skill = (dir: string, name: string, description: string) => {
 before(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "apx-res-"));
   skill(path.join(home, "skills"), "brief", "Writes a morning brief.");
-  env = await startCore({ llm: scriptedLlm(() => say("ok")), home });
+  env = await startCore({ llm: scriptedLlm(() => say("ok")), home, desktop });
   repo = realpath(fs.mkdtempSync(path.join(os.tmpdir(), "apx-res-repo-")));
   fs.mkdirSync(path.join(repo, ".apx"), { recursive: true });
   fs.writeFileSync(path.join(repo, "AGENTS.md"), "# Acme\n");
@@ -67,6 +73,36 @@ test("a project's own skill turned off in its subproject says so, and stays on i
   await env.client.call("skills.toggle", { name: "ship", project: sub, on: true });
   const back = await env.client.call("skills.list", { project });
   assert.deepEqual(back.skills.find((s) => s.name === "ship")?.off_in, []);
+});
+
+test("a skill is read whole: every file it brings, however deep; never one outside it", async () => {
+  const dir = path.join(home, "skills", "brief");
+  fs.mkdirSync(path.join(dir, "reference", "styles"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "reference", "styles", "mono.md"), "# Mono\n");
+  fs.writeFileSync(path.join(dir, "logo.bin"), Buffer.from([1, 0, 2]));
+  fs.writeFileSync(path.join(dir, ".hidden"), "x");
+  const got = await env.client.call("skills.get", { name: "brief" });
+  assert.deepEqual(got.files, ["logo.bin", "reference/styles/mono.md"]);
+  const read = (file: string) => env.client.call("skills.file", { name: "brief", file });
+  assert.equal((await read("reference/styles/mono.md")).text, "# Mono\n");
+  assert.equal((await read("logo.bin")).text, undefined, "not text");
+  await assert.rejects(read("../../apx.db"), /outside the skill/);
+  await assert.rejects(read("reference"), /not a file/);
+  const agent = new ApxClient({ url: env.core.url, actor: "agent" });
+  await assert.rejects(agent.call("skills.file", { name: "brief", file: "SKILL.md" }), /reserved to the owner/);
+});
+
+test("a skill is shown in its own folder, the project's copy first; only the owner, and only a skill that exists", async () => {
+  await env.client.call("skills.reveal", { name: "brief" });
+  assert.equal(realpath(revealed.at(-1) as string), realpath(path.join(home, "skills", "brief", "SKILL.md")));
+  skill(path.join(repo, ".apx", "skills"), "own-notes", "Acme's notes.");
+  await env.client.call("skills.reveal", { name: "own-notes", project });
+  assert.equal(realpath(revealed.at(-1) as string), path.join(repo, ".apx", "skills", "own-notes", "SKILL.md"));
+  const shown = revealed.length;
+  await assert.rejects(env.client.call("skills.reveal", { name: "nothing-here" }), /not found/);
+  const agent = new ApxClient({ url: env.core.url, actor: "agent" });
+  await assert.rejects(agent.call("skills.reveal", { name: "brief" }), /reserved to the owner/);
+  assert.equal(revealed.length, shown);
 });
 
 test("editing a global skill from a project as a copy leaves the original untouched", async () => {

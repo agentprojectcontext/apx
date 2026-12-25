@@ -112,6 +112,55 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
 }
+.resd__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.resd__from {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.resd__from a {
+  overflow-wrap: anywhere;
+  color: var(--apx-fg);
+}
+.skillread__cols {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+  height: min(72vh, 760px);
+}
+.skillread__cols.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.skillread__files,
+.skillread__text {
+  min-height: 0;
+  overflow-y: auto;
+}
+.skillread__text {
+  padding-right: 8px;
+}
+.skillread__source {
+  margin: 0;
+  color: var(--apx-fg);
+  font-family: var(--apx-font-mono);
+  font-size: var(--apx-text-xs);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 720px) {
+  .skillread__cols {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .skillread__files {
+    max-height: 148px;
+  }
+}
 .resd__facts {
   display: grid;
   grid-template-columns: 120px 1fr;

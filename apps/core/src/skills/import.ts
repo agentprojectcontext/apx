@@ -9,6 +9,7 @@ import path from "node:path";
 import type { SkillCandidate, SkillImportSource } from "@apx/protocol";
 import { parseFrontmatter, textField } from "../apc/frontmatter.ts";
 import { expandHome, isInside } from "../paths.ts";
+import { noteOrigins, repoPage } from "./origin.ts";
 import { APX_SKILLS_DIR } from "./skills.ts";
 import { readZip } from "./zip.ts";
 
@@ -60,7 +61,9 @@ export function parseRepoUrl(input: string): RepoRef {
   if (page) {
     const [, owner, repo, kind, ref, rest = ""] = page;
     const sub = kind === "blob" ? path.posix.dirname(rest) : rest.replace(/\/$/, "");
-    return { clone: `https://github.com/${owner}/${repo}.git`, ref, sub: sub && sub !== "." ? sub : undefined };
+    // HEAD is GitHub's word for the default branch, the one a clone brings.
+    const branch = ref === "HEAD" ? undefined : ref;
+    return { clone: `https://github.com/${owner}/${repo}.git`, ref: branch, sub: sub && sub !== "." ? sub : undefined };
   }
   if (
     /^https:\/\/[^\s/@]+(:\d+)?\/\S+$/.test(url) ||
@@ -71,8 +74,20 @@ export function parseRepoUrl(input: string): RepoRef {
   throw new Error("give a git repository address that starts with https:// or ssh (git@host:owner/repo)");
 }
 
-/** A source read in a folder; `done` removes what reading it left behind. */
-type Staged = { root: string; label: string; done(): void };
+/** A source read in a folder; `done` removes what reading it left behind. `from`: the repository it is part of. */
+type Staged = { root: string; label: string; from?: { remote: string } & Omit<RepoRef, "clone">; done(): void };
+
+/** The repository a folder was cloned from: an agent often clones first and imports the folder. */
+async function clonedFrom(root: string, git: GitRunner): Promise<Staged["from"]> {
+  const ask = async (...args: string[]) => {
+    const r = await git(["-C", root, ...args], 5_000);
+    return r.code === 0 ? r.out.trim() : undefined;
+  };
+  const remote = await ask("config", "--get", "remote.origin.url");
+  // Only a folder that repository holds: one merely lying inside a clone did not come from it.
+  if (!remote || (await ask("ls-files", "--error-unmatch", "--", ":(glob)**/SKILL.md")) === undefined) return undefined;
+  return { remote, sub: (await ask("rev-parse", "--show-prefix"))?.replace(/\/$/, "") || undefined };
+}
 
 const tempDir = (kind: string) => fs.mkdtempSync(path.join(os.tmpdir(), `apx-skill-${kind}-`));
 
@@ -80,7 +95,7 @@ async function stage(source: SkillImportSource, git: GitRunner): Promise<Staged>
   if (source.kind === "folder") {
     const root = path.resolve(expandHome(source.path.trim()));
     if (!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`no folder at ${source.path}`);
-    return { root, label: path.basename(root), done: () => {} };
+    return { root, label: path.basename(root), from: await clonedFrom(root, git), done: () => {} };
   }
   if (source.kind === "zip") {
     const buf = Buffer.from(source.data.replace(/^data:[^,]*,/, ""), "base64");
@@ -121,7 +136,7 @@ async function stage(source: SkillImportSource, git: GitRunner): Promise<Staged>
     throw new Error(`no folder ${repo.sub} in that repository`);
   }
   const label = path.basename(repo.sub ?? repo.clone.replace(/\.git$/, "").replace(/[:/]+$/, ""));
-  return { root, label, done };
+  return { root, label, from: { remote: repo.clone, ref: repo.ref, sub: repo.sub }, done };
 }
 
 /** Folders (relative, "." for the root) holding a SKILL.md, without following links. A skill's own subfolders count. */
@@ -227,14 +242,17 @@ async function read<T>(
   source: SkillImportSource,
   target: ImportTarget,
   git: GitRunner,
-  then: (found: Read[]) => T,
+  then: (found: Read[], from: Staged["from"]) => T,
 ): Promise<T> {
   const staged = await stage(source, git);
   try {
     const reserved = apxNames();
     const dirs = findSkillDirs(staged.root);
     if (!dirs.length) throw new Error("no SKILL.md found there");
-    return then(dirs.map((rel) => readCandidate(staged.root, rel, staged.label, target, reserved)));
+    return then(
+      dirs.map((rel) => readCandidate(staged.root, rel, staged.label, target, reserved)),
+      staged.from,
+    );
   } finally {
     staged.done();
   }
@@ -263,9 +281,10 @@ export function importSkills(
   opts: { pick: string[]; replace: boolean },
   git: GitRunner = runGit,
 ): Promise<{ imported: string[]; skipped: Array<{ id: string; reason: string }> }> {
-  return read(source, target, git, (found) => {
+  return read(source, target, git, (found, from) => {
     checkTarget(target);
     const imported: string[] = [];
+    const pages: Array<{ folder: string; url: string | undefined }> = [];
     const skipped: Array<{ id: string; reason: string }> = [];
     const byId = new Map(found.map((c) => [c.id, c]));
     for (const id of new Set(opts.pick)) {
@@ -302,7 +321,10 @@ export function importSkills(
         throw err;
       }
       imported.push(dest);
+      const at = path.posix.join(from?.sub ?? "", c.id);
+      pages.push({ folder: c.folder, url: from && repoPage(from.remote, from.ref, at) });
     }
+    noteOrigins(target.dir, pages);
     return { imported, skipped };
   });
 }

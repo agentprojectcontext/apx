@@ -215,6 +215,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "media.upload": PANEL,
   "media.discard": PANEL,
   "media.reveal": PANEL,
+  "skills.reveal": PANEL,
   "tasks.detach": PANEL,
   "tasks.deleted": PANEL,
   "tasks.restore": PANEL,

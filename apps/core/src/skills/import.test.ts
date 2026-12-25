@@ -194,6 +194,12 @@ test("a repository address: https or ssh only; a GitHub folder page clones its b
     ref: "dev",
     sub: "pdf",
   });
+  // HEAD is the default branch, the one a clone brings: git takes no `--branch HEAD`.
+  assert.deepEqual(parseRepoUrl("https://github.com/acme/skills/tree/HEAD/skills/pdf"), {
+    clone: "https://github.com/acme/skills.git",
+    ref: undefined,
+    sub: "skills/pdf",
+  });
   assert.deepEqual(parseRepoUrl("git@github.com:acme/skills.git"), { clone: "git@github.com:acme/skills.git" });
   for (const bad of [
     "file:///etc",

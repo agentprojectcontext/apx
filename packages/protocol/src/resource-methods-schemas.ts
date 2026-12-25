@@ -97,6 +97,16 @@ export const SkillInfo = z.object(
 );
 export type SkillInfo = z.infer<typeof SkillInfo>;
 
+/** The page a skill came from (its folder in a GitHub repository, or its site), to open or pass on. */
+export const SkillOrigin = z.object(
+  schemaFields({
+    url: () => z.string(),
+    /** What it points at, short: `owner/repository`. */
+    label: () => z.string(),
+  }),
+);
+export type SkillOrigin = z.infer<typeof SkillOrigin>;
+
 /** A zip is sent whole, as base64: skills are small. */
 export const SKILL_ZIP_MAX = 8 * 1024 * 1024;
 
