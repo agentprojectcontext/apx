@@ -26,7 +26,7 @@ export function startVoiceMeter(
     analyser = undefined;
   }
   const samples = new Uint8Array(256);
-  const levels = Array<number>(16).fill(0);
+  const levels = Array<number>(64).fill(0);
   const started = performance.now();
   const timer = window.setInterval(() => {
     analyser?.getByteTimeDomainData(samples);

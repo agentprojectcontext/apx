@@ -50,8 +50,7 @@ test("dictar deja solo el texto; un audio adjunto conserva audio y texto", async
     await page.getByRole("button", { name: "Dictar", exact: true }).click();
     await expect(page.getByText("Grabando", { exact: true })).toBeVisible();
     await expect(input).toBeDisabled();
-    // The mic's own button is the one stop while it records; send comes back with the words.
-    await expect(page.getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Enviar", exact: true })).toBeEnabled();
     await expect
       .poll(() =>
         page
@@ -61,13 +60,13 @@ test("dictar deja solo el texto; un audio adjunto conserva audio y texto", async
           ),
       )
       .toBe(true);
-    await expect(page.locator(".voice-recording__time")).not.toHaveText("0:00");
-    await expect(page.locator(".voice-recording__heard")).toHaveText("Revisá publicaciones");
-    await expect(input).toHaveValue("");
+    await expect(page.locator(".composer__time")).not.toHaveText("0:00");
+    // The words show in the field as they are heard.
+    await expect(input).toHaveValue("Revisá publicaciones");
     await page.screenshot({ path: "/tmp/apx-voice-recording.png" });
     await page.getByRole("button", { name: "Terminar de dictar", exact: true }).click();
     await expect(input).toHaveValue("Revisá publicaciones duplicadas");
-    await expect(page.locator(".voice-recording__heard")).toHaveCount(0);
+    await expect(input).toBeEnabled();
     await expect(page.locator(".attchip")).toHaveCount(0);
     await expect(page.locator(".transcript__row")).toHaveCount(0);
     expect(uploads).toHaveLength(0);
@@ -141,7 +140,7 @@ test("un dictado que no se pudo pasar a texto queda adjunto como nota de voz", a
     await expect(input).toBeVisible();
     await page.getByRole("button", { name: "Dictar", exact: true }).click();
     await expect(page.getByText("Grabando", { exact: true })).toBeVisible();
-    await expect(page.locator(".voice-recording__time")).not.toHaveText("0:00");
+    await expect(page.locator(".composer__time")).not.toHaveText("0:00");
     await page.getByRole("button", { name: "Terminar de dictar", exact: true }).click();
     await expect(page.locator(".attchip.is-audio")).toBeVisible();
     await expect(input).toHaveValue("");
@@ -153,3 +152,98 @@ test("un dictado que no se pudo pasar a texto queda adjunto como nota de voz", a
     await env.cleanup();
   }
 });
+
+for (const [width, scheme] of [
+  [1280, "dark"],
+  [1280, "light"],
+  [390, "dark"],
+] as const)
+  test(`while the agent answers, dictating puts stop on the mic and send on its stop (${width}px, ${scheme})`, async ({
+    page,
+    context,
+  }, info) => {
+    let answer = () => {};
+    const waits = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const env = await startCore({
+      port: 0,
+      llm: scriptedLlm(async () => {
+        await waits;
+        return say("Done");
+      }),
+    });
+    try {
+      await env.client.call("setup.finish", {});
+      await context.grantPermissions(["microphone"], { origin: env.core.url });
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme: scheme });
+      let live = "Contame";
+      await page.route("**/rpc/media.listen", (route) =>
+        route.fulfill({ json: { ok: true, result: { text: live, live: true } } }),
+      );
+      let heard = "Contame cómo viene";
+      await page.route("**/rpc/media.transcribe", (route) =>
+        route.fulfill({ json: { ok: true, result: { text: heard } } }),
+      );
+      await page.goto(`${env.core.url}/?lang=es`);
+      const input = page.getByRole("textbox", { name: /^Escribile a/ });
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const at = async (name: string) => {
+        const box = await button(name).boundingBox();
+        if (!box) throw new Error(`${name} is not on screen`);
+        return { right: Math.round(box.x + box.width), y: Math.round(box.y), size: Math.round(box.width) };
+      };
+      await input.fill("Armá la lista");
+      await button("Enviar").click();
+      await expect(button("Detener")).toBeVisible();
+      await page.screenshot({ path: info.outputPath("0-answering.png") });
+      const mic = await at("Dictar");
+      const stop = await at("Detener");
+      expect(mic.size).toBe(stop.size);
+
+      await button("Dictar").click();
+      await expect(input).toHaveValue("Contame");
+      await expect(button("Detener")).toHaveCount(0);
+      expect(await at("Terminar de dictar")).toEqual(mic);
+      expect(await at("Enviar")).toEqual(stop);
+      live = "Contame cómo viene la lista de marcas y qué falta para terminarla hoy mismo";
+      await expect(input).toHaveValue(live);
+      await page.screenshot({ path: info.outputPath("1-dictating.png") });
+
+      // Stop leaves the words to review; send, once they are written, goes as always.
+      await button("Terminar de dictar").click();
+      await expect(input).toHaveValue(heard);
+      await expect(input).toBeEnabled();
+      await page.screenshot({ path: info.outputPath("2-review.png") });
+      const sent = async () =>
+        (await env.client.call("threads.get", { thread: "home" })).messages
+          .filter((m) => m.author.kind === "user")
+          .map((m) => m.parts.map((p) => (p.type === "text" ? p.text : p.type)).join(""));
+      expect(await sent()).toEqual(["Armá la lista"]);
+
+      // Send, asked while it records, sends what was written with what was said after it.
+      heard = "y qué falta";
+      live = "y qué";
+      await button("Dictar").click();
+      await expect(input).toHaveValue("Contame cómo viene y qué");
+      await button("Enviar").click();
+      await expect(input).toHaveValue("");
+      await expect.poll(sent).toEqual(["Armá la lista", "Contame cómo viene y qué falta"]);
+
+      // Nothing understood: nothing goes, and what was written stays.
+      heard = "";
+      await input.fill("Sin apuro");
+      await button("Dictar").click();
+      await expect(page.locator(".composer__time")).toBeVisible();
+      await button("Enviar").click();
+      await expect(input).toBeEnabled();
+      await expect(input).toHaveValue("Sin apuro");
+      expect(await sent()).toHaveLength(2);
+    } finally {
+      answer();
+      await page.goto("about:blank");
+      await env.core.close();
+      await env.cleanup();
+    }
+  });

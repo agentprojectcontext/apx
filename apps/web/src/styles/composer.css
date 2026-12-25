@@ -7,11 +7,12 @@
 /* The design system's box (field over a toolbar) laid out as one rounded line: the toolbar's controls sit at the
    field's ends, and the line still grows with the text. */
 .composer--slim.apx-composer--box {
+  --composer-btn: 30px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: end;
   column-gap: 6px;
-  padding: 7px;
+  padding: 6px;
   border: 0;
   border-radius: var(--apx-composer-radius);
   background: var(--apx-fill);
@@ -46,10 +47,20 @@
   grid-column: 1;
   grid-row: 2;
 }
+/* A finger needs more than a pointer. */
+@media (pointer: coarse) {
+  .composer--slim.apx-composer--box {
+    --composer-btn: 36px;
+  }
+  .composer--slim .apx-composer__input,
+  .composer--slim .apx-composer__mirror {
+    padding-block: 8px;
+  }
+}
 /* + and the mic are filled circles, as on the phone. */
 .composer--slim :is(.composer__plus, .composer__mic) {
-  width: 34px;
-  height: 34px;
+  width: var(--composer-btn);
+  height: var(--composer-btn);
   background: var(--apx-fill-strong);
   color: var(--apx-fg);
 }
@@ -66,16 +77,16 @@
 .composer--slim .apx-composer__send {
   grid-column: 4;
   grid-row: 2;
-  width: 34px;
-  height: 34px;
+  width: var(--composer-btn);
+  height: var(--composer-btn);
   margin: 0;
 }
 .composer--slim .apx-composer__input,
 .composer--slim .apx-composer__mirror {
-  padding: 7px 4px;
+  padding: 5px 4px;
 }
 .composer--slim .apx-composer__input {
-  min-height: 34px;
+  min-height: var(--composer-btn);
 }
 .apx-menu__item:has(.plusmenu__label) {
   height: auto;
@@ -87,10 +98,25 @@
 .composer__wave {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 34px;
-  padding: 0 6px;
-  color: var(--apx-danger);
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  height: var(--composer-btn);
+  color: var(--apx-fg-muted);
+}
+.composer__heard {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px 0 6px;
+}
+.composer__time {
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-xs);
+  font-variant-numeric: tabular-nums;
 }
 .composer__wave > span {
   width: 2px;
@@ -138,56 +164,41 @@
   flex: 1;
 }
 
-/* While recording the mic turns into a stop button */
-.composer--slim .composer__mic.is-recording,
-.composer--slim .composer__mic.is-recording:hover:not(:disabled) {
-  color: var(--apx-surface);
-  background: var(--apx-danger);
-}
-.chat__composer.is-recording .apx-composer.is-disabled {
+/* Dictating: what is heard shows in the field, slanted until the words are final. */
+.chat__composer.is-dictating .apx-composer.is-disabled {
   opacity: 1;
+}
+/* The words take the whole width over the buttons, which stay where they were. */
+.chat__composer.is-dictating .composer--slim > .apx-composer__row {
+  grid-column: 1 / -1;
+  padding: 0 8px;
+}
+.chat__composer.is-dictating .composer--slim :is(.composer__plus, .composer__voice, .apx-composer__send) {
+  grid-row: 3;
+}
+.chat__composer.is-dictating .composer__voice {
+  grid-column: 2 / 4;
+  justify-content: flex-end;
+}
+.composer__mic.is-recording svg {
+  width: 12px;
+  height: 12px;
+}
+.chat__composer.is-dictating .apx-composer__input {
+  color: var(--apx-fg-muted);
+  font-style: italic;
 }
 .composer__mic.is-transcribing svg {
   animation: composer-spin 1s linear infinite;
 }
-/* Full width from the first frame, not only once the heard words push it open */
-.voice-recording {
-  flex: 1 1 100%;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-fill);
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-muted);
-}
-.voice-recording.is-recording {
-  color: var(--apx-danger);
-}
-/* The words heard so far: read-only, they give way to the final transcript */
-.voice-recording__heard {
-  flex-basis: 100%;
-  margin: 0;
-  max-height: 7.5em;
-  overflow-y: auto;
-  font-size: var(--apx-text-sm);
-  line-height: 1.5;
-  color: var(--apx-fg-muted);
-  font-style: italic;
-  user-select: none;
-}
-.voice-recording__status {
+/* An audio file being turned into words */
+.composer__hearing {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.voice-recording__time {
-  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
 }
 @media (prefers-reduced-motion: reduce) {
   .composer__wave > span {

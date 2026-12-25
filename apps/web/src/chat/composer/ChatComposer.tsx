@@ -2,7 +2,7 @@ import type { Agent, CatalogEngine, Run, Thread } from "@apx/protocol";
 import { draftKeys } from "@apx/protocol/client";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
-import { type KeyboardEvent, Suspense, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MOD_ENTER } from "../../common/modKey.ts";
 import { useEngineLabel } from "../../common/useEngineLabel.ts";
 import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
@@ -19,16 +19,7 @@ import { isNewChat } from "../../data/newChat.ts";
 import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
-import {
-  AsidePanel,
-  AttachChips,
-  ContextChips,
-  FolderChip,
-  MicWave,
-  PlusMenu,
-  QueueTray,
-  VoiceRecording,
-} from "../../lazy.ts";
+import { AsidePanel, AttachChips, ContextChips, FolderChip, MicWave, PlusMenu, QueueTray } from "../../lazy.ts";
 import { go } from "../../shell/nav.ts";
 import { usePanelMode } from "../../shell/panelMode.ts";
 import { ContextChip } from "./ContextChip.tsx";
@@ -91,11 +82,22 @@ export function ChatComposer({
   const made = fresh ? undefined : thread.id;
   const files = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLInputElement>(null);
-  const appendWords = (words: string) => setText((cur) => (cur.trim() ? `${cur.trimEnd()} ${words}` : words));
+  const after = (cur: string, words: string) => (cur.trim() && words ? `${cur.trimEnd()} ${words}` : words || cur);
+  const appendWords = (words: string) => setText((cur) => after(cur, words));
   const att = useAttachments(draftId, made);
   const box = useRef<HTMLDivElement>(null);
   // A recording that could not become words is attached instead, so nothing said is lost.
-  const mic = useDictation(made, appendWords, (audio) => att.restore([audio]));
+  // Send, asked while dictating: the chat it was asked in, which gets the message once its words are in.
+  const [sendHeard, setSendHeard] = useState<string>();
+  const gotWords = useRef(false);
+  const mic = useDictation(
+    made,
+    (words) => {
+      gotWords.current = true;
+      appendWords(words);
+    },
+    (audio) => att.restore([audio]),
+  );
   const micBusy = mic.state === "recording" || mic.state === "starting" || mic.state === "transcribing";
   // A group takes no files yet.
   const group = thread.kind === "group";
@@ -218,6 +220,13 @@ export function ChatComposer({
     if (!prepare) return deliver(words);
     void prepare(words).then((said) => (said ? deliver(said) : giveBack()), giveBack);
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the end of the dictation sends, with what is there then
+  useEffect(() => {
+    if (!sendHeard || mic.state !== "idle") return;
+    setSendHeard(undefined);
+    // Nothing understood, or another chat open by now: what was written stays in its field.
+    if (gotWords.current && sendHeard === draftId && !offline) submit(draftOf(draftId), { queue: false });
+  }, [mic.state, sendHeard]);
   const pick = (input: HTMLInputElement | null) => input?.click();
   const field = useRef<HTMLTextAreaElement>(null);
   // After a pick in the + menu (which hands the focus back to +), typing goes on in the field, at its end.
@@ -238,6 +247,14 @@ export function ChatComposer({
     return false;
   };
 
+  const listening =
+    mic.state === "recording"
+      ? t("composer.listening")
+      : mic.state === "starting"
+        ? t("composer.micStarting")
+        : mic.state === "transcribing"
+          ? t("composer.transcribing")
+          : undefined;
   const hint =
     offline && offlineHint
       ? t("composer.offline")
@@ -247,10 +264,7 @@ export function ChatComposer({
           ? t("group.placeholder", { name: thread.title })
           : (placeholder ?? t("composer.placeholder", { name: engine ?? agentName }));
   return (
-    <div
-      ref={box}
-      className={`chat__composer${over ? " is-dropping" : ""}${mic.state === "recording" ? " is-recording" : ""}`}
-    >
+    <div ref={box} className={`chat__composer${over ? " is-dropping" : ""}${micBusy ? " is-dictating" : ""}`}>
       {aside && (
         <Suspense fallback={null}>
           <AsidePanel key={thread.id} thread={thread.id} agent={agentName} />
@@ -288,13 +302,15 @@ export function ChatComposer({
         inputLabel={hint}
         // The one shortcut worth knowing while the agent works; its name stays the field's own.
         placeholder={
-          !offline && !direct && MOD_ENTER && isWorking(thread.state)
+          listening ??
+          (!offline && !direct && MOD_ENTER && isWorking(thread.state)
             ? t("composer.queueHint", { keys: MOD_ENTER })
-            : hint
+            : hint)
         }
         labels={{ stop: t("composer.stop"), send: t("composer.send") }}
         sendHint={t(group ? "group.sendHint" : "composer.sendHint")}
-        value={text}
+        // What is being heard shows where it will stay, after what was already written.
+        value={micBusy ? after(text, mic.heard) : text}
         onValueChange={(v) => {
           sendKeys.edited();
           setText(v);
@@ -303,21 +319,30 @@ export function ChatComposer({
         ready={(att.ready && !att.uploading) || refs.length > 0}
         disabled={offline || micBusy}
         busy={busy && !text.trim() && !att.ready && !refs.length}
-        // While the mic records, its own button is the one stop; send comes back with the words.
-        sendHidden={micBusy}
+        // While dictating the two buttons are stop, where the mic was, and send, where send or the agent's stop was.
+        sendNow={
+          micBusy
+            ? {
+                disabled: offline || mic.state === "starting",
+                busy: sendHeard !== undefined,
+                onClick: () => {
+                  gotWords.current = false;
+                  setSendHeard(draftId);
+                  if (mic.state === "recording") mic.toggle();
+                },
+              }
+            : undefined
+        }
         onStop={() => void cancel(thread.id)}
         onSubmit={submit}
         header={
-          micBusy || hearing > 0 || att.chips.length || refs.length ? (
+          hearing > 0 || att.chips.length || refs.length ? (
             <>
-              {(micBusy || hearing > 0) && (
-                <Suspense fallback={null}>
-                  <VoiceRecording
-                    state={micBusy ? mic.state : "transcribing"}
-                    seconds={mic.seconds}
-                    heard={mic.heard}
-                  />
-                </Suspense>
+              {hearing > 0 && (
+                <span className="composer__hearing" role="status">
+                  <Icons.Mic size={14} aria-hidden="true" />
+                  {t("composer.transcribing")}
+                </span>
               )}
               {refs.length > 0 && (
                 <Suspense fallback={<div role="status">{refs.map((r) => r.label).join(", ")}</div>}>
@@ -388,7 +413,7 @@ export function ChatComposer({
               <span className="composer__voice">
                 {mic.state === "recording" && (
                   <Suspense fallback={null}>
-                    <MicWave levels={mic.levels} />
+                    <MicWave levels={mic.levels} seconds={mic.seconds} />
                   </Suspense>
                 )}
                 <IconButton
@@ -400,7 +425,7 @@ export function ChatComposer({
                     mic.state === "transcribing" ? (
                       <Icons.LoaderCircle size={16} />
                     ) : mic.state === "recording" ? (
-                      <Icons.Square size={12} fill="currentColor" />
+                      <Icons.Square size={11} fill="currentColor" />
                     ) : (
                       <Icons.Mic size={16} />
                     )

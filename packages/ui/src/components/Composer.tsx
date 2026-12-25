@@ -1,6 +1,7 @@
 import { ArrowUp, Mic, Plus, Square } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type Ref, type SyntheticEvent, useRef, useState } from "react";
 import { cx } from "../cx";
+import { Spinner } from "./Spinner";
 import { Tooltip } from "./Tooltip";
 
 /** Accessible names of the icon buttons; English by default. */
@@ -24,8 +25,11 @@ export interface ComposerProps {
   onSubmit?: (value: string, opts: { queue: boolean }) => void;
   /** Tooltip on the send button (its shortcuts). */
   sendHint?: string;
-  /** Another control has the moment (recording a voice note): no send or stop until it is done. */
-  sendHidden?: boolean;
+  /**
+   * Another control has the field (dictating): the send button does this instead, in the place of send or stop, even
+   * with the field disabled. `busy` shows it working on what was asked.
+   */
+  sendNow?: { onClick: () => void; disabled?: boolean; busy?: boolean } | undefined;
   /** Called by the mic button (shown while the field is empty). Omit it to keep a (disabled) send button there. */
   onVoice?: () => void;
   /** Something besides text can be sent (attachments): send works with an empty field. */
@@ -70,7 +74,7 @@ export function Composer({
   onValueChange,
   onSubmit,
   sendHint,
-  sendHidden = false,
+  sendNow,
   onVoice,
   ready = false,
   onAttach,
@@ -116,7 +120,18 @@ export function Composer({
       <Plus size={18} />
     </button>
   );
-  const primary = sendHidden ? null : busy ? (
+  const primary = sendNow ? (
+    <button
+      type="button"
+      className="apx-composer__send"
+      aria-label={l.send}
+      aria-busy={sendNow.busy || undefined}
+      onClick={sendNow.onClick}
+      disabled={sendNow.disabled || sendNow.busy}
+    >
+      {sendNow.busy ? <Spinner size={16} /> : <ArrowUp size={16} strokeWidth={2.5} />}
+    </button>
+  ) : busy ? (
     <button type="button" className="apx-composer__send" aria-label={l.stop} onClick={onStop}>
       <Square size={12} fill="currentColor" />
     </button>
