@@ -1,5 +1,5 @@
 import type { Thread } from "@apx/protocol";
-import { Button, EmptyState, IconButton, Icons, SearchField, SegmentedControl, Spinner } from "@apx/ui";
+import { Button, EmptyState, IconButton, Icons, SearchField, SegmentedControl, Spinner, Switch } from "@apx/ui";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
@@ -57,6 +57,7 @@ export function InboxList() {
   );
 
   const byChannel = usePrefs((s) => s.inboxByChannel);
+  const slim = usePrefs((s) => s.inboxSlim);
   const savedTab = usePrefs((s) => s.inboxTab);
   const listRef = useRef<HTMLDivElement>(null);
   const pickedAt = useRef(Number.NEGATIVE_INFINITY);
@@ -170,7 +171,7 @@ export function InboxList() {
   };
 
   return (
-    <section className="inbox" aria-label={title}>
+    <section className={`inbox${slim ? " is-slim" : ""}`} aria-label={title}>
       <div className="inbox__head">
         {account ? (
           <>
@@ -193,6 +194,12 @@ export function InboxList() {
           <>
             <div className="inbox__titlerow">
               <h1 className="inbox__title">{title}</h1>
+              <Switch
+                size="sm"
+                label={t("inbox.slim")}
+                checked={slim}
+                onCheckedChange={(inboxSlim) => setPrefs({ inboxSlim })}
+              />
               <IconButton
                 size="sm"
                 variant="secondary"

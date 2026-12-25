@@ -8,6 +8,7 @@ import { RELATION_KEY } from "../channels/people.ts";
 import { useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { go, useNav } from "../shell/nav.ts";
+import { useRowFace } from "./rowFace.ts";
 
 /** An account's saved contacts with no chat yet, after its chats: picking one opens a chat to write them. */
 export function AccountContacts({ account, contacts }: { account: ChannelInfo; contacts: readonly Person[] }) {
@@ -20,6 +21,7 @@ function ContactRow({ person, account, selected }: { person: Person; account: Ch
   const agent = useShownAgents()[person.agent_id ?? account.contacts_agent_id ?? account.agent_id];
   const relation = person.relation ? t(RELATION_KEY[person.relation]) : undefined;
   const flags = useContactFlags(person, account.id);
+  const { size, slot } = useRowFace();
   return (
     <div className="threadrow-wrap">
       <ConversationRow
@@ -27,13 +29,13 @@ function ContactRow({ person, account, selected }: { person: Person; account: Ch
         selected={selected}
         onClick={() => go.contact(person.id)}
         avatar={
-          <span className="threadavatar" style={{ width: 36, minWidth: 36, height: 36 }}>
+          <span className="threadavatar" style={{ width: slot, minWidth: slot, height: slot }}>
             <PersonAvatar
               personId={person.id}
               name={person.name}
-              size={32}
+              size={size}
               className="threadavatar__person"
-              fallback={<Avatar name={person.name} size={32} />}
+              fallback={<Avatar name={person.name} size={size} />}
             />
           </span>
         }

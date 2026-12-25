@@ -17,6 +17,8 @@ export function TaskRow(props: {
   /** Its project's name, where tasks of several are listed. */
   project: string | undefined;
   selected: boolean;
+  /** How big its icon is; the Tasks screen's by default. */
+  tile?: number;
   onOpen(): void;
   onDelete(): void;
   onConvert(): void;
@@ -36,7 +38,7 @@ export function TaskRow(props: {
           aria-current={props.selected || undefined}
           onClick={props.onOpen}
         >
-          {kept && <TaskTile task={task} />}
+          {kept && <TaskTile task={task} size={props.tile} />}
           <span className="tasklist__text">
             <span className="tasklist__name">{task.title}</span>
             {(word || line) && (

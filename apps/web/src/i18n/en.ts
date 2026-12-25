@@ -498,6 +498,7 @@ export const en = {
 
   // Inbox and chat list
   "inbox.projectChats": "{project} chats",
+  "inbox.slim": "Slim",
   "inbox.tabs": "Show",
   "inbox.tab.chats": "Chats",
   "inbox.tab.channels": "Channels",

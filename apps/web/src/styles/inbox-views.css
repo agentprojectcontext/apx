@@ -152,15 +152,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: var(--row-face, 36px);
+  height: var(--row-face, 36px);
 }
 .channelbundle:has(> .channelbundle__chats) {
   padding-bottom: 6px;
 }
 /* Its chats are two-line rows: the line drops from under the channel's mark and each elbow reaches a chat's face. */
 .channelbundle__chats {
-  --apx-branch-mid: 34px;
+  --apx-branch-mid: 29px;
+  margin-left: calc(var(--row-pad, 8px) + var(--row-face, 36px) / 2 - 11px);
   padding-left: 22px;
 }
 .channelbundle .channelbundle__chats > :last-child::before {

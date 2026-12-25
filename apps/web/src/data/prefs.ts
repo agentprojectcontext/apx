@@ -43,6 +43,8 @@ export type Prefs = {
   inboxHiddenChannels: string[];
   /** The Inbox lists each channel account's chats together, under one row that unfolds. */
   inboxByChannel: boolean;
+  /** The Inbox's rows with small faces and icons, for more of their words; off, the big ones. */
+  inboxSlim: boolean;
   /** The Tasks screen shows one project's tasks (a nav project id) or every project's (""). */
   tasksProject: string;
   /** Columns the owner resized (px; 0 = the default) or folded away. */
@@ -119,6 +121,7 @@ const DEFAULTS: Prefs = {
   inboxRoutines: true,
   inboxHiddenChannels: [],
   inboxByChannel: false,
+  inboxSlim: true,
   tasksProject: "",
   sidebarW: 0,
   sidebarCollapsed: false,
@@ -171,6 +174,7 @@ function load(): Prefs {
       inboxRoutines: raw.inboxRoutines !== false,
       inboxHiddenChannels: idsOf(raw.inboxHiddenChannels),
       inboxByChannel: raw.inboxByChannel === true,
+      inboxSlim: raw.inboxSlim !== false,
       tasksProject: typeof raw.tasksProject === "string" ? raw.tasksProject : "",
       sidebarW: typeof raw.sidebarW === "number" ? raw.sidebarW : 0,
       sidebarCollapsed: raw.sidebarCollapsed === true,

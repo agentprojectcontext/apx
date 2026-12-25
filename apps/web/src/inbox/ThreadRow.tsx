@@ -21,6 +21,7 @@ import { canPick, togglePick, usePicked, usePicking } from "./chatPicks.ts";
 import { chatTitle } from "./chatTitle.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
 import { useRowFold } from "./RowFold.tsx";
+import { useRowFace } from "./rowFace.ts";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
 import { usePrefetch } from "./usePrefetch.ts";
 import { useThreadChannel } from "./useThreadChannel.ts";
@@ -69,7 +70,8 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
   const picked = usePicked(thread.id);
   const own = account && Boolean(thread.channel);
   const said = useThreadPreview(thread).replace(/\s+/g, " ").trim();
-  const face = <ThreadAvatar thread={thread} agent={agent} size={32} slot={36} />;
+  const rowFace = useRowFace();
+  const face = <ThreadAvatar thread={thread} agent={agent} {...rowFace} />;
   return (
     <fieldset
       className="threadrow-wrap"
@@ -94,7 +96,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
           avatar={
             thread.from_task ? (
               <Suspense fallback={face}>
-                <TaskChatFace thread={thread} size={36} fallback={face} />
+                <TaskChatFace thread={thread} size={rowFace.slot} fallback={face} />
               </Suspense>
             ) : (
               face

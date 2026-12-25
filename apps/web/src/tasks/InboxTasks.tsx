@@ -4,6 +4,7 @@ import type { Task } from "@apx/protocol";
 import { Button, EmptyState, Icons } from "@apx/ui";
 import { useEffect, useMemo, useState } from "react";
 import { projectName } from "../data/identity.ts";
+import { usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
 import { ensureTask, loadTasks, tasksLoaded, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
@@ -19,6 +20,7 @@ export function InboxTasks({ tasks, words }: { tasks: Task[]; words: string }) {
   const ready = useTasks((s) => s.ready);
   const projects = useData((s) => s.projects);
   const open = useNav((s) => s.inboxTaskId);
+  const slim = usePrefs((s) => s.inboxSlim);
   const [deleting, setDeleting] = useState<Task>();
   useEffect(() => {
     if (!tasksLoaded()) void loadTasks();
@@ -40,6 +42,7 @@ export function InboxTasks({ tasks, words }: { tasks: Task[]; words: string }) {
             task={task}
             project={task.project_id ? projectName(projects, task.project_id) : undefined}
             selected={task.id === open}
+            tile={slim ? 28 : 40}
             onOpen={() => go.inboxTask(task.id)}
             onDelete={() => setDeleting(task)}
             // Only an idea has that action, and none is listed here.
