@@ -1,7 +1,10 @@
 // Every layout number of the shell lives here so a re-skin touches one file.
 
 export const LAYOUT = {
-  topbarH: 50,
+  /** The desktop app centres the window's own buttons in this height (apps/desktop, main.ts). */
+  topbarH: 42,
+  /** On a phone the bar's controls stay big enough for a finger. */
+  topbarHCompact: 50,
   /** Chat, panel and app headers. */
   headerH: 56,
   sidebarW: 252,
@@ -187,7 +190,7 @@ export function computeLayout(
 /** Exposes the numbers as CSS custom properties on the shell root (app.css reads them). */
 export function layoutVars(l: Layout): Record<string, string> {
   return {
-    "--shell-topbar-h": `${LAYOUT.topbarH}px`,
+    "--shell-topbar-h": `${l.compact ? LAYOUT.topbarHCompact : LAYOUT.topbarH}px`,
     "--shell-header-h": `${LAYOUT.headerH}px`,
     "--shell-sidebar-w": `${l.sidebarW}px`,
     "--shell-main-inset": `${LAYOUT.mainInset}px`,

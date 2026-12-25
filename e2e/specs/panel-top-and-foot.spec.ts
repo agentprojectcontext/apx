@@ -41,7 +41,7 @@ for (const [where, os] of [
     const search = await box(page, ".sidebar__search");
     const chat = await box(page, ".sidebar__newchat");
     expect(Math.abs(search.middle - chat.middle)).toBeLessThanOrEqual(1);
-    expect(chat.width).toBe(38);
+    expect(chat.width).toBe(34);
     // The two take the sidebar's width, and search the most of it.
     expect(chat.x - search.right).toBeLessThanOrEqual(8);
     expect(side.right - chat.right).toBeLessThanOrEqual(12);
@@ -58,7 +58,14 @@ for (const [where, os] of [
       // The Mac's own buttons end at 78, and search is under them.
       expect(open[0]?.[1]).toBeGreaterThanOrEqual(78);
       expect(search.y).toBeGreaterThanOrEqual(40);
-    }
+      // And right under them, level with the page beside it: no empty band between.
+      expect(search.y - (await box(page, ".topbar")).height).toBeLessThanOrEqual(1);
+    } else expect(Math.abs(search.middle - (await box(page, ".topbar")).middle)).toBeLessThanOrEqual(1);
+    // The bar's own controls are lower than it, all the same height.
+    const heights = await page
+      .locator(".topbar__right :is(.apx-iconbtn, .running, .attention, .usage-btn, .engine-usage-trigger):visible")
+      .evaluateAll((all) => [...new Set(all.map((b) => b.getBoundingClientRect().height))]);
+    expect(heights).toEqual([30]);
     await page.screenshot({ path: info.outputPath(`top-${os ?? "web"}.png`) });
     await page.getByRole("button", { name: FOLD, exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: UNFOLD, exact: true })).toBeFocused();

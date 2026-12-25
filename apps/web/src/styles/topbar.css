@@ -19,7 +19,7 @@
 }
 /* The bar over the page, beside the sidebar. Tokens only; sizes from --shell-* (shell/layout.ts). */
 .topbar {
-  --topbar-control: 38px;
+  --topbar-control: 30px;
   flex: none;
   position: relative;
   z-index: 20;
@@ -56,10 +56,6 @@
   height: var(--topbar-control);
   min-width: var(--topbar-control);
   border-radius: var(--apx-radius-pill);
-}
-.topbar.is-mac:not(.is-fullscreen) .navarrows {
-  /* The sidebar's strip is 46px high and this bar 50px: the same height as there. */
-  margin-top: -4px;
 }
 .topbar.is-mac:not(.is-fullscreen) .navarrows .apx-iconbtn {
   height: var(--apx-control-h-sm);
@@ -165,6 +161,9 @@ html[data-shortcuts-active] [data-shortcut-modifier] {
   }
 }
 @media (max-width: 639px) {
+  .topbar {
+    --topbar-control: 38px;
+  }
   .navarrows {
     display: none;
   }

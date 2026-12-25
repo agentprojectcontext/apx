@@ -314,7 +314,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px 10px;
+  /* Level with the top bar beside it. */
+  padding: 4px 10px 10px;
 }
 .sidebar__search {
   flex: 1;
@@ -322,7 +323,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 38px;
+  height: 34px;
   padding: 0 12px 0 14px;
   border: 0;
   border-radius: var(--apx-radius-pill);
@@ -342,8 +343,8 @@
   white-space: nowrap;
 }
 .sidebar__top .sidebar__newchat {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
 }
 .sidebar__top .sidebar__railbtn {
   width: 38px;
@@ -354,6 +355,10 @@
 .sidebar.is-rail .sidebar__top {
   flex-direction: column;
 }
+.sidebar.is-rail .sidebar__top .sidebar__newchat {
+  width: 38px;
+  height: 38px;
+}
 /* The Mac's window buttons, over the sidebar; the strip moves the window. */
 .sidebar__window {
   display: none;
@@ -363,12 +368,16 @@
   flex: none;
   align-items: center;
   /* Centred on the window's own buttons. */
-  height: 46px;
+  height: var(--shell-topbar-h);
   padding-left: 82px;
   -webkit-app-region: drag;
 }
 .sidebar__window button {
   -webkit-app-region: no-drag;
+}
+/* Right under the strip, level with the page's card. */
+.sidebar.is-desktop.is-mac:not(.is-fullscreen) .sidebar__top {
+  padding-top: 0;
 }
 .sidebar__scroll {
   flex: 1;

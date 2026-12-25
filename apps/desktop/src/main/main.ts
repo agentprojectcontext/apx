@@ -159,10 +159,10 @@ app.whenReady().then(() => {
     show: !startedForApp,
     autoHideMenuBar: true,
     ...(process.platform === "darwin"
-      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 16 } }
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 14 } }
       : {
           titleBarStyle: "hidden" as const,
-          titleBarOverlay: { color: "#1a1a19", symbolColor: "#c8c8c8", height: 50 },
+          titleBarOverlay: { color: "#1a1a19", symbolColor: "#c8c8c8", height: 42 },
         }),
     // Behind the panel, the theme's own color: a pixel the panel does not cover never shows white.
     backgroundColor: "#1a1a19",
@@ -689,8 +689,8 @@ app.whenReady().then(() => {
     win.setBackgroundColor(mode === "light" ? "#f4f3f0" : "#1a1a19");
     win.setTitleBarOverlay(
       mode === "light"
-        ? { color: "#f4f3f0", symbolColor: "#444444", height: 50 }
-        : { color: "#1a1a19", symbolColor: "#c8c8c8", height: 50 },
+        ? { color: "#f4f3f0", symbolColor: "#444444", height: 42 }
+        : { color: "#1a1a19", symbolColor: "#c8c8c8", height: 42 },
     );
   });
   app.on("will-quit", () => quick.stop());

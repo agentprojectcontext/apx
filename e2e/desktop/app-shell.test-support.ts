@@ -96,7 +96,7 @@ export async function assertDesktopHeader(app: ElectronApplication, main: Page):
     };
   });
   expect(geometry.y).toBe(0);
-  expect(geometry.height).toBe(50);
+  expect(geometry.height).toBe(42);
   if (process.platform === "darwin") {
     expect(geometry.navLeft).toBeGreaterThanOrEqual(76);
     expect(geometry.searchTop).toBeGreaterThanOrEqual(40);
