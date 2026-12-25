@@ -7,7 +7,7 @@ import { railWindow } from "./railWindow.ts";
 import { markText, outcomeMarks, toneOf } from "./runOutcome.ts";
 
 /**
- * A slim timeline on the chat's edge: one mark per run, coloured by how it ended; a mark scrolls to its run. With more
+ * A slim timeline on the chat's left edge: one mark per run, coloured by how it ended; a mark scrolls to its run. With more
  * runs than fit, it shows those around the open one and says how many come before and after.
  */
 export function RunRail({
@@ -56,7 +56,7 @@ export function RunRail({
             .map((m) => markText(m, t))
             .join(" · ")}`;
           return (
-            <Tooltip key={run.run_id} content={label} side="left">
+            <Tooltip key={run.run_id} content={label} side="right" delay={80}>
               <Button
                 variant="ghost"
                 size="sm"

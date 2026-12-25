@@ -1,5 +1,6 @@
-/* A routine's runs as one chat: runs one after the other in one scroll, a timeline of runs on the right edge. */
+/* A routine's runs as one chat: runs one after the other in one scroll, a timeline of runs on the left edge. */
 .rtchat__body {
+  container-type: inline-size;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -157,11 +158,13 @@
   text-overflow: ellipsis;
 }
 
-/* The timeline: quiet marks until the pointer is on it, then wider bars that are easy to hit. */
+/* The timeline, away from the scrollbar: short lines that swell like a wave around the pointer, never over the text. */
 .rtchat__rail {
+  --rail-free: calc((100cqw - var(--shell-transcript-w)) / 2 + 24px);
+  --rail-reach: clamp(12px, var(--rail-free) - 14px, 26px);
   position: absolute;
   top: 12px;
-  right: 14px;
+  left: clamp(3px, var(--rail-free) - 16px, 10px);
   bottom: 12px;
   display: flex;
   flex-direction: column;
@@ -171,62 +174,75 @@
 .rtchat__railtrack {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  align-items: flex-start;
   max-height: 100%;
-  padding: 6px 4px;
+  padding: 6px 0;
   overflow: hidden;
-  border-radius: var(--apx-radius-sm);
   pointer-events: auto;
-  opacity: 0.6;
-  transition: opacity 0.2s;
 }
-.rtchat__railtrack:hover,
-.rtchat__railtrack:focus-within {
-  opacity: 1;
-}
+/* The whole slot takes the pointer; the line is what shows of it. Its height is railWindow's SLOT. */
 .rtchat__rail .rtchat__dot.apx-btn {
+  --rail-swell: 0;
   flex: none;
-  width: 4px;
-  height: 4px;
+  justify-content: flex-start;
+  width: var(--rail-reach);
+  height: 8px;
   min-width: 0;
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 0;
+  background: none;
+}
+.rtchat__rail .rtchat__dot.apx-btn::before {
+  content: "";
+  width: calc(6px + (var(--rail-reach) - 6px) * var(--rail-swell));
+  height: 2px;
+  border-radius: 1px;
   background: var(--rtchat-tone);
-  opacity: 0.7;
+  opacity: 0.5;
   transition:
-    width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
-    height 0.22s,
+    width 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.15s;
 }
-.rtchat__rail .rtchat__dot.apx-btn.is-skipped {
-  background: var(--apx-fill-strong);
-}
 .rtchat__rail .rtchat__dot.apx-btn.is-active {
-  width: 5px;
-  height: 5px;
+  --rail-swell: 0.4;
+}
+.rtchat__railtrack:hover .rtchat__dot.apx-btn::before {
+  opacity: 0.75;
+}
+.rtchat__rail .rtchat__dot.apx-btn:is(:hover, :focus-visible, .is-active)::before {
   opacity: 1;
 }
-.rtchat__railtrack:hover .rtchat__dot.apx-btn {
-  width: 12px;
-  height: 4px;
-  opacity: 0.55;
+/* The wave: the line under the pointer in full, the three on each side less and less. */
+.rtchat__rail .rtchat__dot.apx-btn:is(:hover + * + * + *, :has(+ * + * + :hover)) {
+  --rail-swell: 0.2;
 }
-.rtchat__railtrack:hover .rtchat__dot.apx-btn:hover,
-.rtchat__railtrack:hover .rtchat__dot.apx-btn.is-active {
-  width: 22px;
-  opacity: 1;
+.rtchat__rail .rtchat__dot.apx-btn:is(:hover + * + *, :has(+ * + :hover)) {
+  --rail-swell: 0.4;
+}
+.rtchat__rail .rtchat__dot.apx-btn:is(:hover + *, :has(+ :hover)) {
+  --rail-swell: 0.7;
+}
+.rtchat__rail .rtchat__dot.apx-btn:is(:hover, :focus-visible) {
+  --rail-swell: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rtchat__rail .rtchat__dot.apx-btn::before {
+    transition: none;
+  }
 }
 
 /* "N earlier" / "N later": the runs past the ends of a rail too short for all of them. */
 .rtchat__rail .rtchat__more.apx-btn {
   flex: none;
+  justify-content: flex-start;
+  max-width: max(12px, var(--rail-free) - 14px);
   height: 22px;
   min-height: 0;
-  padding: 0 4px;
+  padding: 0;
   gap: 1px;
+  overflow: hidden;
   font-size: 10px;
   color: var(--apx-fg-subtle);
 }

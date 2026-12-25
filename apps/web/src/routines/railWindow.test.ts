@@ -8,7 +8,7 @@ test("every run shows while they fit on the rail", () => {
 
 test("more runs than fit: a window around the open one, room left for the counts at the ends", () => {
   const w = railWindow(60, 30, 200);
-  assert.equal(w.to - w.from, Math.floor((200 - 52) / 7));
+  assert.equal(w.to - w.from, Math.floor((200 - 52) / 8));
   assert.ok(w.from <= 30 && 30 < w.to, "the open run is inside");
 });
 

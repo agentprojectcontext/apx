@@ -1,5 +1,5 @@
-/** One mark and the space after it, in px (RoutineChat.css). */
-const SLOT = 7;
+/** The height of one mark, in px (RoutineChat.css). */
+const SLOT = 8;
 /** Room for the "N earlier" / "N later" marks at the ends. */
 const ENDS = 2 * 26;
 
