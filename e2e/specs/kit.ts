@@ -311,13 +311,13 @@ async function foldRecentChats(page: Page) {
   });
 }
 
-async function showAllChannelSettings(page: Page) {
-  await page.addInitScript(() => {
-    try {
-      const prefs = JSON.parse(localStorage.getItem("apx.prefs") ?? "{}");
-      localStorage.setItem("apx.prefs", JSON.stringify({ channelView: "advanced", ...prefs }));
-    } catch {}
-  });
+/**
+ * Settings and cards open on the short view: this turns Advanced on as soon as one shows, as a person who wants all of
+ * it does. A spec that needs the short view says so (`shortChannelSettings`).
+ */
+export async function showAllChannelSettings(page: Page) {
+  const off = page.locator('.chan__advanced [role="switch"][aria-checked="false"]').first();
+  await page.addLocatorHandler(off, () => off.click());
 }
 
 /** In New channel: the app, named after "Another app" when it is not one of the first. */

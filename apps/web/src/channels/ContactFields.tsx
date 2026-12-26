@@ -5,9 +5,9 @@ import { useState } from "react";
 import { About } from "../common/About.tsx";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { useChannels } from "../data/channels.ts";
-import { setPrefs } from "../data/prefs.ts";
 import { useShownAgents } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
+import { setAdvancedView } from "./AdvancedSwitch.tsx";
 import { AnswererDialog } from "./account/AnswererDialog.tsx";
 import { putBack, useChanged } from "./account/answerer.ts";
 import { CardField } from "./ChatCard.tsx";
@@ -306,7 +306,7 @@ function More({ person, channel, form }: Props) {
   return (
     <p className="pform__hint">
       {more.join(" ")}{" "}
-      <Button size="sm" variant="link" onClick={() => setPrefs({ channelView: "advanced" })}>
+      <Button size="sm" variant="link" onClick={() => setAdvancedView(true)}>
         {t("simple.see")}
       </Button>
     </p>

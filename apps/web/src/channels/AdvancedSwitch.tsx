@@ -1,11 +1,20 @@
 import { Switch } from "@apx/ui";
-import { setPrefs, usePrefs } from "../data/prefs.ts";
+import { useEffect } from "react";
+import { createStore, useSlice } from "../data/createStore.ts";
 import { useT } from "../i18n/index.ts";
 
-/** Whether an account's settings and the cards beside a chat show everything, as the person last left it. */
-export const useAdvancedView = (): boolean => usePrefs((p) => p.channelView === "advanced");
+const view = createStore({ advanced: false });
 
-/** Between the few things most people change and all of them; it is remembered, unless `onChange` is only for now. */
+/** Whether an account's settings and the cards beside a chat show everything: only while the person has it so. */
+export const useAdvancedView = (): boolean => useSlice(view, (s) => s.advanced);
+export const setAdvancedView = (advanced: boolean): void => view.set({ advanced });
+
+/** What is opened starts on the few things most people change, however the last one was left. */
+export function useStartsSimple(): void {
+  useEffect(() => () => setAdvancedView(false), []);
+}
+
+/** Between the few things most people change and all of them. */
 export function AdvancedSwitch({
   on,
   onChange,
@@ -25,7 +34,7 @@ export function AdvancedSwitch({
       checked={on}
       onCheckedChange={(next) =>
         ask(() => {
-          setPrefs({ channelView: next ? "advanced" : "simple" });
+          setAdvancedView(next);
           onChange?.(next);
         })
       }

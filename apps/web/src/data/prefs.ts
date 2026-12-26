@@ -76,8 +76,6 @@ export type Prefs = {
   resourcesBar: BarShow;
   /** Simple: everything but projects, with fewer settings; advanced: the whole panel. The core's word, kept here to draw at once. */
   panelMode: PanelMode;
-  /** An account's settings and a contact's card: the few things most people change, or everything. */
-  channelView: PanelMode;
   /** The page of agents: drawn with their ties, or as rows. */
   agentsView: AgentsView;
   /** Sidebar views a simple panel leaves off until the owner turns them on (Flows). */
@@ -146,7 +144,6 @@ const DEFAULTS: Prefs = {
   quotaBar: "full",
   resourcesBar: "full",
   panelMode: "simple",
-  channelView: "simple",
   agentsView: "map",
   simpleOn: [],
 };
@@ -204,7 +201,6 @@ function load(): Prefs {
       quotaBar: raw.quotaBar === "mini" ? "mini" : "full",
       resourcesBar: raw.resourcesBar === "mini" ? "mini" : "full",
       panelMode: raw.panelMode === "advanced" ? "advanced" : "simple",
-      channelView: raw.channelView === "advanced" ? "advanced" : "simple",
       agentsView: raw.agentsView === "list" ? "list" : "map",
       simpleOn: idsOf(raw.simpleOn),
     };

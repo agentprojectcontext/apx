@@ -42,7 +42,6 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   "acct.unsaved": "Cambios sin guardar",
   "acct.discard": "Descartar",
   "acct.saveClose": "Guardar y cerrar",
-  "acct.namePlaceholder": "Nombre del canal",
   "acct.connect": "Conectar",
   "acct.disconnect": "Desconectar esta cuenta",
   "acct.addContact": "Agregar contacto",

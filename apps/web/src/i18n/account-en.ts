@@ -41,7 +41,6 @@ export const enAccount = {
   "acct.unsaved": "Unsaved changes",
   "acct.discard": "Discard",
   "acct.saveClose": "Save and close",
-  "acct.namePlaceholder": "Channel name",
   "acct.connect": "Connect",
   "acct.disconnect": "Disconnect this account",
   "acct.addContact": "Add contact",

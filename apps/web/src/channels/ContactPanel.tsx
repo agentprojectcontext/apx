@@ -6,7 +6,7 @@ import { useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
-import { AdvancedSwitch, useAdvancedView } from "./AdvancedSwitch.tsx";
+import { AdvancedSwitch, useAdvancedView, useStartsSimple } from "./AdvancedSwitch.tsx";
 import { forgetChanges } from "./account/answerer.ts";
 import { ChatCard } from "./ChatCard.tsx";
 import { ContactFields } from "./ContactFields.tsx";
@@ -31,6 +31,7 @@ export function ContactPanel({
   const t = useT();
   const words = usePack("account");
   const advanced = useAdvancedView();
+  useStartsSimple();
   const form = useContactDraft(person, channel);
   useEffect(() => () => forgetChanges(channel.id), [channel.id]);
   const kind = channel.type;

@@ -25,7 +25,7 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "ch.mark.blocked": "No leer nunca",
   "ch.mark.outside": "Fuera de la lista",
   "ch.markHint": "Guardado para vos: no se contesta y tu agente no lo lee.",
-  "ch.accountNameHint": "Cómo aparece en la barra lateral. Por ejemplo: Ventas, Soporte, Personal.",
+  "ch.accountNameHint": "Cómo se llama en toda la app. Por ejemplo: Ventas, Soporte, Personal.",
   "ch.selfOwner": "Esta línea es mi propio teléfono",
   "ch.selfOwnerHint":
     "Encendido: lo que escribas en “Mensaje a mí mismo” es tuyo y se contesta ahí. Apagado: es una línea aparte donde atiende tu agente; vos le escribís desde tu teléfono.",

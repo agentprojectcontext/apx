@@ -23,7 +23,7 @@ export const enChannels = {
   "ch.mark.blocked": "Never read",
   "ch.mark.outside": "Outside who may write",
   "ch.markHint": "Kept for you: it is not answered and your agent does not read it.",
-  "ch.accountNameHint": "How it shows in the sidebar. For example: Sales, Support, Personal.",
+  "ch.accountNameHint": "What it is called everywhere in the app. For example: Sales, Support, Personal.",
   "ch.selfOwner": "This line is my own phone",
   "ch.selfOwnerHint":
     "On: what you write in “Message yourself” is yours and is answered there. Off: a line of its own where your agent answers; you write to it from your phone.",

@@ -10,7 +10,7 @@ import { useShownAgents } from "../../data/state.ts";
 import { type MessageKey, usePack, useT } from "../../i18n/index.ts";
 import { LAYOUT } from "../../shell/layout.ts";
 import { type AccountEdit, go, type AccountPane as Pane, useNav } from "../../shell/nav.ts";
-import { AdvancedSwitch, useAdvancedView } from "../AdvancedSwitch.tsx";
+import { AdvancedSwitch, useStartsSimple } from "../AdvancedSwitch.tsx";
 import { accountLine } from "../accountMenu.tsx";
 import { accountName } from "../accountName.ts";
 import { answerNames } from "../answerers.ts";
@@ -92,7 +92,7 @@ function AccountOrRemove({ edit, id }: { edit: AccountEdit; id: string }) {
   return (
     <Confirm
       danger
-      title={t("acct.removeTitle", { name: channel.label })}
+      title={t("acct.removeTitle", { name: accountName(channel, t) })}
       body={t("acct.removeBody")}
       yes={t("acct.disconnect")}
       onYes={() => void saveChannel(channel.id, null).then(() => go.closeChannelDialogs())}
@@ -117,8 +117,9 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
   const channels = useChannels((s) => s.channels);
   const agents = useShownAgents();
   const counts = useAccountCounts();
-  // Another part than the first was asked for: it is among all the settings, without changing what is remembered.
-  const [advanced, setAdvanced] = useState(useAdvancedView() || !isSimple(edit.pane));
+  // It opens on the few things most people change; a part that is only among all the settings opens there.
+  const [advanced, setAdvanced] = useState(!isSimple(edit.pane));
+  useStartsSimple();
   const [pane, setPane] = useState<Pane>(edit.pane);
   const [edits, setEdits] = useState<Partial<ChannelDraft>>({});
   // A contact's card open in the list with something not saved: Save keeps it too, and leaving asks first.
@@ -189,7 +190,8 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const kindName = t(CHANNEL_KINDS[edit.kind].name);
+  // The same name as in the lists and the sidebar.
+  const shownName = channel ? accountName(channel, t) : t(CHANNEL_KINDS[edit.kind].name);
   const paneProps: PaneProps | undefined =
     channel && draft ? { channel, draft, set, leave, saveNow: (secret) => save(secret) } : undefined;
   const panes = GROUPS.map((g) => ({
@@ -238,7 +240,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
   const head = (
     <Head
       channel={channel}
-      title={channel?.label ?? kindName}
+      title={shownName}
       sub={channel ? accountLine(channel, t) : ""}
       kind={edit.kind}
       onSwitch={(c) => {
@@ -252,7 +254,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     <Dialog
       bare
       size={advanced ? "xl" : "md"}
-      title={channel?.label ?? kindName}
+      title={shownName}
       closeLabel={t("common.close")}
       open
       onOpenChange={(o) => !o && leave(close)}
@@ -371,7 +373,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
       {asking === "remove" && channel && (
         <Confirm
           danger
-          title={t("acct.removeTitle", { name: channel.label })}
+          title={t("acct.removeTitle", { name: accountName(channel, t) })}
           body={t("acct.removeBody")}
           yes={t("acct.disconnect")}
           onYes={() => {

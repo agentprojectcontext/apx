@@ -5,11 +5,11 @@ import { useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { draftOf, saveChannel } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
-import { setPrefs } from "../data/prefs.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
-import { AdvancedSwitch, useAdvancedView } from "./AdvancedSwitch.tsx";
+import { AdvancedSwitch, setAdvancedView, useAdvancedView, useStartsSimple } from "./AdvancedSwitch.tsx";
+import { accountName } from "./accountName.ts";
 import { CardField, ChatCard } from "./ChatCard.tsx";
 import { ChoiceChips } from "./ChoiceChips.tsx";
 import { isChannelKind, roomsWord, roomWord } from "./kinds.ts";
@@ -24,6 +24,7 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
   // The modes' explanations are the account settings' own words.
   const hints = usePack("account");
   const advanced = useAdvancedView();
+  useStartsSimple();
   const rooms = channel.rooms;
   const room = rooms?.rooms.find((r) => r.id === thread.channel?.conversation);
   const [mode, setMode] = useState<RoomMode | undefined>(room?.mode);
@@ -131,13 +132,13 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
               ]
                 .filter(Boolean)
                 .join(" ")}{" "}
-              <Button size="sm" variant="link" onClick={() => setPrefs({ channelView: "advanced" })}>
+              <Button size="sm" variant="link" onClick={() => setAdvancedView(true)}>
                 {t("simple.see")}
               </Button>
             </p>
           )}
           {advanced && (
-            <CardField label={t("ch.rules")} hint={t("room.card.rulesHint", { account: channel.label })}>
+            <CardField label={t("ch.rules")} hint={t("room.card.rulesHint", { account: accountName(channel, t) })}>
               <Textarea
                 aria-label={t("ch.rules")}
                 rows={3}

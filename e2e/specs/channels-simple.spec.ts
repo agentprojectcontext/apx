@@ -95,7 +95,7 @@ test("Discord: leaving before Done leaves no account and no agent; a personal on
   expect(await added("discord")).toMatchObject({ strangers: "ask" });
 });
 
-test("settings open on the short view; Advanced shows every part, and the browser remembers it", async ({ page }) => {
+test("settings open on the short view; Advanced shows every part, and it opens short again", async ({ page }) => {
   await open(page, "#view=channels");
   const gear = page.getByRole("button", { name: `Configuración de ${ACCOUNT_NAME.telegram}` });
   await gear.click();
@@ -126,9 +126,13 @@ test("settings open on the short view; Advanced shows every part, and the browse
   await dialog.getByRole("switch", { name: "Avanzado" }).click();
   for (const part of ["Cuenta", "Comportamiento", "Stickers", "Grupos", "Contactos"])
     await expect(dialog.getByRole("button", { name: new RegExp(`^${part}`) })).toBeVisible();
-  await page.reload();
+  // Advanced is only for now: closing and opening again starts on the short view.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await gear.click();
-  await expect(dialog.getByRole("button", { name: /^Comportamiento/ })).toBeVisible();
+  await expect(dialog.getByText("A quién le contesta")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Comportamiento/ })).toHaveCount(0);
+  await dialog.getByRole("switch", { name: "Avanzado" }).click();
   await dialog.getByRole("button", { name: /^Comportamiento/ }).click();
   await dialog.getByRole("combobox", { name: "¿Cuándo contesta?" }).click();
   await page.getByRole("option", { name: "Siempre" }).click();

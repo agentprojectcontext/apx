@@ -5,6 +5,7 @@ import { AgentSelect } from "../../common/pickers/AgentSelect.tsx";
 import type { ChannelDraft } from "../../data/channels.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
+import { accountName } from "../accountName.ts";
 import { AnswererNote, AnswererSelect } from "./AnswererSelect.tsx";
 import type { PaneProps } from "./types.ts";
 
@@ -23,7 +24,7 @@ export function AnswerPane({ channel, draft, set, leave }: Omit<PaneProps, "save
     <>
       <SettingRow
         title={t("tg.ownerAgent")}
-        help={<About what={t("tg.ownerAgent")}>{t("tg.ownerAgentHint", { channel: channel.label })}</About>}
+        help={<About what={t("tg.ownerAgent")}>{t("tg.ownerAgentHint", { channel: accountName(channel, t) })}</About>}
       >
         <AgentSelect
           size="sm"
@@ -38,7 +39,7 @@ export function AnswerPane({ channel, draft, set, leave }: Omit<PaneProps, "save
           title={t("tg.ownerThread")}
           help={
             <About what={t("tg.ownerThread")}>
-              {home ? t("tg.ownerThreadHint", { channel: channel.label }) : t("tg.ownerThreadOwnOnly")}
+              {home ? t("tg.ownerThreadHint", { channel: accountName(channel, t) }) : t("tg.ownerThreadOwnOnly")}
             </About>
           }
         >

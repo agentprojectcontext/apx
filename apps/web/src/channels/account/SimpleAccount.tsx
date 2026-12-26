@@ -11,6 +11,7 @@ import { type T, useT } from "../../i18n/index.ts";
 import type { AccountPane } from "../../shell/nav.ts";
 import { type ChannelKind, isRoomsKind, type RoomsKind, roomsWord } from "../kinds.ts";
 import { AnswererNote, AnswererSelect } from "./AnswererSelect.tsx";
+import { NameRow } from "./NameRow.tsx";
 import { AgentPersonality } from "./Personality.tsx";
 import { NO_ROOMS, RoomList, roomName } from "./RoomList.tsx";
 import { type SimpleNote, sharedMode, simpleNotes } from "./simpleNotes.ts";
@@ -44,6 +45,7 @@ export function SimpleAccount({ kind, channel, draft, set, leave, people, waitin
           {noteText(n, agents[n.kind === "boss" ? n.agent : ""]?.name ?? "", t)}
         </Note>
       ))}
+      <NameRow channel={channel} draft={draft} set={set} />
       <OnRow channel={channel} draft={draft} set={set} open={open} />
       {!ownerOnly && (
         <>
