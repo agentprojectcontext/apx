@@ -266,7 +266,15 @@ button.chatprocesses {
   gap: var(--row-gap);
 }
 .inbox .threadrow.is-stacked {
+  --row-face: 18px;
   padding: 9px 14px 9px var(--row-pad);
+}
+/* The face reads as part of the title. */
+.inbox .threadrow.is-stacked .apx-convrow__top {
+  gap: 6px;
+}
+.inbox .threadrow.is-stacked .apx-convrow__main {
+  gap: 3px;
 }
 /* One line under the title: the face takes both. */
 .inbox .routinerow {

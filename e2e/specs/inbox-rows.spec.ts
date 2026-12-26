@@ -87,6 +87,7 @@ for (const [width, scheme] of [
               edge: face.left - box.left,
               under: at(".apx-convrow__bottom, .tasklist__line").left - box.left,
               words: title.left - box.left,
+              clear: at(".apx-convrow__bottom, .tasklist__line").top - face.bottom,
             };
           });
       const open = async (name: string) => {
@@ -97,10 +98,11 @@ for (const [width, scheme] of [
       };
       for (const name of ["Chats", "Canales"]) {
         const at = await open(name);
-        expect(at.face, name).toBeLessThanOrEqual(24);
+        expect(at.face, name).toBeLessThanOrEqual(18);
+        expect(at.clear, `${name}: the face stays off the line under the title`).toBeGreaterThanOrEqual(3);
         expect(at.offTitle, name).toBeLessThanOrEqual(1.5);
         expect(Math.abs(at.under - at.edge), name).toBeLessThanOrEqual(1);
-        expect(at.words, name).toBeLessThanOrEqual(46);
+        expect(at.words, name).toBeLessThanOrEqual(38);
       }
       const mailed = inbox.locator(".threadrow--mail").first();
       await expect(mailed.locator(".threadrow__subject")).toHaveText("March invoice");
