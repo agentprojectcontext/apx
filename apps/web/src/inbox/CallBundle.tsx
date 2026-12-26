@@ -7,7 +7,7 @@ import { useThreadPreview } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { ChatRow } from "./InboxTabs.tsx";
 import { FoldContext, useRowFold } from "./RowFold.tsx";
-import { useRowFace } from "./rowFace.ts";
+import { ROW_FACE } from "./rowFace.ts";
 import { useOpenRow } from "./useOpenRow.ts";
 
 /**
@@ -42,7 +42,7 @@ export function CallBundle({ threads, selected }: { threads: Thread[]; selected:
 function CallsHead({ threads, onToggle }: { threads: Thread[]; onToggle(): void }) {
   const t = useT();
   const fold = useRowFold();
-  const { size } = useRowFace();
+  const { size } = ROW_FACE;
   // The bundle comes newest first.
   const latest = threads[0];
   const unread = threads.reduce((n, th) => n + th.unread, 0);

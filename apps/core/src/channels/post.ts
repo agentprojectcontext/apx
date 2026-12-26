@@ -66,7 +66,7 @@ export function createPoster(store: Store, delivery: Pick<ReturnType<typeof crea
         ],
       });
       if (o.logged) store.modelLog.append(thread.id, undefined, [{ role: "assistant", content: text }]);
-      store.threads.patch(thread.id, { preview: previewOf(text) });
+      store.threads.patch(thread.id, { preview: previewOf(text), preview_by_owner: !o.by });
       return m;
     });
     return delivery.enqueue({

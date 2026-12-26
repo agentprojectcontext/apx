@@ -93,6 +93,7 @@ export const toThread = (r: Selectable<ThreadsTable> & { routine_id?: string | n
     ),
     state: r.state as Thread["state"],
     preview: r.preview,
+    ...(r.preview_by_owner ? { preview_by_owner: true } : {}),
     unread: Number(r.unread),
     created_at: r.created_at,
     updated_at: r.updated_at,

@@ -140,6 +140,8 @@ export const Thread = z.object(
     archived: () => z.boolean().optional(),
     state: () => RunState.or(z.literal("idle")),
     preview: () => z.string().default(""),
+    /** The owner wrote that last line; absent, the agent or the other side did. */
+    preview_by_owner: () => z.boolean().optional(),
     /** The last line says how a turn ended, not something said: the notice each app words in its own language. */
     preview_notice: () =>
       z

@@ -63,7 +63,7 @@ export function createOutgoing(deps: {
       store.modelLog.append(threadId, undefined, [
         { role: "user", content: `[Your owner wrote to ${name} directly in this chat:]\n${text}` },
       ]);
-      store.threads.patch(threadId, { preview: previewOf(text) });
+      store.threads.patch(threadId, { preview: previewOf(text), preview_by_owner: true });
       return m;
     });
     const outbox = delivery.enqueue({

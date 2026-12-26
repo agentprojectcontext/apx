@@ -65,7 +65,7 @@ export function ChatsTab({
   entries: Thread[];
   archived: Thread[];
   byChannel?: boolean;
-  /** The list is one channel account's: its rows say what was written and who answers, not where. */
+  /** The list is one channel account's: its rows do not name it again. */
   account?: boolean;
   /** Rows after the recent chats (an account's contacts with no chat yet). */
   tail?: ReactNode;
@@ -80,7 +80,7 @@ export function ChatsTab({
   }, [loaded, selected, archived]);
   const pinned = entries.filter((th) => th.pinned);
   const rest = entries.filter((th) => !th.pinned);
-  const row = (th: Thread) => <ChatRow key={th.id} thread={th} selected={th.id === selected} account={account} />;
+  const row = (th: Thread) => <ChatRow key={th.id} thread={th} selected={th.id === selected} bundled={account} />;
   const recent = bundleChats(rest, byChannel).map((e) =>
     e.kind === "thread" ? (
       row(e.thread)
@@ -126,13 +126,11 @@ export function ChatsTab({
 export const ChatRow = memo(function ChatRow({
   thread,
   selected,
-  account = false,
   bundled = false,
 }: {
   thread: Thread;
   /** This chat is the one open. */
   selected: boolean;
-  account?: boolean;
   bundled?: boolean;
 }) {
   const agents = useShownAgents();
@@ -142,7 +140,6 @@ export const ChatRow = memo(function ChatRow({
         thread={thread}
         agent={threadAgent(thread, agents)}
         selected={selected}
-        account={account}
         bundled={bundled}
         onOpen={() => go.thread(thread.id)}
       />

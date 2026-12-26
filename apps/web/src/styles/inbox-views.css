@@ -158,9 +158,9 @@
 .channelbundle:has(> .channelbundle__chats) {
   padding-bottom: 6px;
 }
-/* Its chats are two-line rows: the line drops from under the channel's mark and each elbow reaches a chat's face. */
+/* The line drops from under the channel's mark and each elbow reaches a chat's face, beside its title. */
 .channelbundle__chats {
-  --apx-branch-mid: 29px;
+  --apx-branch-mid: 23px;
   margin-left: calc(var(--row-pad, 8px) + var(--row-face, 36px) / 2 - 11px);
   padding-left: 22px;
 }

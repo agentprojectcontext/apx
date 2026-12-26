@@ -1641,4 +1641,6 @@ export const MIGRATIONS: readonly string[] = [
   `ALTER TABLE tasks ADD COLUMN active_until TEXT;
    ALTER TABLE tasks ADD COLUMN look_at TEXT;
    CREATE INDEX tasks_active ON tasks(state, active_until) WHERE active_until IS NOT NULL;`,
+  // Whose words a chat's last line is: a list says "You:" before the owner's.
+  "ALTER TABLE threads ADD COLUMN preview_by_owner INTEGER NOT NULL DEFAULT 0;",
 ];

@@ -800,7 +800,9 @@ export function threadsRepo(
           .updateTable("threads")
           .set({
             unread: kept.unread + gone.unread,
-            ...(newer ? { updated_at: gone.updated_at, preview: gone.preview } : {}),
+            ...(newer
+              ? { updated_at: gone.updated_at, preview: gone.preview, preview_by_owner: gone.preview_by_owner ? 1 : 0 }
+              : {}),
           })
           .where("id", "=", kept.id),
       );
@@ -810,14 +812,21 @@ export function threadsRepo(
     },
     /** A thread whose history was brought in: its last activity and preview are the history's own. */
     settle(id: string, at: string, preview: string): void {
-      run(qb.updateTable("threads").set({ updated_at: at, preview }).where("id", "=", id));
+      run(qb.updateTable("threads").set({ updated_at: at, preview, preview_by_owner: 0 }).where("id", "=", id));
     },
     /** State and activity. `title` is the automatic one: an owner's own name stays over it. */
-    patch(id: string, patch: Partial<Pick<Thread, "state" | "preview" | "unread" | "title">>, touch = true): Thread {
+    patch(
+      id: string,
+      patch: Partial<Pick<Thread, "state" | "preview" | "preview_by_owner" | "unread" | "title">>,
+      touch = true,
+    ): Thread {
       if (!repo.get(id)) throw new Error(`unknown thread ${id}`);
       const set: Updateable<ThreadsTable> = {};
       if (patch.state !== undefined) set.state = patch.state;
-      if (patch.preview !== undefined) set.preview = patch.preview;
+      if (patch.preview !== undefined) {
+        set.preview = patch.preview;
+        set.preview_by_owner = patch.preview_by_owner ? 1 : 0;
+      }
       if (patch.unread !== undefined) set.unread = patch.unread;
       if (patch.title !== undefined) set.title = patch.title;
       if (touch) set.updated_at = now();

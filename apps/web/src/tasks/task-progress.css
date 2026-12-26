@@ -345,10 +345,15 @@
   color: var(--apx-fg);
   font-weight: var(--apx-weight-medium);
 }
-.tasklist__line b.is-waiting {
+.tasklist__state b {
+  flex: none;
+  color: var(--apx-fg);
+  font-weight: var(--apx-weight-medium);
+}
+:is(.tasklist__line, .tasklist__state) b.is-waiting {
   color: var(--apx-warning-soft-fg);
 }
-.tasklist__line b.is-active {
+:is(.tasklist__line, .tasklist__state) b.is-active {
   color: var(--apx-brand-soft-fg);
 }
 .tasklist__meta {
@@ -367,6 +372,29 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
   font-weight: var(--apx-weight-semibold);
+}
+.tasklist__row.is-stacked {
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  padding: 9px 14px 9px 10px;
+}
+.tasklist__row.is-stacked .tasklist__line {
+  flex-basis: 100%;
+}
+.tasklist__state {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--apx-text-xs);
+}
+.tasklist__state .tasklist__meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tasklist__state b + .tasklist__meta::before {
+  content: "· ";
 }
 @media (max-width: 767px) {
   .tasklist__name {

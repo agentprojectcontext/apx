@@ -1,9 +1,9 @@
 /* ── Inbox list ────────────────────────────────────────────────────────────── */
 .inbox {
   /* The column a row's face is centered in (rowFace.ts), and what separates it from the edge and from the words. */
-  --row-face: 36px;
-  --row-pad: 8px;
-  --row-gap: 10px;
+  --row-face: 24px;
+  --row-pad: 10px;
+  --row-gap: 8px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -11,10 +11,6 @@
   border-right: 1px solid var(--apx-border);
   background: var(--apx-bg);
   overflow: hidden;
-}
-.inbox.is-slim {
-  --row-face: 24px;
-  --row-gap: 8px;
 }
 .inbox__head {
   display: flex;
@@ -26,15 +22,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.inbox__titlerow > .apx-choice {
-  flex: none;
-  gap: 6px;
-}
-.inbox__titlerow > .apx-choice .apx-choice__label {
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-  line-height: 1;
 }
 .apx-iconbtn.inbox__headbtn {
   width: 34px;
@@ -211,15 +198,6 @@ button.chatprocesses {
   color: var(--apx-fg-subtle);
 }
 
-/* A contact silenced or supervised: a small mark after their name. */
-.threadrow__mark {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  margin-left: 4px;
-  color: var(--apx-fg-subtle);
-}
-
 /* The face alone, without the room a line of words leaves under it: that pushed it up. */
 .threadavatar > span {
   display: inline-flex;
@@ -280,13 +258,20 @@ button.chatprocesses {
   right: 0;
   bottom: 0;
 }
-/* Two lines per chat, like the Slim design: title, project and time; then who and what kind. */
 .inbox .threadrow {
   align-items: center;
   /* Rows stay apart, lit or not. */
   margin-block: 2px;
   padding: 8px 10px 8px var(--row-pad);
   gap: var(--row-gap);
+}
+.inbox .threadrow.is-stacked {
+  padding: 9px 14px 9px var(--row-pad);
+}
+/* One line under the title: the face takes both. */
+.inbox .routinerow {
+  --row-face: 36px;
+  --row-gap: 10px;
 }
 .inbox .threadrow .apx-convrow__pick {
   width: var(--row-face);
@@ -436,10 +421,6 @@ button.chatprocesses {
   .inbox__tabworkn {
     display: none;
   }
-}
-.inbox .tasklist__row {
-  gap: var(--row-gap);
-  padding: 8px 10px 8px var(--row-pad);
 }
 .inboxsec {
   display: flex;

@@ -10,7 +10,7 @@ import { useThreadPreview } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { ChatRow } from "./InboxTabs.tsx";
 import { FoldContext, useRowFold } from "./RowFold.tsx";
-import { useRowFace } from "./rowFace.ts";
+import { ROW_FACE } from "./rowFace.ts";
 import { useOpenRow } from "./useOpenRow.ts";
 
 /**
@@ -51,7 +51,7 @@ export function ChannelBundle({
 function ChannelHead({ account, threads, onToggle }: { account: string; threads: Thread[]; onToggle(): void }) {
   const t = useT();
   const fold = useRowFold();
-  const { size } = useRowFace();
+  const { size } = ROW_FACE;
   const info = useChannels((s) => s.channels.find((c) => c.id === account));
   const kind = info && isChannelKind(info.type) ? info.type : undefined;
   const name = info ? accountName(info, t) : account;

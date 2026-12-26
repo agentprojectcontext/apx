@@ -341,7 +341,7 @@ export function createGroups(deps: {
       if (!group || !g) throw new Error(`group chat ${groupId} not found`);
       const message = store.tx(() => {
         const m = store.messages.add({ thread_id: groupId, author: { kind: "user" }, parts: [{ type: "text", text }] });
-        store.threads.patch(groupId, { preview: previewOf(text) });
+        store.threads.patch(groupId, { preview: previewOf(text), preview_by_owner: true });
         return m;
       });
       // At work while the router picks, so the owner sees the group took the message.

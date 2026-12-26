@@ -477,7 +477,6 @@ export const es: Partial<Record<MessageKey, string>> = {
 
   // Inbox
   "inbox.projectChats": "Chats de {project}",
-  "inbox.slim": "Slim",
   "inbox.tabLeft": "Mover a la izquierda",
   "inbox.tabRight": "Mover a la derecha",
   "inbox.tabs": "Mostrar",

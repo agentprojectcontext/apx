@@ -13,7 +13,7 @@ import { go, useNav } from "../shell/nav.ts";
 import { chatDrag } from "./chatDrag.ts";
 import type { ListEntry } from "./groupThreads.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
-import { useRowFace } from "./rowFace.ts";
+import { ROUTINE_FACE } from "./rowFace.ts";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
 
 export function InboxRoutines({ entries }: { entries: Extract<ListEntry, { kind: "routine" }>[] }) {
@@ -43,7 +43,6 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
   // What its runs did, not whether it is on: the latest run's outcome, or running now.
   const state = working ? "is-running" : failed ? "is-failed" : "";
   const pane = routinePane(routineId);
-  const rowFace = useRowFace();
   return (
     <div {...chatDrag(pane)}>
       <ContextMenu
@@ -53,7 +52,7 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
           className="threadrow routinerow"
           selected={current === routineId || runs.some((th) => th.id === openThread)}
           onClick={() => go.routine(routineId)}
-          avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} {...rowFace} />}
+          avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} {...ROUTINE_FACE} />}
           title={routine?.name ?? routineName(latest)}
           time={shortWhen(latest.updated_at)}
           unread={unread}

@@ -54,6 +54,17 @@
   display: inline-flex;
   padding-top: 1px;
 }
+/* The avatar is in the title's line: what is under it starts at the edge, clear of the row's round corners. */
+.apx-convrow.is-stacked {
+  padding: 9px 14px 9px 10px;
+  border-radius: var(--apx-row-radius);
+}
+.apx-convrow.is-stacked .apx-convrow__main {
+  gap: 3px;
+}
+.apx-convrow.is-stacked .apx-convrow__top {
+  gap: 8px;
+}
 .apx-convrow__main {
   flex: 1;
   min-width: 0;

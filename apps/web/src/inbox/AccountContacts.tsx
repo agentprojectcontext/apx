@@ -8,7 +8,7 @@ import { RELATION_KEY } from "../channels/people.ts";
 import { useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { go, useNav } from "../shell/nav.ts";
-import { useRowFace } from "./rowFace.ts";
+import { ROW_FACE } from "./rowFace.ts";
 
 /** An account's saved contacts with no chat yet, after its chats: picking one opens a chat to write them. */
 export function AccountContacts({ account, contacts }: { account: ChannelInfo; contacts: readonly Person[] }) {
@@ -21,10 +21,11 @@ function ContactRow({ person, account, selected }: { person: Person; account: Ch
   const agent = useShownAgents()[person.agent_id ?? account.contacts_agent_id ?? account.agent_id];
   const relation = person.relation ? t(RELATION_KEY[person.relation]) : undefined;
   const flags = useContactFlags(person, account.id);
-  const { size, slot } = useRowFace();
+  const { size, slot } = ROW_FACE;
   return (
     <div className="threadrow-wrap">
       <ConversationRow
+        stacked
         className="threadrow threadrow--account"
         selected={selected}
         onClick={() => go.contact(person.id)}

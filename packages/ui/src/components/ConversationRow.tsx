@@ -21,6 +21,8 @@ export interface ConversationRowProps {
   /** Replace the preview with a typing line. */
   typing?: ReactNode;
   selected?: boolean;
+  /** The avatar goes in the title's line and everything under it starts at the row's edge. */
+  stacked?: boolean;
   /** Marking rows to act on several: a round check takes the avatar's place, on or off. Absent, the avatar shows. */
   picked?: boolean | undefined;
   onClick?: () => void;
@@ -39,10 +41,21 @@ export function ConversationRow({
   unread = 0,
   typing,
   selected = false,
+  stacked = false,
   picked,
   onClick,
   className,
 }: ConversationRowProps) {
+  const face =
+    picked === undefined ? (
+      <span className="apx-convrow__avatar">{avatar}</span>
+    ) : (
+      <span className="apx-convrow__avatar apx-convrow__pick">
+        <span className={cx("apx-convrow__check", picked && "is-on")}>
+          {picked && <Check size={13} strokeWidth={3} />}
+        </span>
+      </span>
+    );
   return (
     <button
       type="button"
@@ -51,23 +64,17 @@ export function ConversationRow({
       aria-pressed={picked}
       className={cx(
         "apx-convrow",
+        stacked && "is-stacked",
         selected && "is-selected",
         picked && "is-picked",
         unread > 0 && "is-unread",
         className,
       )}
     >
-      {picked === undefined ? (
-        <span className="apx-convrow__avatar">{avatar}</span>
-      ) : (
-        <span className="apx-convrow__avatar apx-convrow__pick">
-          <span className={cx("apx-convrow__check", picked && "is-on")}>
-            {picked && <Check size={13} strokeWidth={3} />}
-          </span>
-        </span>
-      )}
+      {!stacked && face}
       <span className="apx-convrow__main">
         <span className="apx-convrow__top">
+          {stacked && face}
           <span className="apx-convrow__title">{title}</span>
           {titleTag}
           {time && <span className="apx-convrow__time">{time}</span>}

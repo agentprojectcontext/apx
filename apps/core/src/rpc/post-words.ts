@@ -64,7 +64,7 @@ export function postWords(
       const released = acknowledgeTaskComment(store, threadId);
       if (released) engine.releaseTaskInputs(released);
     }
-    store.threads.patch(threadId, { preview: previewOf(text) });
+    store.threads.patch(threadId, { preview: previewOf(text), preview_by_owner: author.kind === "user" });
     // Words that change its hat start with that done, so they get a turn of their own (DECISIONS.md#d-322).
     const thread = store.threads.get(threadId);
     const names = Boolean(thread && ownerOrigin(admit.origin) && !noHatsHere(store, thread));

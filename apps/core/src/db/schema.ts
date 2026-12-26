@@ -958,6 +958,7 @@ export interface ThreadsTable {
   pinned: Generated<number>;
   archived: Generated<number>;
   task_id: string | null;
+  preview_by_owner: Generated<number>;
 }
 
 export interface WorkflowStepsTable {

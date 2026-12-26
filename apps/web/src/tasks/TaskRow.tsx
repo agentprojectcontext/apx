@@ -17,8 +17,8 @@ export function TaskRow(props: {
   /** Its project's name, where tasks of several are listed. */
   project: string | undefined;
   selected: boolean;
-  /** How big its icon is; the Tasks screen's by default. */
-  tile?: number;
+  /** The Inbox's narrow list: its icon beside the title and where it stands, and how it goes under both. */
+  stacked?: boolean;
   onOpen(): void;
   onDelete(): void;
   onConvert(): void;
@@ -29,30 +29,39 @@ export function TaskRow(props: {
   const open = task.state === "open";
   const word = kept || !open ? viewWord(task, t) : undefined;
   const line = kept ? standing(task) : "";
+  const state = word && (
+    <b className={task.view === "waiting" ? "is-waiting" : activeNow(task) ? "is-active" : undefined}>{word}</b>
+  );
   return (
     <li className={`tasklist__item${props.selected ? " is-selected" : ""}${open ? "" : " is-closed"}`}>
       <ContextMenu items={taskMenu(task, { t, onOpen: props.onOpen, onDelete: props.onDelete })}>
         <button
           type="button"
-          className="tasklist__row"
+          className={`tasklist__row${props.stacked ? " is-stacked" : ""}`}
           aria-current={props.selected || undefined}
           onClick={props.onOpen}
         >
-          {kept && <TaskTile task={task} size={props.tile} />}
+          {kept && <TaskTile task={task} size={props.stacked ? 34 : undefined} />}
           <span className="tasklist__text">
             <span className="tasklist__name">{task.title}</span>
-            {(word || line) && (
-              <span className="tasklist__line">
-                {word && (
-                  <b className={task.view === "waiting" ? "is-waiting" : activeNow(task) ? "is-active" : undefined}>
-                    {word}
-                  </b>
-                )}
-                {line}
+            {props.stacked ? (
+              <span className="tasklist__state">
+                {state}
+                <RowMeta task={task} project={props.project} kept={kept} />
               </span>
+            ) : (
+              <>
+                {(word || line) && (
+                  <span className="tasklist__line">
+                    {state}
+                    {line}
+                  </span>
+                )}
+                <RowMeta task={task} project={props.project} kept={kept} />
+              </>
             )}
-            <RowMeta task={task} project={props.project} kept={kept} />
           </span>
+          {props.stacked && line && <span className="tasklist__line">{line}</span>}
         </button>
       </ContextMenu>
       {open && !kept && <RowAction task={task} onConvert={props.onConvert} />}
