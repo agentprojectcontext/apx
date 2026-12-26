@@ -71,7 +71,7 @@ test("the composer's model chip does not reach over the words nor towards the mi
       onModel={() => {}}
       attachments={[]}
       onRemoveAttachment={() => {}}
-      voice={{ state: "idle", seconds: 0, start: () => {}, stop: () => {} }}
+      voice={{ state: "idle", seconds: 0, start: () => {}, send: () => undefined, stop: () => {} }}
       online
       busy={false}
       stopping={false}

@@ -35,7 +35,15 @@ export function ChatComposer({
   write?: boolean;
   attachments: Attachment[];
   onRemoveAttachment: (key: string) => void;
-  voice: { state: "idle" | "recording" | "transcribing"; seconds: number; start: () => void; stop: () => void };
+  voice: {
+    state: "idle" | "recording" | "transcribing" | "sending";
+    seconds: number;
+    start: () => void;
+    /** Stops, and the words go in the field. */
+    stop: () => void;
+    /** Sends the audio as it is, without waiting for its words. */
+    send: () => void;
+  };
   online: boolean;
   busy: boolean;
   stopping: boolean;
@@ -56,9 +64,12 @@ export function ChatComposer({
     return () => clearTimeout(later);
   }, [write]);
   const recording = voice.state === "recording";
+  // A note on its way: the main button sends its audio, whatever the agent is doing.
+  const noting = recording || voice.state === "transcribing";
+  const talking = voice.state !== "idle";
   // With nothing typed while the agent works, the main button stops it; with words, they go in (and steer it).
-  const mainStops = busy && !typed;
-  const disabled = !online || stopping || uploading || (!mainStops && !typed);
+  const mainStops = busy && !typed && !talking;
+  const disabled = talking ? !online || !noting : !online || stopping || uploading || (!mainStops && !typed);
   const clock = `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}`;
   // One card: the words on top; under them + and the model on the left, away from the mic and send on the right.
   return (
@@ -71,10 +82,12 @@ export function ChatComposer({
             ))}
           </View>
         ) : null}
-        {recording || voice.state === "transcribing" ? (
+        {talking ? (
           <View style={s.recording}>
             {recording ? <View style={s.redDot} /> : <Spinner size={14} />}
-            <Text style={s.recordingText}>{recording ? `${t("recording")} ${clock}` : t("transcribing")}</Text>
+            <Text style={s.recordingText}>
+              {recording ? `${t("recording")} ${clock}` : t(noting ? "transcribing" : "robySending")}
+            </Text>
           </View>
         ) : (
           <TextInput
@@ -93,7 +106,7 @@ export function ChatComposer({
             accessibilityRole="button"
             accessibilityLabel={t("attach")}
             onPress={onAttach}
-            disabled={recording}
+            disabled={talking}
             hitSlop={4}
             style={({ pressed }) => [s.round, s.filled, pressed && { backgroundColor: theme.fillStrong }]}
           >
@@ -120,11 +133,11 @@ export function ChatComposer({
             </View>
           ) : null}
           {/* The mic stays while the agent works: a voice note goes in like typed words. */}
-          {!typed ? (
+          {!typed || talking ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t(recording ? "stopRecording" : "voiceNote")}
-              disabled={!online || voice.state === "transcribing"}
+              disabled={!online || (talking && !recording)}
               onPress={recording ? voice.stop : voice.start}
               hitSlop={6}
               style={[s.round, s.filled, recording && { backgroundColor: theme.danger }]}
@@ -136,7 +149,7 @@ export function ChatComposer({
               />
             </Pressable>
           ) : null}
-          {busy && typed ? (
+          {busy && typed && !talking ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("stopAgent")}
@@ -150,9 +163,9 @@ export function ChatComposer({
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t(mainStops ? "stopAgent" : "send")}
+            accessibilityLabel={t(mainStops ? "stopAgent" : noting ? "sendAudio" : "send")}
             accessibilityState={{ disabled, busy: stopping }}
-            onPress={mainStops ? onStop : onSend}
+            onPress={mainStops ? onStop : noting ? voice.send : onSend}
             disabled={disabled}
             hitSlop={6}
             style={[s.round, s.send, { backgroundColor: disabled ? theme.fillStrong : theme.accent }]}

@@ -6,6 +6,7 @@ import { dueWhen, madeDay } from "../format";
 import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { KeptMenu } from "../tasks/KeptMenu";
+import { askedByPerson, personChat } from "../tasks/requests";
 import { ScheduleSheet } from "../tasks/ScheduleSheet";
 import { onlyKeeps, StartSheet } from "../tasks/StartSheet";
 import { FilterChips, LIST_KEY, narrowed, TaskFilterSheet } from "../tasks/TaskFilterSheet";
@@ -125,6 +126,8 @@ export function TasksPage({
         onStart={() => setStarting({ task })}
         onPlan={() => setPlanning(task)}
         onTalk={() => {
+          const person = askedByPerson(task) && personChat(data.threads, task.person_id);
+          if (person) return openThread(person.id);
           const chat = talkOf(task, data);
           if (chat) talk?.(chat);
         }}
@@ -320,7 +323,8 @@ type PendingProps = RowProps & {
 /** An idea, an errand or a commitment: its quick actions at hand, and the rest under it, sliding it to the left. */
 function PendingRow(props: PendingProps) {
   const { task, onPlan, onDrop, slid, onSlide } = props;
-  const row = task.proposed || task.list === "ideas" ? <IdeaRow {...props} /> : <DateRow {...props} />;
+  const row =
+    task.proposed || task.list === "ideas" || askedByPerson(task) ? <IdeaRow {...props} /> : <DateRow {...props} />;
   if (task.state !== "open") return row;
   return (
     <SwipeRow
@@ -344,14 +348,17 @@ function PendingRow(props: PendingProps) {
 /** Slid open, a tap only puts the row back. */
 const tapOf = ({ slid, onSlide, onPress }: PendingProps) => (slid ? () => onSlide(false) : onPress);
 
-/** An idea or a proposal: what it is about, whose project, since when, and what to do with it. */
+/** An idea, a proposal or what a person asked: what it is about, whose project, since when, and what to do with it. */
 function IdeaRow(props: PendingProps) {
   const { task, data, onStart, onPlan, onTalk } = props;
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
   const from = data.agents.find((item) => item.id === task.proposed_by)?.name;
-  const who = task.proposed && (from ? t("tkProposedBy", { name: from }) : t("tkProposed"));
+  const asked = askedByPerson(task);
+  const who = asked
+    ? t("tkAskedBy", { name: task.person_name ?? "" })
+    : task.proposed && (from ? t("tkProposedBy", { name: from }) : t("tkProposed"));
   return (
     <View>
       <Pressable
@@ -392,7 +399,7 @@ function IdeaRow(props: PendingProps) {
           <IconButton
             icon="MessageCircle"
             size={16}
-            label={t("tkTalkNamed", { title: task.title })}
+            label={asked ? t("tkWriteTo", { name: task.person_name ?? "" }) : t("tkTalkNamed", { title: task.title })}
             onPress={onTalk}
             style={s.quickIcon}
           />

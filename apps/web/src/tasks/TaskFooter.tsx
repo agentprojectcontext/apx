@@ -1,16 +1,17 @@
-import type { Task, TaskWaiting } from "@apx/protocol";
+import type { Task, TaskWaiting, Thread } from "@apx/protocol";
 import { Badge, Button, Icons, Skeleton } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { InputPart } from "../chat/parts/InputPart.tsx";
 import { shortWhen } from "../common/format.ts";
 import { loadThread } from "../data/actions.ts";
 import { useData } from "../data/state.ts";
-import { closeTask, settleTask, useTasks } from "../data/tasks.ts";
+import { closeTask, settleTask, stopWaiting, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { AcceptProposals } from "./AcceptProposals.tsx";
 import { DueField } from "./TaskFields.tsx";
 import { talkAbout } from "./TaskTalk.tsx";
+import { askedByPerson } from "./taskWords.ts";
 
 /**
  * What the owner does with the task, one set per state: mark it done or drop it; approve it or ask for changes in
@@ -154,6 +155,7 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
         )}
       </section>
     );
+  if (askedByPerson(task)) return <RequestNotice task={task} />;
   if (!task.awaits_owner) return null;
   // A question goes to who keeps the task, in the box below. A card (an approval, a sign-in, one with choices), or one
   // of several waits, is settled right here. So is a question of a task that is not to go on now: told below, the words
@@ -164,6 +166,8 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
     Boolean(w.input && w.thread) && (w.kind === "card" || held || Boolean(w.options) || (waiting?.length ?? 0) > 1);
   const cards = waiting?.filter(inCard) ?? [];
   const asks = waiting?.filter((w) => !inCard(w)) ?? [];
+  // Asked from a chat that is not the task's, as a routine's: the owner can go and see it there.
+  const from = asks.find((w) => w.kind === "hold")?.thread;
   if (!waiting) return null;
   return (
     <>
@@ -191,6 +195,16 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
           <div className="taskpanel__noticefoot">
             <span>{asks[0] && shortWhen(asks[0].at)}</span>
             <span className="taskpanel__noticeacts">
+              {asks.some((w) => w.kind === "question") ? null : (
+                <Button size="sm" variant="ghost" onClick={() => void stopWaiting(task.id)}>
+                  {t("tasks.notWaiting")}
+                </Button>
+              )}
+              {from && (
+                <Button size="sm" variant="secondary" onClick={() => go.thread(from)}>
+                  {t("taskPanel.wait.where")}
+                </Button>
+              )}
               <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => talkAbout(task.id)}>
                 {t("taskPanel.wait.answer", { name })}
               </Button>
@@ -199,6 +213,42 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
         </section>
       )}
     </>
+  );
+}
+
+/** The chat with that person: the one last used, when they write on several apps. */
+const personChat = (threads: Thread[], person: string | undefined): Thread | undefined =>
+  threads
+    .filter((th) => person && th.channel?.person_id === person)
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+
+/** It waits for the owner to decide: give it to an agent as a task, or write to who asked. */
+function RequestNotice({ task }: { task: Task }) {
+  const t = useT();
+  const [starting, setStarting] = useState(false);
+  const chat = useData((s) => personChat(Object.values(s.threads), task.person_id)?.id);
+  const name = task.person_name ?? "";
+  return (
+    <section className="taskpanel__notice apx-tone--violet" aria-label={t("taskPanel.request.head", { name })}>
+      <p className="taskpanel__noticehead">
+        <Icons.MessageSquare size={13} />
+        {t("taskPanel.request.head", { name })}
+      </p>
+      <p className="taskpanel__noticetext">{t("taskPanel.request.body")}</p>
+      <div className="taskpanel__noticefoot">
+        <span className="taskpanel__noticeacts">
+          {chat && (
+            <Button size="sm" variant="secondary" onClick={() => go.thread(chat)}>
+              {t("taskPanel.request.write", { name })}
+            </Button>
+          )}
+          <Button size="sm" leadingIcon={<Icons.Play size={14} />} onClick={() => setStarting(true)}>
+            {t("tasks.convert")}
+          </Button>
+        </span>
+      </div>
+      {starting && <AcceptProposals tasks={[task]} onClose={() => setStarting(false)} />}
+    </section>
   );
 }
 

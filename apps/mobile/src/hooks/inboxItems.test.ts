@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { inboxItems } from "./inboxItems.ts";
-import type { Notice, PendingInput, Routine, Thread, Workspace } from "./useWorkspace";
+import type { Notice, PendingInput, Routine, Task, Thread, Workspace } from "./useWorkspace";
 
 const thread = (id: string, extra: Partial<Thread> = {}): Thread => ({
   id,
@@ -145,11 +145,38 @@ test("read notices leave; a failed routine offers to run it again", () => {
   assert.deepEqual(items[0]?.primary.action, { kind: "rerun", routine: "r1" });
 });
 
-test("a task waiting on the owner reads as blocked and opens its conversation", () => {
+test("a task waiting on the owner reads as blocked and is answered on its page", () => {
   const [item] = inboxItems(data({ notices: [notice("task", { kind: "task", thread_id: "t1", ref: "task-1" })] }));
   assert.equal(item?.label, "inboxBlocked");
   assert.equal(item?.tone, "warning");
-  assert.deepEqual(item?.primary.action, { kind: "open", thread: "t1" });
+  assert.deepEqual(item?.primary, { label: "reply", action: { kind: "task", task: "task-1" } });
+});
+
+test("what a person asked goes to an agent or is answered in their chat, not in the task's empty one", () => {
+  const asked = {
+    id: "task_1",
+    title: "Request from Alex: a quote",
+    state: "open",
+    kind: "commitment",
+    owed_by: "owner",
+    person_id: "p1",
+    person_name: "Alex",
+    awaits_owner: true,
+  } as Task;
+  const chats = ["2026-10-06T10:00:00Z", "2026-10-07T10:00:00Z"].map((updated_at, i) =>
+    thread(`chat${i}`, { updated_at, channel: { id: "wa", conversation: `c${i}`, person_id: "p1" } }),
+  );
+  const notices = [notice("n1", { kind: "task", ref: "task_1", thread_id: "work" })];
+  const [item] = inboxItems(data({ notices, tasks: [asked], threads: [thread("work"), ...chats] }));
+  assert.equal(item?.label, "inboxRequest");
+  assert.deepEqual(item?.primary, { label: "tkConvert", action: { kind: "start", task: "task_1" } });
+  assert.deepEqual(item?.secondary, { label: "writeThem", action: { kind: "open", thread: "chat1" } });
+  assert.deepEqual(item?.more, [{ label: "view", action: { kind: "task", task: "task_1" } }]);
+  // Nobody to write to here: it can still be seen. Once an agent has it, it is a task like any other.
+  const [alone] = inboxItems(data({ notices, tasks: [asked] }));
+  assert.deepEqual(alone?.secondary, { label: "view", action: { kind: "task", task: "task_1" } });
+  const [given] = inboxItems(data({ notices, tasks: [{ ...asked, kind: "task", assignee: "agent-1" }] }));
+  assert.deepEqual(given?.primary, { label: "reply", action: { kind: "task", task: "task_1" } });
 });
 
 test("a finished run opens its chat; a failed one reads as failed; a session shows its terminal", () => {

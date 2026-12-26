@@ -75,7 +75,7 @@ export function RobyButton({
   const send = async () => {
     setRecording("sending");
     try {
-      const note = await voice.stop();
+      const note = await voice.note();
       if (!note) return;
       const thread = going.current ?? (await make());
       await client.call("threads.send", {

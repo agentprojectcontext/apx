@@ -8,13 +8,11 @@ import type { TaskWorkPage } from "../protocol";
 import { Icon, type IconName } from "../ui/Icon";
 import { BottomSheet, ListRow, Toggle } from "../ui/kit";
 import { useTheme } from "../ui/theme";
-import { columnName, PRIORITY_KEY, type TaskPatch, taskValues } from "./fields";
+import { columnName, PRIORITY_KEY, type StartChoice, type TaskPatch, taskValues } from "./fields";
 import { FieldSheet, type TaskField } from "./TaskFields";
 import { WorkSheet } from "./TaskWork";
 
 export type CloseState = "done" | "dropped" | "open" | "missed";
-
-export type StartChoice = { assignee?: string; description?: string; start_at?: string; remind_at?: string };
 
 export type TaskActions = {
   detail: (taskId: string) => Promise<TaskDetail>;
@@ -54,6 +52,12 @@ export function confirmClose(task: Task, choice: CloseChoice, go: () => void) {
     { text: t(choice.label), style: choice.state === "done" ? "default" : "destructive", onPress: go },
   ]);
 }
+
+/** The owner says it does not wait for them: whoever has it goes on. A question still open keeps it waiting. */
+export const stopWaiting = async (actions: TaskActions, task: Task): Promise<void> => {
+  const now = await actions.update(task.id, { awaits_owner: false });
+  if (now.awaits_owner) Alert.alert(task.title, t("tkStillAsks"));
+};
 
 export function confirmDelete(task: Task, go: () => void) {
   Alert.alert(t("tkDelete"), t("tkDeleteAsk", { title: task.title }), [

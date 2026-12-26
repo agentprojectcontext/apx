@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { Icon, type IconName } from "../ui/Icon";
 import { BottomSheet, ListRow } from "../ui/kit";
 import { useTheme } from "../ui/theme";
-import { confirmDelete, failAlert, type TaskActions } from "./TaskMenu";
+import { confirmDelete, failAlert, stopWaiting, type TaskActions } from "./TaskMenu";
 import { activeNow, weekMore } from "./taskWords";
 
 /** All that is done to a task by hand: see its work, stop it or let it go on, and delete it. The rest is asked for. */
@@ -42,6 +42,9 @@ export function KeptMenu({
     <BottomSheet title={task.title} onClose={onClose}>
       {onOpen ? item(t("tkOpen"), "FileText", onOpen) : null}
       {onWork ? item(t("tkSeeWork"), "Eye", onWork) : null}
+      {task.state === "open" && task.awaits_owner && !task.proposed
+        ? item(t("tkNotWaiting"), "Check", () => void stopWaiting(actions, task).catch(failAlert(task.title)))
+        : null}
       {task.state === "open"
         ? item(t(stopped ? "tkGoOn" : "tkStop"), stopped ? "Play" : "Square", () => {
             void actions.pause(task.id, !stopped).catch(failAlert(task.title));

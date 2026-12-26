@@ -8973,3 +8973,23 @@ agent answers), and dropping the old grants (orders would stop arriving).
 
 Docs impact: updated `channels/overview.mdx`, `channels/email.mdx` and `reference/whats-new.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-345"></a>
+## D-345 — 2026-12-26 — A wait can be settled, or taken off, where the owner sees it
+
+A task waited on the owner because of a card in a routine's chat: the task had no way to that card, no way to say it did
+not wait any more, and approving failed. A contact's requests offered "Reply" into an empty work chat.
+
+- **The task shows what another chat asked for it.** `tasks.get` gives the owner the chat a hold was set from and the
+  cards that same turn left open there. Only there: `taskWaiting`, which decides whether work goes on, still reads the
+  task's own sessions, so a card elsewhere never blocks a task or lets it go on. A contact's chat is never offered this way.
+- **"Not waiting for me" is the owner's word**, the `awaits_owner: false` that already resumed idle work. A question of the
+  task still open keeps it waiting, and the owner is told.
+- **What a person asked is given out, not "done".** It becomes a task with a project and an agent, or is answered in
+  that person's chat. It stays the owner's until then: APX does not hand it to an agent by itself.
+- **One browser that cannot be read does not hide a login in another.** A closed Firefox leaves its database in WAL mode
+  with no WAL file, which a read-only connection cannot open; APX's own copy is opened to write.
+- **A voice message on the phone is words**, as in the panel. Its audio is sent only when the owner sends before the words
+  are there, and stays attached only when nothing could transcribe it.
+
+Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

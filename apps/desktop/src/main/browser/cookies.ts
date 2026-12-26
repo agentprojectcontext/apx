@@ -90,8 +90,10 @@ async function withCopy<T>(db: string, fn: (copy: string) => Promise<T>): Promis
   }
 }
 
+/** Not `-readonly`: a closed browser leaves its database in WAL mode with no WAL file, and SQLite then opens it only if it
+ * may write one. This is APX's own copy. */
 async function query<T>(db: string, sql: string): Promise<T[]> {
-  const { stdout } = await run("/usr/bin/sqlite3", ["-readonly", "-json", db, sql], { maxBuffer: 64 * 1024 * 1024 });
+  const { stdout } = await run("/usr/bin/sqlite3", ["-json", db, sql], { maxBuffer: 64 * 1024 * 1024 });
   return stdout.trim() ? (JSON.parse(stdout) as T[]) : [];
 }
 

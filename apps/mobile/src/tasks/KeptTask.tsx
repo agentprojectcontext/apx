@@ -11,7 +11,7 @@ import { Markdown } from "../ui/Markdown";
 import { makeStyles, useTheme } from "../ui/theme";
 import { KeptMenu } from "./KeptMenu";
 import { TaskAsked, TaskContactUpdates } from "./TaskAsked";
-import { failAlert, type TaskActions } from "./TaskMenu";
+import { failAlert, stopWaiting, type TaskActions } from "./TaskMenu";
 import { TaskProgress } from "./TaskProgress";
 import { TaskTalk, talkOf } from "./TaskTalk";
 import { TaskTile } from "./TaskTile";
@@ -57,6 +57,9 @@ export function KeptTask({
   const later = Boolean(task.start_at && Date.parse(task.start_at) > Date.now());
   const held = !task.assignee || Boolean(task.paused_at) || task.status === "review" || later;
   const toCard = !detail?.waiting || others.length > 0 || ask?.kind === "card" || (ask?.kind === "question" && held);
+  // Asked from a chat that is not the task's, as a routine's: its cards are answered there.
+  const from = detail?.waiting?.find((w) => w.thread)?.thread;
+  const releases = Boolean(detail) && !detail?.waiting?.some((w) => w.kind === "question");
   const roby = data.agents.find((agent) => agent.kind === "secretary")?.name ?? "APX";
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -119,7 +122,7 @@ export function KeptTask({
                 <Button
                   label={t("tkOpenItsChat")}
                   size="sm"
-                  onPress={() => openThread(detail?.primary_session?.id ?? task.thread_id)}
+                  onPress={() => openThread(from ?? detail?.primary_session?.id ?? task.thread_id)}
                 />
               ) : (
                 <Button
@@ -132,6 +135,18 @@ export function KeptTask({
                   }}
                 />
               )}
+              {from && !toCard ? (
+                <Button label={t("tkSeeWhere")} size="sm" variant="secondary" onPress={() => openThread(from)} />
+              ) : null}
+              {releases ? (
+                <Button
+                  label={t("tkNotWaiting")}
+                  size="sm"
+                  variant="secondary"
+                  busy={busy}
+                  onPress={() => run(() => stopWaiting(actions, task))}
+                />
+              ) : null}
             </View>
           </Card>
         ) : null}

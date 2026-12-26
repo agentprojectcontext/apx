@@ -58,3 +58,12 @@ export function weekMore(until: string, now = Date.now()): string | undefined {
   const more = Math.min(Math.max(Date.parse(until), now) + 7 * DAY, now + 31 * DAY);
   return more - Date.parse(until) < DAY ? undefined : new Date(more).toISOString();
 }
+
+/** What someone asked the owner on a channel, that nobody took up yet. */
+export const askedByPerson = (task: Task): boolean =>
+  task.state === "open" &&
+  !task.proposed &&
+  task.kind === "commitment" &&
+  task.owed_by === "owner" &&
+  Boolean(task.person_id) &&
+  !task.assignee;

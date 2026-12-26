@@ -2,6 +2,7 @@ import type { Task } from "@apx/protocol";
 import { Button, Dialog, Field, Select, Textarea } from "@apx/ui";
 import { useRef, useState } from "react";
 import { availableAgents } from "../common/pickers/agents.ts";
+import { ProjectSelect } from "../common/pickers/ProjectSelect.tsx";
 import { useData } from "../data/state.ts";
 import { type AcceptanceChoice, acceptReviewedTasks, convertIdea } from "../data/tasks.ts";
 import { usePack, useT } from "../i18n/index.ts";
@@ -32,8 +33,10 @@ export function AcceptProposals({
   const pending = useRef(false);
   const rows = tasks.map((task) => {
     const choice = choices[task.id] ?? {};
-    const parent = projects.find((p) => p.id === task.project_id)?.parent;
-    const options = availableAgents(Object.values(agents), task.project_id, false, "all", parent).filter(
+    // What a person asked comes with no project: picking one brings the agents that work there.
+    const project = task.project_id ?? choice.project ?? undefined;
+    const parent = projects.find((p) => p.id === project)?.parent;
+    const options = availableAgents(Object.values(agents), project, false, "all", parent).filter(
       (agent) => agent.id !== task.reviewer,
     );
     const existing = options.find((a) => a.id === task.assignee);
@@ -68,6 +71,7 @@ export function AcceptProposals({
             ? { save_proposal: choice.save_proposal }
             : {
                 ...(assignee?.id === task.assignee ? {} : { assignee: assignee?.id }),
+                ...(choice.project ? { project: choice.project } : {}),
                 ...(choice.description === undefined ? {} : { description: choice.description.trim() }),
               },
         })),
@@ -85,7 +89,9 @@ export function AcceptProposals({
       size="sm"
       title={t(
         converting
-          ? "tasks.convert.title"
+          ? tasks.every((task) => task.kind === "commitment")
+            ? "tasks.convert.requestTitle"
+            : "tasks.convert.title"
           : one && allCaptures
             ? "tasks.proposal.saveTitle"
             : one
@@ -130,6 +136,14 @@ export function AcceptProposals({
               <p>{t("tasks.proposal.savedOnly")}</p>
             ) : (
               <>
+                {task.kind === "commitment" && !task.project_id && projects.length > 0 && (
+                  <Field label={t("pickers.project")}>
+                    <ProjectSelect
+                      value={choice.project ?? undefined}
+                      onChange={(project) => change(task.id, { project, assignee: undefined })}
+                    />
+                  </Field>
+                )}
                 {existing ? (
                   <p>{t("tasks.proposal.assigned", { name: existing.name })}</p>
                 ) : options.length ? (

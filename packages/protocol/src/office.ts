@@ -195,7 +195,7 @@ export const TaskWaiting = z.object(
     text: () => z.string(),
     at: () => z.string(),
     input: () => Id.optional(),
-    /** The chat that holds its card. */
+    /** The chat that holds its card; for a hold, the one it was set from when that is not the task's. */
     thread: () => Id.optional(),
     options: () => z.array(z.string()).optional(),
   }),

@@ -24,7 +24,7 @@ import {
   type TaskWorkPage,
 } from "../protocol";
 import { taskComments } from "../tasks/comments";
-import { DEFAULT_COLUMNS, type TaskColumn, type TaskPatch } from "../tasks/fields";
+import { DEFAULT_COLUMNS, type StartChoice, type TaskColumn, type TaskPatch } from "../tasks/fields";
 import { readVoice } from "../wakeWords";
 import { continueSession } from "./continueSession";
 import { keepSame, RELOADS } from "./keepSame";
@@ -138,6 +138,9 @@ export type Task = {
   proposed?: boolean;
   /** A commitment: the person on the other side, and how it ended once closed. */
   person_name?: string;
+  person_id?: string;
+  /** Who owes it: the owner promised it (or was asked for it), or the person did. */
+  owed_by?: "owner" | "person";
   outcome?: "kept" | "missed" | "dropped" | "expired";
   renegotiated?: number;
   activity_at: string;
@@ -648,11 +651,13 @@ export function useWorkspace(creds: Creds) {
   const taskToChat = useCallback((taskId: string) => takeToChat(client, taskId), [client]);
   /** Accepts a proposal as it was read, or turns an idea into a task. */
   const startTask = useCallback(
-    async (task: Task, choice: { assignee?: string; description?: string; start_at?: string; remind_at?: string }) =>
+    async (task: Task, choice: StartChoice) =>
       putTask(
         await rpc<Task>(client, "tasks.update", {
           task: task.id,
           ...(task.proposed ? { proposed: false, proposal_updated_at: task.updated_at } : {}),
+          // What a person asked stops being the owner's to do once an agent has it.
+          ...(!task.proposed && task.kind === "commitment" ? { kind: "task", awaits_owner: false } : {}),
           ...choice,
         }),
       ),

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createCipheriv, createHash, pbkdf2Sync } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
-import { decryptChromium, registrable, toDetails } from "./cookies.ts";
+import { tempDir } from "../../../../core/src/testkit/platform.ts";
+import { decryptChromium, listDomains, registrable, toDetails } from "./cookies.ts";
 
 test("a leading dot makes a domain cookie; without it the cookie stays host-only", () => {
   const domain = toDetails(".example.com", "sid", "v", "/", true, true, "lax", 2_000_000_000);
@@ -42,3 +46,17 @@ test("domains group by registrable name, country second-levels included", () => 
   assert.equal(registrable("a.b.example.co.uk"), "example.co.uk");
   assert.equal(registrable("example.io"), "example.io");
 });
+
+// The import only exists on macOS, with the system's own sqlite3.
+if (process.platform === "darwin")
+  test("a closed Firefox, its database in WAL mode with no WAL file, is still read", async () => {
+    await using dir = tempDir("apx-cookies-test-");
+    const db = path.join(dir.path, "cookies.sqlite");
+    execFileSync("/usr/bin/sqlite3", [
+      db,
+      "PRAGMA journal_mode=WAL; CREATE TABLE moz_cookies (host TEXT); INSERT INTO moz_cookies VALUES ('.example.com'), ('.example.com');",
+    ]);
+    for (const end of ["-wal", "-shm"]) fs.rmSync(`${db}${end}`, { force: true });
+    const source = { id: "firefox:closed", browser: "firefox", profile: "default", family: "firefox", db } as const;
+    assert.deepEqual(await listDomains(source, "example"), [{ domain: "example.com", count: 2 }]);
+  });

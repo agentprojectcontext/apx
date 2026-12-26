@@ -3,9 +3,11 @@ import { Alert, Text, View } from "react-native";
 import { needsComputerReview } from "../approvalReview";
 import { listWhen } from "../format";
 import type { InboxAction, InboxItem } from "../hooks/inboxItems";
-import type { Notice, Workspace } from "../hooks/useWorkspace";
+import type { Notice, Task, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import type { Answer } from "../protocol";
+import { StartSheet } from "../tasks/StartSheet";
+import type { TaskActions } from "../tasks/TaskMenu";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
 import { AgentAvatar, Button, Card, EmptyState, Page, Screen, Tag, TopBar, useType } from "../ui/kit";
@@ -24,6 +26,7 @@ export function InboxPage({
   rerun,
   continueSession,
   muteEvent,
+  startTask,
 }: {
   data: Workspace;
   items: InboxItem[];
@@ -40,8 +43,17 @@ export function InboxPage({
   rerun: (routine: string) => Promise<void>;
   continueSession: (session: string) => Promise<void>;
   muteEvent: (series: string, title: string) => Promise<void>;
+  /** Gives what a person asked to an agent. */
+  startTask: TaskActions["start"];
 }) {
+  const [starting, setStarting] = useState<{ task: Task; notice?: Notice }>();
   const act = async (item: InboxItem, action: InboxAction) => {
+    if (action.kind === "start") {
+      const task = data.tasks.find((entry) => entry.id === action.task);
+      // Its card stays until an agent has it.
+      if (task) setStarting({ task, notice: item.notice });
+      return;
+    }
     if (action.kind === "approve") {
       const input = data.inputs.find((input) => input.id === action.input);
       if (item.reviewOnComputer || (input && needsComputerReview(input))) return;
@@ -73,6 +85,15 @@ export function InboxPage({
           <EmptyState title={t("inboxEmpty")} body={t("inboxEmptyBody")} />
         )}
       </Screen>
+      {starting ? (
+        <StartSheet
+          task={starting.task}
+          data={data}
+          start={startTask}
+          onStarted={() => starting.notice && void read(starting.notice)}
+          onClose={() => setStarting(undefined)}
+        />
+      ) : null}
     </Page>
   );
 }

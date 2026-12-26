@@ -131,6 +131,27 @@ export function taskWaiting(store: Store, task: Task): TaskWaiting[] {
   return [...open, { kind: "hold", text: note, at: hold?.at ?? task.created_at }];
 }
 
+/**
+ * The same, as the task's page shows it. A hold may come from a chat that is not the task's (a routine's run): the owner
+ * gets that chat, and the cards its turn left open there, to settle them from the task (DECISIONS.md#d-345).
+ */
+export function taskWaitingShown(store: Store, task: Task, sessions: { id: string }[], owner: boolean): TaskWaiting[] {
+  const own = taskWaiting(store, task).filter(
+    ({ input }) => !input || sessions.some((s) => s.id === store.inputs.get(input)?.thread_id),
+  );
+  if (!owner || !own.some((w) => w.kind === "hold")) return own;
+  const hold = store.tasks.events(task.id).findLast((e) => e.data.awaits_owner !== undefined);
+  const { from_thread, from_run } = hold?.data ?? {};
+  const from = typeof from_thread === "string" ? store.threads.get(from_thread) : undefined;
+  // A contact's chat asked for the task: there the owner would answer that person, not the agent.
+  if (!from || from.task_id || from.channel || from.id === task.thread_id) return own;
+  const cards = store.inputs
+    .pending(from.id)
+    .filter((c) => c.run_id === from_run)
+    .map((c) => ({ kind: "card" as const, text: c.prompt, at: c.created_at, input: c.id, thread: c.thread_id }));
+  return [...cards, ...own.map((w) => (w.kind === "hold" ? { ...w, thread: from.id } : w))];
+}
+
 /** Manual task edits cannot accidentally erase another outstanding native question. */
 export function manualTaskWait(store: Store, task: Task, manual: boolean): boolean {
   const prior = waitOf(store, task);

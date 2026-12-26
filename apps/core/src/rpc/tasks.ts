@@ -13,7 +13,7 @@ import { activeUntil, untilOnAccept } from "../domain/task-active.ts";
 import { linkedOwnerWords, ownerRelayed, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
-import { manualTaskWait, taskWaiting } from "../domain/task-input-wait.ts";
+import { manualTaskWait, taskWaitingShown } from "../domain/task-input-wait.ts";
 import { checkTaskParent, taskDepth } from "../domain/task-parents.ts";
 import { modeInProject, primaryTaskSession, taskDelivery } from "../domain/task-session.ts";
 import {
@@ -341,9 +341,7 @@ export function taskHandlers(
         sessions,
         primary_session: sessions.find((s) => s.id === primaryTaskSession(store, t)?.id),
         ...(owner ? { talk: store.threads.aboutTask(t.id) } : {}),
-        waiting: taskWaiting(store, t).filter(
-          ({ input }) => !input || sessions.some((s) => s.id === store.inputs.get(input)?.thread_id),
-        ),
+        waiting: taskWaitingShown(store, t, sessions, owner),
         contact_updates: taskContactUpdates(store, t),
         result: readableResult ? result : undefined,
         consults,

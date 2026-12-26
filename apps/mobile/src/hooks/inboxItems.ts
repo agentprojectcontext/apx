@@ -2,6 +2,7 @@ import { noticeTarget } from "../../../../packages/protocol/src/notice-target.ts
 import { needsComputerReview } from "../approvalReview.ts";
 import { textOrder } from "../format.ts";
 import type { Key } from "../i18n/index.ts";
+import { askedByPerson, personChat } from "../tasks/requests.ts";
 import type { IconName } from "../ui/Icon";
 import type { Tone } from "../ui/tone.ts";
 import { channelName } from "./chatSelectors.ts";
@@ -13,6 +14,8 @@ export type InboxAction =
   | { kind: "open"; thread?: string }
   /** The task's own page: what a contact asked for has no conversation of its own. */
   | { kind: "task"; task: string }
+  /** What a person asked goes to an agent: who and where is picked in a sheet. */
+  | { kind: "start"; task: string }
   | { kind: "place"; place: "tasks" }
   /** A project with two versions of its agents: its page asks which stays. */
   | { kind: "folder"; project: string }
@@ -45,7 +48,7 @@ export type InboxItem = {
   icon?: IconName;
   primary: { label: Key; action: InboxAction };
   secondary: { label: Key; action: InboxAction };
-  /** Approvals that last longer than once (this session, always for this agent), when the core offers them. */
+  /** More than two ways to go on: approvals that last longer than once, or seeing a request before deciding. */
   more?: Array<{ label: Key; action: InboxAction }>;
   /** The notice behind it, marked read when the owner acts on the card. */
   notice?: Notice;
@@ -193,7 +196,23 @@ function noticeItem(
     const id = to.open === "task" ? to.task : notice.ref;
     const task = data.tasks.find((item) => item.id === id);
     const blocked = notice.kind === "task";
-    const reply = blocked && notice.thread_id && id === notice.ref;
+    if (blocked && task && askedByPerson(task)) {
+      const chat = personChat(data.threads, task.person_id);
+      const view = { label: "view", action: { kind: "task", task: task.id } } as const;
+      const write = chat && ({ label: "writeThem", action: { kind: "open", thread: chat.id } } as const);
+      return {
+        ...base,
+        label: "inboxRequest",
+        tone: "info",
+        context: ctx(name, task.person_name),
+        icon: "MessageCircle",
+        primary: { label: "tkConvert", action: { kind: "start", task: task.id } },
+        secondary: write ?? view,
+        ...(write ? { more: [view] } : {}),
+      };
+    }
+    // Answered on the task's page, which has the question and the box: its own chat only shows the work.
+    const reply = blocked && id && id === notice.ref && notice.thread_id;
     return {
       ...base,
       label: blocked ? "inboxBlocked" : "inboxDue",
@@ -202,7 +221,7 @@ function noticeItem(
       agentId: task?.assignee ?? base.agentId,
       icon: blocked ? undefined : "Clock",
       primary: reply
-        ? { label: "reply", action: { kind: "open", thread: notice.thread_id } }
+        ? { label: "reply", action: { kind: "task", task: id } }
         : {
             label: "view",
             action: to.open === "task" ? { kind: "task", task: to.task } : { kind: "place", place: "tasks" },

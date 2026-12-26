@@ -397,3 +397,104 @@ test("an approval is only answered on its card, in the task's chat", async () =>
   expect(ui.getByRole("button", { name: t("tkOpenItsChat") })).toBeVisible();
   await ui.unmount();
 });
+
+const asked = task("A quote", {
+  list: "commitments",
+  kind: "commitment",
+  view: "waiting",
+  awaits_owner: true,
+  owed_by: "owner",
+  person_id: "p1",
+  person_name: "Alex",
+});
+const theirs = {
+  id: "th_alex",
+  kind: "loose",
+  title: "Alex",
+  agent_ids: [],
+  updated_at: AT,
+  channel: { id: "wa", conversation: "c1", person_id: "p1" },
+} as unknown as Thread;
+const acme = { id: "acme", name: "Acme" } as Workspace["projects"][number];
+const nilo = { id: "nilo", name: "Nilo", project_id: "acme" } as Workspace["agents"][number];
+const giving = { ...emptyWorkspace, agents: [agent, nilo], projects: [acme], threads: [theirs], tasks: [asked] };
+
+test("what a person asked is given to an agent of a project, or answered in their chat", async () => {
+  const actions = api();
+  const openThread = jest.fn();
+  const ui = await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <TaskDetailPage
+        task={asked}
+        data={giving}
+        actions={actions as never}
+        back={jest.fn()}
+        openThread={openThread}
+        talk={jest.fn()}
+      />
+    </SafeAreaProvider>,
+  );
+  expect(ui.getByText(t("tkRequestHead", { name: "Alex" }))).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkWriteTo", { name: "Alex" }) }));
+  expect(openThread).toHaveBeenCalledWith("th_alex");
+  await fireEvent.press(ui.getByRole("button", { name: t("tkConvert") }));
+  expect(ui.queryByText("Nilo")).toBeNull();
+  // The sheet's own row: the page has one too, further down.
+  await fireEvent.press(ui.getAllByText(t("tkProject"))[0] as never);
+  await fireEvent.press(ui.getByText("Acme"));
+  await fireEvent.changeText(await ui.findByLabelText(t("tkBrief")), "Send the quote");
+  await fireEvent.press(ui.getByText("Nilo"));
+  await fireEvent.press(ui.getAllByRole("button", { name: t("tkConvert") }).at(-1) as never);
+  await waitFor(() =>
+    expect(actions.start).toHaveBeenCalledWith(asked, {
+      assignee: "nilo",
+      project: "acme",
+      description: "Send the quote",
+    }),
+  );
+  await ui.unmount();
+});
+
+test("its row in Commitments offers the same", async () => {
+  const openThread = jest.fn();
+  const ui = await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <TasksPage
+        openDeleted={jest.fn()}
+        data={giving}
+        actions={api() as never}
+        open={jest.fn()}
+        create={jest.fn()}
+        openThread={openThread}
+      />
+    </SafeAreaProvider>,
+  );
+  await fireEvent.press(ui.getByRole("tab", tab(t("tasksCommitments"), 1)));
+  expect(ui.getByText(t("tkAskedBy", { name: "Alex" }))).toBeVisible();
+  expect(ui.getByRole("button", { name: t("tkConvert") })).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkWriteTo", { name: "Alex" }) }));
+  expect(openThread).toHaveBeenCalledWith("th_alex");
+  await ui.unmount();
+});
+
+test("a task that no longer waits is let go on; what asked for it opens where it did", async () => {
+  const item = task("Visits", { view: "waiting", awaits_owner: true, assignee: "agt_nova" });
+  const actions = api({
+    detail: jest.fn(async () => ({
+      events: [],
+      comments: [],
+      sessions: [],
+      stages: [],
+      waiting: [{ kind: "hold", text: "I need your session on Acme.", at: AT, thread: "th_routine" }],
+    })),
+    update: jest.fn(async () => ({ ...item, awaits_owner: false })),
+  });
+  const openThread = jest.fn();
+  const ui = await render(page(item, actions, openThread));
+  await waitFor(() => expect(ui.getByText("I need your session on Acme.")).toBeVisible());
+  await fireEvent.press(ui.getByRole("button", { name: t("tkSeeWhere") }));
+  expect(openThread).toHaveBeenCalledWith("th_routine");
+  await fireEvent.press(ui.getByRole("button", { name: t("tkNotWaiting") }));
+  expect(actions.update).toHaveBeenCalledWith("Visits", { awaits_owner: false });
+  await ui.unmount();
+});

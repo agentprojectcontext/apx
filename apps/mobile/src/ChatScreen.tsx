@@ -6,7 +6,7 @@ import { latestPlan } from "./chat/media";
 import { type CatalogEngine, choiceLabel, type ModelChoice } from "./chat/models";
 import { isNewChat } from "./chat/newChat";
 import { showsStartHint, type TranscriptRow, usageText, withDays } from "./chat/transcript";
-import { useAttachments } from "./chat/useAttachments";
+import { type Attachment, useAttachments } from "./chat/useAttachments";
 import { useVoiceNote } from "./chat/useVoiceNote";
 import { inLine, pendingChat } from "./chat/waiting";
 import type { Creds } from "./creds";
@@ -208,12 +208,13 @@ export function ChatScreen({
   const [making, setMaking] = useState(false);
   const [sendKeys] = useState(draftKeys);
   const effective = choice ?? agent?.model_choice;
-  const send = () => {
+  const send = (note?: Attachment) => {
     if (making) return;
-    const carried = files.items.filter((item) => item.id);
-    const attachments = files.take();
+    const carried = [...files.items.filter((item) => item.id && item.key !== note?.key), ...(note ? [note] : [])];
+    files.take();
+    const attachments = carried.flatMap((item) => item.id ?? []);
     // The core wants words with every message; files alone say so, as the panel does.
-    const words = text.trim() || (attachments.length ? t("attachedOnly") : "");
+    const words = text.trim() || (note ? t("voiceNote") : attachments.length ? t("attachedOnly") : "");
     if (!words) return;
     setText("");
     const draft = [base.id, words, ...attachments].join("\u0000");
@@ -254,6 +255,9 @@ export function ChatScreen({
       },
     );
   };
+  // The audio uploads first: what it goes with is the chat as it is then.
+  const latestSend = useRef(send);
+  latestSend.current = send;
   const loadCatalog = useCallback(
     async () => (await live.client.call("models.list", {})).engines as CatalogEngine[],
     [live.client],
@@ -493,13 +497,20 @@ export function ChatScreen({
               sendKeys.edited();
               setText(value);
             }}
-            onSend={send}
+            onSend={() => send()}
             onStop={() => void live.stop()}
             onAttach={() => setSheet("attach")}
             write={write}
-            attachments={files.items}
+            // A note sent straight away is not something attached: its audio is not shown on its way.
+            attachments={voice.state === "sending" ? files.items.filter((i) => i.kind !== "audio") : files.items}
             onRemoveAttachment={files.remove}
-            voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}
+            voice={{
+              state: voice.state,
+              seconds: voice.seconds,
+              start: () => void voice.start(),
+              stop: () => void voice.stop(),
+              send: () => void voice.take().then((note) => note?.id && latestSend.current(note)),
+            }}
             onModel={() => setSheet("model")}
             online={live.online && !making}
             busy={working}

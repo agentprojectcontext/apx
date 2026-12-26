@@ -9,6 +9,8 @@ import { ErrandPlaceEditor } from "../tasks/ErrandPlaceFields";
 import { columnName, KIND_KEY, PRIORITY_KEY, type TaskPatch, type TaskPriority, taskValues } from "../tasks/fields";
 import { type HistoryLine, historyLines } from "../tasks/history";
 import { KeptTask } from "../tasks/KeptTask";
+import { RequestCard } from "../tasks/RequestCard";
+import { askedByPerson } from "../tasks/requests";
 import { TaskAsked, TaskContactUpdates } from "../tasks/TaskAsked";
 import { Comments } from "../tasks/TaskComments";
 import { TaskFields } from "../tasks/TaskFields";
@@ -148,6 +150,9 @@ function EntryPage({ task, data, back, actions, openThread, talk }: DetailProps)
             {t("tkPerson")}: {task.person_name}
             {task.due_at ? ` · ${dueWhen(task.due_at)}` : ""}
           </Text>
+        ) : null}
+        {askedByPerson(task) ? (
+          <RequestCard task={task} data={data} start={actions.start} openThread={openThread} />
         ) : null}
         <TaskActionsBar task={task} busy={busy} close={(state) => run(state, () => actions.close(task, state))} />
         <TaskFields

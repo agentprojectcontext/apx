@@ -530,6 +530,7 @@ export function WorkspaceScreen({
             respond={workspace.respond}
             rerun={workspace.runRoutine}
             continueSession={workspace.continueDelegation}
+            startTask={workspace.startTask}
             muteEvent={async (series, title) => {
               await workspace.client.call("integrations.mute_event", { series, title, muted: true });
             }}

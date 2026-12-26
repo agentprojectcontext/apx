@@ -54,6 +54,15 @@ export function assignableAgents(agents: readonly Agent[], projectId?: string): 
     );
 }
 
+/** What taking up an idea, a proposal or a person's request says: who does it, where, what and from when. */
+export type StartChoice = {
+  assignee?: string;
+  project?: string;
+  description?: string;
+  start_at?: string;
+  remind_at?: string;
+};
+
 /** What the owner changes on a task, as tasks.update takes it (`null` clears). */
 export type TaskPatch = {
   title?: string;

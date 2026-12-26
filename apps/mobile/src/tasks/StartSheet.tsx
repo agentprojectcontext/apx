@@ -7,20 +7,22 @@ import { DateSheet } from "../ui/DateSheet";
 import { Icon } from "../ui/Icon";
 import { AgentAvatar, BottomSheet, Button, ListGroup, ListRow, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
-import { assignableAgents } from "./fields";
+import { assignableAgents, taskValues } from "./fields";
+import { FieldSheet } from "./TaskFields";
 import { failAlert, type TaskActions } from "./TaskMenu";
 import { momentOf } from "./when";
 
 /** A proposal that only keeps an idea starts no work. */
 export const onlyKeeps = (task: Task) => Boolean(task.proposed && task.proposal_intent === "capture");
 
-/** Turning an idea into a task, or accepting a proposal: who does it and, when it has none, what is to be done. */
+/** Turning an idea or a person's request into a task, or accepting a proposal: who does it and, when it has none, what is to be done. */
 export function StartSheet({
   task,
   data,
   start,
   later = false,
   onClose,
+  onStarted,
 }: {
   task: Task;
   data: Workspace;
@@ -28,12 +30,17 @@ export function StartSheet({
   /** Opens on the day it is to start. */
   later?: boolean;
   onClose: () => void;
+  onStarted?: () => void;
 }) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
   const keeps = onlyKeeps(task);
-  const agents = assignableAgents(data.agents, task.project_id).filter((agent) => agent.id !== task.reviewer);
+  // What a person asked comes with no project: picking one brings the agents that work there.
+  const asks = task.kind === "commitment" && !task.project_id && data.projects.length > 0;
+  const [project, setProject] = useState(task.project_id);
+  const [placing, setPlacing] = useState(false);
+  const agents = assignableAgents(data.agents, project).filter((agent) => agent.id !== task.reviewer);
   const [picked, setPicked] = useState(agents.find((agent) => agent.id === task.assignee)?.id);
   const [text, setText] = useState("");
   const [day, setDay] = useState<string>();
@@ -49,16 +56,33 @@ export function StartSheet({
         ? {}
         : {
             ...(picked && picked !== task.assignee ? { assignee: picked } : {}),
+            ...(asks && project ? { project } : {}),
             ...(described ? {} : { description: text.trim() }),
             ...(day ? { start_at: momentOf(day).toISOString() } : {}),
           },
     )
-      .then(onClose)
+      .then(() => {
+        onStarted?.();
+        onClose();
+      })
       .catch(failAlert(task.title))
       .finally(() => setBusy(false));
   };
   if (picking)
     return <DateSheet title={t("tkStartsLabel")} value={day} onPick={setDay} onClose={() => setPicking(false)} />;
+  if (placing)
+    return (
+      <FieldSheet
+        field="project"
+        data={data}
+        value={{ ...taskValues(task), project }}
+        onChange={(patch) => {
+          setProject(patch.project ?? undefined);
+          setPicked(undefined);
+        }}
+        onClose={() => setPlacing(false)}
+      />
+    );
   return (
     <BottomSheet title={task.title} onClose={onClose}>
       <View style={s.body}>
@@ -77,6 +101,16 @@ export function StartSheet({
         )}
         {keeps ? null : (
           <>
+            {asks ? (
+              <ListGroup>
+                <ListRow
+                  label={t("tkProject")}
+                  leading={<Icon name="Folder" size={18} color={theme.fgMuted} />}
+                  detail={data.projects.find((item) => item.id === project)?.name ?? t("defaultProject")}
+                  onPress={() => setPlacing(true)}
+                />
+              </ListGroup>
+            ) : null}
             <Text style={type.meta}>{t("tkAssignee")}</Text>
             <ListGroup>
               {agents.map((agent) => (

@@ -1,6 +1,6 @@
 import type { Task } from "@apx/protocol";
 import { Icons, type MenuEntry } from "@apx/ui";
-import { closeTask, pauseTask, updateTask } from "../data/tasks.ts";
+import { closeTask, pauseTask, stopWaiting, updateTask } from "../data/tasks.ts";
 import type { T } from "../i18n/index.ts";
 import { activeNow, toApprove, weekMore } from "./taskWords.ts";
 
@@ -21,6 +21,15 @@ export function taskMenu(task: Task, o: { t: T; onOpen(): void; onDelete(): void
             label: t("taskPanel.approve"),
             icon: <Icons.Check />,
             onSelect: () => void closeTask(task.id, "done"),
+          },
+        ]
+      : []),
+    ...(task.state === "open" && !task.proposed && task.awaits_owner
+      ? [
+          {
+            label: t("tasks.notWaiting"),
+            icon: <Icons.Hand />,
+            onSelect: () => void stopWaiting(task.id),
           },
         ]
       : []),

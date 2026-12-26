@@ -325,15 +325,20 @@ export function browserTools(
         const site = a.domain.toLowerCase().replace(/^\./, "");
         // The browser where the owner has the most of this site's cookies is where they are logged in.
         let best: { source: string; browser: string; domains: string[]; count: number } | undefined;
+        // One browser that cannot be read (an old profile, a damaged file) does not hide a login in another.
+        const unread: string[] = [];
         for (const s of (await asOwner("browser.cookie_sources", {})).sources) {
-          const found = (await asOwner("browser.cookie_domains", { source: s.id, filter: site })).domains.filter(
+          const read = await asOwner("browser.cookie_domains", { source: s.id, filter: site }).catch(() => undefined);
+          if (!read) unread.push(`${s.browser} (${s.profile})`);
+          const found = (read?.domains ?? []).filter(
             (d) => d.domain.replace(/^\./, "") === site || d.domain.endsWith(`.${site}`),
           );
           const count = found.reduce((n, d) => n + d.count, 0);
           if (count > (best?.count ?? 0))
             best = { source: s.id, browser: `${s.browser} (${s.profile})`, domains: found.map((d) => d.domain), count };
         }
-        if (!best) return `no session for ${site} in the owner's browsers; use browser_handoff so they log in`;
+        if (!best)
+          return `no session for ${site} in the owner's browsers${unread.length ? ` (could not read ${unread.join(", ")})` : ""}; use browser_handoff so they log in`;
         // From here on the owner's sessions may be in this profile (DECISIONS.md#d-283).
         markOwnerSessions(store, profile);
         const r = await asOwner("browser.import_cookies", {

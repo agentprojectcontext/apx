@@ -9,7 +9,7 @@ import { CommitmentMeta } from "./Commitments.tsx";
 import { taskMenu } from "./TaskMenu.tsx";
 import { TaskTile } from "./TaskTile.tsx";
 import { agentKeeps } from "./taskLists.ts";
-import { activeNow, standing, toApprove, viewWord } from "./taskWords.ts";
+import { activeNow, askedByPerson, standing, toApprove, viewWord } from "./taskWords.ts";
 
 /** One entry of the Tasks lists: a task with where it stands, or an errand, idea or commitment with its one action. */
 export function TaskRow(props: {
@@ -150,7 +150,7 @@ function WorkAction({ task, onOpen }: { task: Task; onOpen(): void }) {
 /** The one thing done to a pending entry from its row: an idea becomes a task, the rest is done. */
 function RowAction({ task, onConvert }: { task: Task; onConvert(): void }) {
   const t = useT();
-  if (task.proposed || task.list === "ideas")
+  if (task.proposed || task.list === "ideas" || askedByPerson(task))
     return (
       <Button size="sm" variant="outline" onClick={onConvert}>
         {t(task.proposed && task.proposal_intent === "capture" ? "tasks.proposal.save" : "tasks.convert")}

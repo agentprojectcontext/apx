@@ -42,6 +42,7 @@ const mountInbox = (pending: PendingInput, respond = jest.fn(async () => {})) =>
           respond={respond}
           rerun={jest.fn(async () => {})}
           continueSession={jest.fn(async () => {})}
+          startTask={jest.fn()}
           muteEvent={jest.fn(async () => {})}
         />
       </SafeAreaProvider>,

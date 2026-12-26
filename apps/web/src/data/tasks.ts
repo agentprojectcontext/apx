@@ -184,12 +184,25 @@ export async function acceptReviewedTasks(rows: { task: Task; choice: Acceptance
   }
 }
 
-/** Turns an idea the owner had saved into a task: who does it and what is to be done. */
-export const convertIdea = (task: Task, { assignee, description }: AcceptanceChoice) =>
+/** Turns an idea the owner had saved, or what a person asked them, into a task: who does it and what is to be done. */
+export const convertIdea = (task: Task, { assignee, description, project }: AcceptanceChoice) =>
   updateTask(task.id, {
     ...(assignee ? { assignee } : {}),
+    ...(project ? { project } : {}),
     ...(description === undefined ? {} : { description }),
+    ...(task.kind === "commitment" ? { kind: "task", awaits_owner: false } : {}),
   });
+
+/** The owner says it does not wait for them: whoever has it goes on. A question still open keeps it waiting. */
+export async function stopWaiting(task: string): Promise<void> {
+  try {
+    const now = await client.call("tasks.update", { task, awaits_owner: false });
+    taskChanged(now);
+    if (now.awaits_owner) notify(t("tasks.stillAsks"));
+  } catch (e) {
+    fail(e);
+  }
+}
 
 function reportAcceptanceFailure(accepted: number, total: number): void {
   notify(
