@@ -61,6 +61,7 @@ export function newAccount(
     concurrency: rules.concurrency ?? CHANNEL_DEFAULTS.concurrency,
     owner_thread: rules.ownerThread ?? CHANNEL_DEFAULTS.owner_thread,
     research: NEW_ACCOUNT.research,
+    contacts: { ...NEW_ACCOUNT.contacts },
     ...(o.self_owner !== undefined ? { self_owner: o.self_owner } : {}),
     ...(o.email ? { email: o.email } : {}),
   };

@@ -69,6 +69,12 @@ test("a business account answers from the first message, by an agent of its own 
   await waitFor(() => env.tg.messagesTo(LEO.id).length === 1, "answered");
   assert.equal(env.runsOf(LEO)[0]?.agent_id, agent.id);
   assert.equal((await env.client.call("pairing.list", {})).requests.length, 0);
+  // What it cannot solve reaches the owner as a task: the one right a new account starts with.
+  assert.deepEqual(now.contacts, { requests: true });
+  assert.deepEqual(
+    offeredIn(env.llm.calls[0]).filter((n) => !["web_search", "web_read"].includes(n)),
+    ["pass_request"],
+  );
 
   const chat = env.store.threads.get(r.thread ?? "");
   assert.deepEqual(chat?.agent_ids, [agent.id]);
@@ -89,6 +95,7 @@ test("a personal account answers nobody until the owner accepts, and nobody mean
   });
   const now = await env.saved();
   assert.deepEqual([now.strangers, now.owner_only, now.research], ["ask", undefined, "off"]);
+  assert.deepEqual(now.contacts, { requests: true });
   await env.heard(ANA, "hello you");
   assert.equal(env.tg.messagesTo(ANA.id).length, 0);
   assert.equal(env.runsOf(ANA).length, 0);

@@ -8955,7 +8955,8 @@ amends [D-338](#d-338) ("two views, nothing removed"), [D-337](#d-337) and the p
   person's "yes" that every account of theirs already gives becomes the account's; nothing else moves, so nobody gains
   access to notes, projects or a calendar. An account's own booking and notes stay in Advanced only where they are on.
 - **Two things stay by choice**: what the agent cannot solve reaching the owner as a task (one switch per account, the
-  `requests` right under a name people understand), and an agent reading its project for one person ([D-263](#d-263)),
+  `requests` right under a name people understand; a new account starts with it on, so nothing asked is lost, and one
+  that was there keeps what it had), and an agent reading its project for one person ([D-263](#d-263)),
   shown only where that agent has a project.
 - **One question about time**, the same words on the account and on the card, with the hours beside it. An account with
   hours that answered at any time keeps them for its groups and its bookings, and says so.
