@@ -42,11 +42,13 @@ for (const language of ["en", "es"] as const) {
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 844 });
         await expect(row(handoff.title).locator(".tasklist__meta")).toHaveText(
-          language === "es" ? "Propone Proposer" : "Proposed by Proposer",
+          language === "es"
+            ? /^Propone Proposer · Creada hoy \d\d:\d\d$/
+            : /^Proposed by Proposer · Created today \d\d:\d\d [ap]m$/i,
         );
         for (const task of [legacy, unknown]) {
           await expect(row(task.title).locator(".tasklist__meta")).toHaveText(
-            language === "es" ? "Propuesta" : "Proposed",
+            language === "es" ? /^Propuesta · Creada hoy \d\d:\d\d$/ : /^Proposed · Created today \d\d:\d\d [ap]m$/i,
           );
         }
         await expect(row(handoff.title)).not.toContainText("Creator");
