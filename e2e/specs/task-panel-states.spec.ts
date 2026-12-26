@@ -225,7 +225,7 @@ for (const width of [1280, 390]) {
     const { thread } = (await sent).postDataJSON() as { thread: string };
     const { talk } = await rpc<{ talk?: { id: string } }>("tasks.get", { task: task.id });
     expect(thread).toBe(talk?.id);
-    await expect(drawer.locator(".tasktalk").getByText("Acortá el slide")).toBeVisible();
+    await expect(drawer.locator(".tasktalk").getByText("Acortá el slide", { exact: true })).toBeVisible();
   });
 
   test(`a proposal: nothing starts until accepted, accept or drop at its foot at ${width}px`, async ({
