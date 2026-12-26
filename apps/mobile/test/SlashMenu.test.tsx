@@ -104,7 +104,7 @@ test("a command written whole runs instead of being sent, and a skill with its w
   expect(send).not.toHaveBeenCalled();
   await write("/release-notes for today");
   await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  expect(send).toHaveBeenCalledWith("/release-notes for today", [], expect.anything());
+  expect(send).toHaveBeenCalledWith("/release-notes for today", [], undefined);
   await ui.unmount();
 });
 
