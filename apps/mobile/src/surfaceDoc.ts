@@ -61,12 +61,13 @@ export function pageDoc(html: string): string {
   return injectSurfaceHead(html, head);
 }
 
-/** What a page may ask the core from the phone: its own store and database (no fetch here). */
+/** What a page may ask the core from the phone, as in the panel. The core reaches only the origins it declares. */
 const PHONE_METHODS = {
   store_get: "surfaces.store_get",
   store_set: "surfaces.store_set",
   db_query: "surfaces.db_query",
   db_exec: "surfaces.db_exec",
+  fetch: "surfaces.fetch",
 } as const;
 export type PhoneBridgeMethod = (typeof PHONE_METHODS)[keyof typeof PHONE_METHODS];
 export type SurfaceCall = { id: number; method: PhoneBridgeMethod; params: Record<string, unknown> };

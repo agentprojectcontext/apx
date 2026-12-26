@@ -130,6 +130,8 @@ const names = [
   "Tag",
   "House",
   "Store",
+  "Layers",
+  "BookOpen",
 ];
 const icons = {};
 for (const name of names) {
@@ -242,6 +244,12 @@ out(resolve(mobile, "assets/logo.png"), readFileSync(resolve(mobile, "../web/src
 out(
   resolve(target, "chat/toolKind.ts"),
   `// Synced from apps/web/src/chat/parts/toolKind.ts by scripts/sync-design-assets.mjs.\n${readFileSync(resolve(mobile, "../web/src/chat/parts/toolKind.ts"), "utf8")}`,
+);
+
+// What "/" offers and how it is matched, so the phone and the panel list the same.
+out(
+  resolve(mobile, "src/chat/slash.ts"),
+  `// Synced from apps/web/src/chat/composer/slash.ts by scripts/sync-design-assets.mjs.\n${readFileSync(resolve(mobile, "../web/src/chat/composer/slash.ts"), "utf8")}`,
 );
 
 // The week as both apps order it, which the routines' cron reading below imports.

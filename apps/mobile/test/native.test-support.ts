@@ -27,9 +27,13 @@ jest.mock("expo-constants", () => {
 
 // A WebView needs the native browser; tests read its props (the document, the bridge) on a plain view.
 jest.mock("react-native-webview", () => {
-  const { forwardRef, createElement } = jest.requireActual("react");
+  const { forwardRef, createElement, useImperativeHandle } = jest.requireActual("react");
   const { View } = jest.requireActual("react-native");
-  return { WebView: forwardRef((props: object, ref: unknown) => createElement(View, { ...props, ref })) };
+  const WebView = forwardRef((props: object, ref: unknown) => {
+    useImperativeHandle(ref, () => ({ injectJavaScript: jest.fn() }));
+    return createElement(View, props);
+  });
+  return { WebView };
 });
 
 jest.mock("expo-screen-orientation", () => ({

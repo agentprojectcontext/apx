@@ -52,7 +52,8 @@ the core on loopback; `apx pair` creates the one-time code. Network settings alw
   page's own buttons. A row above the bar leads back to the last chat. Every move goes through `ui/motion.ts`: on the
   UI thread, and none for whoever asked the phone to remove animations.
 - **Shows the pinned widgets and apps** (menu › Apps): each opens full screen in a WebView with the panel's strict CSP
-  (inline code only, no network, no navigation) and the phone's light or dark colors; a widget's `sendPrompt()` after
+  (inline code only, no network, no navigation) and the phone's light or dark colors. It keeps its own store and
+  database, and asks the services it declares through the core, which holds their keys; a widget's `sendPrompt()` after
   a real touch goes to its thread, as in the panel.
 
 The unpaired screen first offers **Scan QR code** and **Use URL and code**. Only the selected method opens; switching methods keeps the typed address and code, and the camera permission is requested only after choosing QR. A pasted `apx://pair?…` link also works in the address field. Configured Android builds offer **Continue with Google** first. See [the private phone directory](../../firebase/README.md#pairing-a-phone-with-google) for client registration, eligibility and the owner approval flow.

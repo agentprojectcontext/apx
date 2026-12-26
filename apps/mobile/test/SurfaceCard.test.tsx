@@ -53,6 +53,29 @@ test("a widget an agent made shows live in the chat, as tall as its content, and
   expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
 });
 
+test("a widget on the phone reads the services it declares, under its own id", async () => {
+  const call = jest.fn(async (method: string) =>
+    method === "surfaces.get"
+      ? { id: "srf_1", title: "Stats", html: "<main>Stats</main>" }
+      : { status: 200, headers: {}, body: "{}" },
+  );
+  const client = { call } as unknown as ApxClient;
+  const ui = await render(
+    <ChatMessage message={message("srf_1")} agents={[]} client={client} respond={async () => {}} />,
+  );
+  await act(async () => {});
+  const web = ui.getByTestId("surface-web");
+  const params = { url: "https://api.example.com/v1", surface: "srf_other" };
+  await act(async () =>
+    web.props.onMessage({
+      nativeEvent: {
+        data: JSON.stringify({ apx: bridgeNonce(web.props.source.html), kind: "call", id: 1, method: "fetch", params }),
+      },
+    }),
+  );
+  expect(call).toHaveBeenCalledWith("surfaces.fetch", { url: "https://api.example.com/v1", surface: "srf_1" });
+});
+
 test("a widget that is gone says so instead of a blank box", async () => {
   const client = { call: jest.fn(async () => Promise.reject(new Error("not found"))) } as unknown as ApxClient;
   const ui = await render(
