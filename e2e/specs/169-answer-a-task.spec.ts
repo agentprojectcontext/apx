@@ -90,3 +90,37 @@ for (const width of [1280, 390]) {
     }
   });
 }
+
+test("a task that only stopped: writing about it takes its notice and its state off", async ({ page }, info) => {
+  const NOTICE = "Vera lo intentó otra vez y frenó sin terminarla.";
+  const env = await startCore({ port: 0, llm: scriptedLlm(() => say("Por ahora no hace falta nada tuyo.")) });
+  try {
+    await env.client.call("setup.finish", {});
+    const { store } = env.core;
+    const { id } = await env.client.call("tasks.create", {
+      title: "Leer las visitas de Acme",
+      description: "Leer las visitas de la semana.",
+      status: "doing",
+      assignee: "vera",
+    });
+    await env.settle(store.threads.byTask(id)[0]?.id ?? "");
+    store.tasks.change(id, { awaits_owner: true }, "system", NOTICE);
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.goto(`${env.core.url}/?lang=es#view=tasks&task=${id}`);
+    const notice = page.getByRole("region", { name: "Necesita tu respuesta para seguir" });
+    await expect(notice).toContainText(NOTICE);
+    await notice.getByRole("button", { name: /^Responderle a / }).click();
+    const talk = page.locator(".tasktalk");
+    const field = talk.getByRole("textbox", { name: /sobre esta tarea$/ });
+    await field.fill("¿Cómo te ayudo?");
+    await field.press("Enter");
+    await expect(talk.getByText("Por ahora no hace falta nada tuyo.")).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByText("Te espera", { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("frenada.png") });
+  } finally {
+    await page.goto("about:blank");
+    await env.core.close();
+    await env.cleanup();
+  }
+});

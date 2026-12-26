@@ -11,6 +11,7 @@ import { agentTrip, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
 import { homeFollows, QUIET_MS, STALL_BY, takenUpAt } from "./home-news.ts";
 import { stalledWords } from "./owner-words.ts";
+import { settledAt } from "./task-stuck.ts";
 
 /** How long after its last turn ended, with nothing running, a task counts as stalled. */
 export const STALL_AFTER_MS = 20 * 60_000;
@@ -48,8 +49,8 @@ function stalledTask(store: Store, id: string, now: Date, held: ReadonlySet<stri
   if (!thread || trip(store, thread.id) || agentTrip(store, thread.id, agent)) return undefined;
   const ids = [task.thread_id, ...store.threads.family(thread.id)];
   const last = lastTurn(store, ids);
-  // Taken up again, it is quiet since then: its last turn may be weeks old.
-  const up = takenUpAt(store, id);
+  // Taken up again, or what it waited for settled, it is quiet since then: its last turn may be weeks old.
+  const up = [takenUpAt(store, id), settledAt(store, task)].sort().at(-1) ?? "";
   const quiet = last?.ended_at ? now.getTime() - Date.parse(up > last.ended_at ? up : last.ended_at) : 0;
   if (!last || last.state === "canceled") return undefined;
   // Within a day the limit's own clock picks it up (provider-limit.ts); after that nothing would.

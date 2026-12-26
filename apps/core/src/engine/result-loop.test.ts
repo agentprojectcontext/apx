@@ -7,6 +7,7 @@ import type { Part } from "@apx/protocol";
 import { waitFor } from "../testkit/platform.ts";
 import { outcomeOf } from "./run-outcome.ts";
 import { reviveStalled, STALL_AFTER_MS } from "./task-stall.ts";
+import { endStuckNotice, stuckNote } from "./task-stuck.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const mute = { name: "Mute", instructions: "Say nothing." };
@@ -148,6 +149,26 @@ test("a task whose work stopped is asked once to go on, then the owner hears it 
   store.threads.mergeContext(chat.id, { stall: { revived_at: new Date(Date.now() - 1000).toISOString() } });
   finished(chat.id, "vera", "user");
   assert.deepEqual(reviveStalled(store, admit, at(STALL_AFTER_MS + 60_000)).revived, 1);
+});
+
+test("a stopped task the owner wrote about, and nobody took up, is asked to go on once more", () => {
+  const store = env.core.store;
+  const { task, chat } = workedTask();
+  const mine = () => revives.filter((r) => (r as unknown as { thread_id: string }).thread_id === chat.id).length;
+  revives.length = 0;
+  reviveStalled(store, admit, at(STALL_AFTER_MS + 60_000));
+  reviveStalled(store, admit, at(2 * STALL_AFTER_MS + 60_000));
+  assert.equal(store.tasks.get(task.id)?.awaits_owner, true);
+  assert.equal(mine(), 1);
+  // The asks above ran on a clock ahead of this one.
+  store.threads.mergeContext(chat.id, { stall: { revived_at: new Date(Date.now() - 1000).toISOString() } });
+  endStuckNotice(store, task.id);
+  assert.equal(store.tasks.get(task.id)?.awaits_owner, false);
+  assert.match(stuckNote(store, store.tasks.get(task.id) ?? task) ?? "", /./);
+  reviveStalled(store, admit, at(STALL_AFTER_MS / 2));
+  assert.equal(mine(), 1, "not at once");
+  reviveStalled(store, admit, at(STALL_AFTER_MS + 60_000));
+  assert.equal(mine(), 2);
 });
 
 test("tasks not in progress, or with a missing agent, are never revived", () => {

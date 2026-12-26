@@ -8908,3 +8908,23 @@ windows (unreadable on a laptop, wasteful on a wide screen); moving `Drawer` win
 of a chat).
 
 Docs impact: updated `concepts/conversations.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-343"></a>
+## D-343 — 2026-12-26 — Writing about a stopped task takes its notice off
+
+A task whose work stopped twice is left waiting for the owner by APX itself ([D-206](#d-206)). The owner wrote in the
+task's own chat, the super-agent answered that nothing was pending, and the notice and **Waiting for you** stayed: only
+an agent's `task_update awaits_owner:false` ended the wait.
+
+- **The notice asks for attention, so attention ends it.** The owner's message about the task takes it off when the turn
+  takes the message, whatever the agent does next (`engine/task-stuck.ts`). A card, a hold an agent
+  set and a notice that asks something ("does it go on, or is it enough?") still need their answer ([D-326](#d-326)).
+- **Whoever answers is told nobody is on it**, with what the notice said, and leaves the task going, closed or for
+  later before answering.
+- **It cannot be forgotten**: if nobody takes it up, APX asks its agent to go on once more, counting from the owner's
+  message, and a new stop is a new notice.
+
+Rejected: clearing every wait on any message (a question would vanish unanswered); starting the agent again with every
+message (the owner may only be asking how it goes).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

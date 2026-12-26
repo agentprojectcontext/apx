@@ -16,6 +16,7 @@ import { previewOf } from "../domain/threads.ts";
 import { inlineName, untrusted } from "../tools/result.ts";
 import { taskWords } from "../tools/tasks.ts";
 import { handoffBrief } from "./task-handoff.ts";
+import { stuckNote } from "./task-stuck.ts";
 
 const MAX_MENTIONS = 3;
 /** As much of each part as a turn's task block carries; the whole stays on the task for task_get (DECISIONS.md#d-312). */
@@ -127,6 +128,7 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
         : t.state;
   const stands = [t.summary ? `Where it stands: ${t.summary}` : "", t.plan?.trim() ? planNow(t.plan.trim()) : ""];
   const waiting = taskWaiting(store, t);
+  const stuck = stuckNote(store, t);
   const asks = waiting.flatMap((w) => {
     const text = w.text.slice(0, WAITING_CHARS);
     return text
@@ -135,20 +137,24 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
   });
   return [
     `The owner's message is about task ${t.id}: ${now}${t.awaits_owner ? ", waiting for the owner" : ""}, worked by ${who}.`,
-    untrusted("task", {}, [briefOf(t), ...stands, ...asks].filter(Boolean).join("\n")),
+    untrusted("task", {}, [briefOf(t), ...stands, ...asks, stuck ?? ""].filter(Boolean).join("\n")),
     ...(waiting.length
       ? [
           "If their message answers what it waits for, task_update awaits_owner:false hands it their own words: do not retell them. A question of theirs is not an answer.",
         ]
-      : t.state !== "open" || t.proposed
-        ? []
-        : [
-            t.paused_at
-              ? "It keeps their message for who works it, and goes on only if they ask for that (task_update paused:false)."
-              : t.status === "review"
-                ? "It is delivered. If they ask for changes, task_update awaits_owner:false sends it back to work with their own words."
-                : "If who works it must hear their message (a correction, a detail), task_update awaits_owner:false hands it their own words.",
-          ]),
+      : stuck
+        ? [
+            `Nobody is working on it: APX had left it for the owner because it stopped, and their message took that notice off. Before you answer, leave it going or closed: task_update awaits_owner:false hands their words to ${who} now; task_close if nothing is left; task_update until and look_at if it only waits for something later. Otherwise APX asks ${who} to go on in a while. Never tell the owner to ignore a notice.`,
+          ]
+        : t.state !== "open" || t.proposed
+          ? []
+          : [
+              t.paused_at
+                ? "It keeps their message for who works it, and goes on only if they ask for that (task_update paused:false)."
+                : t.status === "review"
+                  ? "It is delivered. If they ask for changes, task_update awaits_owner:false sends it back to work with their own words."
+                  : "If who works it must hear their message (a correction, a detail), task_update awaits_owner:false hands it their own words.",
+            ]),
     "Answer from this and task_get; what they ask to change, change with task_update. The work itself goes on in the task, not here.",
   ].join("\n");
 }

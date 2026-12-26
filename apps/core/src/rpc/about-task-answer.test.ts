@@ -242,3 +242,53 @@ test("with several questions open, one message answers none of them", async () =
   assert.match(results.at(-1) ?? "", /only the owner answers this[\s\S]*And which size\?/);
   assert.match(await words(t.id), /the workshop one/);
 });
+
+/** A task whose work stopped, left to the owner by APX itself and not by a question of its agent. */
+async function stuck(note = "Vera tried again and stopped without finishing it.") {
+  const task = await env.client.call("tasks.create", {
+    title: "Read the visits",
+    description: "Read them",
+    assignee: "vera",
+    status: "doing",
+  });
+  const chat = env.core.store.threads.byTask(task.id)[0]?.id ?? "";
+  await env.settle(chat);
+  env.core.store.tasks.change(task.id, { awaits_owner: true }, "system", note);
+  return { id: task.id, chat };
+}
+
+test("writing about a task that only stopped takes its notice off, even when the agent just talks", async () => {
+  const t = await stuck();
+  await fromHome(t.id, "how can I help?");
+  assert.equal(env.core.store.tasks.get(t.id)?.awaits_owner, false);
+  assert.deepEqual((await env.client.call("tasks.get", { task: t.id })).waiting, []);
+  // Whoever answers knows nobody is on it, and what the notice said.
+  assert.match(read.at(-1) ?? "", /Nobody is working on it/);
+  assert.match(read.at(-1) ?? "", /stopped without finishing it/);
+});
+
+test("a stopped task goes on with the owner's words once the agent hands them over", async () => {
+  const t = await stuck();
+  await fromHome(t.id, "use the browser", { awaits_owner: false });
+  await env.settle(t.chat);
+  const told = env.core.store.messages
+    .list(t.chat, 20)
+    .filter((m) => m.author.kind === "user")
+    .at(-1);
+  assert.deepEqual(told?.parts, [{ type: "text", text: "use the browser" }]);
+  assert.equal(env.core.store.tasks.get(t.id)?.awaits_owner, false);
+});
+
+test("a notice that asks the owner something stays until they answer it", async () => {
+  const t = await stuck("Vera stopped days ago. Close it?");
+  await fromHome(t.id, "what was it about?");
+  assert.equal(env.core.store.tasks.get(t.id)?.awaits_owner, true);
+});
+
+test("a hold its agent set stays when the owner only talks about it", async () => {
+  const t = await stuck();
+  env.core.store.tasks.change(t.id, { awaits_owner: false }, "owner");
+  env.core.store.tasks.change(t.id, { awaits_owner: true }, "vera", "Sign in to the shop.");
+  await fromHome(t.id, "which shop?");
+  assert.equal(env.core.store.tasks.get(t.id)?.awaits_owner, true);
+});

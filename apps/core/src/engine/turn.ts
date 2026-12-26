@@ -123,6 +123,7 @@ import { askedPick, type SkillPicker } from "./skill-pick.ts";
 import { markContinuedPart } from "./task-continue.ts";
 import { promotedBrief, seedIn } from "./task-handoff.ts";
 import { stageBrief } from "./task-next-stage.ts";
+import { endStuckNotice } from "./task-stuck.ts";
 import { channelKindOf, reactionsOff, turnTools } from "./turn-tools.ts";
 import { workStateBlock } from "./work-state.ts";
 
@@ -668,7 +669,10 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const o = turn.input.origin;
   // Kept on the task as written, once the message is taken: no agent retells it, and one edited or taken back in line
   // leaves nothing behind (DECISIONS.md#d-326).
-  if (o.kind === "user" && o.about_task) store.tasks.heard(o.about_task, ownerWordsOf(store, run.id));
+  if (o.kind === "user" && o.about_task) {
+    store.tasks.heard(o.about_task, ownerWordsOf(store, run.id));
+    endStuckNotice(store, o.about_task);
+  }
   const ownerTurn =
     o.kind === "user" ||
     o.kind === "input_answer" ||
