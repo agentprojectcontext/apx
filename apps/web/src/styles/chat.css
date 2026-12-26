@@ -198,7 +198,7 @@
 }
 .transcript__thinking {
   max-width: 64ch;
-  margin: 0 0 0 30px;
+  margin: 0 0 0 52px;
   font-size: var(--apx-text-xs);
   color: var(--apx-fg-muted);
 }

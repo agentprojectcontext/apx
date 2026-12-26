@@ -278,6 +278,9 @@
   color: var(--apx-fg-subtle);
 }
 .apx-msgmeta__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--apx-fg-muted);
 }
 .apx-msgmeta__part + .apx-msgmeta__part::before {
@@ -552,7 +555,7 @@
 .apx-activity {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
 }
 .apx-activity__who {
   display: inline-flex;
@@ -565,18 +568,24 @@
   height: 30px;
   padding: 0 14px 0 12px;
   border-radius: var(--apx-radius-pill);
-  background: var(--apx-surface);
-  box-shadow:
-    0 0 0 1px var(--apx-tone-soft),
-    var(--apx-shadow-sm);
+  position: relative;
+  background: var(--apx-bubble-bg);
   color: var(--apx-tone-soft-fg);
   font-size: var(--apx-text-md);
 }
 .apx-tone--neutral .apx-activity__pill {
   color: var(--apx-fg-muted);
-  box-shadow:
-    0 0 0 1px var(--apx-border),
-    var(--apx-shadow-sm);
+}
+/* Said by whoever is before it: the bubble's tail points at their face. */
+.apx-activity__who + .apx-activity__pill::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  bottom: 3px;
+  width: 16px;
+  height: 14px;
+  background: inherit;
+  clip-path: path("M5 0 C5 6 4 10 0 13 C6 14 12 12 16 8 L16 0 Z");
 }
 .apx-activity__dots {
   display: inline-flex;

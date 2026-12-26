@@ -1,5 +1,5 @@
-// The super-agent's button in the middle of the bottom bar: solid with a phone when calls work, and a tap calls it;
-// otherwise softer with a microphone, and holding it records a voice note for it: letting go sends the note and sliding
+// The super-agent's button in the middle of the bottom bar: with a phone when calls work, and a tap calls it;
+// otherwise with a microphone, and holding it records a voice note for it: letting go sends the note and sliding
 // away drops it.
 import { useEffect, useRef, useState } from "react";
 import { type GestureResponderEvent, Text, View } from "react-native";
@@ -170,12 +170,7 @@ export function RobyButton({
         onResponderRelease={release}
         onResponderTerminate={terminate}
         hitSlop={SLOP}
-        style={[
-          s.button,
-          mode === "record" && !live && s.buttonNote,
-          live && s.buttonLive,
-          recording === "cancelling" && s.buttonCancel,
-        ]}
+        style={[s.button, live && s.buttonLive, recording === "cancelling" && s.buttonCancel]}
       >
         {face && mode === "record" && !live ? (
           <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={30} />
@@ -183,7 +178,7 @@ export function RobyButton({
           <Icon
             name={mode === "call" ? "Phone" : "Mic"}
             size={21}
-            color={mode === "record" && !live ? theme.brandSoftFg : theme.accentFg}
+            color={mode === "record" && !live ? theme.fgMuted : live ? theme.accentFg : theme.fg}
           />
         )}
       </View>
@@ -199,10 +194,9 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: SIZE / 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: theme.brand,
+    backgroundColor: theme.fillStrong,
   },
-  buttonNote: { backgroundColor: theme.brandSoft },
-  buttonLive: { transform: [{ scale: 1.12 }] },
+  buttonLive: { backgroundColor: theme.accent, transform: [{ scale: 1.12 }] },
   buttonCancel: { backgroundColor: theme.danger },
   hint: {
     position: "absolute",

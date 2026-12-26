@@ -215,14 +215,13 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             name={speaker}
             face={
               engine ? (
-                <EngineIcon engine={engine.id} tile size={22} />
+                <EngineIcon engine={engine.id} tile size={30} />
               ) : (
                 agent && (
                   <AgentAvatar
                     name={agent.name}
                     blob={blobOf(agent)}
-                    // A hat is told apart from 28px on.
-                    size={look ? 30 : 22}
+                    size={30}
                     hat={
                       look && (
                         <Suspense fallback={null}>

@@ -200,6 +200,13 @@ export function AgentTurn({
   const meta = (
     <MessageMeta
       agent={avatar ? undefined : (engine?.label ?? agent?.name)}
+      face={
+        engine ? (
+          <EngineIcon engine={engine.id} size={16} />
+        ) : (
+          agent && <AgentAvatar name={agent.name} blob={blobOf(agent)} size={16} animated={false} />
+        )
+      }
       model={model}
       effort={effort && effortLabel(effort)}
     >

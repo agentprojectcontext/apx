@@ -291,9 +291,9 @@ export function ChatScreen({
             (hats.length && data.projects.find((item) => item.id === thread.project_id)?.name) ||
             threadContext(thread, data);
   const avatar = engine ? (
-    <EngineIcon engine={engine} size={22} />
+    <EngineIcon engine={engine} size={30} />
   ) : (
-    <AgentAvatar name={name} blob={face?.blob} id={face?.id} size={22} hat={hat?.look} />
+    <AgentAvatar name={name} blob={face?.blob} id={face?.id} size={30} hat={hat?.look} />
   );
   const actions: TopAction[] = [
     routineId
@@ -407,7 +407,7 @@ export function ChatScreen({
                 // The list is inverted: its header sits below the newest message, where the panel shows activity.
                 ListHeaderComponent={
                   working ? (
-                    <ActivityPill tone="brand" label={doing} from={avatar} />
+                    <ActivityPill label={doing} from={avatar} />
                   ) : live.state === "input-required" ? (
                     <ActivityPill tone="danger" label={t("isWaitingForYou", { name })} />
                   ) : failed && live.client ? (

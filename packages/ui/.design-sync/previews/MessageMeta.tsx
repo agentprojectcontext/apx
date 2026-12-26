@@ -1,7 +1,14 @@
-import { ApxProvider, MessageMeta } from "@apx/ui";
+import { AgentAvatar, ApxProvider, MessageMeta } from "@apx/ui";
 
 export function Default() {
-  return <MessageMeta agent="Roby" model="codex:gpt-6.1-sol" effort="medium" />;
+  return (
+    <MessageMeta
+      agent="Roby"
+      face={<AgentAvatar name="Roby" blob="noche" size={16} animated={false} />}
+      model="codex:gpt-6.1-sol"
+      effort="medium"
+    />
+  );
 }
 
 export function WithExtras() {
