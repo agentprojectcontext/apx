@@ -11,6 +11,15 @@ A settings line as in Config: title (14) and a muted description (13) on the lef
 </SettingRow>
 ```
 
+The description says how it stands now ("Connected", "3 people"). What the setting does, and what each option is for, goes
+behind a "?" after the title with `help`, so a list of settings is not a page of paragraphs:
+
+```tsx
+<SettingRow title="Who it answers" help={<Help label="About who it answers">Someone new waits for your yes.</Help>}>
+  <Select label="Who it answers" options={options} value="ask" />
+</SettingRow>
+```
+
 A control that needs the width, like a paragraph to write, goes under the text with `stacked`:
 
 ```tsx

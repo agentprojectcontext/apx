@@ -23,8 +23,8 @@ const texts = {
 };
 const textsOf = (store: Store) => texts[store.settings.get("owner_language") === "en" ? "en" : "es"];
 
-/** What the owner gives one: a name, and how it is with people, the only words of its own they are answered with. */
-export type Wanted = { name?: string | undefined; personality?: string | undefined };
+/** What the owner gives one: a name, a face, and how it is with people, the only words of its own they are answered with. */
+export type Wanted = { name?: string | undefined; blob?: string | undefined; personality?: string | undefined };
 
 /** Makes one, with a name no other agent has. */
 export function createServingAgent(store: Store, wanted: Wanted = {}): AgentRecord {
@@ -35,7 +35,15 @@ export function createServingAgent(store: Store, wanted: Wanted = {}): AgentReco
   );
   // No id a project's file can spell: those have no underscore.
   const id = `serving_${randomBytes(5).toString("hex")}`;
-  store.agents.upsert({ id, name, role: t.role, kind: "agent", browser_profile: "isolated", serving: true });
+  store.agents.upsert({
+    id,
+    name,
+    role: t.role,
+    kind: "agent",
+    browser_profile: "isolated",
+    serving: true,
+    ...(wanted.blob ? { blob: wanted.blob } : {}),
+  });
   const made = store.agents.get(id);
   if (!made) throw new Error("the agent was not kept");
   const words = wanted.personality?.trim();
@@ -48,6 +56,22 @@ export function discardServingAgent(store: Store, id: string): void {
   const { [id]: _words, ...rest } = store.settings.read("others_guide");
   store.settings.write("others_guide", rest);
   store.agents.discard(id);
+}
+
+/**
+ * Takes back one the owner changed their mind about, as long as it answers nobody anywhere and never worked: once it
+ * did, its chats name it and it stays among the owner's agents.
+ */
+export function dropUnusedServingAgent(store: Store, id: string): boolean {
+  if (!store.agents.get(id)?.serving) return false;
+  const answers = store.settings
+    .read("channels")
+    .some((c) => [c.agent_id, c.contacts_agent_id, ...(c.rooms?.rooms ?? []).map((r) => r.agent_id)].includes(id));
+  if (answers || store.persons.list().some((p) => p.agent_id === id)) return false;
+  const chats = store.threads.list({ include_subthreads: true, include_archived: true, limit: null });
+  if (chats.some((t) => t.agent_ids.includes(id)) || store.runs.byAgent(id, 1).length) return false;
+  discardServingAgent(store, id);
+  return true;
 }
 
 /** A chat of the owner's with who answers an account, opened by the agent's own words; the super-agent's is Home. */

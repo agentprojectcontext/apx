@@ -1,16 +1,24 @@
 // The last step of a new account: whose it is and who answers there. See DECISIONS.md#d-338
-import { NEW_ACCOUNT } from "@apx/protocol";
+import { NEW_ACCOUNT, type Person } from "@apx/protocol";
 import { finished, isUnfinished, unanswered } from "../channels/accounts.ts";
+import { agentProject, contactAnswerer } from "../channels/agent-project.ts";
 import type { Channels } from "../channels/manager.ts";
 import type { ChannelConfig } from "../channels/types.ts";
-import { createServingAgent, discardServingAgent, openServingChat, type Wanted } from "../domain/serving-agents.ts";
+import {
+  createServingAgent,
+  discardServingAgent,
+  dropUnusedServingAgent,
+  openServingChat,
+  type Wanted,
+} from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import type { Handlers } from "./router.ts";
 
-const clean = ({ name, personality }: Wanted): Wanted => ({
+const clean = ({ name, blob, personality }: Wanted): Wanted => ({
   name,
+  blob,
   personality: personality && onlyVisible(personality),
 });
 type Finish = Parameters<Handlers["channels.finish"]>[0];
@@ -62,17 +70,99 @@ function dropUnused(store: Store, channel: string, made: string | undefined): vo
   if (made && kept !== made) discardServingAgent(store, made);
 }
 
-/** An account already in use gets an agent made to answer people; whom it answers and when stay as they were. */
-export async function newAnswerer(store: Store, channels: Channels, id: string, wanted: Wanted) {
+type Leave = Parameters<Handlers["channels.answerer"]>[0];
+type Before = Parameters<Handlers["channels.answerer_back"]>[0]["before"];
+
+const accountOf = (store: Store, id: string): ChannelConfig => {
   const saved = store.settings.read("channels").find((c) => c.id === id);
   if (!saved) throw notFound(`channel ${id}`);
-  const made = createServingAgent(store, clean(wanted));
+  return saved as ChannelConfig;
+};
+
+/** Gives people an agent of their own (none: each account's), and their open chats with them, on every channel. */
+export function movePeople(
+  store: Store,
+  channels: Pick<Channels, "info">,
+  given: ReadonlyArray<{ person: string; agent?: string | undefined }>,
+): void {
+  store.tx(() => {
+    for (const g of given) {
+      const p = store.persons.update(g.person, { agent_id: g.agent ?? null });
+      if (p) moveChats(store, channels, p);
+    }
+  });
+}
+
+/** A person's open chats follow whoever answers them now. */
+export function moveChats(store: Store, channels: Pick<Channels, "info">, p: Person): void {
+  const configs = channels.info();
+  store.threads.movePerson(p.id, (channel) => {
+    const cfg = configs.find((c) => c.id === channel);
+    if (!cfg) return undefined;
+    const agent = contactAnswerer(store, cfg, p);
+    return { agent, project: agentProject(store, agent) };
+  });
+}
+
+/**
+ * An account already in use is left to an agent that answers people, made here or the owner's already: all of it, or
+ * only some of its contacts. Whom it answers and when stay as they were.
+ */
+export async function leaveTo(store: Store, channels: Channels, { id, agent, people, ...wanted }: Leave) {
+  const saved = accountOf(store, id);
+  const chosen = agent ? store.agents.get(agent) : undefined;
+  if (agent && (!chosen || !store.agents.active(agent))) throw notFound(`agent ${agent}`);
+  if (chosen && !chosen.serving)
+    throw badRequest(`${chosen.name} works for you: people are answered by an agent made for that`);
+  const theirs = [...new Set(people ?? [])].map((one) => {
+    const p = store.persons.get(one);
+    if (!p?.addresses.some((a) => a.channel === id)) throw notFound(`contact ${one} on ${saved.label}`);
+    if (p.role === "owner") throw badRequest("the owner is answered by each account's agent");
+    return p;
+  });
+  const before: Before = {
+    ...(saved.contacts_agent_id ? { agent: saved.contacts_agent_id } : {}),
+    made: !chosen,
+    people: theirs.map((p) => ({ person: p.id, ...(p.agent_id ? { agent: p.agent_id } : {}) })),
+  };
+  const made = chosen ? undefined : createServingAgent(store, clean(wanted));
+  const to = (chosen ?? made)?.id as string;
   try {
+    if (people) {
+      movePeople(
+        store,
+        channels,
+        theirs.map((p) => ({ person: p.id, agent: to })),
+      );
+      return { channels: channels.info(), agent: to, before };
+    }
     // One that answers only the owner goes on so: opening it to people is a change of its own, saved in its settings.
-    const { id: _id, ...rest } = saved as ChannelConfig;
-    return { channels: await channels.set(id, { ...rest, contacts_agent_id: made.id }), agent: made.id };
+    const { id: _id, ...rest } = saved;
+    return { channels: await channels.set(id, { ...rest, contacts_agent_id: to }), agent: to, before };
   } catch (err) {
-    dropUnused(store, id, made.id);
+    dropUnused(store, id, made?.id);
     throw err;
   }
+}
+
+/** The owner changed their mind: only what still is as they left it goes back, to an agent that is still there. */
+export async function leaveBack(
+  store: Store,
+  channels: Channels,
+  { id, agent, before }: Parameters<Handlers["channels.answerer_back"]>[0],
+) {
+  const { id: _id, contacts_agent_id: now, ...rest } = accountOf(store, id);
+  const there = (a: string | undefined) => (a && store.agents.active(a) ? a : undefined);
+  movePeople(
+    store,
+    channels,
+    before.people
+      .filter((p) => store.persons.get(p.person)?.agent_id === agent)
+      .map((p) => ({ person: p.person, agent: there(p.agent) })),
+  );
+  const back = there(before.agent);
+  if (!before.people.length && now === agent && back !== agent)
+    await channels.set(id, { ...rest, ...(back ? { contacts_agent_id: back } : {}) });
+  if (before.made) dropUnusedServingAgent(store, agent);
+  return { channels: channels.info() };
 }

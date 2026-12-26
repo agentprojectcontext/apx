@@ -5,11 +5,21 @@ import { deferMethod } from "./defer-method.ts";
 import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
 import { CHANNEL_LINES } from "./new-account.ts";
 
-/** An agent made to answer people: its name, and how it is with them (`channels.guide` keeps it). */
+/** An agent made to answer people: its name, its face, and how it is with them (`channels.guide` keeps it). */
 const NewAnswerer = {
   name: z.string().trim().min(1).max(60).optional(),
+  blob: z.string().max(40).optional(),
   personality: z.string().trim().max(12_000).optional(),
 };
+/** Who answered before a change, to put it back: the account's, or each of these people's (none: the account's). */
+const AnsweredBefore = z
+  .object({
+    agent: Id.optional(),
+    /** The agent that took over was made then. */
+    made: z.boolean(),
+    people: z.array(z.object({ person: Id, agent: Id.optional() }).strict()).max(500),
+  })
+  .strict();
 
 export const channelMethods = {
   /** Explicit, quiet recovery of one page of a mailbox's retained history; never changes the live cursor. */
@@ -86,14 +96,32 @@ export const channelMethods = {
     effect: true,
     access: "human",
   }),
-  /** Makes a new agent only to answer people, and leaves an account already in use to it. */
+  /**
+   * Leaves an account already in use, or only some of its contacts, to an agent that answers people: one the owner has
+   * (`agent`), or a new one made here. It is all done or nothing is, and `before` is what `channels.answerer_back` takes.
+   */
   "channels.answerer": deferMethod({
     params: () =>
       z
-        .object({ id: z.string().min(1).max(32) })
+        .object({
+          id: z.string().min(1).max(32),
+          agent: Id.optional(),
+          /** Only these contacts of the account; without it, everyone who has no agent of their own. */
+          people: z.array(Id).min(1).max(500).optional(),
+        })
         .extend(NewAnswerer)
         .strict(),
-    result: () => z.object({ channels: z.array(ChannelInfo), agent: Id }),
+    result: () => z.object({ channels: z.array(ChannelInfo), agent: Id, before: AnsweredBefore }),
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * Undoes `channels.answerer`: whoever still has that agent goes back to who answered them. One made then that never
+   * answered is not kept.
+   */
+  "channels.answerer_back": deferMethod({
+    params: () => z.object({ id: z.string().min(1).max(32), agent: Id, before: AnsweredBefore }).strict(),
+    result: () => z.object({ channels: z.array(ChannelInfo) }),
     effect: true,
     access: "human",
   }),

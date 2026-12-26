@@ -27,6 +27,7 @@ import { type CarDeps, createCar } from "./car/service.ts";
 import { actionLabel, CHAT_ACTIONS, chatText } from "./car/wording.ts";
 import { builtinFactories } from "./channels/builtin-factories.ts";
 import { retireConsult } from "./channels/consult-retired.ts";
+import { settleContactRights } from "./channels/contact-rights-settled.ts";
 import { createChannels } from "./channels/manager.ts";
 import { carPresentation } from "./channels/notices.ts";
 import type { AdapterFactory } from "./channels/types.ts";
@@ -327,6 +328,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   // Who may sign in where with a stored secret: shared by the agents' tool and the method it calls.
   const signIn = createSignIn(secrets);
   retireConsult(store, db);
+  settleContactRights(store);
   seed(store, config.agentName, config.superAgentAutonomy);
   const releases =
     opts.releases ?? (config.whatsNew ? localReleases(path.resolve(import.meta.dirname, "../../..")) : undefined);

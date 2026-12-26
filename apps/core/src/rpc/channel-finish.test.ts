@@ -220,3 +220,104 @@ test("its personality is what people are answered with, and an account in use ca
     "a new agent does not open an account that answers only its owner",
   );
 });
+
+/** An account answered by the super-agent, as the old ones were, with two people who wrote. */
+async function oldDesk(t: TestContext) {
+  const env = await desk(t);
+  await env.client.call("channels.finish", { id: env.id, line: "business", answers: { kind: "new", name: "First" } });
+  const { contacts_agent_id: first = "", ...cfg } = await env.saved();
+  env.store.settings.write(
+    "channels",
+    env.store.settings.read("channels").map((c) => {
+      const { contacts_agent_id: _none, ...rest } = c;
+      return c.id === env.id ? rest : c;
+    }),
+  );
+  await env.core.channels.set(env.id, {
+    type: "telegram",
+    label: cfg.label,
+    enabled: true,
+    agent_id: "superagent",
+    strangers: "answer",
+    concurrency: "queue",
+    owner_thread: "home",
+  });
+  for (const who of [ANA, LEO]) await env.heard(who, "hi");
+  const person = (who: typeof ANA) => {
+    const p = env.store.persons.byAddress(env.id, String(who.id));
+    assert.ok(p);
+    return p;
+  };
+  const chatOf = (who: typeof ANA) => env.store.threads.byConversation(env.id, String(who.id))?.agent_ids[0];
+  return { ...env, first, person, chatOf };
+}
+
+test("an account is left to a new agent with its face, and put back to who answered before", async (t) => {
+  const env = await oldDesk(t);
+  const agents = env.store.agents.list().length;
+  const r = await env.client.call("channels.answerer", {
+    id: env.id,
+    name: "Front",
+    blob: "mint",
+    personality: "Warm.",
+  });
+  assert.equal((await env.saved()).contacts_agent_id, r.agent);
+  assert.equal(env.store.agents.get(r.agent)?.blob, "mint");
+  assert.deepEqual(r.before, { made: true, people: [] });
+
+  await env.client.call("channels.answerer_back", { id: env.id, agent: r.agent, before: r.before });
+  assert.equal((await env.saved()).contacts_agent_id, undefined, "the super-agent answers again");
+  assert.equal(env.store.agents.list().length, agents, "one that never worked is not kept");
+  assert.equal((await env.client.call("channels.guide", { agent: "superagent" })).text, "");
+});
+
+test("only the contacts picked go to another agent, with their chats, and come back", async (t) => {
+  const env = await oldDesk(t);
+  const [ana, leo] = [env.person(ANA), env.person(LEO)];
+  await env.client.call("contacts.set", { id: leo.id, name: leo.name, agent_id: env.first });
+  const r = await env.client.call("channels.answerer", { id: env.id, name: "Second", people: [ana.id, leo.id] });
+  assert.equal((await env.saved()).contacts_agent_id, undefined, "the account is as it was");
+  assert.deepEqual([env.person(ANA).agent_id, env.person(LEO).agent_id], [r.agent, r.agent]);
+  assert.deepEqual([env.chatOf(ANA), env.chatOf(LEO)], [r.agent, r.agent]);
+
+  // One of them was given to somebody else since: that stays.
+  await env.client.call("contacts.set", { id: ana.id, name: ana.name, agent_id: env.first });
+  await env.client.call("channels.answerer_back", { id: env.id, agent: r.agent, before: r.before });
+  assert.deepEqual([env.person(ANA).agent_id, env.person(LEO).agent_id], [env.first, env.first]);
+  assert.equal(env.chatOf(LEO), env.first);
+  assert.equal(env.store.agents.get(r.agent), undefined);
+
+  const same = await env.client.call("channels.answerer", { id: env.id, agent: env.first, people: [ana.id] });
+  assert.equal(same.agent, env.first);
+  await env.client.call("channels.answerer_back", { id: env.id, agent: env.first, before: same.before });
+  assert.ok(env.store.agents.get(env.first), "an agent the owner had is never taken away");
+});
+
+test("leaving an account to somebody is refused whole: a wrong agent, or a person who is not on it", async (t) => {
+  const env = await oldDesk(t);
+  const ana = env.person(ANA);
+  const agents = env.store.agents.list().length;
+  const call = (p: object) => env.client.call("channels.answerer", { id: env.id, ...p });
+  await assert.rejects(call({ agent: "superagent" }), /made for that/);
+  await assert.rejects(call({ agent: "nobody" }), /nobody/);
+  const other = await env.client.call("contacts.set", { name: "Kim", role: "contact" });
+  await assert.rejects(call({ name: "Front", people: [ana.id, other.id] }), /contact/);
+  await assert.rejects(call({ name: "Front", people: ["owner"] }), /contact|owner/);
+  assert.equal(env.person(ANA).agent_id, undefined);
+  t.mock.method(env.core.channels, "set", async () => {
+    throw new Error("the disk is full");
+  });
+  await assert.rejects(call({ name: "Front" }), /disk is full|internal/i);
+  assert.equal(env.store.agents.list().length, agents);
+  assert.equal(env.store.agents.former().length, 0);
+});
+
+test("one that answered somebody stays in the team when the owner goes back", async (t) => {
+  const env = await oldDesk(t);
+  const r = await env.client.call("channels.answerer", { id: env.id, name: "Front", people: [env.person(ANA).id] });
+  await env.heard(ANA, "are you there");
+  await waitFor(() => env.runsOf(ANA).some((x) => x.agent_id === r.agent), "it answers her");
+  await env.client.call("channels.answerer_back", { id: env.id, agent: r.agent, before: r.before });
+  assert.equal(env.person(ANA).agent_id, undefined);
+  assert.ok(env.store.agents.get(r.agent));
+});
