@@ -855,11 +855,6 @@
   max-width: 100%;
 }
 /* The account's right-click menu: its app and name on top. */
-.chs__menuhead {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
 .chs__list {
   margin: 0;
   padding: 0;

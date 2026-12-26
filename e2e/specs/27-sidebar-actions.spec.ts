@@ -58,6 +58,8 @@ test("Canales: acciones integradas en la fila y el mismo menú con clic derecho"
   expect(geometry).toEqual({ inside: true, nested: 0 });
   await options.click();
   await expect(page.getByRole("menuitem", { name: "Abrir", exact: true })).toBeVisible();
+  // The row names the account: its menu does not say it again.
+  await expect(page.locator(".apx-menu")).not.toContainText("Telegram con nombre largo de canal");
   const labels = await page.getByRole("menuitem").allTextContents();
   await page.keyboard.press("Escape");
   if (!(await row.isVisible())) await (await menuRow(page, "Canales")).click();

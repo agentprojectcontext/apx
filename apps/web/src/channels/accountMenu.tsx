@@ -9,7 +9,6 @@ import { go } from "../shell/nav.ts";
 import { quickItem } from "../shell/quickItem.tsx";
 import { askRemove } from "./account/removeAsk.ts";
 import { accountName, accountWhere, appName } from "./accountName.ts";
-import { KindIcon } from "./KindIcon.tsx";
 import { isChannelKind, roomsWord } from "./kinds.ts";
 
 export function accountItems(
@@ -21,15 +20,6 @@ export function accountItems(
   const unread = unreadWhere(threads, (thread) => thread.channel?.id === channel.id);
   const kind = isChannelKind(channel.type) ? channel.type : undefined;
   return [
-    {
-      type: "label",
-      label: (
-        <span className="chs__menuhead">
-          {kind ? <KindIcon kind={kind} size={14} /> : <Icons.Send size={14} />}
-          {accountName(channel, t)}
-        </span>
-      ),
-    },
     { label: t("nav.open"), icon: <Icons.MessageCircle />, onSelect: () => go.channel(channel.id) },
     quickItem("account", channel.id),
     ...(kind
