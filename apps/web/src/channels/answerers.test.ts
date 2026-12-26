@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent, ChannelInfo } from "@apx/protocol";
 import type { T } from "../i18n/index.ts";
-import { answerersOf, answersLine, chatAgentId } from "./answerers.ts";
+import { answerersOf, answerNames, answersLine, chatAgentId } from "./answerers.ts";
 
 const texts: Record<string, string> = {
   "ch.answersBy": "{agent} answers",
@@ -21,6 +21,13 @@ test("an account whose contacts have another agent says both", () => {
   );
   assert.equal(answersLine(answerersOf(account("a1", "a1"), agents), t), "Ada answers");
   assert.equal(answersLine(answerersOf(account("a1"), agents), t), "Ada answers");
+});
+
+test("the short form names both agents, only while the account answers others", () => {
+  assert.equal(answerNames({ agent_id: "a1", contacts_agent_id: "a2" }, agents), "Ada · Bruno");
+  assert.equal(answerNames({ agent_id: "a1", contacts_agent_id: "a2", owner_only: true }, agents), "Ada");
+  assert.equal(answerNames({ agent_id: "a1", contacts_agent_id: "a1" }, agents), "Ada");
+  assert.equal(answerNames({ agent_id: "a1" }, agents), "Ada");
 });
 
 test("a removed agent never shows as its id", () => {

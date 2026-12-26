@@ -13,6 +13,7 @@ import { type AccountEdit, go, type AccountPane as Pane, useNav } from "../../sh
 import { AdvancedSwitch, useAdvancedView } from "../AdvancedSwitch.tsx";
 import { accountLine } from "../accountMenu.tsx";
 import { accountName } from "../accountName.ts";
+import { answerNames } from "../answerers.ts";
 import { useAccountCounts } from "../counts.ts";
 import { KindTile } from "../KindIcon.tsx";
 import { CHANNEL_KINDS, type ChannelKind, isChannelKind, isRoomsKind, roomsWord } from "../kinds.ts";
@@ -201,7 +202,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     if (!channel) return undefined;
     const c = counts.get(channel.id);
     if (p === "account") return t(`tg.status.${channel.enabled ? channel.status : "off"}`);
-    if (p === "behavior") return agents[draft?.agent_id ?? channel.agent_id]?.name;
+    if (p === "behavior") return answerNames(draft ?? channel, agents);
     if (p === "rooms") return channel.rooms?.rooms.length || undefined;
     if (p === "contacts" && c?.waiting)
       return t(c.waiting === 1 ? "people.wait.one" : "people.wait.other", { n: c.waiting });

@@ -1143,6 +1143,11 @@
 .acct__trail {
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-xs);
+  /* Two long names give way before the section's own. */
+  max-width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .acct__foot {
   display: flex;

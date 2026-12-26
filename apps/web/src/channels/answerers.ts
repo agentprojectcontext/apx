@@ -25,6 +25,18 @@ export const agentName = (agent: Agent | undefined, t: T): string => agent?.name
 /** A text that may start with a placeholder name, with its first letter capital. */
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** Only the names, for a narrow place: the owner's agent, and the contacts' one when it is another and answers them. */
+export const answerNames = (
+  account: Pick<ChannelInfo, "agent_id"> & {
+    contacts_agent_id?: string | undefined;
+    owner_only?: boolean | undefined;
+  },
+  agents: Record<string, Agent>,
+): string =>
+  [...new Set([account.agent_id, account.owner_only ? undefined : account.contacts_agent_id])]
+    .flatMap((id) => (id && agents[id]?.name) || [])
+    .join(" · ");
+
 /** One line: who answers, or who the owner talks to and who answers the contacts. */
 export function answersLine(a: Answerers, t: T): string {
   const agent = agentName(a.owner, t);
