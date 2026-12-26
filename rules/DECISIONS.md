@@ -4011,6 +4011,7 @@ How it fits the node model (rules 1 and 3):
 - A Chrome turn offers the browser tools even with no other browser, and routes every `browser.*` call to the Chrome
   node. When Chrome is not connected the tool says so: it never falls back to another browser the owner did not
   choose. Holds, idle closing and consent epochs do not apply to the owner's own tabs.
+  *Revised by [D-346](#d-346): the tabs APX opens there are held, used again and closed.*
 
 Refused in Chrome, with a reason the agent can pass on: other browser profiles, page JavaScript (D-165 binds consent
 to APX's browsers), filling stored secrets (D-193: the owner signs in themselves), importing logins (Chrome has them)
@@ -8993,3 +8994,26 @@ not wait any more, and approving failed. A contact's requests offered "Reply" in
   are there, and stays attached only when nothing could transcribe it.
 
 Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-346"></a>
+## D-346 — 2026-12-26 — APX uses its Chrome tabs again and closes the ones it opened
+
+Each chat opened its own tab in the owner's Chrome and nothing closed them: in one week, 61 tabs from 26 chats, 34 of
+them on one site. A tab also stayed marked as its first agent's after the turn ended, so no other agent could use it.
+
+- **A turn holds the tabs it uses and lets them go at its end**, as in APX's own browser (`browser.hold`, now told to
+  the Chrome node too). A tab let go is anyone's; when the core goes away, all are.
+- **An agent's `browser.open` first looks in the APX group** (`apps/terminal/src/chrome-host/tabs.ts`): a free tab showing
+  that page, else a free one APX opened on that site. It is taken before anything is awaited, so two agents never get
+  the same one. The owner's own "open" always makes a new tab.
+- **A tab APX opened closes after 15 idle minutes** (the headless browser's time), unless its page is visible, the owner
+  took it over, or something was typed and the page has not moved on since: a draft is often left for them to send.
+- **A tab the owner moved into the group is theirs**: used only for the page it already shows, not reloaded, never
+  closed. After the host restarts (Chrome restarted) APX no longer knows which tabs it opened, and treats all as theirs.
+- **One group in the browser**, not one per window (extension 0.3.1).
+
+Rejected: closing tabs as each turn ends (the owner is often sent to look at them), a hard cap on tabs (it would close
+one in use or refuse work), and sending any free tab to any site (it loses the page a chat may go back to).
+
+Docs impact: updated `office/browser.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and
+`apps/chrome-extension/README.md` with its Spanish version.

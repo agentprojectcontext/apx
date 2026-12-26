@@ -56,6 +56,7 @@ export async function runChromeHost(opts: {
       s.onRequest((method, params) => tabs.handle(method, params));
       void s.closed.then(() => {
         socket = undefined;
+        tabs.releaseAll();
         if (!ended) retry = setTimeout(() => void connect(), opts.retryMs ?? RETRY_MS);
       });
     } catch {

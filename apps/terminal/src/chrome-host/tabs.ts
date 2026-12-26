@@ -7,6 +7,7 @@ import {
   ChromeTabRow,
   chromeTab,
   chromeTabId,
+  createTabHolds,
   type TabControl,
   type TabInfo,
 } from "@apx/protocol";
@@ -26,6 +27,8 @@ const STILL_EVERY_MS = 2_000;
 const QUALITY = 60;
 /** A different width asked by more than this share restarts the screencast. */
 const WIDTH_SLACK = 0.25;
+/** A tab APX opened that nobody used for this long is closed, unless a turn holds it or the owner may be in it. */
+const TAB_IDLE_MS = 15 * 60_000;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "0.0.0.0"]);
 
 type Frame = { seq: number; data?: string; width: number; height: number };
@@ -34,7 +37,8 @@ type Timers = { now(): number; after(ms: number, callback: () => void): () => vo
 const realTimers: Timers = {
   now: Date.now,
   after(ms, callback) {
-    const t = setTimeout(callback, ms);
+    // The connection to Chrome keeps the host running, never a tab's idle time.
+    const t = setTimeout(callback, ms).unref();
     return () => clearTimeout(t);
   },
 };
@@ -57,7 +61,24 @@ type Tab = {
   still: (() => void) | undefined;
   /** Calls waiting for a newer frame. */
   waiters: Set<() => void>;
+  /** APX opened it: one the owner moved into the group is never sent elsewhere or closed by APX. */
+  opened: boolean;
+  /** Something was typed and the page has not moved on: it may be a draft left for the owner. */
+  typed: boolean;
+  /** Cancels the idle close. */
+  expiry: (() => void) | undefined;
 };
+
+/** The address without its fragment, and its site. */
+function addressOf(url: string): { page: string; site: string } | undefined {
+  try {
+    const u = new URL(url);
+    u.hash = "";
+    return { page: u.href, site: u.origin };
+  } catch {
+    return undefined;
+  }
+}
 
 export function createChromeTabs(deps: {
   link: ExtensionLink;
@@ -69,6 +90,11 @@ export function createChromeTabs(deps: {
   const timers = deps.timers ?? realTimers;
   const tabs = new Map<number, Tab>();
   const loads = new Map<number, () => void>();
+  // The turn that used a tab ended: any agent may go on in it, and its idle time starts.
+  const holds = createTabHolds((id) => {
+    const t = tabs.get(chromeTabId(id) ?? -1);
+    if (t) release(t);
+  });
   const sendTo =
     (tab: number) =>
     <T>(method: string, params?: object) =>
@@ -88,6 +114,9 @@ export function createChromeTabs(deps: {
       idle: undefined,
       still: undefined,
       waiters: new Set(),
+      opened: false,
+      typed: false,
+      expiry: undefined,
     };
     tabs.set(row.tab, t);
     return t;
@@ -224,7 +253,60 @@ export function createChromeTabs(deps: {
   }
   function drop(t: Tab): void {
     forget(t);
+    t.expiry?.();
     tabs.delete(t.chrome);
+  }
+
+  function release(t: Tab): void {
+    if (t.control.kind === "agent") t.control = { kind: "idle" };
+    expireLater(t);
+  }
+  /** Starts the tab's idle time over. */
+  function expireLater(t: Tab): void {
+    t.expiry?.();
+    t.expiry = t.opened ? timers.after(TAB_IDLE_MS, () => void expire(t)) : undefined;
+  }
+  const free = (t: Tab) => t.control.kind !== "user" && !holds.held(chromeTab(t.chrome));
+  async function expire(t: Tab): Promise<void> {
+    const armed = t.expiry;
+    if (free(t) && !t.typed && !(await inFront(t))) {
+      // Used again while Chrome answered: it has a new idle time of its own.
+      if (tabs.get(t.chrome) !== t || t.expiry !== armed || !free(t)) return;
+      await deps.link.request({ t: "close", tab: t.chrome }).then(
+        () => drop(t),
+        () => expireLater(t),
+      );
+    } else if (tabs.get(t.chrome) === t && t.expiry === armed) expireLater(t);
+  }
+  /** Whether the owner may be looking at the tab; one that cannot be asked counts as seen. */
+  async function inFront(t: Tab): Promise<boolean> {
+    try {
+      const send = sendTo(t.chrome);
+      const frames = await send<{ frameTree: { frame: { id: string } } }>("Page.getFrameTree");
+      const { executionContextId } = await send<{ executionContextId: number }>("Page.createIsolatedWorld", {
+        frameId: frames.frameTree.frame.id,
+        worldName: "apx",
+      });
+      const r = await send<{ result: { value?: unknown } }>("Runtime.evaluate", {
+        expression: "document.visibilityState",
+        contextId: executionContextId,
+        returnByValue: true,
+      });
+      return r.result.value !== "hidden";
+    } catch {
+      return true;
+    }
+  }
+
+  /** A tab nobody is using that already shows this page, else one APX opened on the same site. */
+  function reusable(url: string): Tab | undefined {
+    const wanted = addressOf(url);
+    if (!wanted) return undefined;
+    const idle = [...tabs.values()].filter((t) => t.control.kind === "idle" && free(t) && !t.typed);
+    return (
+      idle.find((t) => addressOf(t.url)?.page === wanted.page) ??
+      idle.find((t) => t.opened && addressOf(t.url)?.site === wanted.site)
+    );
   }
   function stopCast(t: Tab): void {
     if (!t.cast) return;
@@ -352,10 +434,12 @@ export function createChromeTabs(deps: {
     t.page.onEvent(method, params);
     if (method === "Page.loadEventFired") loads.get(tab)?.();
     if (method === "Page.navigatedWithinDocument") {
+      t.typed = false;
       t.page.forget(true);
       t.url = String(params.url ?? t.url);
     }
     if (method === "Page.frameNavigated" && !(params.frame as { parentId?: string } | undefined)?.parentId) {
+      t.typed = false;
       t.page.forget();
       t.url = String((params.frame as { url?: string } | undefined)?.url ?? t.url);
     }
@@ -376,8 +460,7 @@ export function createChromeTabs(deps: {
   async function serve(method: string, raw: unknown): Promise<unknown> {
     switch (method) {
       case BROWSER_HOLD:
-        // The owner's own tabs are never closed for being idle: there is nothing to hold.
-        return { ok: true };
+        return holds.set(raw);
       case "browser.tabs":
         await sync();
         return { tabs: [...tabs.values()].map(info) };
@@ -386,8 +469,28 @@ export function createChromeTabs(deps: {
         if (p.profile !== "shared")
           throw refuse("this agent browses in a profile of its own; the owner's Chrome has only theirs");
         assertNavigable(p.url, deps.blockedPorts);
+        if (p.by !== "operator") {
+          await sync();
+          const found = reusable(p.url);
+          if (found) {
+            // Taken before anything is awaited, so two agents never get the same one.
+            found.control = { kind: "agent", by: p.by, since: new Date().toISOString() };
+            try {
+              await prepare(found);
+              await assertNotApx(found);
+              // A tab the owner shared stays as they left it: it already shows this page.
+              if (found.opened) await load(found, p.url);
+              await deps.link.request({ t: "show", tab: found.chrome });
+              return info(found);
+            } catch (error) {
+              if (found.control.kind === "agent") release(found);
+              throw error;
+            }
+          }
+        }
         const { tab } = (await deps.link.request({ t: "open" })) as { tab: number };
         const t = tabs.get(tab) ?? add({ tab, url: "about:blank", title: "" });
+        t.opened = true;
         if (p.by !== "operator") t.control = { kind: "agent", by: p.by, since: new Date().toISOString() };
         await prepare(t);
         await load(t, p.url);
@@ -444,6 +547,7 @@ export function createChromeTabs(deps: {
       case "browser.type": {
         const p = browserMethods["browser.type"].params.parse(raw);
         const t = await drive(p.tab, p.by);
+        t.typed = !p.submit;
         const dialog = await t.page.type(p.ref, p.text, p.submit);
         if (p.submit && !dialog) await settle(t, 2000);
         else await refresh(t);
@@ -536,9 +640,15 @@ export function createChromeTabs(deps: {
       const out = await serve(method, raw);
       const n = chromeTabId(String((raw as { tab?: unknown } | null)?.tab ?? ""));
       const t = n === undefined ? undefined : tabs.get(n);
+      if (t && method !== "browser.frame") expireLater(t);
       return t && method !== "browser.screenshot" && method !== "browser.frame"
         ? scrubDeep(out, (x) => t.page.scrub(x))
         : out;
+    },
+    /** The core went away with its turns: nothing holds a tab until it says so again. */
+    releaseAll(): void {
+      holds.clear();
+      for (const t of tabs.values()) release(t);
     },
     list: () => [...tabs.values()].map(info),
   };

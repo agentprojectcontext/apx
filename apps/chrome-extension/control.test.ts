@@ -82,6 +82,19 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
         await frame.locator("textarea").press("Enter");
         await expect(frame.getByText(/Again: .*Ship order 42/)).toBeVisible({ timeout: 30_000 });
 
+        // From another window the next tab still joins the one group there is.
+        await worker.evaluate(`chrome.windows.create({ url: "about:blank", focused: true }).then(() => null)`);
+        const groups = () => worker.evaluate(`chrome.tabGroups.query({ title: "APX" }).then((g) => g.length)`);
+        const extra = await client.call("browser.open", {
+          url: `${orders}?again`,
+          profile: "shared",
+          by: "operator",
+          chrome: true,
+        });
+        assert.equal(await groups(), 1);
+        await client.call("browser.close", { tab: extra.tab });
+        await page.bringToFront();
+
         // APX's own screen dragged into the group stays out of reach.
         const apx = await context.newPage();
         await apx.goto(`${core.url}/?quick`);

@@ -290,6 +290,10 @@ With APX's extension for Chrome, agents can also work in your own Chrome, where 
   when it hears the helper's answer.
 - Agents see only the tabs in the **APX** group. To share a tab you already have open, drag it into the group; drag it
   out to take it back.
+- Tabs do not pile up: when an agent needs a page that is already open in the group, or one on a site APX already has
+  open, it goes on in that tab if no other agent is using it. A tab APX opened closes by itself 15 minutes after its
+  last use, unless it is the one in front in its window or an agent wrote something there that was not sent. A tab you
+  put in the group is never closed or taken to another page to make room.
 - While an agent works in your Chrome, the chat shows what its tab looks like, live, without switching your tab: the
   tab can stay behind others and you keep working. Once the agent is done, the card keeps the last page it looked at.
   This needs APX extension 0.3.0; with an older one, work goes on as before but a picture of a tab behind others may

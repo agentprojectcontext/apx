@@ -17,7 +17,7 @@ function fakeChrome(start: Record<number, FakeTab> = {}) {
   const tabs = new Map(Object.entries(start).map(([id, t]) => [Number(id), t]));
   const sent: ChromeRequest[] = [];
   /** What the tabs show, and whether Chrome paints one that is not in front (it does once shown). */
-  const screen = { picture: "A", painting: true, screencast: true };
+  const screen = { picture: "A", painting: true, screencast: true, visibility: "hidden" };
   let next = 100;
   const link: ExtensionLink = new ExtensionLink((frame) => {
     const m = frame as ChromeRequest;
@@ -60,6 +60,9 @@ function fakeChrome(start: Record<number, FakeTab> = {}) {
       });
       return;
     }
+    if (m.method === "Page.getFrameTree") return ok({ frameTree: { frame: { id: "f1" } } });
+    if (m.method === "Page.createIsolatedWorld") return ok({ executionContextId: 1 });
+    if (m.method === "Runtime.evaluate") return ok({ result: { value: screen.visibility } });
     if (m.method === "Page.getNavigationHistory")
       return ok({ currentIndex: 0, entries: [{ id: 1, url: t.url, title: t.title }] });
     return ok({});
@@ -121,6 +124,88 @@ test("a new tab opens in the group, guarded, and loads its page", async () => {
     tabs.handle("browser.open", { url: "https://northwind.example/", profile: "agent:scout", by: "scout" }),
     /profile of its own/,
   );
+});
+
+const MINUTE = 60_000;
+const openAs = async (tabs: ReturnType<typeof driver>, by: string, url: string) => {
+  const { tab } = (await tabs.handle("browser.open", { url, profile: "shared", by })) as { tab: string };
+  await tabs.handle("browser.hold", { run: `run_${by}`, tabs: [tab] });
+  return tab;
+};
+const endTurn = (tabs: ReturnType<typeof driver>, by: string) =>
+  tabs.handle("browser.hold", { run: `run_${by}`, tabs: [] });
+/** Lets a timer's own chain of requests to the fake Chrome finish. */
+const settled = async () => {
+  for (let i = 0; i < 10; i++) await answered();
+};
+
+test("a tab whose turn ended is used again for its page or site; one in use never is", async () => {
+  const chrome = fakeChrome();
+  const tabs = driver(chrome);
+  const first = await openAs(tabs, "roby", "https://northwind.example/orders");
+  assert.notEqual(await openAs(tabs, "scout", "https://northwind.example/orders"), first, "still in a running turn");
+  await endTurn(tabs, "roby");
+  await endTurn(tabs, "scout");
+  assert.equal(await openAs(tabs, "nilo", "https://northwind.example/late"), first, "same site");
+  assert.equal(chrome.tabs.get(100)?.url, "https://northwind.example/late");
+  const other = await openAs(tabs, "roby", "https://acme.example/");
+  assert.equal(chrome.tabs.size, 3, "another site gets a tab of its own");
+  await endTurn(tabs, "roby");
+  const [a, b] = await Promise.all([
+    openAs(tabs, "roby", "https://acme.example/a"),
+    openAs(tabs, "zoe", "https://acme.example/b"),
+  ]);
+  assert.notEqual(a, b, "two agents asking at once never share one");
+  assert.ok([a, b].includes(other));
+});
+
+test("a tab the owner shared is used only for the page it shows, as they left it, and never closed", async () => {
+  const chrome = fakeChrome({ 2: { url: "https://northwind.example/orders", title: "Orders", group: true } });
+  const timers = manualTimers();
+  const tabs = driver(chrome, timers);
+  assert.equal(await openAs(tabs, "roby", "https://northwind.example/late"), "c100");
+  assert.equal(await openAs(tabs, "scout", "https://northwind.example/orders#top"), "c2");
+  assert.equal(chrome.sent.filter((m) => m.t === "cdp" && m.tab === 2 && m.method === "Page.navigate").length, 0);
+  await endTurn(tabs, "scout");
+  timers.tick(60 * MINUTE);
+  await settled();
+  assert.ok(chrome.tabs.has(2));
+});
+
+test("a tab APX opened closes once idle, unless a turn holds it, the owner looks at it or a draft is in it", async () => {
+  const chrome = fakeChrome();
+  const timers = manualTimers();
+  const tabs = driver(chrome, timers);
+  await openAs(tabs, "roby", "https://northwind.example/orders");
+  timers.tick(20 * MINUTE);
+  await settled();
+  assert.ok(chrome.tabs.has(100), "its turn goes on");
+  await endTurn(tabs, "roby");
+  chrome.screen.visibility = "visible";
+  timers.tick(16 * MINUTE);
+  await settled();
+  assert.ok(chrome.tabs.has(100), "in front of the owner");
+  chrome.screen.visibility = "hidden";
+  timers.tick(16 * MINUTE);
+  await settled();
+  assert.ok(!chrome.tabs.has(100));
+
+  await openAs(tabs, "roby", "https://northwind.example/new");
+  // The fake has no such element: what counts is that the agent was typing in the page.
+  await tabs.handle("browser.type", { tab: "c101", ref: "e1", text: "Draft", by: "roby" }).catch(() => {});
+  await endTurn(tabs, "roby");
+  timers.tick(60 * MINUTE);
+  await settled();
+  assert.ok(chrome.tabs.has(101), "a draft waits for the owner");
+  assert.notEqual(await openAs(tabs, "scout", "https://northwind.example/new"), "c101");
+});
+
+test("a core that went away leaves no tab taken", async () => {
+  const chrome = fakeChrome();
+  const tabs = driver(chrome);
+  const tab = await openAs(tabs, "roby", "https://northwind.example/orders");
+  tabs.releaseAll();
+  assert.equal(await openAs(tabs, "scout", "https://northwind.example/orders"), tab);
 });
 
 test("every document load in a driven tab passes the same guard", async () => {
