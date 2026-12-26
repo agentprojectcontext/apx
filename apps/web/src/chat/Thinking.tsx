@@ -22,7 +22,7 @@ export function Thinking({ threadId, name, face }: { threadId: string; name: str
   const last = thinkingLine(text);
   return (
     <div className="transcript__activity transcript__activity--thinking">
-      <ActivityPill tone="brand" label={secs >= 3 ? `${label} · ${secs} s` : label} from={face} />
+      <ActivityPill label={secs >= 3 ? `${label} · ${secs} s` : label} from={face} />
       {last && <p className="transcript__thinking">{last}</p>}
     </div>
   );

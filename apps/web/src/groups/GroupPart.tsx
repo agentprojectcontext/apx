@@ -93,11 +93,11 @@ function Answering({ group }: { group: GroupView }) {
   // The member at work, before it writes: how long, and what it is thinking when its model says.
   if (who && chatId)
     return (
-      <Thinking threadId={chatId} name={who.name} face={<AgentAvatar name={who.name} blob={blobOf(who)} size={22} />} />
+      <Thinking threadId={chatId} name={who.name} face={<AgentAvatar name={who.name} blob={blobOf(who)} size={30} />} />
     );
   return (
     <div className="transcript__activity">
-      <ActivityPill tone="brand" label={t("group.picking")} />
+      <ActivityPill label={t("group.picking")} />
     </div>
   );
 }

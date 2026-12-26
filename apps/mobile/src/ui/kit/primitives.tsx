@@ -11,7 +11,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { initials } from "../../format";
 import { Icon, type IconName } from "../Icon";
 import { makeStyles, type Tone, useTheme } from "../theme";
@@ -265,7 +265,7 @@ export function Spinner({ size = 14, color: tint }: { size?: number; color?: str
   );
 }
 
-/** Live activity in a chat, as the panel's ActivityPill: three pulsing dots and what is happening. */
+/** Live activity in a chat, as the panel's ActivityPill: three pulsing dots in a bubble said by `from`, a face as tall as it. */
 export function ActivityPill({
   label,
   tone = "neutral",
@@ -289,7 +289,12 @@ export function ActivityPill({
   return (
     <View style={s.activity} accessibilityRole="text" accessibilityLiveRegion="polite" accessibilityLabel={label}>
       {from}
-      <View style={[s.activityPill, { borderColor: tone === "neutral" ? t.border : c.bg }]}>
+      <View style={s.activityPill}>
+        {from ? (
+          <Svg width={16} height={14} style={s.activityTail}>
+            <Path d="M5 0 C5 6 4 10 0 13 C6 14 12 12 16 8 L16 0 Z" fill={t.fill} />
+          </Svg>
+        ) : null}
         <View style={s.activityDots}>
           {[0, 1, 2].map((i) => {
             // Each dot peaks a little after the one before it, as the panel's staggered animation does.
@@ -503,7 +508,7 @@ const useStyles = makeStyles((t) => ({
   emptyTitle: { color: t.fg, fontSize: 16, fontWeight: "500", textAlign: "center" },
   emptyBody: { color: t.fgMuted, fontSize: 13, textAlign: "center" },
   emptyActions: { marginTop: 8, alignItems: "center", gap: 8 },
-  activity: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", maxWidth: "100%" },
+  activity: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "flex-start", maxWidth: "100%" },
   activityPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -512,10 +517,10 @@ const useStyles = makeStyles((t) => ({
     paddingLeft: 12,
     paddingRight: 14,
     borderRadius: 15,
-    borderWidth: 1,
-    backgroundColor: t.surface,
+    backgroundColor: t.fill,
     flexShrink: 1,
   },
+  activityTail: { position: "absolute", left: -5, bottom: 3 },
   activityDots: { flexDirection: "row", gap: 3 },
   activityDot: { width: 5, height: 5, borderRadius: 2.5 },
   activityLabel: { fontSize: 13, flexShrink: 1 },

@@ -31,7 +31,9 @@ import { SubthreadCard } from "./chat/SubthreadCard";
 import { SurfaceCard } from "./chat/SurfaceCard";
 import { TakenMark, useTaken, type WaitingActions, WaitingControls } from "./chat/WaitingControls";
 import { WorkOfferCard } from "./chat/WorkOfferCard";
+import { EngineIcon } from "./EngineIcon";
 import { Icon } from "./Icon";
+import { AgentAvatar } from "./kit";
 import { Markdown } from "./Markdown";
 import { MessageSheet } from "./MessageSheet";
 import { ImageGrid } from "./media/ImageGrid";
@@ -392,6 +394,11 @@ export function ChatMessage({
           </>
         ) : !restartOnly && (hasText || message.model || message.delivery || via) ? (
           <View style={[s.metaRow, { marginLeft: author.kind === "person" ? 40 : 6 }]}>
+            {(thread?.engine === "claude" || thread?.engine === "codex") && message.run_id ? (
+              <EngineIcon engine={thread.engine} size={16} />
+            ) : agent ? (
+              <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={16} />
+            ) : null}
             <Text numberOfLines={1} style={[s.meta, { flexShrink: 1 }]}>
               {[name, message.model, fellBack ? t("modelFallback") : undefined, clock(message.created_at)]
                 .filter(Boolean)
@@ -439,7 +446,7 @@ const useStyles = makeStyles((theme) => ({
   },
   quietText: { color: theme.fgMuted, fontSize: 12 },
   mineText: { color: theme.fg, fontSize: 15, lineHeight: 21 },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   meta: { color: theme.fgSubtle, fontSize: 11, fontFamily: theme.mono },
   person: { flexDirection: "row", alignItems: "flex-end", gap: 8, alignSelf: "stretch" },
   personBody: { flex: 1, minWidth: 0, gap: 4, alignItems: "flex-start" },
