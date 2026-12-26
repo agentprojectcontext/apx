@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AutoDecisionNote } from "./auto-decisions.ts";
+import { AppointmentMinutes, ChannelHours } from "./domain-accounts.ts";
 import { ApprovalScope, DeletionCard, FileChange, InputKind, InputState } from "./domain-approvals.ts";
 import { Id } from "./domain-projects.ts";
 import { RunEndReason, RunState, WritePolicy } from "./domain-threads.ts";
@@ -125,6 +126,63 @@ export const WorkOffer = z.object(
   }),
 );
 export type WorkOffer = z.infer<typeof WorkOffer>;
+
+/**
+ * How an account will answer people, proposed in the chat that sets it up: what goes alone, what asks the owner first,
+ * and what is not possible. Nothing of it applies until the owner turns it on (`channels.setup.apply`).
+ */
+export const ChannelPlan = z.object(
+  schemaFields({
+    type: () => z.literal("channel_plan"),
+    plan_id: () => Id,
+    /** The account it is for, by its id. */
+    channel: () => z.string(),
+    /** `offered` waits for the owner; `on` was turned on; `closed`: another one took its place. */
+    state: () => z.enum(["offered", "on", "closed"]),
+    /** The account's settings it was made on: changed since, the agent proposes again. */
+    base: () => z.string(),
+    /** Tools of connected services, or made by the owner (`service` "own"). */
+    does: () =>
+      z
+        .array(
+          z.object(
+            schemaFields({
+              service: () => z.string(),
+              service_name: () => z.string(),
+              tool: () => z.string(),
+              title: () => z.string(),
+              /** The tool as it was when proposed: one that changed since is not turned on. */
+              seen: () => z.string(),
+              reads: () => z.boolean(),
+              mode: () => z.enum(["alone", "ask"]),
+              /** Whose things it shows or changes; none when the owner has to say it. */
+              whose: () => z.enum(["public", "own"]).optional(),
+              /** `ready` goes on with the plan; `look`: the owner decides something of it first; `on`. */
+              state: () => z.enum(["ready", "look", "on"]),
+            }),
+          ),
+        )
+        .max(20),
+    appointments: () =>
+      z
+        .object(
+          schemaFields({
+            /** `book` puts them on the owner's calendar; `note` leaves them for the owner to confirm. */
+            how: () => z.enum(["book", "note"]),
+            minutes: () => AppointmentMinutes.optional(),
+            hours: () => ChannelHours.optional(),
+            /** The owner's calendar is not connected yet. */
+            no_calendar: () => z.literal(true).optional(),
+          }),
+        )
+        .optional(),
+    /** What it will know and how it will act there, whole: they take the place of what the account has. */
+    knowledge: () => z.string().max(12_000).optional(),
+    rules: () => z.string().max(2000).optional(),
+    cannot: () => z.array(z.object({ what: z.string().max(200), why: z.string().max(300).optional() })).max(12),
+  }),
+);
+export type ChannelPlan = z.infer<typeof ChannelPlan>;
 
 /** What the UI shows. The model's own transcript is stored separately (two projections of one log). */
 const KnownPart = z.discriminatedUnion("type", [
@@ -442,6 +500,7 @@ const KnownPart = z.discriminatedUnion("type", [
     }),
   ),
   WorkOffer,
+  ChannelPlan,
   /** Something the system says about the turn (interrupted, fallback engine, no answer): never the agent's words. */
   z.object(
     schemaFields({

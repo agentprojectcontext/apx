@@ -74,6 +74,7 @@ export {
 } from "./domain-models.ts";
 export { MemorySettings, NoticePrefs, Nudge, OwnerIdentity, OwnerPatch } from "./domain-owner.ts";
 export {
+  ChannelPlan,
   ConnectOffer,
   DocumentSource,
   Part,

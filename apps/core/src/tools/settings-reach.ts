@@ -231,6 +231,8 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "channels.block": BLOCK,
   "channels.unblock": BLOCK,
   "channels.guide.set": BLOCK,
+  "channels.setup": "the owner opens the chat that sets up an account, from its settings",
+  "channels.setup.apply": BLOCK,
   "own_tools.set": BLOCK,
   "own_tools.remove": BLOCK,
   "attention.try": BLOCK,

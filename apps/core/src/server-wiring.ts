@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { BROWSER_CAP } from "@apx/protocol";
 import { loopbackHost } from "@apx/protocol/browser-urls";
+import type { AttentionOffers } from "./attention-offers.ts";
 import type { Bus } from "./bus.ts";
 import type { CoreConfig } from "./config.ts";
 import { MARKETPLACE_INDEX } from "./config.ts";
@@ -51,6 +52,7 @@ import { bookingHandlers } from "./rpc/bookings.ts";
 import { browserHandlers, type OwnersChrome } from "./rpc/browser.ts";
 import { callHandlers } from "./rpc/calls.ts";
 import { carHandlers } from "./rpc/car.ts";
+import { channelSetupHandlers } from "./rpc/channel-setup.ts";
 import { channelHandlers } from "./rpc/channels.ts";
 import { clientHandlers } from "./rpc/clients.ts";
 import { composerHandlers } from "./rpc/composer.ts";
@@ -338,6 +340,7 @@ type HandlerDeps = {
   extensions: Parameters<typeof extensionHandlers>[0];
   extensionEvents: ExtensionEvents;
   ownTools: OwnTools;
+  attentionOffers: AttentionOffers;
   mcp: Parameters<typeof extensionHandlers>[1] & Parameters<typeof mcpHandlers>[0];
   /** The owner's Google account (Calendar, Gmail). */
   google: Google;
@@ -466,7 +469,8 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       connected(ctx, "channel", [p.type]);
       return r;
     },
-    ...attentionHandlers(d.store, d.mcp, d.ownTools),
+    ...attentionHandlers(d.store, d.mcp, d.ownTools, d.attentionOffers),
+    ...channelSetupHandlers(d.store, d.channels, d.attentionOffers),
     ...ownToolHandlers(d.store, d.ownTools),
     ...bookingHandlers(d.store, d.google, d.channels),
     ...emailSignatureHandlers(d.store, d.google),

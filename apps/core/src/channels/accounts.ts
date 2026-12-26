@@ -1,7 +1,10 @@
 // A channel's accounts: how a new one is named and what it starts with, and the new ones not connected yet, which a
 // restart drops (the panel closed while one was added). See DECISIONS.md#d-205
+
 import { randomBytes } from "node:crypto";
-import { CHANNEL_DEFAULTS, type ChannelType, channelKindRules, NEW_ACCOUNT } from "@apx/protocol";
+import { CHANNEL_DEFAULTS, type ChannelInfo, type ChannelType, channelKindRules, NEW_ACCOUNT } from "@apx/protocol";
+import { accountHolder, attentionGrants } from "../domain/attention-grants.ts";
+import { forgetSetup } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
 import { CHANNEL_CATALOG } from "./catalog.ts";
 import type { ChannelConfig } from "./types.ts";
@@ -37,6 +40,13 @@ export function defaultLabel(type: ChannelType, id: string, saved: readonly Save
   while (others.has(`${name} ${n}`)) n++;
   return `${name} ${n}`;
 }
+
+/** What an account is called: the owner's name for it, else the one its app gives it, else the app. */
+export const accountTitle = (c: Pick<ChannelInfo, "type" | "label" | "account_name">): string => {
+  const app = CHANNEL_CATALOG[c.type]?.label ?? c.type;
+  const own = c.label.trim();
+  return own && own.toLowerCase() !== app.toLowerCase() && own.toLowerCase() !== c.type ? own : (c.account_name ?? app);
+};
 
 /** Someone new is kept for the owner to accept, with no answer and no code: mail lists them, as it always does. */
 export const unanswered = (type: ChannelType): ChannelConfig["strangers"] =>
@@ -123,7 +133,11 @@ export function dropUnconnected(store: Store): ChannelConfig[] {
       all.filter((c) => !ids.has(c.id)),
     );
     store.settings.set(UNCONNECTED, "[]");
-    for (const id of ids) finished(store, id);
+    for (const id of ids) {
+      finished(store, id);
+      attentionGrants(store).forget(accountHolder(id));
+      forgetSetup(store, id);
+    }
   });
   return all.filter((c) => ids.has(c.id));
 }

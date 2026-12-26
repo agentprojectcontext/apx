@@ -85,6 +85,8 @@ export type ThreadContext = {
   /** The roster last shown to this agent, to show it again only when it changes. */
   roster_hash?: string;
   roster_agent?: string;
+  /** The chat where the owner sets up how this account answers people. */
+  channel_setup?: { channel: string };
   /** Answers on a channel also go as voice notes (the agent's voice_replies tool). */
   voice_replies?: boolean;
   /** Opened from the Flow editor: the Flow it shows, or only its project while the Flow isn't made (D-175). */

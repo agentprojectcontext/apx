@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import type { AttentionChoice, ContactIdentity } from "@apx/protocol";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { setContactCode } from "./attention-grants.ts";
-import { accountsFor, answering, identityOf, provenWriter, writerIn } from "./attention-identity.ts";
+import { accountsFor, accountsOf, answering, identityOf, provenWriter, writerIn } from "./attention-identity.ts";
 import { OWNER_ID } from "./persons.ts";
 
 let env: Awaited<ReturnType<typeof startCore>>;
@@ -88,7 +88,7 @@ test("the owner is told on which accounts a tool works alone, asks, or cannot te
   const { store } = env.core;
   const how = (choice: Partial<AttentionChoice>) =>
     Object.fromEntries(
-      accountsFor(store, "superagent", {
+      accountsFor(accountsOf(store, "superagent"), {
         data: "own",
         bind: [],
         fixed: {},
@@ -103,7 +103,14 @@ test("the owner is told on which accounts a tool works alone, asks, or cannot te
   assert.deepEqual(how(by("code")), { whatsapp: "alone", email: "asks", telegram: "alone" });
   assert.deepEqual(how({ data: "public" }), { whatsapp: "alone", email: "alone", telegram: "alone" });
   assert.deepEqual(
-    accountsFor(store, "nobody", { ...by("code"), data: "own", fixed: {}, open: [], mode: "ask", per_day: 1 }),
+    accountsFor(accountsOf(store, "nobody"), {
+      ...by("code"),
+      data: "own",
+      fixed: {},
+      open: [],
+      mode: "ask",
+      per_day: 1,
+    }),
     [],
   );
   const { person } = chat("telegram", "42");

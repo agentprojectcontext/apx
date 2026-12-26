@@ -132,7 +132,7 @@ export const AttentionOffer = z.object({
   /** What it does stays done: said before it is let go alone. */
   cannot_undo: z.boolean(),
   blocked: AttentionBlock.optional(),
-  /** The grant it already has with this agent. */
+  /** The grant it already has with this agent or account. */
   allowed: z.string().optional(),
 });
 export type AttentionOffer = z.infer<typeof AttentionOffer>;
@@ -151,6 +151,12 @@ export const AttentionEntry = z.object({
 });
 export type AttentionEntry = z.infer<typeof AttentionEntry>;
 
+/** Who has the tool: one agent, wherever it answers, or an account, whichever agent answers there. */
+const HELD_BY = { agent: Id.optional(), channel: z.string().min(1).max(32).optional() };
+const heldByOne = (p: { agent?: string | undefined; channel?: string | undefined }) =>
+  (p.agent === undefined) !== (p.channel === undefined);
+const HELD_BY_ONE = "an agent or a channel, one of them";
+
 const ContactCodeInfo = z.object({
   code: z.string(),
   services: z.array(z.string()),
@@ -160,27 +166,37 @@ const ContactCodeInfo = z.object({
 
 export const attentionMethods = {
   "attention.tools": deferMethod({
-    params: () => z.object({ agent: Id }).strict(),
+    params: () => z.object(HELD_BY).strict().refine(heldByOne, HELD_BY_ONE),
     result: () =>
       z.object({
         tools: z.array(AttentionTool),
-        /** Where it answers other people. */
+        /** Where it answers other people; the account itself, for its own. */
         accounts: z.array(z.object({ id: z.string(), label: z.string(), type: z.string() })),
       }),
     effect: false,
     access: "human",
   }),
-  /** The connected services this agent could be given tools of, without starting any, and how many the owner made. */
+  /**
+   * The connected services it could be given tools of, without starting any, and how many the owner made. An account can
+   * take them from any project (`project`, its name).
+   */
   "attention.services": deferMethod({
-    params: () => z.object({ agent: Id }).strict(),
+    params: () => z.object(HELD_BY).strict().refine(heldByOne, HELD_BY_ONE),
     result: () =>
-      z.object({ services: z.array(z.object({ id: z.string(), name: z.string() })), own: z.number().int() }),
+      z.object({
+        services: z.array(z.object({ id: z.string(), name: z.string(), project: z.string().optional() })),
+        own: z.number().int(),
+      }),
     effect: false,
     access: "human",
   }),
   /** One service's tools (`own`: those the owner made), each with where the owner would start from. Starts the service. */
   "attention.offers": deferMethod({
-    params: () => z.object({ agent: Id, service: z.string().min(1) }).strict(),
+    params: () =>
+      z
+        .object({ ...HELD_BY, service: z.string().min(1) })
+        .strict()
+        .refine(heldByOne, HELD_BY_ONE),
     result: () => z.object({ tools: z.array(AttentionOffer), error: z.string().optional() }),
     effect: true,
     access: "human",
@@ -190,13 +206,14 @@ export const attentionMethods = {
     params: () =>
       z
         .object({
-          agent: Id,
+          ...HELD_BY,
           service: z.string().min(1),
           tool: z.string().min(1),
           seen: z.string().min(1),
           choice: AttentionChoice,
         })
-        .strict(),
+        .strict()
+        .refine(heldByOne, HELD_BY_ONE),
     result: () => z.object({ tool: AttentionTool }),
     effect: true,
     access: "human",
@@ -209,13 +226,14 @@ export const attentionMethods = {
     params: () =>
       z
         .object({
-          agent: Id,
+          ...HELD_BY,
           service: z.string().min(1),
           tool: z.string().min(1),
           seen: z.string().min(1),
           args: z.record(ParamName, z.union([z.string().max(2000), z.number(), z.boolean()])).default({}),
         })
-        .strict(),
+        .strict()
+        .refine(heldByOne, HELD_BY_ONE),
     result: () =>
       z.object({
         /** Its plain values, those that look like a person's first; empty when it answers in prose. */
@@ -235,7 +253,11 @@ export const attentionMethods = {
     access: "human",
   }),
   "attention.remove": deferMethod({
-    params: () => z.object({ agent: Id, id: z.string().min(1) }).strict(),
+    params: () =>
+      z
+        .object({ ...HELD_BY, id: z.string().min(1) })
+        .strict()
+        .refine(heldByOne, HELD_BY_ONE),
     result: () => z.object({ removed: z.boolean() }),
     effect: true,
     access: "human",

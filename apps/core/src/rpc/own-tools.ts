@@ -15,7 +15,8 @@ export function ownToolHandlers(store: Store, own: OwnTools): Pick<Handlers, Met
     if (ctx.agent || ctx.client || ctx.channel || ctx.flowEvent || ctx.extensionEvent)
       throw unauthorized("only the owner makes tools for other people");
   };
-  const homeOf = (id: string) => {
+  const homeOf = (id: string | undefined) => {
+    if (id === undefined) return undefined;
     const agent = store.agents.get(id);
     if (!agent) throw notFound(`agent ${id}`);
     return agent.project_id;

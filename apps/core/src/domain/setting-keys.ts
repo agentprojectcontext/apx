@@ -234,8 +234,10 @@ export const SETTINGS = {
   imessage: entry(z.object({ on: z.boolean().catch(false) }), { on: false }),
   /** How each agent serves people who are not the owner, in the owner's words, by agent (DECISIONS.md#d-325). */
   others_guide: entry(z.record(z.string(), z.string()).catch({}), {}),
-  /** The tools each agent may use for people who are not the owner, by agent (DECISIONS.md#d-336). */
+  /** The tools allowed for people who are not the owner, by agent or by account (`channel:<id>`) (DECISIONS.md#d-336). */
   attention_tools: entry(z.record(z.string(), listOf(AttentionGrant)).catch({}), {}),
+  /** The chat that sets up each account, by account. */
+  channel_setups: entry(z.record(z.string(), z.string()).catch({}), {}),
   /** The tools the owner made out of a Flow or a project's file (DECISIONS.md#d-336). */
   own_tools: entry(listOf(OwnTool), []),
   /** The hats the owner marked to serve people who are not them, each with its words as they were then (DECISIONS.md#d-336). */

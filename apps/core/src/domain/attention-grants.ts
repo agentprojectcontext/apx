@@ -23,38 +23,43 @@ export const AttentionGrant = z.object({
   service: z.string(),
   key: z.string(),
   tool: ServiceTool,
+  /** For an account's: the project whose service it is, since any agent may answer there. */
+  project: z.string().optional(),
   choice: AttentionChoice,
   at: z.string(),
 });
 export type AttentionGrant = z.infer<typeof AttentionGrant>;
 
+/** Who holds a grant: an agent, by its id, or an account, whoever answers there. No agent's id has a colon. */
+export const accountHolder = (channel: string): string => `channel:${channel}`;
+
 export function attentionGrants(store: Store) {
   const all = () => store.settings.read("attention_tools");
-  const save = (agent: string, grants: AttentionGrant[]) => {
-    const { [agent]: _old, ...rest } = all();
-    store.settings.write("attention_tools", grants.length ? { ...rest, [agent]: grants } : rest);
+  const save = (holder: string, grants: AttentionGrant[]) => {
+    const { [holder]: _old, ...rest } = all();
+    store.settings.write("attention_tools", grants.length ? { ...rest, [holder]: grants } : rest);
   };
-  const of = (agent: string): AttentionGrant[] => all()[agent] ?? [];
+  const of = (holder: string): AttentionGrant[] => all()[holder] ?? [];
   return {
     of,
-    get: (agent: string, id: string) => of(agent).find((g) => g.id === id),
+    get: (holder: string, id: string) => of(holder).find((g) => g.id === id),
     /** One grant per tool: allowing it again replaces how it was allowed. */
-    allow(agent: string, g: Omit<AttentionGrant, "id" | "at">): AttentionGrant {
+    allow(holder: string, g: Omit<AttentionGrant, "id" | "at">): AttentionGrant {
       const grant = { ...g, id: `atn_${randomUUID().replaceAll("-", "").slice(0, 16)}`, at: new Date().toISOString() };
       const same = (x: AttentionGrant) => x.service_id === g.service_id && x.tool.name === g.tool.name;
-      const list = of(agent);
+      const list = of(holder);
       const at = list.findIndex(same);
-      save(agent, at < 0 ? [...list, grant] : list.map((x, i) => (i === at ? grant : x)));
+      save(holder, at < 0 ? [...list, grant] : list.map((x, i) => (i === at ? grant : x)));
       return grant;
     },
-    remove(agent: string, id: string): boolean {
-      const list = of(agent);
+    remove(holder: string, id: string): boolean {
+      const list = of(holder);
       const keep = list.filter((g) => g.id !== id);
-      if (keep.length !== list.length) save(agent, keep);
+      if (keep.length !== list.length) save(holder, keep);
       return keep.length !== list.length;
     },
-    /** An agent deleted for good. */
-    forget: (agent: string) => save(agent, []),
+    /** An agent deleted for good, or an account taken out: its id may be used again. */
+    forget: (holder: string) => save(holder, []),
   };
 }
 

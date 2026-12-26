@@ -5,7 +5,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { AttentionProof } from "@apx/protocol";
 import { z } from "zod";
-import { type AttentionGrant, attentionGrants, type ServiceTool } from "../domain/attention-grants.ts";
+import { type AttentionGrant, accountHolder, attentionGrants, type ServiceTool } from "../domain/attention-grants.ts";
 import { identitiesOf, identityOf, provenWriter, type Writer, writerIn } from "../domain/attention-identity.ts";
 import { NOT_SENT } from "../domain/attention-log.ts";
 import { onlyReads, provesTheirs } from "../domain/attention-proof.ts";
@@ -64,6 +64,9 @@ type Served = Tool & { goesByWord?: boolean };
 
 type Room = { id: string; thread: string };
 type Asker = { writer?: Writer; room?: Room };
+
+/** Who a grant is of: the agent that answers, or the account it answers on. */
+type Held = { by: string; account?: true };
 
 type Asked = Parameters<typeof writerIn>[2];
 
@@ -187,14 +190,7 @@ const calledIn = (g: AttentionGrant): string => {
 const titleOf = (t: ServiceTool): string =>
   typeof t.annotations?.title === "string" ? t.annotations.title : (t.title ?? t.name.replace(/[_-]+/g, " "));
 
-function wrap(
-  store: Store,
-  service: GrantedService,
-  g: AttentionGrant,
-  base: Tool,
-  who: Asker,
-  agentId: string,
-): Served {
+function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: Tool, who: Asker, held: Held): Served {
   const asks = asksOwner(g, who);
   const parameters = visibleSchema(g.tool, g.choice.open);
   const { additionalProperties: _closed, ...loose } = parameters;
@@ -212,11 +208,11 @@ function wrap(
 
   /** The grant, the contact and the service as they are now: the turn may have begun before the owner changed them. */
   const live = (threadId: string, run: Asked) => {
-    const grant = attentionGrants(store).get(agentId, g.id);
+    const grant = attentionGrants(store).get(held.by, g.id);
     const now = askerIn(store, threadId, run);
     if (!grant || !now || !serves(store, grant, now))
       throw new Error("your owner no longer lets you use this here. Do not retry it.");
-    const tool = service(store.threads.get(threadId)?.project_id, grant);
+    const tool = service(held.account ? grant.project : store.threads.get(threadId)?.project_id, grant);
     if (!tool) throw new Error("this service changed or is off, and your owner has to look at it. Do not retry it.");
     return { grant, now, tool };
   };
@@ -365,22 +361,31 @@ function wrap(
   };
 }
 
-/** What this agent may use in this chat of someone who is not the owner. Starts no service. */
+/**
+ * What may be used in this chat of someone who is not the owner: what the account has, whoever answers there, and what
+ * this agent has of its own. Starts no service.
+ */
 export function attentionTools(
   store: Store,
   service: GrantedService,
-  thread: { id: string; project_id?: string | undefined },
+  thread: { id: string; project_id?: string | undefined; channel?: { id: string } | undefined },
   agentId: string,
   run?: Asked,
 ): Tool[] {
-  const grants = attentionGrants(store).of(agentId);
+  const all = attentionGrants(store);
+  const holders: Held[] = [
+    ...(thread.channel ? [{ by: accountHolder(thread.channel.id), account: true as const }] : []),
+    { by: agentId },
+  ];
+  const grants = holders.flatMap((held) => all.of(held.by).map((g) => ({ g, held })));
   const who = grants.length ? askerIn(store, thread.id, run) : undefined;
   if (!who) return [];
   const out = new Map<string, Tool>();
-  for (const g of grants) {
+  for (const { g, held } of grants) {
     if (!serves(store, g, who)) continue;
-    const base = service(thread.project_id, g);
-    if (base && !out.has(base.name)) out.set(base.name, wrap(store, service, g, base, who, agentId));
+    const base = service(held.account ? g.project : thread.project_id, g);
+    // The account's goes first: how the owner allowed it there is what holds there.
+    if (base && !out.has(base.name)) out.set(base.name, wrap(store, service, g, base, who, held));
   }
   return [...out.values()];
 }

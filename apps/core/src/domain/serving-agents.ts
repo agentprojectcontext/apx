@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import { nextName, type Thread } from "@apx/protocol";
 import { postAgentWords } from "./agent-words.ts";
 import type { AgentRecord } from "./agents.ts";
-import { HOME_THREAD_ID } from "./seed.ts";
 import type { Store } from "./store.ts";
 
 const texts = {
@@ -12,13 +11,17 @@ const texts = {
     name: "Recepción",
     role: "Atiende a la gente que te escribe",
     hello: (account: string) =>
-      `Listo, ya atiendo ${account}. Contame qué hacen, qué te preguntan siempre y cómo querés que conteste.\n\nCon eso te armo el texto. Para que empiece a usarlo con la gente, pegalo en «Lo que sabe y puede responder», en los ajustes de ${account}.`,
+      `Listo, ya atiendo ${account}. Contame qué hacen y qué te piden o preguntan siempre.\n\nCon eso te muestro cómo voy a atender y vos lo prendés.`,
+    setup: (account: string) =>
+      `Armemos cómo atiendo ${account}. ¿Qué te piden o preguntan los que escriben? Por ejemplo turnos, precios o cómo va un pedido.\n\nCon eso te muestro cómo voy a atender y vos lo prendés.`,
   },
   en: {
     name: "Reception",
     role: "Answers the people who write to you",
     hello: (account: string) =>
-      `Done, I answer ${account} now. Tell me what you do, what people always ask and how you want me to answer.\n\nI will write the text from that. For me to start using it with people, paste it in "What it knows and can answer", in ${account}'s settings.`,
+      `Done, I answer ${account} now. Tell me what you do and what people always ask you for.\n\nWith that I show you how I will answer, and you turn it on.`,
+    setup: (account: string) =>
+      `Let's set up how I answer ${account}. What do people ask you for there? For example appointments, prices or how an order is going.\n\nWith that I show you how I will answer, and you turn it on.`,
   },
 };
 const textsOf = (store: Store) => texts[store.settings.get("owner_language") === "en" ? "en" : "es"];
@@ -74,21 +77,45 @@ export function dropUnusedServingAgent(store: Store, id: string): boolean {
   return true;
 }
 
-/** A chat of the owner's with who answers an account, opened by the agent's own words; the super-agent's is Home. */
-export function openServingChat(store: Store, agent: AgentRecord, account: string): Thread {
-  const text = textsOf(store).hello(account);
-  const note = `[APX: the owner just put you to answer the people who write to ${JSON.stringify(account)}. You open the chat.]`;
+/**
+ * The chat where the owner sets up an account with whoever answers people there: the one it has, or a new one opened by
+ * that agent's own words. `fresh`: the account was just given to it.
+ */
+export function openSetupChat(
+  store: Store,
+  agent: AgentRecord,
+  account: { id: string; name: string },
+  fresh = false,
+): Thread {
+  const kept = store.settings.read("channel_setups");
+  const open = kept[account.id] ? store.threads.get(kept[account.id] as string) : undefined;
+  if (open && !open.archived && open.agent_ids[0] === agent.id && setupOf(store, open.id) === account.id) return open;
+  const text = textsOf(store)[fresh ? "hello" : "setup"](account.name);
+  const note = `[APX: the owner opened this chat to set up how you answer the people who write to ${JSON.stringify(account.name)}. You open it. Start with channel_setup.]`;
   return store.tx(() => {
-    const home = agent.kind === "secretary" ? store.threads.get(HOME_THREAD_ID) : undefined;
-    const thread =
-      home ??
-      store.threads.create({
-        kind: "loose",
-        title: `${agent.name} · ${account}`.slice(0, 120),
-        agent_ids: [agent.id],
-        project_id: agent.project_id,
-      });
+    const thread = store.threads.create({
+      kind: "loose",
+      title: `${agent.name} · ${account.name}`.slice(0, 120),
+      agent_ids: [agent.id],
+      project_id: agent.project_id,
+    });
+    store.threads.mergeContext(thread.id, { channel_setup: { channel: account.id } });
+    store.settings.write("channel_setups", { ...kept, [account.id]: thread.id });
     postAgentWords(store, { thread_id: thread.id, agent_id: agent.id, text, note, unread: false });
     return store.threads.get(thread.id) ?? thread;
   });
+}
+
+/** The account a chat sets up, while it is there and that chat's agent still answers people on it. */
+export function setupOf(store: Store, threadId: string): string | undefined {
+  const channel = store.threads.context(threadId).channel_setup?.channel;
+  const account = channel ? store.settings.read("channels").find((c) => c.id === channel) : undefined;
+  const answers = account && (account.contacts_agent_id ?? account.agent_id);
+  return answers && store.threads.get(threadId)?.agent_ids[0] === answers ? account.id : undefined;
+}
+
+/** An account taken out: its id may be used again by another. */
+export function forgetSetup(store: Store, channel: string): void {
+  const { [channel]: gone, ...rest } = store.settings.read("channel_setups");
+  if (gone) store.settings.write("channel_setups", rest);
 }

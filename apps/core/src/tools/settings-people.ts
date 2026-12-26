@@ -4,7 +4,7 @@ import { CHANNEL_DEFAULTS, type ChannelHours, type Person } from "@apx/protocol"
 import { kindFixed } from "../channels/accounts.ts";
 import { autoApproves } from "../channels/stickers.ts";
 import { attentionGrants } from "../domain/attention-grants.ts";
-import { answering } from "../domain/attention-identity.ts";
+import { holdersFor } from "../domain/attention-identity.ts";
 import { contactBookings } from "../domain/contact-bookings.ts";
 import { noticePrefs } from "../domain/notices.ts";
 import { ownerIdentity, ownerTimeZone } from "../domain/owner.ts";
@@ -55,11 +55,11 @@ const contactAsks = (p: Params, { store }: { store: Store }) => {
   const cur = personOf(p, store);
   // Opening a project to a contact shares it like a document grant: the owner's card even in Total (DECISIONS.md#d-263).
   const opensProject = (p.perms as { project_reading?: unknown } | undefined)?.project_reading === true;
-  // An agent with tools for other people starts answering this one: whom it serves is the owner's to say.
+  // An agent or an account with tools for other people starts answering this one: whom it serves is the owner's to say.
   const serving = (who: Partial<Person> | undefined) =>
     !who || who.muted || who.supervised || who.unreviewed || who.role === "blocked"
       ? []
-      : answering(store, { agent_id: who.agent_id, addresses: who.addresses ?? [] }).filter(
+      : holdersFor(store, { agent_id: who.agent_id, addresses: who.addresses ?? [] }).filter(
           (a) => attentionGrants(store).of(a).length > 0,
         );
   const before = serving(cur);

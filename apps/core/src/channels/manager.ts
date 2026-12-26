@@ -8,6 +8,7 @@ import { type ChannelInfo, type CoreEvent, noticeText, type Part } from "@apx/pr
 import { answersThem } from "@apx/protocol/unanswered";
 import type { Bus } from "../bus.ts";
 import { voiceWhileDriving } from "../car/driving.ts";
+import { accountHolder, attentionGrants } from "../domain/attention-grants.ts";
 import type { AuxAbout } from "../domain/aux-calls.ts";
 import type { Presentation } from "../domain/channels.ts";
 import { bookingDone, bookingRef, contactBookings } from "../domain/contact-bookings.ts";
@@ -16,6 +17,7 @@ import type { NewNotification } from "../domain/notifications.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import type { RunRecord } from "../domain/runs.ts";
+import { forgetSetup } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
 import { audienceOf } from "../engine/audience.ts";
 import type { RunTimers } from "../engine/engine.ts";
@@ -853,7 +855,11 @@ export function createChannels(deps: {
           )
             store.channels.inbox.roomCancel(id);
           if (before && config) moveAnswerers(id, before, config);
-          if (!config) finished(store, id);
+          if (!config) {
+            finished(store, id);
+            attentionGrants(store).forget(accountHolder(id));
+            forgetSetup(store, id);
+          }
         });
         suggestions.dropClosed();
         held.dropClosed();

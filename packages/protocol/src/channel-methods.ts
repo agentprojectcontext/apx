@@ -2,7 +2,7 @@
 // every client makes them the same way. See DECISIONS.md#d-205
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
-import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
+import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelPlan, ChannelType, Id, Person } from "./domain.ts";
 import { CHANNEL_LINES } from "./new-account.ts";
 
 /** An agent made to answer people: its name, its face, and how it is with them (`channels.guide` keeps it). */
@@ -124,6 +124,23 @@ export const channelMethods = {
   "channels.answerer_back": deferMethod({
     params: () => z.object({ id: z.string().min(1).max(32), agent: Id, before: AnsweredBefore }).strict(),
     result: () => z.object({ channels: z.array(ChannelInfo) }),
+    effect: true,
+    access: "human",
+  }),
+  /** The chat where the owner sets up how an account answers people, with the agent that answers there. */
+  "channels.setup": deferMethod({
+    params: () => z.object({ id: z.string().min(1).max(32) }).strict(),
+    result: () => z.object({ thread: Id }),
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * Turns on what the agent proposed there (`ChannelPlan`), as the owner read it. A tool that changed since, or that
+   * needs a decision of theirs, stays out and is marked in the plan.
+   */
+  "channels.setup.apply": deferMethod({
+    params: () => z.object({ message: Id, plan: Id }).strict(),
+    result: () => z.object({ part: ChannelPlan, channels: z.array(ChannelInfo) }),
     effect: true,
     access: "human",
   }),

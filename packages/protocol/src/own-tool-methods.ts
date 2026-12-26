@@ -43,7 +43,8 @@ export type OwnTool = z.infer<typeof OwnTool>;
 
 export const ownToolMethods = {
   "own_tools.list": deferMethod({
-    params: () => z.object({ agent: Id }).strict(),
+    /** Without an agent: those of every project, for an account. */
+    params: () => z.object({ agent: Id.optional() }).strict(),
     result: () =>
       z.object({
         tools: z.array(OwnTool.extend({ missing: z.boolean() })),
@@ -71,7 +72,7 @@ export const ownToolMethods = {
     access: "human",
   }),
   "own_tools.set": deferMethod({
-    params: () => z.object({ agent: Id, slug: z.string().optional(), tool: OwnToolDraft }).strict(),
+    params: () => z.object({ agent: Id.optional(), slug: z.string().optional(), tool: OwnToolDraft }).strict(),
     result: () => z.object({ tool: OwnTool }),
     effect: true,
     access: "human",

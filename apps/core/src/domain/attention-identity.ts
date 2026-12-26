@@ -1,7 +1,7 @@
 // Who a contact is for a connected service, from the chat they write in and never from what they or a model say: the
 // address their messages come from, or the code the owner wrote on their card (DECISIONS.md#d-336).
 import type { AttentionChoice, AttentionTool, ContactIdentity, Person, Thread } from "@apx/protocol";
-import { codeFor } from "./attention-grants.ts";
+import { accountHolder, codeFor } from "./attention-grants.ts";
 import { ownerActsOn } from "./channels.ts";
 import type { RunInput } from "./runs.ts";
 import type { Store } from "./store.ts";
@@ -80,6 +80,12 @@ export function answering(
   return [...new Set(accounts.map((c) => c.contacts_agent_id ?? c.agent_id))];
 }
 
+/** Who holds the tools a person is answered with: their agents, and the accounts they write on. */
+export const holdersFor = (store: Store, person: Parameters<typeof answering>[1]): string[] => [
+  ...answering(store, person),
+  ...new Set(person.addresses.map((a) => accountHolder(a.channel))),
+];
+
 /** Everything a tool needs to know of who is writing. */
 export const identitiesOf = (c: AttentionChoice): ContactIdentity[] => [
   ...c.bind.map((b) => b.from),
@@ -96,8 +102,11 @@ export function accountsOf(store: Store, agent: string) {
 }
 
 /** How a tool goes on each of those accounts. */
-export function accountsFor(store: Store, agent: string, choice: AttentionChoice): AttentionTool["accounts"] {
-  return accountsOf(store, agent).map((c) => ({
+export function accountsFor(
+  accounts: ReadonlyArray<{ id: string; label: string; type: string }>,
+  choice: AttentionChoice,
+): AttentionTool["accounts"] {
+  return accounts.map((c) => ({
     id: c.id,
     label: c.label,
     how: !identitiesOf(choice).every((from) => saysOn(c.type, from))

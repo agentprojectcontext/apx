@@ -25,6 +25,7 @@ import { worksIn } from "../domain/projects.ts";
 import { engineOf, harnessOf, isCliRef } from "../domain/refs.ts";
 import { failureOf, resetLabel } from "../domain/run-failure.ts";
 import { inChrome, type RunRecord, runsOnComputer } from "../domain/runs.ts";
+import { setupOf } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
 import { chatChoice } from "../domain/task-session.ts";
@@ -909,7 +910,14 @@ function systemFor(
         : contactPrompt(turn.agent, turn.audience, lang, turn.web, [...services, ...sectionLines(told)]),
     );
   if (servingTurn(turn))
-    return plain(servingPrompt(turn.agent, lang, store.settings.read("others_guide")[turn.agent.id]));
+    return plain(
+      servingPrompt(
+        turn.agent,
+        lang,
+        store.settings.read("others_guide")[turn.agent.id],
+        setupOf(store, turn.thread.id) !== undefined,
+      ),
+    );
   // The thread's project when it has one (a global agent working there needs its AGENTS.md too).
   const projectId = turn.thread.project_id ?? turn.agent.project_id;
   if (turn.worker) {

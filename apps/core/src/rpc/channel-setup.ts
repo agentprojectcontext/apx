@@ -1,0 +1,97 @@
+// The chat where the owner sets up how an account answers people, and the button that turns on what the agent proposed
+// there. Only the owner's own session does either (DECISIONS.md#d-347).
+import type { ChannelPlan } from "@apx/protocol";
+import type { AttentionOffers } from "../attention-offers.ts";
+import { accountTitle } from "../channels/accounts.ts";
+import type { Channels } from "../channels/manager.ts";
+import { accountBase, planAt, setPlan } from "../domain/channel-plans.ts";
+import { openSetupChat, setupOf } from "../domain/serving-agents.ts";
+import type { Store } from "../domain/store.ts";
+import { conflict, notFound, unauthorized } from "../errors.ts";
+import type { CallContext } from "./context.ts";
+import type { Handlers } from "./router.ts";
+
+type Does = ChannelPlan["does"][number];
+
+export function channelSetupHandlers(
+  store: Store,
+  channels: Channels,
+  offers: AttentionOffers,
+): Pick<Handlers, "channels.setup" | "channels.setup.apply"> {
+  const ownerOnly = (ctx: CallContext) => {
+    if (ctx.agent || ctx.client || ctx.channel || ctx.flowEvent || ctx.extensionEvent)
+      throw unauthorized("only the owner sets up how an account answers people");
+  };
+  const applying = new Set<string>();
+
+  /** Allows one tool as the card showed it; what changed since, or is the owner's to decide, stays out. */
+  async function turnOn(channel: string, d: Does): Promise<Does> {
+    if (d.state !== "ready") return d;
+    const holder = offers.holderOf({ channel });
+    try {
+      const o = (await offers.offers(holder, d.service)).tools.find((t) => t.tool === d.tool);
+      if (!o?.suggested || o.seen !== d.seen) return { ...d, state: "look" };
+      const { service, tool, seen, mode } = d;
+      await offers.allow(holder, { service, tool, seen, choice: { ...o.suggested, mode } });
+      return { ...d, state: "on" };
+    } catch {
+      // Whatever kept it out, the owner sees which one and allows it by hand.
+      return { ...d, state: "look" };
+    }
+  }
+
+  return {
+    "channels.setup": ({ id }, ctx) => {
+      ownerOnly(ctx);
+      const account = channels.info().find((c) => c.id === id);
+      if (!account) throw notFound(`channel ${id}`);
+      const agent = store.agents.get(account.contacts_agent_id ?? account.agent_id);
+      if (!agent) throw notFound("the agent that answers there");
+      return { thread: openSetupChat(store, agent, { id, name: accountTitle(account) }).id };
+    },
+    "channels.setup.apply": async ({ message, plan }, ctx) => {
+      ownerOnly(ctx);
+      const at = planAt(store, message, plan);
+      if (!at) throw notFound("that proposal");
+      const p = at.part;
+      if (p.state === "on") return { part: p, channels: channels.info() };
+      if (p.state === "closed") throw conflict("a newer proposal took its place");
+      if (setupOf(store, at.message.thread_id) !== p.channel)
+        throw conflict("another agent answers this account now: set it up with that one");
+      if (applying.has(plan)) throw conflict("it is being turned on");
+      applying.add(plan);
+      try {
+        const settings = p.appointments || p.knowledge !== undefined || p.rules !== undefined;
+        if (settings)
+          await channels.change(p.channel, (now) => {
+            if (!now) throw notFound(`channel ${p.channel}`);
+            if (accountBase(store, p.channel) !== p.base)
+              throw conflict("the account's settings changed since this was proposed: ask for it again");
+            const { how, minutes, hours } = p.appointments ?? {};
+            return {
+              ...now,
+              ...(p.knowledge === undefined ? {} : { knowledge: p.knowledge }),
+              ...(p.rules === undefined ? {} : { rules: p.rules }),
+              ...(how
+                ? {
+                    contacts: {
+                      ...now.contacts,
+                      appointments: how,
+                      // One that answered at any time goes on so: the hours are for the appointments.
+                      ...(hours && !now.hours ? { any_hour: true } : {}),
+                    },
+                  }
+                : {}),
+              ...(minutes ? { appointment_minutes: minutes } : {}),
+              ...(hours ? { hours: { ...now.hours, ...hours } } : {}),
+            };
+          });
+        const does: Does[] = [];
+        for (const d of p.does) does.push(await turnOn(p.channel, d));
+        return { part: setPlan(store, at, { state: "on", does }), channels: channels.info() };
+      } finally {
+        applying.delete(plan);
+      }
+    },
+  };
+}

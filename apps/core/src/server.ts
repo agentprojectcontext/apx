@@ -22,6 +22,7 @@ import { createAgentMigration } from "./agent-migration/service.ts";
 import { createProjectReader, type ReadProjectFiles } from "./apc/project-reader.ts";
 import { createApcSync } from "./apc/sync.ts";
 import type { TemplateRoot } from "./apc/templates.ts";
+import { createAttentionOffers } from "./attention-offers.ts";
 import { createBus } from "./bus.ts";
 import { type CarDeps, createCar } from "./car/service.ts";
 import { actionLabel, CHAT_ACTIONS, chatText } from "./car/wording.ts";
@@ -166,6 +167,7 @@ import { countUsage } from "./telemetry-counts.ts";
 import { type TelemetrySink, telemetrySink } from "./telemetry-sink.ts";
 import { createTerminals } from "./terminal/terminals.ts";
 import { asanaTools } from "./tools/asana.ts";
+import { channelSetupTools } from "./tools/channel-setup.ts";
 import { bookingTools } from "./tools/contact-booking.ts";
 import { projectReadingTools } from "./tools/contact-project-reading.ts";
 import { scratchRoot } from "./tools/folders.ts";
@@ -557,6 +559,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       ...imessageTools(imessage),
       ...googleTools(google),
       ...bookingTools(store, google),
+      ...channelSetupTools(store, google, () => attentionOffers),
       ...projectReadingTools(store, google),
       ...asanaTools(asana, store),
       ...(opts.extraTools ?? []),
@@ -732,6 +735,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     if (event.type === "run.updated" && event.run.ended_at) flows.kick();
   });
   const ownTools = createOwnTools({ store, flows, home: config.home });
+  const attentionOffers = createAttentionOffers(store, mcp, ownTools);
   const publicCredentials = createPublicCredentials({ store, secrets, endpoints: flows.publicEndpoints });
   const channels = createChannels({
     store,
@@ -1083,6 +1087,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       publicCredentials,
       flows,
       ownTools,
+      attentionOffers,
       flowModel,
       integrationFetch: opts.integrationFetch,
       access: createAccess({

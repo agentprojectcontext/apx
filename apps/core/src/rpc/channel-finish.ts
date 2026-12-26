@@ -1,6 +1,6 @@
 // The last step of a new account: whose it is and who answers there. See DECISIONS.md#d-338
 import { NEW_ACCOUNT, type Person } from "@apx/protocol";
-import { finished, isUnfinished, unanswered } from "../channels/accounts.ts";
+import { accountTitle, finished, isUnfinished, unanswered } from "../channels/accounts.ts";
 import { agentProject, contactAnswerer } from "../channels/agent-project.ts";
 import type { Channels } from "../channels/manager.ts";
 import type { ChannelConfig } from "../channels/types.ts";
@@ -8,7 +8,7 @@ import {
   createServingAgent,
   discardServingAgent,
   dropUnusedServingAgent,
-  openServingChat,
+  openSetupChat,
   type Wanted,
 } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
@@ -56,7 +56,9 @@ export async function finishChannel(store: Store, channels: Channels, p: Finish)
   try {
     const list = await channels.set(p.id, finishedAs(saved as ChannelConfig, p.line, agent?.id));
     finished(store, p.id);
-    const thread = agent ? openServingChat(store, agent, saved.label).id : undefined;
+    const thread = agent
+      ? openSetupChat(store, agent, { id: p.id, name: accountTitle(list.find((c) => c.id === p.id) ?? saved) }, true).id
+      : undefined;
     return { channels: list, ...(thread ? { thread } : {}) };
   } catch (err) {
     // Nothing is left half made: the account waits to be finished again.
