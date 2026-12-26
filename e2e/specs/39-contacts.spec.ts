@@ -31,27 +31,17 @@ test("a saved contact with no chat: listed, an empty chat to ask the agent to wr
   await relation.click();
   await page.getByRole("option", { name: "Amigo/a" }).click();
   await expect(relation).toContainText("Amigo/a");
-  // What each option does reads under its switch, and the closing note about family and friends under them.
-  await expect(card.getByText(/queda como tarea y te aviso en el momento/)).toBeVisible();
-  const notesHelp = card.getByText(/también compartís las notas de ese agente en su proyecto/);
-  await expect(notesHelp).toBeVisible();
-  await notesHelp.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "test-results/contact-notes-desktop.png" });
-  const viewport = page.viewportSize();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(notesHelp).toBeVisible();
-  await notesHelp.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "test-results/contact-notes-phone.png" });
-  if (viewport) await page.setViewportSize(viewport);
-  await expect(card.getByText(/pareja, familia y amigos siempre pueden dejarte un mensaje/)).toBeVisible();
-  // Each right follows the account unless set here: taking requests becomes Nora's own.
-  const requests = card.getByRole("radiogroup", { name: "Tomar pedidos", exact: true });
-  await expect(requests.getByRole("radio", { name: "Cuenta: No" })).toBeChecked();
-  await requests.getByRole("radio", { name: "Sí" }).click();
+  // What a field is for opens from the "?" beside it, and with the keyboard.
+  await card.getByRole("button", { name: "Sobre Relación" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/^Qué es esta persona para vos/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Nothing fixed about a trade: what can be done comes from the agent that answers.
+  await expect(card.getByText(/Citas|pedidos|mis notas/)).toHaveCount(0);
   await card.getByRole("button", { name: "Guardar" }).click();
   await until(async () => {
-    const { persons } = await rpc<{ persons: Array<{ name: string; perms: { requests?: boolean } }> }>("contacts.list");
-    return persons.find((p) => p.name === "Nora")?.perms.requests === true;
+    const { persons } = await rpc<{ persons: Array<{ name: string; relation?: string }> }>("contacts.list");
+    return persons.find((p) => p.name === "Nora")?.relation === "friend";
   });
   // The owner's own WhatsApp number is linked (10-whatsapp): "This account is mine" is settled, so no card offers it.
   await expect(card.getByRole("textbox", { name: "Nombre" })).toBeVisible();
@@ -95,7 +85,7 @@ test("who is online and what is set for a contact show on their row", async ({ p
   await open(page, "#channel=whatsapp");
   const row = page.locator(".chan__rows").getByRole("button", { name: /^Nora/ });
   await expect(row.getByRole("img", { name: "Silenciado" })).toBeVisible();
-  await expect(row.getByRole("img", { name: "Contestar desde mis notas" })).toBeVisible();
+  await expect(row.getByRole("img", { name: "El agente usa tus notas para contestar" })).toBeVisible();
 
   // Listing the contacts asks WhatsApp about them; their phone coming online lights the dot.
   await until(async () => {
@@ -106,7 +96,7 @@ test("who is online and what is set for a contact show on their row", async ({ p
   await expect(row.getByRole("img", { name: "En línea" })).toBeHidden({ timeout: 8000 });
 });
 
-test("a muted, supervised contact: switches on their card, marks under their name, and the whole header opens it", async ({
+test("a muted, supervised contact: one choice on their card, marks under their name, and the whole header opens it", async ({
   page,
 }) => {
   const { persons } = await rpc<{ persons: Array<{ id: string; name: string }> }>("contacts.list");
@@ -123,15 +113,13 @@ test("a muted, supervised contact: switches on their card, marks under their nam
   await expect(page.locator(".chan__chathead").getByRole("button", { name: "Contacto", exact: true })).toHaveCount(0);
   const card = page.getByRole("complementary", { name: "Contacto" });
   if (!(await card.isVisible())) await header.click();
-  const muted = card.getByRole("switch", { name: /^Silenciado/ });
-  await expect(muted).toBeChecked();
-  await expect(card.getByRole("switch", { name: /^Supervisar/ })).toBeChecked();
+  const how = card.getByRole("radiogroup", { name: "Cómo le contesta" });
+  await expect(how.getByRole("radio", { name: "No le contesta" })).toBeChecked();
   const save = await card.getByRole("button", { name: "Guardar" }).boundingBox();
   const edge = await card.boundingBox();
   expect(save && edge && save.x + save.width <= edge.x + edge.width).toBe(true);
-  // A switch applies at once, with no Save.
-  await muted.click();
-  await expect(muted).not.toBeChecked();
+  await how.getByRole("radio", { name: "Te muestra antes" }).click();
+  await card.getByRole("button", { name: "Guardar" }).click();
   await until(async () => {
     const { persons } = await rpc<{ persons: Array<{ name: string; muted?: boolean }> }>("contacts.list");
     return persons.find((p) => p.name === "Nora")?.muted === false;

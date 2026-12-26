@@ -1,59 +1,89 @@
-import type { ChannelHours, ChannelResearch } from "@apx/protocol";
+import type { ChannelResearch } from "@apx/protocol";
 import { CHANNEL_DEFAULTS, channelKindRules } from "@apx/protocol/client";
-import { Input, SegmentedControl, SettingRow, Switch, Textarea } from "@apx/ui";
-import { WeekDays } from "../../common/pickers/WeekDays.tsx";
+import { Field, SegmentedControl, SettingRow, Textarea } from "@apx/ui";
+import { About } from "../../common/About.tsx";
 import type { ChannelDraft } from "../../data/channels.ts";
-import { useOwnerTimeZone } from "../../data/owner.ts";
 import { useT } from "../../i18n/index.ts";
 import { AnswerPane } from "./AnswerPane.tsx";
+import { ForEveryone } from "./ForEveryone.tsx";
 import { Limit } from "./parts.tsx";
 import type { PaneProps } from "./types.ts";
+import { WhenRow } from "./WhenRow.tsx";
+import { WhomRow } from "./WhomRow.tsx";
 
-/** Hours a channel starts with when the owner turns them on: every day, a working day's span. */
-export const FIRST_HOURS: ChannelHours = { days: [1, 2, 3, 4, 5, 6, 0], from: "08:00", to: "22:00" };
-
-/**
- * Who answers (the agent the owner talks to, the one for contacts) and how: a message while it works (unless its kind fixes it: mail waits its turn), the web, its hours, whom,
- * and the owner's notes and rules for it.
- */
-export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" | "draft" | "set">) {
+/** Who answers (the owner, and everyone else), whom and when, and how: while it works, the web, how much, its notes. */
+export function BehaviorPane({ channel, draft, set, leave }: Omit<PaneProps, "saveNow">) {
   const t = useT();
   const fixed = channelKindRules(channel.type).concurrency;
-  const research = draft.research ?? CHANNEL_DEFAULTS.research;
   const limits = draft.limits ?? CHANNEL_DEFAULTS.limits;
+  const attends = draft.owner_only !== true;
+  const words = (key: "knowledge" | "rules", max: number, rows: number) => (
+    <Field label={t(`acct.${key}`)} help={<About what={t(`acct.${key}`)}>{t(`acct.${key}Hint`)}</About>}>
+      {(id) => (
+        <Textarea
+          id={id}
+          rows={rows}
+          maxLength={max}
+          value={draft[key] ?? ""}
+          onChange={(e) => set({ [key]: e.currentTarget.value })}
+        />
+      )}
+    </Field>
+  );
   return (
     <>
-      <AnswerPane channel={channel} draft={draft} set={set} />
+      <AnswerPane channel={channel} draft={draft} set={set} leave={leave} />
+      {attends && <WhomRow codes channel={channel} draft={draft} set={set} />}
+      <WhenRow channel={channel} draft={draft} set={set} />
       {!fixed && (
-        <SettingRow title={t("tg.concurrency")} description={t(`ch.concurrencyHint.${draft.concurrency}`)}>
+        <SettingRow
+          title={t("tg.concurrency")}
+          help={
+            <About
+              what={t("tg.concurrency")}
+              items={(["queue", "interrupt", "steer"] as const).map((k) => ({
+                term: t(`tg.concurrency.${k}`),
+                text: t(`ch.concurrencyHint.${k}`),
+              }))}
+            />
+          }
+        >
           <SegmentedControl
             size="sm"
             label={t("tg.concurrency")}
             value={draft.concurrency}
             onValueChange={(v) => set({ concurrency: v as ChannelDraft["concurrency"] })}
-            options={[
-              { value: "queue", label: t("tg.concurrency.queue") },
-              { value: "interrupt", label: t("tg.concurrency.interrupt") },
-              { value: "steer", label: t("tg.concurrency.steer") },
-            ]}
+            options={(["queue", "interrupt", "steer"] as const).map((value) => ({
+              value,
+              label: t(`tg.concurrency.${value}`),
+            }))}
           />
         </SettingRow>
       )}
-      <SettingRow title={t("ch.research")} description={t(`ch.researchHint.${research}`)}>
+      <SettingRow
+        title={t("ch.research")}
+        help={
+          <About
+            what={t("ch.research")}
+            items={(["off", "owner", "everyone"] as const).map((k) => ({
+              term: t(`ch.research.${k}`),
+              text: t(`ch.researchHint.${k}`),
+            }))}
+          />
+        }
+      >
         <SegmentedControl
           size="sm"
           label={t("ch.research")}
-          value={research}
+          value={draft.research ?? CHANNEL_DEFAULTS.research}
           onValueChange={(v) => set({ research: v as ChannelResearch })}
-          options={[
-            { value: "off", label: t("ch.research.off") },
-            { value: "owner", label: t("ch.research.owner") },
-            { value: "everyone", label: t("ch.research.everyone") },
-          ]}
+          options={(["off", "owner", "everyone"] as const).map((value) => ({
+            value,
+            label: t(`ch.research.${value}`),
+          }))}
         />
       </SettingRow>
-      <Hours hours={draft.hours} set={set} discord={channel.type === "discord"} />
-      <SettingRow title={t("acct.limits")} description={t("acct.limitsHint")}>
+      <SettingRow title={t("acct.limits")} help={<About what={t("acct.limits")}>{t("acct.limitsHint")}</About>}>
         <span className="rooms__limits">
           <Limit
             label={t("acct.perContact")}
@@ -70,100 +100,9 @@ export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" 
           />
         </span>
       </SettingRow>
-      <div className="pform__field">
-        <span className="pform__label">{t("acct.knowledge")}</span>
-        <Textarea
-          aria-label={t("acct.knowledge")}
-          rows={5}
-          maxLength={12_000}
-          value={draft.knowledge ?? ""}
-          onChange={(e) => set({ knowledge: e.currentTarget.value })}
-        />
-        <span className="pform__hint">{t("acct.knowledgeHint")}</span>
-      </div>
-      <div className="pform__field">
-        <span className="pform__label">{t("acct.rules")}</span>
-        <Textarea
-          aria-label={t("acct.rules")}
-          rows={3}
-          maxLength={2000}
-          value={draft.rules ?? ""}
-          onChange={(e) => set({ rules: e.currentTarget.value })}
-        />
-        <span className="pform__hint">{t("acct.rulesHint")}</span>
-      </div>
-    </>
-  );
-}
-
-/** When it answers contacts, in the owner's time zone: at any hour, or on some days between two times. */
-function Hours({ hours, set, discord }: { hours: ChannelHours | undefined; set: PaneProps["set"]; discord: boolean }) {
-  const t = useT();
-  const zone = useOwnerTimeZone();
-  const change = (patch: Partial<ChannelHours>) => hours && set({ hours: { ...hours, ...patch } });
-  const time = (key: "from" | "to", label: string) => (
-    <Input
-      className="chhours__time"
-      aria-label={label}
-      type="time"
-      value={hours?.[key] ?? ""}
-      onChange={(e) => e.currentTarget.value && change({ [key]: e.currentTarget.value })}
-    />
-  );
-  return (
-    <>
-      <SettingRow
-        title={t("ch.hours")}
-        description={t(hours ? (discord ? "ch.hoursDiscord.hoursHint" : "ch.hoursHint.on") : "ch.hoursHint.off")}
-      >
-        <Switch
-          size="sm"
-          checked={Boolean(hours)}
-          onCheckedChange={(on) => set({ hours: on ? FIRST_HOURS : undefined })}
-          aria-label={t("ch.hours")}
-        />
-      </SettingRow>
-      {hours && (
-        <SettingRow
-          stacked
-          title={t("ch.hoursWhen")}
-          description={zone ? t("ch.hoursZone", { zone }) : t("ch.hoursZoneLocal")}
-        >
-          <div className="chhours">
-            <WeekDays days={hours.days} label={t("ch.hoursDays")} onChange={(days) => change({ days })} />
-            <span className="chhours__span">
-              <span className="chhours__endpoint">
-                <span className="tgquiet__word">{t("tg.quietFrom")}</span>
-                {time("from", t("tg.quietFrom"))}
-              </span>
-              <span className="chhours__endpoint">
-                <span className="tgquiet__word">{t("tg.quietTo")}</span>
-                {time("to", t("tg.quietTo"))}
-              </span>
-            </span>
-          </div>
-        </SettingRow>
-      )}
-      {hours && discord && (
-        <>
-          <SettingRow title={t("ch.hoursDiscord.notice")} description={t("ch.hoursDiscord.noticeHint")}>
-            <Switch
-              size="sm"
-              checked={hours.discord_notice === true}
-              onCheckedChange={(discord_notice) => change({ discord_notice })}
-              aria-label={t("ch.hoursDiscord.notice")}
-            />
-          </SettingRow>
-          <SettingRow title={t("ch.hoursDiscord.reopen")} description={t("ch.hoursDiscord.reopenHint")}>
-            <Switch
-              size="sm"
-              checked={hours.discord_reopen === true}
-              onCheckedChange={(discord_reopen) => change({ discord_reopen })}
-              aria-label={t("ch.hoursDiscord.reopen")}
-            />
-          </SettingRow>
-        </>
-      )}
+      {words("knowledge", 12_000, 5)}
+      {words("rules", 2000, 3)}
+      <ForEveryone draft={draft} set={set} />
     </>
   );
 }

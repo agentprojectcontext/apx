@@ -21,16 +21,14 @@ test("attention hours: set in the channel's settings, a contact waits outside th
   await pickAccount(page, ACCOUNT_NAME.telegram);
   await page.getByRole("button", { name: "Editar cuenta" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Comportamiento" }).click();
-  const hours = page.getByRole("switch", { name: "Horario de atención" });
-  await expect(hours).not.toBeChecked();
-  await expect(page.getByText("Les responde a los contactos a cualquier hora.")).toBeVisible();
-
-  await hours.click();
+  const when = page.getByRole("combobox", { name: "¿Cuándo contesta?" });
+  await expect(when).toHaveText(/Siempre/);
+  await when.click();
+  await page.getByRole("option", { name: "En un horario" }).click();
   await save(page);
   await until(async () => (await hoursOf())?.to === "22:00");
   expect(await hoursOf()).toEqual({ days: [1, 2, 3, 4, 5, 6, 0], from: "08:00", to: "22:00" });
-  await expect(page.getByText(/A vos siempre te responde/)).toBeVisible();
-  await expect(page.getByText("Días y horas")).toBeVisible();
+  await expect(page.getByText("Todos los días, de 08:00 a 22:00")).toBeVisible();
   await page.getByRole("textbox", { name: "Hasta" }).fill("21:30");
   await save(page);
   await until(async () => (await hoursOf())?.to === "21:30");
@@ -66,7 +64,8 @@ test("attention hours: set in the channel's settings, a contact waits outside th
   await pickAccount(page, ACCOUNT_NAME.telegram);
   await page.getByRole("button", { name: "Editar cuenta" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Comportamiento" }).click();
-  await page.getByRole("switch", { name: "Horario de atención" }).click();
+  await when.click();
+  await page.getByRole("option", { name: "Siempre" }).click();
   await page.getByRole("button", { name: "Guardar y cerrar" }).click();
   await until(async () => (await hoursOf()) === undefined);
   const answer = await until(

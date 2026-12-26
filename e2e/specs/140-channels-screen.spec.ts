@@ -38,11 +38,8 @@ test("the Channels screen lists every account, filters by app and opens each one
   await expect(page.getByRole("menuitem", { name: "Contactos" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Each row says what the account does for everyone on it, and what it does not (dimmed); its tools are icons.
+  // Each row's tools are icons.
   const row = screen.locator(".chs__row", { hasText: ACCOUNT_NAME.telegram });
-  const noAppointments = row.getByRole("img", { name: "No toma citas" });
-  await expect(noAppointments).toBeVisible();
-  await expect(noAppointments).toHaveClass(/\bis-off\b/);
   await expect(row.getByRole("button", { name: `Contactos de ${ACCOUNT_NAME.telegram}` })).toBeVisible();
   await expect(row.getByRole("button", { name: "Abrir" })).toHaveCount(0);
   await screen.locator(".chs__main", { hasText: ACCOUNT_NAME.telegram }).click();
@@ -99,7 +96,8 @@ test("leaving with unsaved edits asks first; contacts and what went out are list
   await page.getByRole("button", { name: `Configuración de ${ACCOUNT_NAME.whatsapp}` }).click();
   const dialog = page.getByRole("dialog", { name: "WhatsApp" });
   await dialog.getByRole("button", { name: "Comportamiento" }).click();
-  await dialog.getByRole("switch", { name: "Horario de atención" }).click();
+  await dialog.getByRole("combobox", { name: "¿Cuándo contesta?" }).click();
+  await page.getByRole("option", { name: "En un horario" }).click();
   await page.keyboard.press("Escape");
   const ask = page.getByRole("dialog", { name: "¿Descartar los cambios?" });
   await expect(ask).toBeVisible();
@@ -107,23 +105,56 @@ test("leaving with unsaved edits asks first; contacts and what went out are list
   await expect(dialog.getByText("Cambios sin guardar")).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar" }).click();
 
-  // Contacts: what every contact of the account may do unless set on their card, everyone on it, and Add contact.
-  await dialog.getByRole("button", { name: /^Contactos/ }).click();
-  await dialog.getByRole("switch", { name: "Tomar pedidos", exact: true }).click();
+  // What the agent cannot solve reaches the owner as a task, for everyone on the account.
+  const tasks = dialog.getByRole("switch", { name: "Lo que no puede resolver te llega como tarea" });
+  await tasks.click();
   await dialog.getByRole("button", { name: /^Guardar (⌘|Ctrl)/ }).click();
   await until(async () =>
     (await rpc<{ channels: Array<{ id: string; contacts?: { requests?: boolean } }> }>("channels.list")).channels.some(
       (c) => c.id === "whatsapp" && c.contacts?.requests === true,
     ),
   );
-  await dialog.getByRole("switch", { name: "Tomar pedidos", exact: true }).click();
+  await tasks.click();
   await dialog.getByRole("button", { name: /^Guardar (⌘|Ctrl)/ }).click();
-  await expect(dialog.getByRole("button", { name: /Lucía/ })).toBeVisible();
+
+  // Contacts: everyone on the account, and Add contact. A click opens someone's card right there.
+  await dialog.getByRole("button", { name: /^Contactos/ }).click();
+  await expect(dialog.getByRole("button", { name: /Lucía/ }).first()).toBeVisible();
   await dialog.getByRole("button", { name: "Agregar contacto" }).click();
   await dialog.getByRole("textbox", { name: "Nombre" }).fill("Northwind");
   await dialog.getByRole("textbox", { name: "Su dirección en WhatsApp" }).fill("+5491100000011");
-  await dialog.getByRole("button", { name: "Agregar contacto" }).click();
-  await expect(dialog.getByRole("button", { name: /Northwind/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "Agregar contacto" }).last().click();
+  const line = dialog.getByRole("listitem").filter({ hasText: "Northwind" });
+  await line
+    .getByRole("button", { name: /Northwind/ })
+    .first()
+    .click();
+  await expect(line.getByRole("button", { name: "Ir al chat" })).toBeVisible();
+
+  // Something typed there is asked about before opening someone else, and Save keeps it with the rest.
+  await line.getByRole("textbox", { name: "Apodo" }).fill("North");
+  await dialog.getByRole("button", { name: /Lucía/ }).first().click();
+  await ask.getByRole("button", { name: "Cancelar" }).click();
+  await dialog.getByRole("button", { name: /^Guardar (⌘|Ctrl)/ }).click();
+  const northwind = async () =>
+    (await rpc<{ persons: Array<{ name: string; nickname?: string; role: string }> }>("contacts.list")).persons.find(
+      (p) => p.name === "Northwind",
+    );
+  await until(async () => (await northwind())?.nickname === "North");
+
+  // Blocked and let back in from the same line; forgetting says what goes and what stays before it does.
+  await line.getByRole("button", { name: "Bloquear a Northwind" }).click();
+  await expect(line.getByText("Bloqueado", { exact: true })).toBeVisible();
+  await line.getByRole("button", { name: "Desbloquear a Northwind" }).click();
+  await until(async () => (await northwind())?.role === "contact");
+  await line.getByRole("button", { name: "Más opciones de Northwind" }).click();
+  await page.getByRole("menuitem", { name: "Olvidar" }).click();
+  const forget = page.getByRole("dialog", { name: "¿Olvidar a Northwind?" });
+  await expect(forget.getByText(/^Quedan el chat y las tareas/)).toBeVisible();
+  await expect(forget.getByText("No se puede deshacer.")).toBeVisible();
+  await forget.getByRole("button", { name: "Olvidar" }).click();
+  await until(async () => !(await northwind()));
+  await expect(dialog.getByRole("button", { name: /Northwind/ })).toHaveCount(0);
 
   // Activity: what went out on this account.
   await dialog.getByRole("button", { name: "Actividad" }).click();

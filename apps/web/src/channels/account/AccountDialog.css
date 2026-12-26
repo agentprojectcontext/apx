@@ -6,41 +6,6 @@
   min-height: 0;
 }
 
-/* The blocked list: who, what of theirs was dropped, and Unblock at the end of the line. */
-.acct__blockdo {
-  display: flex;
-  justify-content: flex-end;
-  margin: 8px 0 16px;
-}
-.acct__blocks {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.acct__block {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--apx-border);
-}
-.acct__block:first-child {
-  border-top: 0;
-}
-.acct__blockwho {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.acct__blockname {
-  overflow: hidden;
-  font-size: var(--apx-text-sm);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* A new channel: the apps in one list, the code beside how to scan it, and who answers. */
 .chpick {
   display: flex;
@@ -125,8 +90,51 @@
   align-items: center;
   justify-content: flex-end;
 }
-.acct__blockpick {
-  margin-bottom: 12px;
+/* Among all the settings the parts stand apart; what belongs to a row stays right under it. */
+.config__inner > :is(.acct__note, .acct__fold),
+.config__inner > :is(.acct__note, .acct__fold) + .apx-setting {
+  margin-top: -20px;
+}
+.acct__notedo {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* A new agent for an account: its name and face, how it is, and whom it answers. */
+.newans__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.newans__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.newans__who > .apx-formfield {
+  flex: 1;
+  min-width: 160px;
+}
+.newans__have,
+.newans__ticks {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.newans__people {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.newans__ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
 }
 
 @media (max-width: 640px) {

@@ -75,6 +75,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
     "the last step of the account the owner is connecting; an agent proposes changes to one with channels.set",
   "channels.answerer":
     "the owner makes who answers other people; an agent proposes changes to an account with channels.set",
+  "channels.answerer_back": "the owner undoes who they just left an account to",
   "contacts.add":
     "the panel's one-step Add contact; agents add a contact and its address with contacts.set and contacts.address",
   "contacts.keep":

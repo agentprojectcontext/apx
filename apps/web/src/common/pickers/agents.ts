@@ -27,9 +27,9 @@ export function availableAgents(
     );
 }
 
-/** Who can answer the people on a channel: the agents made for that, and whoever does it now (`keep`). */
-export const servingAgents = (agents: readonly Agent[], keep?: string): Agent[] =>
-  agents.filter((a) => a.serving || a.id === keep).sort((a, b) => a.name.localeCompare(b.name));
+/** Who can answer the people on a channel: the agents made for that, and whoever does it now or did (`keep`). */
+export const servingAgents = (agents: readonly Agent[], keep: readonly string[] = []): Agent[] =>
+  agents.filter((a) => a.serving || keep.includes(a.id)).sort((a, b) => a.name.localeCompare(b.name));
 
 /**
  * Who the owner can talk to on a channel: the super-agent and the head of each project's team. The rest of a team is reached

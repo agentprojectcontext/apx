@@ -8,7 +8,6 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "ch.youNamed": "Vos ({name})",
   "ch.itsMe": "Soy yo",
   "ch.itsMyNumber": "Es mi número",
-  "ch.strangers.ask": "Avisarme",
   "ch.neverRead": "No leer nunca más",
   "ch.neverReadDomain": "Todo lo de @{domain}",
   "ch.neverReadHint":
@@ -26,8 +25,6 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "ch.mark.blocked": "No leer nunca",
   "ch.mark.outside": "Fuera de la lista",
   "ch.markHint": "Guardado para vos: no se contesta y tu agente no lo lee.",
-  "ch.strangersHint.ask":
-    "Te llega un aviso con quién escribió y qué dijo. Si decís que sí (con su botón o diciéndoselo a tu agente), se le contesta ese mensaje.",
   "ch.accountNameHint": "Cómo aparece en la barra lateral. Por ejemplo: Ventas, Soporte, Personal.",
   "ch.selfOwner": "Esta línea es mi propio teléfono",
   "ch.selfOwnerHint":
@@ -121,10 +118,7 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "ch.reaction.agent": "Reacción de {agent}",
   "ch.reaction.them": "Su reacción",
   "ch.audienceConsult": "Consultar al super-agente",
-  "ch.hours": "Horario de atención",
   "ch.hoursDays": "Días en que responde",
-  "ch.hoursDiscord.hoursHint":
-    "El bot sigue este horario para responderles a otras personas. A vos te responde a cualquier hora.",
   "ch.hoursDiscord.noticeHint":
     "Si alguien llama al bot fuera de horario, avisa una vez en ese canal de Discord cuándo vuelve.",
   "ch.hoursDiscord.reopenHint":
@@ -152,40 +146,8 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "ch.rel.associate": "Socio/a",
   "ch.rel.provider": "Proveedor",
   "ch.rel.other": "Otro",
-  "ch.who.is": "Quién es",
-  "ch.who.isHint": "En tus palabras. Llega al turno que le contesta a esta persona, y a nadie más.",
   "ch.rules": "Reglas",
-  "ch.rulesHint": "Va último en el prompt, así que le gana a la cautela del agente.",
-  "ch.may": "Qué puede hacer esta conversación",
-  "ch.perm.appointments": "Citas",
-  "ch.perm.appointmentsHint":
-    "Cuando pide una cita: nada, la anota como tarea para que la confirmes, o la agenda en tu Google Calendar dentro del horario de atención de la cuenta. Te aviso en el momento.",
-  "ch.appt.off": "No",
-  "ch.appt.note": "Anotar",
-  "ch.appt.book": "Agendar",
-  "ch.flag.appointmentsNote": "Anota citas",
-  "ch.flag.appointmentsBook": "Agenda citas en tu calendario",
-  "ch.perm.requests": "Tomar pedidos",
-  "ch.perm.requestsHint":
-    "Cuando pide algo que solo vos podés hacer (una compra, un favor, llamar a alguien), queda como tarea y te aviso en el momento. Tu agente nunca lo hace por vos.",
-  "ch.perm.notes": "Contestar desde mis notas",
-  "ch.perm.notesHint":
-    "Permití que esta persona reciba respuestas desde tus notas generales. Si le elegís un agente, también compartís las notas de ese agente en su proyecto. Esta opción por sí sola no comparte archivos ni charlas.",
-  "ch.perm.projectReading": "Consultar el proyecto del agente",
-  "ch.perm.projectReadingHint":
-    "Permití que {agent} consulte sus memorias, charlas y documentos en {project} para responderle a esta persona. Solo lectura.",
-  "ch.perm.projectReadingChoose": "Elegí un agente para habilitar esta opción.",
-  "ch.perm.projectReadingUnavailable": "Este agente no tiene un proyecto disponible.",
-  "ch.perm.projectReadingReset":
-    "Cambiar el agente desactiva esta opción. Volvé a habilitarla para compartir el nuevo proyecto.",
-  "ch.may.close":
-    "Tu pareja, familia y amigos siempre pueden dejarte un mensaje para que te lo pase, aunque todo esté apagado.",
-  "ch.anyHour": "Responder a cualquier hora",
-  "ch.anyHourHint": "Le responde aunque sea fuera del horario de atención del canal.",
-  "ch.muteHint": "Sus mensajes se guardan, pero no se contestan, no se transcriben ni pasan por un modelo.",
   "ch.saveHint": "Guardar los cambios de este contacto.",
-  "ch.supervise": "Supervisar",
-  "ch.superviseHint": "No se le contesta solo: te llega la respuesta sugerida para mandarla, editarla o descartarla.",
   "ch.saved": "Contacto guardado.",
   "ch.youToAgent": "Vos → {agent}",
   // Brand names read the same in every language.
@@ -265,9 +227,6 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "chs.how.teams": "Con una app de Azure",
   "chs.how.line": "Con un canal de LINE",
   "wa.qr": "Código QR",
-  "ch.right.account": "Cuenta: {value}",
-  "ch.right.yes": "Sí",
-  "ch.right.no": "No",
   "chs.groups.one": "1 grupo",
   "chs.groups.other": "{n} grupos",
   "chs.spaces.one": "1 espacio",

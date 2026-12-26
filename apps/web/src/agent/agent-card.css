@@ -232,7 +232,7 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
 }
-.acard .agentedit__blobs {
+.acard .facepick {
   justify-content: start;
 }
 /* The pages were laid out for a wide dialog: here a control goes under its text when both do not fit. */

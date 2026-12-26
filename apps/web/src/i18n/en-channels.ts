@@ -6,7 +6,6 @@ export const enChannels = {
   "ch.youNamed": "You ({name})",
   "ch.itsMe": "It's me",
   "ch.itsMyNumber": "It's my number",
-  "ch.strangers.ask": "Ask me",
   "ch.neverRead": "Never read again",
   "ch.neverReadDomain": "Everything from @{domain}",
   "ch.neverReadHint":
@@ -24,8 +23,6 @@ export const enChannels = {
   "ch.mark.blocked": "Never read",
   "ch.mark.outside": "Outside who may write",
   "ch.markHint": "Kept for you: it is not answered and your agent does not read it.",
-  "ch.strangersHint.ask":
-    "You get a notice with who wrote and what. Say yes (its button, or tell your agent) and their message is answered.",
   "ch.accountNameHint": "How it shows in the sidebar. For example: Sales, Support, Personal.",
   "ch.selfOwner": "This line is my own phone",
   "ch.selfOwnerHint":
@@ -118,9 +115,7 @@ export const enChannels = {
   "ch.reaction.agent": "{agent}'s reaction",
   "ch.reaction.them": "Their reaction",
   "ch.audienceConsult": "Ask the super-agent",
-  "ch.hours": "Attention hours",
   "ch.hoursDays": "Days it answers",
-  "ch.hoursDiscord.hoursHint": "The bot follows these hours when answering others. It answers you at any time.",
   "ch.hoursDiscord.noticeHint":
     "If someone calls the bot while it’s closed, it posts the next opening time once in that Discord channel.",
   "ch.hoursDiscord.reopenHint":
@@ -148,40 +143,8 @@ export const enChannels = {
   "ch.rel.associate": "Associate",
   "ch.rel.provider": "Provider",
   "ch.rel.other": "Other",
-  "ch.who.is": "Who they are",
-  "ch.who.isHint": "In your words. It reaches only the turns that answer this person.",
   "ch.rules": "Rules",
-  "ch.rulesHint": "They go last in the prompt, so they win over the agent's caution.",
-  "ch.may": "What this conversation may do",
-  "ch.perm.appointments": "Appointments",
-  "ch.perm.appointmentsHint":
-    "When they ask for an appointment: nothing, noted as a task for you to confirm, or booked on your Google Calendar inside the account's attention hours. You are told right away.",
-  "ch.appt.off": "No",
-  "ch.appt.note": "Note",
-  "ch.appt.book": "Book",
-  "ch.flag.appointmentsNote": "Notes appointments",
-  "ch.flag.appointmentsBook": "Books appointments on your calendar",
-  "ch.perm.requests": "Take requests",
-  "ch.perm.requestsHint":
-    "When they ask for something only you can do (a purchase, a favor, calling someone), it becomes a task for you and you are told right away. Your agent never does it for you.",
-  "ch.perm.notes": "Answer from my notes",
-  "ch.perm.notesHint":
-    "Let this person get answers from your general notes and, if you choose an agent, that agent's project notes. This option alone does not share files or conversations.",
-  "ch.perm.projectReading": "Consult the agent’s project",
-  "ch.perm.projectReadingHint":
-    "Let {agent} consult their memories, conversations and documents in {project} to answer this person. Read only.",
-  "ch.perm.projectReadingChoose": "Choose an agent to enable this option.",
-  "ch.perm.projectReadingUnavailable": "This agent has no available project.",
-  "ch.perm.projectReadingReset": "Changing the agent turns this off. Enable it again to share the new project.",
-  "ch.may.close":
-    "Your partner, family and friends can always leave you a message to pass on, even with everything off.",
-  "ch.anyHour": "Answer at any hour",
-  "ch.anyHourHint": "They are answered even outside the channel's attention hours.",
-  "ch.muteHint": "Their messages are kept but not answered, transcribed or sent to a model.",
   "ch.saveHint": "Save the changes to this contact.",
-  "ch.supervise": "Supervise",
-  "ch.superviseHint":
-    "Their messages aren't answered on their own: you get the suggested answer, to send it, edit it or drop it.",
   "ch.saved": "Contact saved.",
   "ch.youToAgent": "You → {agent}",
   "em.address": "Address",
@@ -247,9 +210,6 @@ export const enChannels = {
   "chs.how.teams": "With an Azure app",
   "chs.how.line": "With a LINE channel",
   "wa.qr": "QR code",
-  "ch.right.account": "Account: {value}",
-  "ch.right.yes": "Yes",
-  "ch.right.no": "No",
   "chs.groups.one": "1 group",
   "chs.groups.other": "{n} groups",
   "chs.spaces.one": "1 space",

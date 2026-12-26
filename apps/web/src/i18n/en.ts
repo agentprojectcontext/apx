@@ -113,6 +113,7 @@ export const en = {
   // Shared words
   "common.agent": "Agent",
   "common.app": "App",
+  "common.about": "About: {what}",
   "common.back": "Back",
   "common.backToInbox": "Back to the Inbox",
   "common.cancel": "Cancel",

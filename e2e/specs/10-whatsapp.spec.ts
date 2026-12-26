@@ -45,15 +45,17 @@ test("the owner links a line with the QR, then their own phone by writing to it"
 
   await world.whatsapp.message(ME, "soy yo");
   await pickAccount(page, ACCOUNT_NAME.whatsapp);
-  // Who wrote and waits is listed in the account's approvals; their number tells the owner it is their own phone.
+  // Who wrote and waits is listed on top of the account's contacts; their number tells the owner it is their own phone.
   await page.getByRole("button", { name: "Editar cuenta" }).click();
-  const approvals = page.getByRole("dialog");
-  await approvals.getByRole("button", { name: "Aprobaciones" }).click();
-  await expect(approvals.getByText("+5491100000007")).toBeVisible();
-  await approvals.getByRole("button", { name: "Es mi número" }).click();
-  await expect(approvals.getByText("+5491100000007")).toBeHidden();
+  const settings = page.getByRole("dialog");
+  await settings.getByRole("button", { name: /^Contactos/ }).click();
+  const waiting = settings.getByRole("list", { name: "Esperan tu OK" });
+  await expect(waiting.getByText("+5491100000007")).toBeVisible();
+  await waiting.getByRole("button", { name: /^Más opciones de/ }).click();
+  await page.getByRole("menuitem", { name: "Es mi número" }).click();
+  await expect(waiting).toBeHidden();
   await page.keyboard.press("Escape");
-  await expect(approvals).toBeHidden();
+  await expect(settings).toBeHidden();
 
   // The owner's chat on the channel is Home, and opens a side panel like any chat.
   await page.getByRole("button", { name: "Artefactos" }).click();
@@ -75,9 +77,9 @@ test("strangers 'ask me': whoever writes is an unreviewed contact, the owner hea
   await open(page);
   await pickAccount(page, ACCOUNT_NAME.whatsapp);
   await page.getByRole("button", { name: "Editar cuenta" }).click();
-  await page.getByRole("button", { name: "Aprobaciones" }).click();
-  await page.getByRole("radio", { name: "Avisarme" }).click();
-  await expect(page.getByText(/Te llega un aviso con quién escribió/)).toBeVisible();
+  await page.getByRole("button", { name: "Comportamiento" }).click();
+  await page.getByRole("combobox", { name: "A quién le contesta" }).click();
+  await page.getByRole("option", { name: "A quienes acepte" }).click();
   await expect(page.getByText("Cambios sin guardar")).toBeVisible();
   await page.getByRole("button", { name: "Guardar y cerrar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -102,7 +104,11 @@ test("strangers 'ask me': whoever writes is an unreviewed contact, the owner hea
   await pickAccount(page, ACCOUNT_NAME.whatsapp);
   await page.getByRole("button", { name: /^Lucía/ }).click();
   await expect(page.getByText("hola, ¿vamos el sábado?").last()).toBeVisible();
-  await page.getByRole("switch", { name: /^Silenciado/ }).click();
+  const card = page.getByRole("complementary", { name: "Contacto" });
+  await expect(card.getByRole("radio", { name: "No le contesta" })).toBeChecked();
+  await card.getByRole("radio", { name: "Solo", exact: true }).click();
+  await card.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(card.getByRole("button", { name: "Guardar", exact: true })).toBeDisabled();
   await world.whatsapp.message(FRIEND, "¿y a qué hora?");
   await until(async () => (await world.whatsapp.sentTo(FRIEND.phone)).some((t) => t.startsWith("Got it:")));
 });

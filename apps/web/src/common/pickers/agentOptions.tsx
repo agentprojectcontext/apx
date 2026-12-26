@@ -18,19 +18,23 @@ export function useAgentOptions(
   all = false,
   globalAgents: "all" | "secretary" = "all",
   channel: ChannelPick = false,
-  keep?: string | undefined,
+  keep?: string | readonly string[] | undefined,
 ): SelectOption[] {
   const agents = useData((s) => s.agents);
   const projects = useData((s) => s.projects);
+  const kept = typeof keep === "string" ? keep : (keep?.join() ?? "");
   return useMemo(() => {
     const name = (pid: string) => projects.find((p) => p.id === pid)?.name ?? pid;
     const parent = projectId ? projects.find((p) => p.id === projectId)?.parent : undefined;
     const every = Object.values(agents);
+    const keeps = kept.split(",");
     const list = !channel
       ? availableAgents(every, projectId, all, globalAgents, parent)
       : [
-          ...(channel === true ? [] : servingAgents(every, channel === "people" ? keep : undefined)),
-          ...(channel === "people" ? [] : channelAgents(every, keep).filter((a) => channel === true || !a.serving)),
+          ...(channel === true ? [] : servingAgents(every, channel === "people" ? keeps : [])),
+          ...(channel === "people"
+            ? []
+            : channelAgents(every, keeps[0] || undefined).filter((a) => channel === true || !a.serving)),
         ];
     return list.map((a) => ({
       value: a.id,
@@ -41,5 +45,5 @@ export function useAgentOptions(
         ? {}
         : { group: a.project_id ? name(a.project_id) : baseName(), ...(a.role ? { hint: a.role } : {}) }),
     }));
-  }, [agents, projects, projectId, all, globalAgents, channel, keep]);
+  }, [agents, projects, projectId, all, globalAgents, channel, kept]);
 }

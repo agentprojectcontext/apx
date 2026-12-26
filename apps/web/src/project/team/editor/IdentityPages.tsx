@@ -1,20 +1,9 @@
 // The pages of an agent's card about who it is: its name, its face, its role in a team (with area and role picked from
 // the project or created on the spot), the text it has of its own and its model.
 import type { Agent, Organization } from "@apx/protocol";
-import {
-  AgentAvatar,
-  BLOB_NAMES,
-  Button,
-  Dialog,
-  Field,
-  Icons,
-  Input,
-  Select,
-  SettingRow,
-  Switch,
-  Textarea,
-} from "@apx/ui";
+import { Button, Dialog, Field, Icons, Input, Select, SettingRow, Switch, Textarea } from "@apx/ui";
 import { useState } from "react";
+import { FacePicker } from "../../../common/FacePicker.tsx";
 import { slugOf } from "../../../common/slug.ts";
 import { DEFAULT_PID } from "../../../data/identity.ts";
 import { saveOrg, useOrg } from "../../../data/org.ts";
@@ -46,22 +35,7 @@ function freshSlug(name: string, taken: string[]): string {
 
 /** The face it is drawn with. */
 export function PhotoPage({ draft: d, edit }: PageProps) {
-  return (
-    <div className="agentedit__blobs">
-      {BLOB_NAMES.map((b) => (
-        <button
-          key={b}
-          type="button"
-          aria-pressed={d.blob === b}
-          aria-label={b}
-          className={`agentedit__blob${d.blob === b ? " is-on" : ""}`}
-          onClick={() => edit({ blob: b })}
-        >
-          <AgentAvatar name={d.name} blob={b} size={52} animated={false} />
-        </button>
-      ))}
-    </div>
-  );
+  return <FacePicker name={d.name} value={d.blob} onPick={(blob) => edit({ blob })} />;
 }
 
 /** What it does in its team: its area, its role, who it reports to and whether it leads. */

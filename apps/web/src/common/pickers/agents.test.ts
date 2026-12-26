@@ -48,7 +48,7 @@ test("the people on a channel are offered agents made for them, and whoever answ
     ["serving-1"],
   );
   assert.deepEqual(
-    servingAgents(all, "globex-writer").map((a) => a.id),
+    servingAgents(all, ["globex-writer"]).map((a) => a.id),
     ["globex-writer", "serving-1"],
   );
   assert.ok(!availableAgents(all, undefined, true).some((a) => a.serving));

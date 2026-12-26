@@ -208,9 +208,14 @@ export function personsRepo({ one, all, run, tx }: Sql) {
             rules: text(p.rules, cur.rules),
             muted: muted ? 1 : 0,
             supervised: supervised ? 1 : 0,
-            // Deciding whether they are answered (or who they are) is the owner's review.
+            // Deciding whether they are answered (or who they are) is the owner's review; blocking and letting in is not.
             unreviewed:
-              cur.unreviewed && p.muted === undefined && p.supervised === undefined && p.role === undefined ? 1 : 0,
+              cur.unreviewed &&
+              p.muted === undefined &&
+              p.supervised === undefined &&
+              (p.role === undefined || p.role === "blocked" || cur.role === "blocked")
+                ? 1
+                : 0,
             perms: JSON.stringify(perms),
             // The owner is answered by each account's own agent, never by one of their own.
             agent_id: agentId,

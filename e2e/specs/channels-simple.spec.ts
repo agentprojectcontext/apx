@@ -106,7 +106,7 @@ test("settings open on the short view; Advanced shows every part, and the browse
   await expect(dialog.getByText(/Citas|pedidos/)).toHaveCount(0);
 
   // A schedule that is not the usual one is summed up, with the way to it.
-  await dialog.getByRole("combobox", { name: "Cuándo contesta" }).click();
+  await dialog.getByRole("combobox", { name: "¿Cuándo contesta?" }).click();
   await page.getByRole("option", { name: "En un horario" }).click();
   await dialog.getByRole("button", { name: "Listo" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -114,26 +114,69 @@ test("settings open on the short view; Advanced shows every part, and the browse
 
   // Who is blocked is counted here, and pasted here.
   await gear.click();
-  await dialog.getByRole("button", { name: "Bloquear: Bloqueados" }).click();
+  await dialog.getByRole("button", { name: "Ver: Contactos" }).click();
+  await dialog.getByRole("button", { name: "Bloquear a alguien" }).click();
   await dialog.getByRole("textbox", { name: "A quién bloquear" }).fill("66012399");
   await dialog.getByRole("button", { name: "Bloquear", exact: true }).click();
   await expect(dialog.getByText("Bloqueados · 1")).toBeVisible();
   await dialog.getByRole("button", { name: "Desbloquear a 66012399" }).click();
   await expect(dialog.getByText("Bloqueados · 1")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Volver" }).click();
 
   await dialog.getByRole("switch", { name: "Avanzado" }).click();
-  for (const part of ["Cuenta", "Comportamiento", "Stickers", "Grupos", "Contactos", "Aprobaciones", "Bloqueados"])
+  for (const part of ["Cuenta", "Comportamiento", "Stickers", "Grupos", "Contactos"])
     await expect(dialog.getByRole("button", { name: new RegExp(`^${part}`) })).toBeVisible();
   await page.reload();
   await gear.click();
   await expect(dialog.getByRole("button", { name: /^Comportamiento/ })).toBeVisible();
   await dialog.getByRole("button", { name: /^Comportamiento/ }).click();
-  await dialog.getByRole("switch", { name: "Horario de atención" }).click();
+  await dialog.getByRole("combobox", { name: "¿Cuándo contesta?" }).click();
+  await page.getByRole("option", { name: "Siempre" }).click();
   await dialog.getByRole("switch", { name: "Avanzado" }).click();
-  await expect(dialog.getByRole("combobox", { name: "Cuándo contesta" })).toHaveText(/Siempre/);
+  await expect(dialog.getByRole("combobox", { name: "¿Cuándo contesta?" })).toHaveText(/Siempre/);
   // What was changed in one view is saved from the other.
   await dialog.getByRole("button", { name: "Listo" }).click();
   await until(async () => !(await accounts()).find((c) => c.id === "telegram")?.hours);
+});
+
+test("a new agent is asked about first: cancelling leaves nothing, and Undo gives the account back", async ({
+  page,
+}) => {
+  await open(page, "#view=channels");
+  await page.getByRole("button", { name: `Configuración de ${ACCOUNT_NAME.telegram}` }).click();
+  const dialog = page.getByRole("dialog");
+  const picker = dialog.getByRole("combobox", { name: "Quién atiende a la gente" });
+  const account = async () => (await accounts()).find((c) => c.id === "telegram");
+  const before = await account();
+  const serving = async () => (await agents()).filter((a) => a.serving).length;
+  const had = await serving();
+  const step = page.getByRole("dialog", { name: "Agente nuevo para atender" });
+  const ask = async () => {
+    await picker.click();
+    await page.getByRole("button", { name: "Agente nuevo para atender" }).click();
+    await expect(step.getByRole("textbox", { name: "Nombre" })).not.toHaveValue("");
+  };
+  await ask();
+  await step.getByRole("textbox", { name: "Nombre" }).fill("Mostrador");
+  await step.getByRole("button", { name: "Cancelar" }).click();
+  await expect(step).toHaveCount(0);
+  expect(await serving()).toBe(had);
+  expect(await account()).toEqual(before);
+
+  await ask();
+  await step.getByRole("textbox", { name: "Nombre" }).fill("Mostrador");
+  await step.getByRole("button", { name: "Crear y poner a atender" }).click();
+  await expect(picker).toHaveText(/Mostrador/);
+  const made = (await agents()).find((a) => a.name === "Mostrador");
+  expect(made?.serving).toBe(true);
+  expect(await account()).toMatchObject({ contacts_agent_id: made?.id });
+  await expect(dialog.getByRole("button", { name: "Abrir a Mostrador" }).first()).toBeVisible();
+
+  // Whoever answered before stays in the list, and Undo gives it back and takes the new one away.
+  await dialog.getByRole("button", { name: "Deshacer" }).click();
+  await until(async () => (await serving()) === had);
+  expect((await account())?.contacts_agent_id).toBe(before?.contacts_agent_id);
+  await expect(picker).not.toHaveText(/Mostrador/);
 });
 
 test("a contact's card: how they are answered in one choice, and their other settings one switch away", async ({
@@ -163,7 +206,7 @@ test("a contact's card: how they are answered in one choice, and their other set
   expect(await saved()).toMatchObject({ muted: false, note: "Prefiere mañana." });
   await card.getByRole("switch", { name: "Avanzado" }).click();
   await expect(card.getByRole("combobox", { name: "Relación" })).toBeVisible();
-  await expect(card.getByRole("switch", { name: /^Supervisar/ })).toBeChecked();
+  await expect(card.getByRole("radio", { name: "Te muestra antes" })).toBeChecked();
   const id = (await saved())?.id;
   if (id) await rpc("contacts.remove", { id });
 });

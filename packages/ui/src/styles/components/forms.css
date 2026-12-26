@@ -5,6 +5,10 @@
   gap: 6px;
   min-width: 0;
 }
+.apx-formfield__top {
+  display: flex;
+  align-items: center;
+}
 .apx-formfield__label {
   font-size: var(--apx-text-sm);
   font-weight: var(--apx-weight-medium);

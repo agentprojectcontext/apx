@@ -1,4 +1,5 @@
 import { Button, Icons, Input, SettingRow } from "@apx/ui";
+import { About } from "../../common/About.tsx";
 import type { ChannelDraft } from "../../data/channels.ts";
 import { useT } from "../../i18n/index.ts";
 import type { ChannelKind } from "../kinds.ts";
@@ -12,7 +13,7 @@ import { WhatsAppAccount } from "./WhatsAppAccount.tsx";
 function NameRow({ value, set }: { value: string; set(patch: Partial<ChannelDraft>): void }) {
   const t = useT();
   return (
-    <SettingRow title={t("ch.accountName")} description={t("ch.accountNameHint")}>
+    <SettingRow title={t("ch.accountName")} help={<About what={t("ch.accountName")}>{t("ch.accountNameHint")}</About>}>
       <Input
         size="sm"
         aria-label={t("ch.accountName")}

@@ -11,12 +11,13 @@ test("the owner links their Telegram with the code and talks to the super-agent 
 
   await open(page);
   await pickAccount(page, ACCOUNT_NAME.telegram);
-  // The pairing request is listed (in the account's approvals) with what they wrote; the code links the account as the owner's.
+  // The pairing request is listed (on top of the account's contacts) with what they wrote; the code links the account as the owner's.
   await page.getByRole("button", { name: "Editar cuenta" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Aprobaciones" }).click();
+  await dialog.getByRole("button", { name: /^Contactos/ }).click();
   await expect(dialog.getByText("“hello bot”")).toBeVisible();
-  await dialog.getByRole("button", { name: "Soy yo" }).click();
+  await dialog.getByRole("button", { name: /^Más opciones de Ana/ }).click();
+  await page.getByRole("menuitem", { name: "Soy yo" }).click();
   await dialog.getByRole("textbox", { name: "Código" }).fill(code);
   await dialog.getByRole("button", { name: "Vincular" }).click();
   await expect(dialog.getByText("“hello bot”")).toBeHidden();

@@ -6,7 +6,16 @@ import { useT } from "../i18n/index.ts";
 export const useAdvancedView = (): boolean => usePrefs((p) => p.channelView === "advanced");
 
 /** Between the few things most people change and all of them; it is remembered, unless `onChange` is only for now. */
-export function AdvancedSwitch({ on, onChange }: { on: boolean; onChange?(on: boolean): void }) {
+export function AdvancedSwitch({
+  on,
+  onChange,
+  ask = (then) => then(),
+}: {
+  on: boolean;
+  onChange?(on: boolean): void;
+  /** Runs it at once, or after the owner says what to do with something not saved. */
+  ask?(then: () => void): void;
+}) {
   const t = useT();
   return (
     <Switch
@@ -14,10 +23,12 @@ export function AdvancedSwitch({ on, onChange }: { on: boolean; onChange?(on: bo
       className="chan__advanced"
       label={t("config.advanced")}
       checked={on}
-      onCheckedChange={(next) => {
-        setPrefs({ channelView: next ? "advanced" : "simple" });
-        onChange?.(next);
-      }}
+      onCheckedChange={(next) =>
+        ask(() => {
+          setPrefs({ channelView: next ? "advanced" : "simple" });
+          onChange?.(next);
+        })
+      }
     />
   );
 }

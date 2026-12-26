@@ -1,5 +1,5 @@
-// A Discord account's Contacts lists the people who wrote in its rooms: the owner gives one a relation right from the
-// list (kept as a contact nobody answers until approved), marks another's account as their own and takes it back.
+// A Discord account's Contacts lists the people who wrote in its rooms: the owner opens one and gives them a
+// relation (kept as a contact nobody answers until approved), marks another's account as their own and takes it back.
 import type { Person } from "../../packages/protocol/src/index.ts";
 import { expect, open, pickAccount, rpc, test, until, world } from "./kit.ts";
 
@@ -38,13 +38,14 @@ test("room speakers are the account's contacts; the owner marks one as themself 
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /^Contactos/ }).click();
   // Both are listed with where they wrote, and counted, though neither was approved.
-  await expect(dialog.getByRole("button", { name: /^Contactos\s*2$/ })).toBeVisible();
-  const row = (who: string) => dialog.locator(".acct__trow", { hasText: who });
+  await expect(dialog.getByRole("button", { name: /^Contactos\s*2/ })).toBeVisible();
+  const row = (who: string) => dialog.locator(".acct__contact", { hasText: who });
   await expect(row("@ana")).toContainText(ANA.id);
   await expect(row("@ben")).toBeVisible();
   await page.screenshot({ path: "test-results/room-contacts.png" });
 
   // A relation from the list keeps Ben as a contact, still unreviewed: nobody answers him for it.
+  await row("@ben").getByRole("button", { name: /@ben/ }).first().click();
   await dialog.getByRole("combobox", { name: "Relación con @ben" }).click();
   await page.getByRole("option", { name: "Cliente", exact: true }).click();
   const ben = await until(async () =>
@@ -54,10 +55,12 @@ test("room speakers are the account's contacts; the owner marks one as themself 
   );
   expect(ben.relation).toBe("client");
   expect(ben.unreviewed).toBe(true);
-  await expect(dialog.getByRole("combobox", { name: "Relación con @ben" })).toContainText("Cliente");
+  await expect(dialog.getByRole("list", { name: "Esperan tu OK" }).getByText(/^Cliente/)).toBeVisible();
 
   // Ana's account is the owner's: asked first, then it reads as "you", saying how APX knows.
-  await row("@ana").getByRole("button", { name: "Más" }).click();
+  await row("@ana")
+    .getByRole("button", { name: /^Más opciones/ })
+    .click();
   await page.getByRole("menuitem", { name: "Esta cuenta es mía" }).click();
   await expect(page.getByRole("dialog", { name: "¿Esta cuenta es tuya?" })).toBeVisible();
   await page.getByRole("button", { name: "Sí, es mía" }).click();
@@ -69,20 +72,20 @@ test("room speakers are the account's contacts; the owner marks one as themself 
   await page.screenshot({ path: "test-results/room-contacts-mine.png" });
 
   // Taken back: asked first, then Ana is a contact again, not reviewed.
-  await me.getByRole("button", { name: "Más" }).click();
+  await me.getByRole("button", { name: /^Más opciones/ }).click();
   await page.getByRole("menuitem", { name: "Esta cuenta no es mía" }).click();
   await expect(page.getByRole("dialog", { name: "¿Esta cuenta no es tuya?" })).toBeVisible();
   await page.getByRole("button", { name: "No es mía" }).click();
   await expect(me).toHaveCount(0);
-  await expect(dialog.getByRole("combobox", { name: "Relación con @ana" })).toBeVisible();
+  await expect(row("@ana").getByRole("button", { name: "Aceptar" })).toBeVisible();
   const after = await rpc<{ persons: Person[] }>("contacts.list");
   const ana = after.persons.find((p) => p.addresses.some((a) => a.external_id === ANA.id));
   expect(ana?.role).toBe("contact");
   expect(ana?.unreviewed).toBe(true);
 
-  // On a phone the relation stays settable beside each name, with nothing wider than the screen.
+  // On a phone what can be done stays under each name, with nothing wider than the screen.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(dialog.getByRole("combobox", { name: "Relación con @ana" })).toBeVisible();
+  await expect(row("@ana").getByRole("button", { name: "Aceptar" })).toBeVisible();
   await page.screenshot({ path: "test-results/room-contacts-phone.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 

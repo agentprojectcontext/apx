@@ -1,4 +1,5 @@
 import { Button, Dialog } from "@apx/ui";
+import type { ReactNode } from "react";
 import { useT } from "../../i18n/index.ts";
 
 /** Asks before something that cannot be taken back, or before unsaved edits are lost. */
@@ -11,7 +12,7 @@ export function Confirm({
   onClose,
 }: {
   title: string;
-  body: string;
+  body: ReactNode;
   yes: string;
   danger?: boolean;
   onYes(): void;

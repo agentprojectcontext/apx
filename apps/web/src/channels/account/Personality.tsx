@@ -1,6 +1,7 @@
 import { hatName } from "@apx/protocol/hat-place";
 import { Button, Icons, Menu, SettingRow, Textarea } from "@apx/ui";
 import { useEffect, useMemo, useState } from "react";
+import { About } from "../../common/About.tsx";
 import { useData } from "../../data/state.ts";
 import { agentGuide, getAgent, saveAgentGuide } from "../../data/team.ts";
 import { useT } from "../../i18n/index.ts";
@@ -63,7 +64,8 @@ export function Personality({
     <SettingRow
       stacked={open}
       title={t("who.manner")}
-      description={!open && value.trim() ? value.trim().split("\n")[0] : t("who.mannerHint")}
+      help={<About what={t("who.manner")}>{t("who.mannerHint")}</About>}
+      description={!open && value.trim() ? value.trim().split("\n")[0] : undefined}
       className="acct__manner"
     >
       {open && (

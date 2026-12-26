@@ -110,7 +110,7 @@ function AccountRow({ channel, counts }: { channel: ChannelInfo; counts: Account
   const unread = counts?.unread ?? 0;
   const status = channel.enabled ? channel.status : "off";
   const name = accountName(channel, t);
-  const flags = useAccountFlags(channel, true);
+  const flags = useAccountFlags(channel);
   return (
     <ContextMenu
       items={accountItems(channel, t, waiting, threads)}

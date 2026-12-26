@@ -99,6 +99,7 @@
 
 /* ── Help: a "?" after a title, opening what each option is for ─────────── */
 .apx-help {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 18px;
@@ -110,6 +111,16 @@
   color: var(--apx-fg-subtle);
   cursor: pointer;
   vertical-align: middle;
+}
+/* A finger needs more than the drawing: the area that opens it reaches past its edge. */
+.apx-help::after {
+  position: absolute;
+  inset: -10px;
+  content: "";
+}
+.apx-setting__title > .apx-help,
+.apx-formfield__top > .apx-help {
+  margin-left: 4px;
 }
 .apx-help:hover,
 .apx-help[data-popup-open] {

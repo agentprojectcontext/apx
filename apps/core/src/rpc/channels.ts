@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { ErrorCode, type Person, SUPER_AGENT_ID } from "@apx/protocol";
 import { cannotAdd, defaultLabel, newAccount, newAccountId } from "../channels/accounts.ts";
-import { agentProject, answersInHome, contactAnswerer } from "../channels/agent-project.ts";
+import { answersInHome } from "../channels/agent-project.ts";
 import { pairingRef } from "../channels/inbound.ts";
 import type { Channels } from "../channels/manager.ts";
 import { countryOf, whatsappDigits } from "../channels/phone.ts";
@@ -28,7 +28,7 @@ import { onlyVisible } from "../engine/hidden-text.ts";
 import { moveHome } from "../engine/home-channel.ts";
 import type { Nudges } from "../engine/nudges.ts";
 import { badRequest, CallError, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
-import { finishChannel, newAnswerer } from "./channel-finish.ts";
+import { finishChannel, leaveBack, leaveTo, moveChats } from "./channel-finish.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
@@ -111,11 +111,14 @@ export function channelHandlers(
       store.settings.write("others_guide", text ? { ...rest, [agent]: text } : rest);
       return { text };
     },
-    "channels.blocks": ({ channel }) => ({ blocks: channels.blocks.list(channel) }),
-    "channels.block": ({ channel, addresses }, ctx) => {
+    "channels.blocks": ({ channel }) => ({
+      blocks: channels.blocks.list(channel),
+      covers: channel ? channels.blocks.covers(channel) : {},
+    }),
+    "channels.block": ({ channel, addresses, ids }, ctx) => {
       ownerOnly(ctx);
       if (!channels.info().some((c) => c.id === channel)) throw notFound(`channel ${channel}`);
-      return orRefuse(() => channels.blocks.add(channel, addresses));
+      return orRefuse(() => channels.blocks.add(channel, addresses, ids));
     },
     "channels.unblock": ({ id }, ctx) => {
       ownerOnly(ctx);
@@ -196,9 +199,13 @@ export function channelHandlers(
       ownerOnly(ctx, "only the owner says who answers a new account");
       return finishChannel(store, channels, p);
     },
-    "channels.answerer": ({ id, ...wanted }, ctx) => {
+    "channels.answerer": (p, ctx) => {
       ownerOnly(ctx, "only the owner says who answers an account");
-      return newAnswerer(store, channels, id, wanted);
+      return leaveTo(store, channels, p);
+    },
+    "channels.answerer_back": (p, ctx) => {
+      ownerOnly(ctx, "only the owner says who answers an account");
+      return leaveBack(store, channels, p);
     },
     "channels.send": ({ thread, text, omit_signature }) => {
       if (!store.threads.get(thread)) throw notFound(`thread ${thread}`);
@@ -362,15 +369,7 @@ export function channelHandlers(
         const p = store.persons.update(id, { name, ...(role ? { role } : {}), ...details });
         if (!p) throw notFound(`person ${id}`);
         // Their open chats follow a change of who answers them, on every channel.
-        if (before && before.agent_id !== p.agent_id) {
-          const configs = channels.info();
-          store.threads.movePerson(p.id, (channel) => {
-            const cfg = configs.find((c) => c.id === channel);
-            if (!cfg) return undefined;
-            const agent = contactAnswerer(store, cfg, p);
-            return { agent, project: agentProject(store, agent) };
-          });
-        }
+        if (before && before.agent_id !== p.agent_id) moveChats(store, channels, p);
         return p;
       });
     },

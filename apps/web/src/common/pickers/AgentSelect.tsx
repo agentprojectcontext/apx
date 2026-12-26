@@ -24,6 +24,7 @@ export function AgentSelect({
   className,
   footer,
   keep,
+  emptyLabel,
 }: {
   value: string | undefined;
   onChange: (id: string | undefined, projectId: string | undefined) => void;
@@ -36,8 +37,10 @@ export function AgentSelect({
   label?: string;
   size?: "sm" | "md";
   className?: string;
-  /** One that stays in the list though it is not picked now (default: the one picked). */
-  keep?: string | undefined;
+  /** Those that stay in the list though not picked now (default: the one picked). */
+  keep?: string | readonly string[] | undefined;
+  /** What a search that finds nobody says, when the words tell why. */
+  emptyLabel?: (query: string) => string | undefined;
   /** Under the list: an action beside picking; `close` shuts it. */
   footer?: (close: () => void) => ReactNode;
 }) {
@@ -50,7 +53,7 @@ export function AgentSelect({
     <SearchSelect
       label={label ?? t("pickers.agent")}
       searchPlaceholder={t("pickers.searchAgent")}
-      emptyLabel={t("pickers.noMatch")}
+      emptyLabel={(q) => emptyLabel?.(q) ?? t("pickers.noMatch")}
       size={size ?? "md"}
       {...(className ? { className } : {})}
       {...(footer ? { footer } : {})}
