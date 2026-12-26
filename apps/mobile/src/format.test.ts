@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, ahead, dayLabel, dueWhen, elapsed, initials, listWhen, sentenceCase } from "./format.ts";
+import { ago, ahead, dayLabel, dueWhen, elapsed, initials, listWhen, madeDay, sentenceCase } from "./format.ts";
 
 // A Wednesday afternoon, local time.
 const now = new Date(2026, 9, 7, 14, 39);
@@ -39,6 +39,8 @@ test("relative times count back and forward in the owner's language", () => {
 test("a transcript's day reads Today, Yesterday or the date", () => {
   assert.equal(dayLabel(at(0, 9), now, "es"), "Hoy");
   assert.equal(dayLabel(at(-1, 9), now, "en"), "Yesterday");
+  assert.equal(madeDay(at(-1, 9), now, "es"), "ayer");
+  assert.match(madeDay(new Date(2026, 8, 11).toISOString(), now, "en"), /^Sept? 11$/);
   assert.match(dayLabel(new Date(2026, 8, 11).toISOString(), now, "es"), /^11 sept?\.?$/);
 });
 

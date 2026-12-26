@@ -1,14 +1,16 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { type AccessibilityActionEvent, Pressable, Text, View } from "react-native";
 import { CATEGORY_KEY } from "../car/model";
 import { TripBanner } from "../car/TripBanner";
-import { dueWhen } from "../format";
-import type { Task, Workspace } from "../hooks/useWorkspace";
+import { dueWhen, madeDay } from "../format";
+import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { KeptMenu } from "../tasks/KeptMenu";
+import { ScheduleSheet } from "../tasks/ScheduleSheet";
 import { onlyKeeps, StartSheet } from "../tasks/StartSheet";
 import { FilterChips, LIST_KEY, narrowed, TaskFilterSheet } from "../tasks/TaskFilterSheet";
 import { type CloseChoice, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
+import { talkOf } from "../tasks/TaskTalk";
 import { TaskTile } from "../tasks/TaskTile";
 import { agentKeeps, NO_FILTER, sortLists, TASK_LISTS, type TaskFilter, type TaskListId } from "../tasks/taskLists";
 import { activeNow, standing, viewWord } from "../tasks/taskWords";
@@ -22,8 +24,10 @@ import {
   PageHead,
   PillTabs,
   Screen,
+  SwipeRow,
   Tag,
   TopBar,
+  UndoBar,
   useType,
 } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
@@ -47,7 +51,7 @@ const inProject = (task: Task, project: string) => (task.project_id ?? "default"
 
 /**
  * Four lists: the tasks agents keep, and the owner's errands, ideas and commitments, with one filter and one search for
- * all of them. A row opens its page, a long press its options.
+ * all of them. A row opens its page, a long press its options; the owner's own ones slide to the left for the quick ones.
  */
 export function TasksPage({
   data,
@@ -55,6 +59,7 @@ export function TasksPage({
   open,
   create,
   openThread,
+  talk,
   openWork,
   openDeleted,
   loadEnded,
@@ -66,6 +71,8 @@ export function TasksPage({
   /** A new entry, of the type the open list holds. */
   create: (kind: Task["kind"]) => void;
   openThread: (id: string) => void;
+  /** The chat with the super-agent about one of them. */
+  talk?: (chat: Thread) => void;
   openWork?: (task: Task) => void;
   openDeleted: () => void;
   /** Reads older ended ones, once the owner looks for them. */
@@ -79,7 +86,12 @@ export function TasksPage({
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const [filtering, setFiltering] = useState(false);
   const [menu, setMenu] = useState<string>();
-  const [starting, setStarting] = useState<Task>();
+  const [starting, setStarting] = useState<{ task: Task; later?: boolean }>();
+  const [planning, setPlanning] = useState<Task>();
+  /** The row slid open, one at a time. */
+  const [slid, setSlid] = useState<string>();
+  const [dropped, setDropped] = useState<Task>();
+  const forget = useCallback(() => setDropped(undefined), []);
   const menuTask = data.tasks.find((item) => item.id === menu);
   const [showEnded, setShowEnded] = useState(false);
   const [query, setQuery] = useState<string>();
@@ -110,7 +122,15 @@ export function TasksPage({
       <PendingRow
         key={task.id}
         {...props}
-        onStart={() => setStarting(task)}
+        onStart={() => setStarting({ task })}
+        onPlan={() => setPlanning(task)}
+        onTalk={() => {
+          const chat = talkOf(task, data);
+          if (chat) talk?.(chat);
+        }}
+        onDrop={() => void actions.close(task, "dropped").then(() => setDropped(task), failAlert(task.title))}
+        slid={slid === task.id}
+        onSlide={(on) => setSlid(on ? task.id : undefined)}
         onDone={() => confirmClose(task, DONE, () => void actions.close(task, "done").catch(failAlert(task.title)))}
       />
     );
@@ -210,7 +230,26 @@ export function TasksPage({
         />
       ) : null}
       {starting ? (
-        <StartSheet task={starting} data={data} start={actions.start} onClose={() => setStarting(undefined)} />
+        <StartSheet {...starting} data={data} start={actions.start} onClose={() => setStarting(undefined)} />
+      ) : null}
+      {planning ? (
+        <ScheduleSheet
+          task={planning}
+          actions={actions}
+          onStart={() => setStarting({ task: planning, later: true })}
+          onClose={() => setPlanning(undefined)}
+        />
+      ) : null}
+      {dropped ? (
+        <UndoBar
+          key={dropped.id}
+          text={t("tkDropped", { title: dropped.title })}
+          onUndo={() => {
+            forget();
+            void actions.close(dropped, "open").catch(failAlert(dropped.title));
+          }}
+          onGone={forget}
+        />
       ) : null}
     </Page>
   );
@@ -268,28 +307,116 @@ function KeptRow(props: RowProps) {
   );
 }
 
-/** An idea, an errand or a commitment, with its one action. */
-function PendingRow({ onStart, onDone, ...props }: RowProps & { onStart: () => void; onDone: () => void }) {
-  const { task, data } = props;
+type PendingProps = RowProps & {
+  onStart: () => void;
+  onDone: () => void;
+  onPlan: () => void;
+  onTalk: () => void;
+  onDrop: () => void;
+  slid: boolean;
+  onSlide: (open: boolean) => void;
+};
+
+/** An idea, an errand or a commitment: its quick actions at hand, and the rest under it, sliding it to the left. */
+function PendingRow(props: PendingProps) {
+  const { task, onPlan, onDrop, slid, onSlide } = props;
+  const row = task.proposed || task.list === "ideas" ? <IdeaRow {...props} /> : <DateRow {...props} />;
+  if (task.state !== "open") return row;
+  return (
+    <SwipeRow
+      open={slid}
+      onOpen={onSlide}
+      actions={[
+        { icon: "Calendar", label: t("tkSchedule"), onPress: onPlan },
+        {
+          icon: "Archive",
+          label: t(task.kind === "commitment" ? "tkRelease" : "tkDrop"),
+          onPress: onDrop,
+          danger: true,
+        },
+      ]}
+    >
+      {row}
+    </SwipeRow>
+  );
+}
+
+/** Slid open, a tap only puts the row back. */
+const tapOf = ({ slid, onSlide, onPress }: PendingProps) => (slid ? () => onSlide(false) : onPress);
+
+/** An idea or a proposal: what it is about, whose project, since when, and what to do with it. */
+function IdeaRow(props: PendingProps) {
+  const { task, data, onStart, onPlan, onTalk } = props;
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
   const from = data.agents.find((item) => item.id === task.proposed_by)?.name;
+  const who = task.proposed && (from ? t("tkProposedBy", { name: from }) : t("tkProposed"));
+  return (
+    <View>
+      <Pressable
+        {...pressable({ ...props, onPress: tapOf(props) })}
+        style={({ pressed }) => [s.row, s.ideaRow, pressed && { backgroundColor: theme.fill }]}
+      >
+        <TaskTile task={task} />
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text style={[type.rowTitle, task.state !== "open" && s.closedTitle]}>{task.title}</Text>
+          <View style={s.about}>
+            <Icon name="Folder" size={13} color={theme.fgSubtle} />
+            <Text numberOfLines={1} style={[type.meta, s.project]}>
+              {projectOf(task, data) ?? t("defaultProject")}
+            </Text>
+            {task.created_at ? (
+              <Text style={type.meta}>{`· ${t("tkCreatedOn", { when: madeDay(task.created_at) })}`}</Text>
+            ) : null}
+          </View>
+          {who ? <Text style={type.meta}>{who}</Text> : null}
+        </View>
+      </Pressable>
+      {task.state === "open" ? (
+        <View style={s.quick}>
+          <Button
+            label={t(onlyKeeps(task) ? "tkKeep" : "tkConvert")}
+            icon={onlyKeeps(task) ? "Check" : "Play"}
+            size="sm"
+            variant="secondary"
+            onPress={onStart}
+          />
+          <IconButton
+            icon="Calendar"
+            size={16}
+            label={t("tkScheduleNamed", { title: task.title })}
+            onPress={onPlan}
+            style={s.quickIcon}
+          />
+          <IconButton
+            icon="MessageCircle"
+            size={16}
+            label={t("tkTalkNamed", { title: task.title })}
+            onPress={onTalk}
+            style={s.quickIcon}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** An errand or a commitment: with whom, when and where, and its check. */
+function DateRow(props: PendingProps) {
+  const { task, data, onDone } = props;
+  const type = useType();
+  const theme = useTheme();
+  const s = useStyles();
   const when = task.due_at ?? task.remind_at;
-  const meta = [
-    task.proposed && (from ? t("tkProposedBy", { name: from }) : t("tkProposed")),
-    task.person_name,
-    when && dueWhen(when),
-    projectOf(task, data),
-  ].filter(Boolean);
+  const meta = [task.person_name, when && dueWhen(when), projectOf(task, data)].filter(Boolean);
   // An errand's best kind of shop, and how many more it has.
   const [first, ...rest] = task.place?.categories ?? [];
   const more = rest.length;
-  const idea = Boolean(task.proposed || task.list === "ideas");
   return (
     <View style={s.pending}>
       <Pressable
-        {...pressable(props)}
+        {...pressable({ ...props, onPress: tapOf(props) })}
         style={({ pressed }) => [s.row, s.pendingRow, pressed && { backgroundColor: theme.fill }]}
       >
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -304,17 +431,9 @@ function PendingRow({ onStart, onDone, ...props }: RowProps & { onStart: () => v
           ) : null}
         </View>
       </Pressable>
-      {task.state !== "open" ? null : idea ? (
-        <Button
-          label={t(onlyKeeps(task) ? "tkKeep" : "tkConvert")}
-          size="sm"
-          variant="secondary"
-          onPress={onStart}
-          style={s.action}
-        />
-      ) : (
+      {task.state === "open" ? (
         <IconButton icon="Check" label={t("tkDoneNamed", { title: task.title })} onPress={onDone} />
-      )}
+      ) : null}
     </View>
   );
 }
@@ -326,7 +445,12 @@ const useStyles = makeStyles((theme) => ({
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10, paddingHorizontal: 20 },
   pending: { flexDirection: "row", alignItems: "center", paddingRight: 12 },
   pendingRow: { flex: 1, paddingRight: 8 },
-  action: { alignSelf: "center" },
+  ideaRow: { alignItems: "flex-start", paddingBottom: 6 },
+  about: { flexDirection: "row", alignItems: "center", gap: 5 },
+  project: { flexShrink: 1 },
+  // Under the title: past the tile and the gap after it.
+  quick: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 74, paddingRight: 20, paddingBottom: 12 },
+  quickIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.fill },
   word: { color: theme.fg, fontWeight: "600" },
   waiting: { color: theme.warningSoftFg },
   active: { color: theme.brandSoftFg },

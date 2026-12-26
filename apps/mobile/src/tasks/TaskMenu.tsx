@@ -14,6 +14,8 @@ import { WorkSheet } from "./TaskWork";
 
 export type CloseState = "done" | "dropped" | "open" | "missed";
 
+export type StartChoice = { assignee?: string; description?: string; start_at?: string; remind_at?: string };
+
 export type TaskActions = {
   detail: (taskId: string) => Promise<TaskDetail>;
   update: (taskId: string, patch: TaskPatch) => Promise<Task>;
@@ -23,8 +25,8 @@ export type TaskActions = {
   work: (taskId: string, before?: string) => Promise<TaskWorkPage>;
   /** The chat where the owner goes on with it themselves; an open task stops. */
   toChat: (taskId: string) => Promise<TakeResult>;
-  /** Writes about it to the super-agent, in Home. */
-  start: (task: Task, choice: { assignee?: string; description?: string }) => Promise<Task>;
+  /** Takes it up: accepts a proposal, or gives an idea to an agent, now or from a day on. */
+  start: (task: Task, choice: StartChoice) => Promise<Task>;
 };
 
 export type CloseChoice = { state: CloseState; label: Key; icon: IconName };

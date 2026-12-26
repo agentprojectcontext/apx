@@ -1,7 +1,7 @@
 // The Tasks screen's four lists and the one filter they and the search share. Pure, so it is tested on its own and the
 // phone reads the same rules (DECISIONS.md#d-326).
 
-export const TASK_LISTS = ["tasks", "errands", "ideas", "commitments"] as const;
+export const TASK_LISTS = ["tasks", "commitments", "ideas", "errands"] as const;
 export type TaskListId = (typeof TASK_LISTS)[number];
 
 /** Where an entry is, in the owner's words: it is their turn, an agent is on it, they stopped it, or it ended. */

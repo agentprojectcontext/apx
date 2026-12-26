@@ -648,7 +648,7 @@ export function useWorkspace(creds: Creds) {
   const taskToChat = useCallback((taskId: string) => takeToChat(client, taskId), [client]);
   /** Accepts a proposal as it was read, or turns an idea into a task. */
   const startTask = useCallback(
-    async (task: Task, choice: { assignee?: string; description?: string }) =>
+    async (task: Task, choice: { assignee?: string; description?: string; start_at?: string; remind_at?: string }) =>
       putTask(
         await rpc<Task>(client, "tasks.update", {
           task: task.id,

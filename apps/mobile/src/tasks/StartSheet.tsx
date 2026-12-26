@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
+import { dueWhen } from "../format";
 import type { Task, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import { DateSheet } from "../ui/DateSheet";
 import { Icon } from "../ui/Icon";
 import { AgentAvatar, BottomSheet, Button, ListGroup, ListRow, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 import { assignableAgents } from "./fields";
 import { failAlert, type TaskActions } from "./TaskMenu";
+import { momentOf } from "./when";
 
 /** A proposal that only keeps an idea starts no work. */
 export const onlyKeeps = (task: Task) => Boolean(task.proposed && task.proposal_intent === "capture");
@@ -16,11 +19,14 @@ export function StartSheet({
   task,
   data,
   start,
+  later = false,
   onClose,
 }: {
   task: Task;
   data: Workspace;
   start: TaskActions["start"];
+  /** Opens on the day it is to start. */
+  later?: boolean;
   onClose: () => void;
 }) {
   const type = useType();
@@ -30,6 +36,8 @@ export function StartSheet({
   const agents = assignableAgents(data.agents, task.project_id).filter((agent) => agent.id !== task.reviewer);
   const [picked, setPicked] = useState(agents.find((agent) => agent.id === task.assignee)?.id);
   const [text, setText] = useState("");
+  const [day, setDay] = useState<string>();
+  const [picking, setPicking] = useState(later);
   const [busy, setBusy] = useState(false);
   const described = Boolean(task.description?.trim());
   const ready = keeps || Boolean(picked && (described || text.trim()));
@@ -42,12 +50,15 @@ export function StartSheet({
         : {
             ...(picked && picked !== task.assignee ? { assignee: picked } : {}),
             ...(described ? {} : { description: text.trim() }),
+            ...(day ? { start_at: momentOf(day).toISOString() } : {}),
           },
     )
       .then(onClose)
       .catch(failAlert(task.title))
       .finally(() => setBusy(false));
   };
+  if (picking)
+    return <DateSheet title={t("tkStartsLabel")} value={day} onPick={setDay} onClose={() => setPicking(false)} />;
   return (
     <BottomSheet title={task.title} onClose={onClose}>
       <View style={s.body}>
@@ -79,9 +90,23 @@ export function StartSheet({
                 />
               ))}
             </ListGroup>
+            <ListGroup>
+              <ListRow
+                label={t("tkStartsLabel")}
+                leading={<Icon name="Calendar" size={18} color={theme.fgMuted} />}
+                detail={day ? dueWhen(momentOf(day).toISOString()) : t("tkStartsNow")}
+                onPress={() => setPicking(true)}
+              />
+            </ListGroup>
           </>
         )}
-        <Button label={t(keeps ? "tkKeep" : "tkConvert")} busy={busy} disabled={!ready} onPress={go} style={s.go} />
+        <Button
+          label={t(keeps ? "tkKeep" : day ? "tkSchedule" : "tkConvert")}
+          busy={busy}
+          disabled={!ready}
+          onPress={go}
+          style={s.go}
+        />
       </View>
     </BottomSheet>
   );

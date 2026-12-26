@@ -1,7 +1,7 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { AccessibilityInfo, Animated, Text, View } from "react-native";
 import { t } from "../src/i18n";
-import { Drawer, useDrawer } from "../src/ui/kit";
+import { Drawer, SwipeRow, useDrawer } from "../src/ui/kit";
 import { glide } from "../src/ui/motion";
 
 jest.mock(
@@ -118,4 +118,24 @@ test("whoever asked the phone for no animations gets every move at once, from th
   onReduceMotion(false);
   expect(duration()).toBe(200);
   timing.mockRestore();
+});
+
+test("a row slides open to the left, and the menu cannot take that swipe from it halfway", async () => {
+  const onOpen = jest.fn();
+  const row = (open: boolean) => (
+    <SwipeRow open={open} onOpen={onOpen} actions={[{ icon: "Archive", label: "Drop", onPress: jest.fn() }]}>
+      <Text>An idea</Text>
+    </SwipeRow>
+  );
+  const ui = await render(row(false));
+  const on = () => ui.root as unknown as { props: Handlers };
+  // To the right it is the menu's.
+  expect(await drag(on().props, [60, 400], [260, 404])).toBe(false);
+  expect(on().props.onResponderTerminationRequest?.(finger(300, 400, 200, 400))).toBe(false);
+  expect(await drag(on().props, [300, 400], [200, 404])).toBe(true);
+  expect(onOpen).toHaveBeenLastCalledWith(true);
+  await ui.rerender(row(true));
+  expect(await drag(on().props, [100, 400], [220, 404])).toBe(true);
+  expect(onOpen).toHaveBeenLastCalledWith(false);
+  await ui.unmount();
 });

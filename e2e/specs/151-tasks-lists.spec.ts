@@ -141,9 +141,9 @@ test("one filter and one search for the four lists, on a wide screen and a narro
     const main = page.locator(".tasks__main");
     await expect(bar.getByRole("tab")).toHaveText([
       /^Tareas\s*2$/,
-      /^Recados\s*0$/,
-      /^Ideas\s*1$/,
       /^Compromisos\s*1$/,
+      /^Ideas\s*1$/,
+      /^Recados\s*0$/,
     ]);
 
     // To-dos: the task that waits, and every open idea and commitment.

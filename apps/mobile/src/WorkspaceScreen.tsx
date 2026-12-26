@@ -490,6 +490,7 @@ export function WorkspaceScreen({
     () => ({
       showChat: (thread: Thread) => latest.current.showChat(thread),
       openById: (id: string) => latest.current.openById(id),
+      talk: (thread: Thread) => latest.current.showChat(thread, "push", undefined, true),
       newChat: () => latest.current.newChat(),
       push: (page: Page) => latest.current.push(page),
       goTo: (next: Place) => latest.current.goTo(next),
@@ -545,6 +546,7 @@ export function WorkspaceScreen({
             openWork={(item) => on.push({ kind: "taskWork", id: item.id })}
             openDeleted={() => on.push({ kind: "deletedTasks" })}
             openThread={on.openById}
+            talk={on.talk}
             {...(tripNow.active ? { trip: { waiting: tripNow.waiting, open: () => on.push({ kind: "trip" }) } } : {})}
           />
         );

@@ -53,10 +53,10 @@ export function PillTabs<T extends string>({
 
 const useStyles = makeStyles((theme) => ({
   scroll: { flexGrow: 0 },
-  tabs: { gap: 6, paddingHorizontal: 14, paddingBottom: 10 },
+  tabs: { gap: 4, paddingHorizontal: 14, paddingBottom: 10 },
   tab: {
     minHeight: 34,
-    paddingHorizontal: 13,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
     flexDirection: "row",

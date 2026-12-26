@@ -60,6 +60,14 @@ export function dayLabel(iso?: string, now = new Date(), language: Lang = lang):
   return listWhen(iso, now, language);
 }
 
+/** The day something was made, inside a line: "today", "yesterday" or the date. */
+export function madeDay(iso?: string, now = new Date(), language: Lang = lang): string {
+  const at = parse(iso);
+  const near = at ? dayOffset(at, now) : -2;
+  const day = dayLabel(iso, now, language);
+  return near === 0 || near === -1 ? day.toLowerCase() : day;
+}
+
 /** When a task is due: "Today", "Today 18:00", "Tomorrow", a weekday within the week, or the date. */
 export function dueWhen(iso?: string, now = new Date(), language: Lang = lang): string {
   const at = parse(iso);

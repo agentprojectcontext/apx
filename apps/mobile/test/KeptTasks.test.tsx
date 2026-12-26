@@ -196,6 +196,79 @@ test("turning an idea into a task asks what to do and who, and starts nothing be
   await ui.unmount();
 });
 
+test("the lists go tasks, commitments, ideas and errands", async () => {
+  const ui = await render(list(four));
+  const names = [t("tasksTasks"), t("tasksCommitments"), t("tkIdeas"), t("tkErrands")];
+  const shown = ui.getAllByText(/ \d+$/).map((item) => String(item.props.children).replace(/ \d+$/, ""));
+  expect(shown.filter((name) => names.includes(name))).toEqual(names);
+  await ui.unmount();
+});
+
+test("an idea says its project and when it was saved, and opens the chat about it", async () => {
+  const talk = jest.fn();
+  const idea = task("Idea", { list: "ideas", project_id: "acme", created_at: new Date().toISOString() });
+  const data = { ...emptyWorkspace, agents: [agent], tasks: [idea], projects: [{ id: "acme", name: "Acme" }] };
+  const ui = await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <TasksPage
+        openDeleted={jest.fn()}
+        data={data as never}
+        actions={api() as never}
+        open={jest.fn()}
+        create={jest.fn()}
+        openThread={jest.fn()}
+        talk={talk}
+      />
+    </SafeAreaProvider>,
+  );
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkIdeas"), 1)));
+  expect(ui.getByText("Acme")).toBeVisible();
+  expect(ui.getByText(`· ${t("tkCreatedOn", { when: t("today").toLowerCase() })}`)).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkTalkNamed", { title: "Idea" }) }));
+  expect(talk).toHaveBeenCalledWith(expect.objectContaining({ about_task: "Idea" }));
+  await ui.unmount();
+});
+
+test("an idea is scheduled as a reminder, or for an agent to start on a day", async () => {
+  const actions = api({ update: jest.fn(async () => task("Idea")) });
+  const idea = task("Idea", { list: "ideas", description: "Find three places" });
+  const ui = await render(list([idea], actions));
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkIdeas"), 1)));
+  const plan = () => fireEvent.press(ui.getByRole("button", { name: t("tkScheduleNamed", { title: "Idea" }) }));
+  await plan();
+  await fireEvent.press(ui.getByText(t("tkRemindMe")));
+  await fireEvent.press(await ui.findByText(t("tomorrow")));
+  await fireEvent.press(ui.getByRole("button", { name: t("save") }));
+  await waitFor(() => expect(actions.update).toHaveBeenCalledWith("Idea", { remind_at: expect.stringMatching(/Z$/) }));
+  expect(actions.start).not.toHaveBeenCalled();
+
+  await plan();
+  await fireEvent.press(ui.getByText(t("tkStartThatDay")));
+  await fireEvent.press(await ui.findByText(t("tomorrow")));
+  await fireEvent.press(ui.getByRole("button", { name: t("save") }));
+  await fireEvent.press(await ui.findByText("Nova"));
+  const buttons = ui.getAllByRole("button", { name: t("tkSchedule") });
+  await fireEvent.press(buttons[buttons.length - 1] as never);
+  expect(actions.start).toHaveBeenCalledWith(idea, {
+    assignee: agent.id,
+    start_at: expect.stringMatching(/Z$/),
+  });
+  await ui.unmount();
+});
+
+test("dropping an idea from its slid row can be taken back", async () => {
+  const actions = api();
+  const idea = task("Idea", { list: "ideas" });
+  const ui = await render(list([idea], actions));
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkIdeas"), 1)));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkDrop"), includeHiddenElements: true }));
+  expect(actions.close).toHaveBeenLastCalledWith(idea, "dropped");
+  await fireEvent.press(await ui.findByText(t("undo")));
+  expect(actions.close).toHaveBeenLastCalledWith(idea, "open");
+  expect(ui.queryByText(t("undo"))).toBeNull();
+  await ui.unmount();
+});
+
 test("a proposal that only keeps an idea is saved without choosing an agent", async () => {
   const actions = api();
   const proposal = task("Idea", { list: "ideas", proposed: true, proposal_intent: "capture" });
