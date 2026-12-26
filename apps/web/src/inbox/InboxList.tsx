@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
 import { findProject, inProject, isWorking } from "../data/identity.ts";
-import { INBOX_TABS, type InboxTab, setPrefs, usePrefs } from "../data/prefs.ts";
+import { type InboxTab, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
 import { useTaskHomes, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
@@ -18,6 +18,7 @@ import { InboxSkeleton } from "./InboxSkeleton.tsx";
 import { ChatsTab, RoutinesTab } from "./InboxTabs.tsx";
 import { agentsOnly, filterCount, passesFilter, soleFilter, useInboxFilter } from "./inboxFilter.ts";
 import { NewChatMenu, startChat, useChatAgents } from "./NewChatMenu.tsx";
+import { movedTabs, nudged } from "./tabOrder.ts";
 import "./revealOpen.ts";
 
 // The same marks as the sidebar's; a narrow Inbox shows them in place of the names.
@@ -59,6 +60,7 @@ export function InboxList() {
   const byChannel = usePrefs((s) => s.inboxByChannel);
   const slim = usePrefs((s) => s.inboxSlim);
   const savedTab = usePrefs((s) => s.inboxTab);
+  const tabOrder = usePrefs((s) => s.inboxTabOrder);
   const listRef = useRef<HTMLDivElement>(null);
   const pickedAt = useRef(Number.NEGATIVE_INFINITY);
   const openThread = useNav((s) => s.threadId);
@@ -96,7 +98,8 @@ export function InboxList() {
   // With no channel connected and no chat from one, that tab would only be empty.
   const hasChannels = (!projectId && channels.length > 0) || allListed.some((th) => th.channel);
   // A project has its own Tasks tab.
-  const shownTabs = INBOX_TABS.filter((v) => (v === "channels" ? hasChannels : v !== "tasks" || !projectId));
+  const shownTabs = tabOrder.filter((v) => (v === "channels" ? hasChannels : v !== "tasks" || !projectId));
+  const orderTabs = (shown: InboxTab[]) => setPrefs({ inboxTabOrder: movedTabs(tabOrder, shown) });
   const tab: InboxTab = account ? "channels" : shownTabs.includes(savedTab) ? savedTab : "chats";
   // Marks are of the chats in sight: another tab, or another list, starts with none.
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the tab or the project is what drops them
@@ -264,17 +267,35 @@ export function InboxList() {
                   value={tab}
                   onValueChange={(v) => setPrefs({ inboxTab: v as InboxTab })}
                   menu={(v) => {
-                    const ids = unreadByTab[v as InboxTab];
-                    if (v === "tasks") return undefined;
+                    const of = v as InboxTab;
+                    const ids = unreadByTab[of];
+                    const at = shownTabs.indexOf(of);
                     return [
+                      ...(of === "tasks"
+                        ? []
+                        : [
+                            {
+                              label: t("inbox.markAllRead"),
+                              icon: <Icons.CheckCheck />,
+                              disabled: ids.length === 0,
+                              onSelect: () => markAllRead(ids),
+                            },
+                          ]),
                       {
-                        label: t("inbox.markAllRead"),
-                        icon: <Icons.CheckCheck />,
-                        disabled: ids.length === 0,
-                        onSelect: () => markAllRead(ids),
+                        label: t("inbox.tabLeft"),
+                        icon: <Icons.ArrowLeft />,
+                        disabled: at === 0,
+                        onSelect: () => orderTabs(nudged(shownTabs, of, -1)),
+                      },
+                      {
+                        label: t("inbox.tabRight"),
+                        icon: <Icons.ArrowRight />,
+                        disabled: at === shownTabs.length - 1,
+                        onSelect: () => orderTabs(nudged(shownTabs, of, 1)),
                       },
                     ];
                   }}
+                  onReorder={(values) => orderTabs(values as InboxTab[])}
                   options={shownTabs.map((v) => ({
                     value: v,
                     label: (

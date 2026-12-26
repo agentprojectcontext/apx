@@ -35,6 +35,8 @@ export type Prefs = {
   engineOrder: string[];
   /** The Inbox's tab. */
   inboxTab: InboxTab;
+  /** The Inbox's tabs in the owner's order. */
+  inboxTabOrder: InboxTab[];
   /** Rows of the Inbox the owner opened (a chat's delegated chats, a section): closed until opened. */
   inboxOpen: string[];
   /** The Inbox lists routine runs that told something, besides the chats. */
@@ -101,6 +103,13 @@ export type BoardPrefs = {
 export const INBOX_TABS = ["chats", "channels", "routines", "tasks"] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
+/** The saved order, with a tab it does not know yet at the end. */
+export function inboxTabsOf(saved: unknown): InboxTab[] {
+  const kept = Array.isArray(saved) ? INBOX_TABS.filter((v) => saved.includes(v)) : [];
+  if (Array.isArray(saved)) kept.sort((a, b) => saved.indexOf(a) - saved.indexOf(b));
+  return [...kept, ...INBOX_TABS.filter((v) => !kept.includes(v))];
+}
+
 const KEY = "apx.prefs";
 
 const DEFAULTS: Prefs = {
@@ -117,6 +126,7 @@ const DEFAULTS: Prefs = {
   projectOrder: [],
   engineOrder: [],
   inboxTab: "chats",
+  inboxTabOrder: [...INBOX_TABS],
   inboxOpen: [],
   inboxRoutines: true,
   inboxHiddenChannels: [],
@@ -168,6 +178,7 @@ function load(): Prefs {
         ? [...new Set(raw.engineOrder.filter((id): id is string => typeof id === "string"))]
         : [],
       inboxTab: INBOX_TABS.find((tab) => tab === raw.inboxTab) ?? "chats",
+      inboxTabOrder: inboxTabsOf(raw.inboxTabOrder),
       inboxOpen: Array.isArray(raw.inboxOpen)
         ? [...new Set(raw.inboxOpen.filter((id): id is string => typeof id === "string"))].slice(-500)
         : [],

@@ -706,6 +706,7 @@
   background: var(--apx-fill);
 }
 .apx-segmented__item {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -740,6 +741,21 @@
   background: var(--apx-surface);
   color: var(--apx-fg);
   box-shadow: var(--apx-shadow-sm);
+}
+/* Dragged into another place: it dims, and a line shows where it goes. */
+.apx-segmented__item.is-dragging {
+  opacity: 0.5;
+}
+.apx-segmented__item:is(.is-drop-before, .is-drop-after)::before {
+  content: "";
+  position: absolute;
+  inset: 20% auto 20% 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--apx-brand);
+}
+.apx-segmented__item.is-drop-after::before {
+  inset-inline: auto 0;
 }
 .apx-segmented[data-disabled] {
   opacity: 0.55;
