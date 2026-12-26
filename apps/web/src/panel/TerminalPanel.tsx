@@ -7,7 +7,7 @@ import { watchEvents } from "../data/live.ts";
 import { notify } from "../data/notices.ts";
 import { useT } from "../i18n/index.ts";
 import { TerminalView } from "../lazy.ts";
-import { useNav } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { PanelTabs } from "./PanelTabs.tsx";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -21,7 +21,7 @@ export function TerminalPanel({ thread }: { thread: Thread }) {
   const threadId = thread.id;
   const [terms, setTerms] = useState<TerminalInfo[]>();
   const [tab, setTab] = useState<string>();
-  const wanted = useNav((s) => s.panelTerminal);
+  const wanted = usePaneNav((s) => s.panelTerminal);
   const load = useCallback(async () => {
     const r = await client.call("terminal.list", { thread: threadId }).catch(() => ({ terminals: [] }));
     setTerms(r.terminals);

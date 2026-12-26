@@ -16,7 +16,8 @@ import { watchEvents } from "../data/live.ts";
 import { data, useData } from "../data/state.ts";
 import { type T, useT } from "../i18n/index.ts";
 import { DelegationActions } from "../lazy.ts";
-import { go, useNav } from "../shell/nav.ts";
+import { go } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { QueuedTurns } from "../shell/QueuedTurns.tsx";
 import { closeTab, useOpenTabs } from "./openTabs.ts";
 import { LIST_TAB, PanelGroup, PanelList, PanelRow, PanelTabs } from "./PanelTabs.tsx";
@@ -45,8 +46,8 @@ const statusOf = (t: T, state: Thread["state"]) =>
 export function AgentsPanel() {
   const t = useT();
   const engineLabel = useEngineLabels();
-  const root = useNav((s) => s.threadId);
-  const selected = useNav((s) => (s.panelParent === root ? s.panelThread : undefined));
+  const root = usePaneNav((s) => s.threadId);
+  const selected = usePaneNav((s) => (s.panelParent === root ? s.panelThread : undefined));
   const thread = useData((s) => (selected ? s.threads[selected] : undefined));
   const loadState = useData((s) => (selected ? s.threadLoad[selected] : undefined));
   const agents = useData((s) => s.agents);

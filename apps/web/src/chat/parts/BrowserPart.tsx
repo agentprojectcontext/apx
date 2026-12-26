@@ -9,7 +9,8 @@ import { useScreenshot } from "../../common/useScreenshot.ts";
 import { browserOpen, browserShow } from "../../data/actions.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
-import { go, useNav } from "../../shell/nav.ts";
+import { go } from "../../shell/nav.ts";
+import { usePaneNav } from "../../shell/paneScope.ts";
 import { shownShot } from "./chromeCard.ts";
 import { useLiveFrame } from "./useLiveFrame.ts";
 import { useMediaUrl } from "./useMediaUrl.ts";
@@ -34,9 +35,9 @@ export function BrowserPart({
   const guest = part.environment === "vm" || onComputer;
   const chrome = part.environment === "chrome";
   const tab = useData((s) => (guest || chrome ? undefined : s.tabs.find((t) => t.tab === part.tab)));
-  const panel = useNav((s) => s.panel);
-  const currentThread = useNav((s) => s.threadId);
-  const wantedTab = useNav((s) => s.browserTab);
+  const panel = usePaneNav((s) => s.panel);
+  const currentThread = usePaneNav((s) => s.threadId);
+  const wantedTab = usePaneNav((s) => s.browserTab);
   const activeTab = useData((s) => (s.tabs.find((t) => t.tab === wantedTab) ?? s.tabs[0])?.tab);
   const beside = guest
     ? panel === "computer" && currentThread === threadId

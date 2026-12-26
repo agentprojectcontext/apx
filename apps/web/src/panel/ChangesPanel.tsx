@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { client } from "../data/client.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { nav, useNav } from "../shell/nav.ts";
+import { nav } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { type ChangeRow, recordedChanges } from "./change-records.ts";
 import { closeDiffTab, diffTabId, openDiffTab, useDiffTabs } from "./diffTabs.ts";
 import { FileChange } from "./FileChange.tsx";
@@ -43,7 +44,7 @@ export function ChangesPanel({ thread, ws }: { thread: Thread; ws?: Workspace | 
   );
   const scope = selection ?? (records.length || !hasFolder ? "latest" : "folder");
   // A file picked in the chat: shown open, from every turn when the last one did not change it.
-  const asked = useNav((s) => s.panelFile);
+  const asked = usePaneNav((s) => s.panelFile);
   const [focus, setFocus] = useState<{ key: string }>();
   // Files opened whole, each in its tab; the list chip shows them all with a quick look at each.
   const opened = useDiffTabs(threadId);

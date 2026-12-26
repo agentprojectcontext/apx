@@ -31,25 +31,54 @@ Esto se puede cambiar por canal, para que tus mensajes vayan a un chat propio de
 
 ## Chats lado a lado
 
-**Desde 2.19.0**, en una ventana con ancho de escritorio, arrastrá un chat de la lista de conversaciones al área del chat marcada
-como **Vista dividida**. Podés tener dos o tres conversaciones lado a lado en la misma ventana. También podés
-hacer clic derecho en un chat de la lista y elegir **Abrir en vista dividida**, sin arrastrar.
+**Desde 2.19.0**, en una ventana con ancho de escritorio, arrastrá un chat de la lista de conversaciones sobre el chat
+abierto para tener varias conversaciones en la misma ventana. También podés hacer clic derecho en un chat de la lista
+y elegir **Abrir en vista dividida**, sin arrastrar: se abre a la derecha del chat enfocado, o abajo si a la
+derecha no hay lugar.
+
+**Desde 2.21.0**, los chats van en filas y columnas. Mientras arrastrás, cada borde de cada chat abierto donde entra
+otro muestra una marca. Soltá cerca del borde izquierdo, derecho, de arriba o de abajo de un chat para abrirlo ahí,
+lo que también sirve para ponerlo entre dos chats. Soltá en el medio de un chat para abrirlo en su lugar. Con un
+solo chat abierto, su medio abre el otro al lado.
 
 Arrastrar una tarea agrupada abre su primer chat; expandí la tarea para arrastrar una conversación en particular.
 Una rutina abre su conversación combinada, conservando las ejecuciones anteriores y su línea de tiempo en lugar
 de mostrar solo la última ejecución. Ambas filas agrupadas también ofrecen **Abrir en vista dividida** al hacer clic derecho.
 
-Arrastrá el separador entre dos chats para cambiar su ancho. Si el separador está enfocado, también podés usar
-las flechas izquierda y derecha. Hacé doble clic en el separador para darles el mismo espacio a ambos chats.
+### Cuántos entran
 
-Cada panel conserva su conversación, posición de scroll y borrador. Hacé clic o escribí en un panel para enfocarlo;
-elegir otro chat de la lista reemplaza solamente ese panel. Arrastrar un chat que ya está abierto lo enfoca en vez
-de duplicarlo. Si ya tenés tres paneles, soltá otro chat sobre el panel que quieras reemplazar.
+Cada chat conserva al menos 360 píxeles de ancho y 300 de alto, y no hay más de seis abiertos a la vez. Cuando
+otro chat no entraría en un borde, ese borde no muestra marca y soltar ahí dice **No entra otra ventana** y abre el
+chat en lugar del que está debajo del puntero. **Abrir en vista dividida** queda entonces deshabilitado. Si achicás
+la ventana más de lo que el armado necesita, solo se ve el chat enfocado, con un aviso de que los demás vuelven cuando
+haya lugar; agrandá la ventana para verlos de nuevo.
 
-Usá **Cerrar panel**, arriba de una conversación, para quitar esa columna sin borrar ni archivar el chat.
-Las demás conversaciones siguen abiertas y los borradores quedan guardados con sus chats. Con ancho de teléfono
-solo se muestra el chat enfocado. Al ensanchar la ventana, vuelven las columnas. La distribución pertenece a la
-ventana actual y se reinicia al recargar o salir del espacio de chats.
+### Mover, cambiar el tamaño y cerrar
+
+Cada chat tiene arriba una barra con una manija, su nombre y **Cerrar ventana**. Arrastrá la manija al borde de otro
+chat para moverlo ahí, o a su medio para que cambien de lugar. Con la manija enfocada, las flechas lo cambian de
+lugar con el vecino de ese lado. Arrastrá la línea entre dos chats para cambiar su tamaño; con la línea enfocada,
+las flechas también la mueven. Doble clic le da el mismo espacio a los dos lados.
+
+Cada ventana conserva su conversación, posición de scroll y borrador. Hacé clic o escribí en una ventana para
+enfocarla; elegir otro chat de la lista reemplaza solamente esa ventana. Arrastrar un chat que ya está abierto mueve
+su ventana en vez de duplicarlo.
+
+**Cerrar ventana** saca ese chat del armado sin borrarlo ni archivarlo. A un chat que ya está abierto no se le vuelve
+a ofrecer **Abrir en vista dividida**: sus menús ofrecen **Sacar de la vista dividida**. Con ancho de teléfono solo
+se muestra el chat enfocado.
+
+El armado es de la ventana de esta computadora y vuelve después de recargar, con el panel lateral que tenía abierto
+cada ventana.
+
+### Paneles laterales
+
+El panel lateral de una ventana (archivos, cambios, terminal, navegador y las demás herramientas del encabezado del
+chat) se abre justo al lado de esa ventana, entre ella y la siguiente, no en el borde de la app. Cada ventana tiene
+el suyo: enfocar otra ventana lo deja abierto, y cerrar la ventana lo cierra. Cuando no hay lugar para todos los
+paneles al lado de su ventana, las primeras ventanas conservan el suyo al lado y los paneles de las demás quedan sobre
+la parte derecha de su chat, debajo de la barra de la ventana. El navegador se muestra en una sola ventana a la vez:
+abrirlo en otra lo lleva ahí.
 
 ## Tipos de hilo
 

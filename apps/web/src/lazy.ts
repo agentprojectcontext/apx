@@ -78,6 +78,9 @@ export const EngineModelRequest = lazy(() =>
 );
 export const loadThreadMenu = () => import("./inbox/threadActions.tsx").then((m) => m.threadMenu);
 export const preloadSplitChats = () => import("./shell/SplitTools.tsx");
+export function closeChatBeside(id: string) {
+  void preloadSplitChats().then((m) => m.closeSplitChat(id));
+}
 export function openChatBeside(id: string) {
   void preloadSplitChats().then((m) => m.openSplitChat(id));
 }

@@ -16,7 +16,8 @@ import {
   WidgetPanel,
 } from "../lazy.ts";
 import { LAYOUT } from "../shell/layout.ts";
-import { go, nav, type PanelKind, useNav } from "../shell/nav.ts";
+import { go, nav, type PanelKind } from "../shell/nav.ts";
+import { usePaneNav, usePaneSize } from "../shell/paneScope.ts";
 import { useShellLayout } from "../shell/useShellLayout.ts";
 import { coverNativeViews } from "./nativeCover.ts";
 import { panelDef } from "./panels.tsx";
@@ -25,11 +26,13 @@ import { useWorkspace } from "./workspace.ts";
 /** Right column next to the chat ("side panel"). The chat header's switcher picks its kind. */
 export function SidePanel() {
   const t = useT();
-  const panel = useNav((s) => s.panel);
+  const panel = usePaneNav((s) => s.panel);
   const ws = useWorkspace();
-  const threadId = useNav((s) => s.threadId);
+  const threadId = usePaneNav((s) => s.threadId);
   const thread = useData((s) => (threadId ? s.threads[threadId] : undefined));
   const layout = useShellLayout();
+  // Beside one of several windows: as wide as that window gives it.
+  const own = usePaneSize();
   if (!panel) return null;
   return (
     <aside className="sidepanel" aria-label={t("panel.side")}>
@@ -37,9 +40,9 @@ export function SidePanel() {
         <ResizeHandle
           edge="left"
           className="sidepanel__resize"
-          width={layout.panelW}
-          min={LAYOUT.panelMinW}
-          max={layout.panelMaxW}
+          width={own?.w ?? layout.panelW}
+          min={Math.min(LAYOUT.panelMinW, own?.max ?? LAYOUT.panelMinW)}
+          max={own?.max ?? layout.panelMaxW}
           // A dragged width replaces the wide toggle: one width at a time.
           onResize={(w) => {
             if (nav.get().panelWide) nav.set({ panelWide: false });
@@ -139,7 +142,7 @@ export function PanelHeader({
   widen?: boolean;
 }) {
   const t = useT();
-  const wide = useNav((s) => s.panelWide);
+  const wide = usePaneNav((s) => s.panelWide);
   return (
     <header className="sidepanel__head">
       <div className="sidepanel__headmain">{children ?? (kind && <PanelTitle kind={kind} />)}</div>

@@ -4,7 +4,8 @@ import { screenChat, screensUp } from "../computers/agent.ts";
 import { ComputerError } from "../computers/ComputerError.tsx";
 import { useData } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
-import { go, useNav } from "../shell/nav.ts";
+import { go } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { ComputerConsole } from "./ComputerConsole.tsx";
 import { ComputerSettings } from "./ComputerSettings.tsx";
 import { ControlLock } from "./ControlLock.tsx";
@@ -17,7 +18,7 @@ import { setupSizes } from "./computerSizes.ts";
 /** The shared computer: the chat agent's screen (or another one picked), its lease, and setup when it is off. */
 function ComputerPanelBody() {
   const t = useT();
-  const thread = useNav((s) => s.threadId);
+  const thread = usePaneNav((s) => s.threadId);
   const {
     status,
     error: controlError,

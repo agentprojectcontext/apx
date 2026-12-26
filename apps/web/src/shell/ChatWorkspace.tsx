@@ -1,5 +1,6 @@
 import { Skeleton } from "@apx/ui";
 import { type ReactNode, Suspense } from "react";
+import { useSlice } from "../data/createStore.ts";
 import { InboxList } from "../inbox/InboxList.tsx";
 import { soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
 import { ContactPick, InboxTask, SidePanel } from "../lazy.ts";
@@ -7,10 +8,13 @@ import { ChatPanes } from "./ChatPanes.tsx";
 import { ListColumn } from "./ListColumn.tsx";
 import type { Layout } from "./layout.ts";
 import { useNav } from "./nav.ts";
+import { isSplit, splitChats } from "./splitChats.ts";
 
 /** Chat list · chat · side panel. The Inbox, a project's Chats tab and an engine's sessions share it. */
 export function ChatWorkspace({ layout, list = <InboxList /> }: { layout: Layout; list?: ReactNode }) {
   const panel = useNav((s) => s.panel);
+  // With windows side by side each window's side panel opens beside it (shell/SplitTools.tsx).
+  const split = useSlice(splitChats, isSplit);
   const listInFront = useNav((s) => s.listInFront);
   const threadId = useNav((s) => s.threadId);
   // A routine's runs open as one chat in the Inbox, in place of a thread.
@@ -52,7 +56,7 @@ export function ChatWorkspace({ layout, list = <InboxList /> }: { layout: Layout
     <div className={layout.panelFloat ? "workspace is-panelfloat" : "workspace"}>
       {layout.listW > 0 && <ListColumn width={layout.listW}>{list}</ListColumn>}
       {chat(layout.wideHeader, false)}
-      {panel != null && <PanelColumn />}
+      {panel != null && !(split && !taskId && !contact) && <PanelColumn />}
     </div>
   );
 }

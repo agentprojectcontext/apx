@@ -3,31 +3,72 @@ import { rpc } from "./specs/kit.ts";
 
 export async function createSplitChats() {
   const ids: string[] = [];
-  for (const title of ["Northwind planning", "Acme notes", "Release checklist", "Design review"])
+  for (const title of ["Northwind planning", "Acme notes", "Release checklist", "Design review", "Northwind budget"])
     ids.push((await rpc<{ id: string }>("threads.create", { kind: "loose", agent_id: "superagent", title })).id);
-  return ids as [string, string, string, string];
+  return ids as [string, string, string, string, string];
 }
 
-export async function dragChat(page: Page, id: string, previewPath?: string) {
-  if (previewPath) {
-    const source = await page.locator(`[data-chat-drag="${id}"] .apx-convrow`).boundingBox();
-    const target = await page.locator(".chatpanes").boundingBox();
-    if (!source || !target) throw new Error("The chat row and workspace must be visible before dragging");
+export type Zone = "left" | "right" | "top" | "bottom" | "center";
+
+/** Where in a window a drop lands on that zone. */
+async function spot(page: Page, to: string | undefined, zone: Zone) {
+  let id = to;
+  if (!id) {
+    // The right-most, lowest window.
+    const boxes = await page.locator("[data-chat-pane]:visible").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { id: el.getAttribute("data-chat-pane") ?? "", right: r.x + r.width, bottom: r.y + r.height };
+      }),
+    );
+    id =
+      boxes
+        .filter((b) => b.right > 0)
+        .sort((a, b) => a.right - b.right || a.bottom - b.bottom)
+        .at(-1)?.id ?? boxes[0]?.id;
+  }
+  if (!id) throw new Error("A chat window must be open before dragging");
+  // One chat alone draws no box of its own: the chat area is its window.
+  const own = chatPane(page, id);
+  const target = (await own.boundingBox()) ? own : page.locator(".chatpanes");
+  const box = await target.boundingBox();
+  if (!box) throw new Error("The target window must be visible before dragging");
+  const position = {
+    left: { x: 14, y: box.height / 2 },
+    right: { x: box.width - 14, y: box.height / 2 },
+    top: { x: box.width / 2, y: 14 },
+    bottom: { x: box.width / 2, y: box.height - 14 },
+    center: { x: box.width / 2, y: box.height / 2 },
+  }[zone];
+  return { target, box, position };
+}
+
+/** Drags a chat from the Inbox onto a window: by default the right edge of the right-most one. */
+export async function dragChat(page: Page, id: string, opts: { to?: string; zone?: Zone; preview?: string } = {}) {
+  const row = page.locator(`[data-chat-drag="${id}"] .apx-convrow`);
+  const { target, box, position } = await spot(page, opts.to, opts.zone ?? "right");
+  if (opts.preview) {
+    const source = await row.boundingBox();
+    if (!source) throw new Error("The chat row must be visible before dragging");
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
     await page.mouse.down();
     try {
       await page.mouse.move(source.x + source.width / 2 + 20, source.y + source.height / 2, { steps: 3 });
-      await page.mouse.move(target.x + target.width * 0.85, target.y + 160, { steps: 5 });
-      await expect(page.locator(".chatpanes__drop")).toHaveText("Vista dividida");
-      await page.screenshot({ path: previewPath });
+      await page.mouse.move(box.x + position.x, box.y + position.y, { steps: 5 });
+      await expect(page.locator(".chatpanes__drop")).toBeVisible();
+      await page.screenshot({ path: opts.preview });
     } finally {
       await page.mouse.up();
     }
     return;
   }
-  await page.locator(`[data-chat-drag="${id}"] .apx-convrow`).dragTo(page.locator(".chatpanes"), {
-    targetPosition: { x: ((await page.locator(".chatpanes").boundingBox())?.width ?? 600) * 0.85, y: 160 },
-  });
+  await row.dragTo(target, { targetPosition: position });
+}
+
+/** Drags an open window by its handle onto another window's zone. */
+export async function moveWindow(page: Page, id: string, to: string, zone: Zone) {
+  const { target, position } = await spot(page, to, zone);
+  await chatPane(page, id).locator(".chatpane__grip").dragTo(target, { targetPosition: position });
 }
 
 export function chatPane(page: Page, id: string) {

@@ -5,7 +5,8 @@ import { shortWhen } from "../common/format.ts";
 import { useSlice } from "../data/createStore.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { go, useNav } from "../shell/nav.ts";
+import { go } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { openPage } from "../surfaces/pageActions.tsx";
 import { SurfaceActions } from "../surfaces/SurfaceActions.tsx";
 import { SurfaceFrame } from "../surfaces/SurfaceFrame.tsx";
@@ -20,8 +21,8 @@ import { LIST_TAB, PanelGroup, PanelList, PanelRow, PanelTabs } from "./PanelTab
  */
 export function WidgetPanel() {
   const t = useT();
-  const threadId = useNav((s) => s.threadId);
-  const focused = useNav((s) => s.panelWidget);
+  const threadId = usePaneNav((s) => s.threadId);
+  const focused = usePaneNav((s) => s.panelWidget);
   const surfaces = useData((s) => s.surfaces);
   const messages = useData((s) => (threadId ? s.messages[threadId] : undefined));
   const mine = useMemo(() => {

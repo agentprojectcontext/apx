@@ -72,6 +72,7 @@ import { SIGN_IN_CARDS_NEWS } from "./sign-in-cards.ts";
 import { SIMPLE_CHANNELS_NEWS } from "./simple-channels.ts";
 import { SIMPLE_PANEL_NEWS } from "./simple-panel.ts";
 import { SPLIT_CHATS_NEWS } from "./split-chats.ts";
+import { SPLIT_WINDOWS_NEWS } from "./split-windows.ts";
 import { STALLED_TASKS_NEWS } from "./stalled-tasks.ts";
 import { STORAGE_OLD_NEWS } from "./storage-old.ts";
 import { STORAGE_UPLOADS_NEWS } from "./storage-uploads.ts";
@@ -274,6 +275,7 @@ export const NEWS: readonly NewsEntry[] = [
   TASK_SESSIONS_NEWS,
   TASK_PROPOSALS_NEWS,
   WORK_OFFERS_NEWS,
+  SPLIT_WINDOWS_NEWS,
   SESSION_PROMOTE_NEWS,
   TASK_CARD_OPTIONS_NEWS,
   COMPUTER_POINTER_NEWS,

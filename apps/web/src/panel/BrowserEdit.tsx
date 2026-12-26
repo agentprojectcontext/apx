@@ -9,7 +9,8 @@ import { draftOf, keepDraft } from "../data/drafts.ts";
 import { notify } from "../data/notices.ts";
 import { useData } from "../data/state.ts";
 import { t as tr, usePack, useT } from "../i18n/index.ts";
-import { nav, useNav } from "../shell/nav.ts";
+import { nav } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import {
   browserEdit,
   changeItem,
@@ -190,7 +191,7 @@ function EditPanel({
   onHover: (element: PickedElement | null) => void;
 }) {
   const t = useT();
-  const openThread = useNav((s) => s.threadId);
+  const openThread = usePaneNav((s) => s.threadId);
   const threadId = target.thread ?? openThread;
   const agentName = useData((s) => {
     const id = threadId ? s.threads[threadId]?.agent_ids[0] : undefined;

@@ -55,6 +55,7 @@ import { go, nav, showsChat, useNav } from "./nav.ts";
 import { OfflineBanner } from "./OfflineBanner.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { sideWindows } from "./sideWindows.ts";
+import { isSplit, splitChats } from "./splitChats.ts";
 import { Toasts } from "./Toasts.tsx";
 import { Topbar } from "./Topbar.tsx";
 import { UpdateDialogHost } from "./UpdatePill.tsx";
@@ -70,7 +71,9 @@ export function Shell() {
   const panel = useNav((s) => s.panel);
   const threadId = useNav((s) => s.threadId);
   const transcript = usePrefs((s) => s.transcriptWidth);
-  const panelOpen = chat && panel != null;
+  // Windows side by side keep their side panels inside the chat area, not in a column of the page.
+  const splitPanels = useSlice(splitChats, isSplit) && width >= BREAKPOINTS.compact;
+  const panelOpen = chat && panel != null && !splitPanels;
   const own = usePrefs((s) => s);
   const config = useNav((s) => s.config != null);
   const channelDialog = useNav((s) => s.channelPick || s.channelEdit != null);

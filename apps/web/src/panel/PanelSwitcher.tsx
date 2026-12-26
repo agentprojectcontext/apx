@@ -2,7 +2,8 @@ import { IconButton, Icons, Menu, Tooltip } from "@apx/ui";
 import { activeCommandsOf } from "../data/jobs.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { go, type PanelKind, useNav } from "../shell/nav.ts";
+import { go, type PanelKind } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { PANELS, panelDef } from "./panels.tsx";
 import { delegationRunning } from "./process-scope.ts";
 
@@ -16,8 +17,8 @@ function useLive(thread: string | undefined): ReadonlySet<PanelKind> {
 /** Chat header control that picks the side panel: inline icons when wide, one dropdown when narrow. */
 export function PanelSwitcher({ wide, skipUsage = false }: { wide: boolean; skipUsage?: boolean }) {
   const t = useT();
-  const panel = useNav((s) => s.panel);
-  const live = useLive(useNav((s) => s.threadId));
+  const panel = usePaneNav((s) => s.panel);
+  const live = useLive(usePaneNav((s) => s.threadId));
   const shown = PANELS.filter((p) => !(skipUsage && p.id === "usage"));
   if (wide) {
     return (

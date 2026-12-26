@@ -31,25 +31,53 @@ You can change this per channel and send your messages to a chat of their own in
 
 ## Chats side by side
 
-**Since 2.19.0**, in a desktop-sized window, drag a chat from the conversation list onto the chat area marked **Split view**.
-Keep two or three conversations side by side in the same window. You can also right-click a chat in the list and
-choose **Open in split view** without dragging.
+**Since 2.19.0**, in a desktop-sized window, drag a chat from the conversation list onto the open chat to keep several
+conversations in the same window. You can also right-click a chat in the list and choose **Open in split view**
+without dragging: it opens to the right of the focused chat, or below it when there is no room to the right.
+
+**Since 2.21.0**, chats go in rows and columns. While you drag, a mark shows on every edge of every open chat where
+another one fits. Drop near a chat's left, right, top or bottom edge to open it there, which also places it between
+two chats. Drop on a chat's middle to open it in that chat's place. With a single chat open, its middle opens the
+other one beside it.
 
 Dragging a grouped task opens its first chat; expand the task to drag a particular conversation instead.
 A routine opens as its combined conversation, keeping its earlier runs and timeline together rather than showing
 only the latest run. Both grouped rows also offer **Open in split view** in their right-click menu.
 
-Drag the divider between two chats to change their widths. With the divider focused, you can also use the left and
-right arrow keys. Double-click the divider to give the two neighboring chats equal space.
+### How many fit
 
-Each pane has its own conversation, scroll position and draft. Click or type in a pane to focus it; choosing another
-chat from the list replaces only that focused pane. Dragging a chat that is already open focuses it instead of
-opening a duplicate. When all three panes are open, drop a different chat onto the pane you want to replace.
+Each chat keeps at least 360 pixels of width and 300 of height, and no more than six are open at once. When
+another chat would not fit on an edge, that edge shows no mark and dropping there says **No room for another
+window** and opens the chat in place of the one under the pointer instead. **Open in split view** is then greyed
+out. If you make the window smaller than the arrangement needs, only the focused chat shows, with a note that the
+others come back when there is room; widen the window to see them again.
 
-Use the **Close pane** button above a conversation to remove that column, without deleting or archiving its chat.
-The remaining conversations stay open; drafts are kept with their chats. At phone width, only the focused chat is
-shown. Widen the window to see the columns again. Split layouts belong to the current window and reset on reload
-or when you leave the chat workspace.
+### Moving, resizing and closing
+
+Each chat has a bar on top with a handle, its name and **Close window**. Drag the handle onto another chat's edge to
+move it there, or onto its middle to swap the two. With the handle focused, the arrow keys swap the chat with its
+neighbour on that side. Drag the line between two chats to resize them; with the line focused, the arrow keys move
+it too. Double-click it to give both sides equal space.
+
+Each window has its own conversation, scroll position and draft. Click or type in a window to focus it; choosing
+another chat from the list replaces only that focused window. Dragging a chat that is already open moves its window
+instead of opening a duplicate.
+
+**Close window** removes that chat from the arrangement without deleting or archiving it. A chat that is already
+open is not offered **Open in split view** again: its menus offer **Take out of split view** instead. At phone
+width, only the focused chat is shown.
+
+The arrangement belongs to this computer's window and comes back after a reload, with the side panel each window
+had open.
+
+### Side panels
+
+A window's side panel (files, changes, terminal, browser and the other tools in the chat header) opens right beside
+that window, between it and the next one, not at the far edge of the app. Each window keeps its own: focusing
+another window leaves it open, and closing the window closes it. When there is no room for every panel beside its
+window, the first windows keep theirs beside them and the others' panels lie over the right part of their chat,
+below the window's bar. The browser shows in one window at a time: opening it in another window moves
+it there.
 
 ## Kinds of thread
 

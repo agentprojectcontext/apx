@@ -8,7 +8,7 @@ import { formatNumber, formatSeconds, shortWhen } from "../common/format.ts";
 import { baseRef } from "../data/models.ts";
 import { useData } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
-import { useNav } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 
 const EMPTY: Message[] = [];
 const STATE_TONE = { completed: "brand", failed: "danger", canceled: "neutral" } as const;
@@ -51,7 +51,7 @@ function secs(run: Run): number | undefined {
 /** "Usage": time and tokens of this chat's runs (tokens when the provider reports them). */
 export function UsagePanel() {
   const t = useT();
-  const threadId = useNav((s) => s.threadId);
+  const threadId = usePaneNav((s) => s.threadId);
   const runsById = useData((s) => s.runs);
   const messages = useData((s) => (threadId ? (s.messages[threadId] ?? EMPTY) : EMPTY));
   const runs = useMemo(

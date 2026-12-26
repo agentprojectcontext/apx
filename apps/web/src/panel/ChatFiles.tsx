@@ -7,7 +7,8 @@ import { relativeInside } from "../data/paths.ts";
 import { useT } from "../i18n/index.ts";
 import type { FileChange } from "../project/files/FileActions.tsx";
 import { FileIcon, FileTree, FileView, movedPath } from "../project/files/FilesPane.tsx";
-import { nav, useNav } from "../shell/nav.ts";
+import { nav } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { closeTab, renameTab, useOpenTabs } from "./openTabs.ts";
 import { LIST_TAB, PanelTabs } from "./PanelTabs.tsx";
 
@@ -41,7 +42,7 @@ export function ChatFiles({
 
   // A file asked for from the chat: a temp file is named from the temp folder itself; another by its full path, which
   // may be in a folder inside the chat's.
-  const asked = useNav((s) => s.panelFile);
+  const asked = usePaneNav((s) => s.panelFile);
   // The ask is cleared as soon as it is taken, so the folder's answer is matched to the latest ask, not to the effect.
   const lastAsk = useRef(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new ask opens a file.

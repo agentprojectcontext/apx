@@ -195,7 +195,7 @@ function initialMode(): ApxMode {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-const PANELS: readonly PanelKind[] = [
+export const PANELS: readonly PanelKind[] = [
   "computer",
   "browser",
   "terminal",

@@ -9,7 +9,7 @@ import { client } from "../data/client.ts";
 import { watchEvents } from "../data/live.ts";
 import { useData } from "../data/state.ts";
 import { type T, useT } from "../i18n/index.ts";
-import { useNav } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { closeTab, useOpenTabs } from "./openTabs.ts";
 import { LIST_TAB, PanelGroup, PanelList, PanelRow, PanelTabs } from "./PanelTabs.tsx";
 import { PanelHeader } from "./SidePanel.tsx";
@@ -39,7 +39,7 @@ const failed = (job: Job) => job.state === "failed" || (job.exit_code != null &&
  */
 export function ProcessesPanel() {
   const t = useT();
-  const root = useNav((s) => s.threadId);
+  const root = usePaneNav((s) => s.threadId);
   const connection = useData((s) => s.connection);
   const agents = useData((s) => s.agents);
   const [jobs, setJobs] = useState<{ running: Job[]; finished: Job[] }>();

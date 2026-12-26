@@ -33,7 +33,8 @@ test("Desktop keeps three dragged conversations and their composers in one nativ
     await dragChat(main, b);
     await expect(main.locator("[data-chat-pane]")).toHaveCount(2);
     await box(b).fill("Acme native draft");
-    await dragChat(main, c);
+    // A third column would leave the windows too narrow at this size: it opens under the second.
+    await dragChat(main, c, { zone: "bottom" });
     await expect(main.locator("[data-chat-pane]")).toHaveCount(3);
     await box(c).fill("Release native draft");
     await expect(box(a)).toHaveValue("Northwind native draft");
@@ -44,10 +45,10 @@ test("Desktop keeps three dragged conversations and their composers in one nativ
     await expect(box(c)).toHaveValue("Release native draft");
     await main.screenshot({ path: test.info().outputPath("desktop-three-chats.png") });
     await chatPane(main, b)
-      .getByRole("button", { name: /^(Cerrar panel:|Close pane:)/ })
+      .getByRole("button", { name: /^(Cerrar ventana:|Close window:)/ })
       .click();
     await chatPane(main, a)
-      .getByRole("button", { name: /^(Cerrar panel:|Close pane:)/ })
+      .getByRole("button", { name: /^(Cerrar ventana:|Close window:)/ })
       .click();
     await expect(main.locator("[data-chat-pane]")).toHaveCount(1);
     await expect(box(c)).toHaveValue("Release native draft");

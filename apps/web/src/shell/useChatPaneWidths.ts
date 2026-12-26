@@ -1,41 +1,24 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { splitChats } from "./splitChats.ts";
 
-const DIVIDER_WIDTH = 9;
-const MIN_SHARE = 0.2;
-
-export function useChatPaneWidths(count: number, enabled: boolean) {
+/** The chat area's size while the split renderer is on, shared with the menus through the split store. */
+export function useChatPaneWidths(enabled: boolean) {
   const container = useRef<HTMLFieldSetElement>(null);
-  const [width, setWidth] = useState(0);
-  const [custom, setCustom] = useState<number[]>([]);
-  const shares = custom.length === count ? custom : Array.from({ length: count }, () => 1 / count);
-  const space = Math.max(0, width - DIVIDER_WIDTH * (count - 1));
+  const [size, setSize] = useState({ w: 0, h: 0 });
 
   useLayoutEffect(() => {
     const el = container.current;
     if (!enabled || !el) return;
-    const measure = () => setWidth(el.clientWidth);
+    const measure = () => {
+      const next = { w: el.clientWidth, h: el.clientHeight };
+      setSize((s) => (s.w === next.w && s.h === next.h ? s : next));
+      splitChats.set({ room: next });
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, [enabled]);
 
-  function divider(index: number) {
-    const left = shares[index] ?? 0;
-    const pair = left + (shares[index + 1] ?? 0);
-    function setLeft(share: number) {
-      setCustom(shares.map((value, i) => (i === index ? share : i === index + 1 ? pair - share : value)));
-    }
-    return {
-      width: Math.round(left * space),
-      min: Math.ceil(MIN_SHARE * space),
-      max: Math.max(Math.ceil(MIN_SHARE * space), Math.floor((pair - MIN_SHARE) * space)),
-      onResize: (next: number) => {
-        if (space > 0) setLeft(next / space);
-      },
-      onReset: () => setLeft(pair / 2),
-    };
-  }
-
-  return { container, shares, divider };
+  return { container, ...size };
 }

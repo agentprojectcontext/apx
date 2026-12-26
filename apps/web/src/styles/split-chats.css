@@ -1,18 +1,13 @@
-.chatpanes__dropzone {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  min-width: 0;
-  pointer-events: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
+/* Chat windows side by side (shell/SplitTools.tsx): each window, its side panel, the dividers and where a drag lands. */
 .chatpanes.is-split .chatpane__body {
   display: flex;
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+/* Its size comes from the window: without containment Chromium stops laying out the chat when its side panel opens. */
+.chatpanes.is-placed .chatpane__body {
+  contain: size layout;
 }
 .chatpane[hidden] {
   display: none;
@@ -26,47 +21,81 @@
   min-height: 0;
   overflow: hidden;
 }
+.chatpane__side {
+  z-index: 3;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.chatpane__side > .sidepanel {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+/* A window too narrow for both: its panel lies over the chat's right edge. */
+.chatpane__side.is-float {
+  z-index: 5;
+  box-shadow: var(--apx-shadow-lg);
+}
+.chatpanes.is-split .chat__titles {
+  min-width: 0;
+}
+
 .chatpanes__divider {
-  position: relative;
-  flex: 0 0 9px;
+  z-index: 4;
+}
+.chatpanes.is-placed > .chatpane,
+.chatpanes.is-placed > .chatpane__side,
+.chatpanes.is-placed > .chatpanes__divider {
+  position: absolute;
 }
 .chatpanes__divider::before {
   position: absolute;
-  inset: 0 4px;
   background: var(--apx-border);
   content: "";
 }
-.chatpanes__divider > .apx-resize {
+.chatpanes__divider.is-row::before {
+  inset: 0 4px;
+}
+.chatpanes__divider.is-col::before {
+  inset: 4px 0;
+}
+.chatpanes__divider > .apx-resize--right {
   right: 0;
+}
+.chatpanes__divider > .apx-resize--top {
+  top: 0;
 }
 .chatpanes__divider::after {
   position: absolute;
   top: 50%;
-  left: 2px;
+  left: 50%;
   z-index: 6;
   width: 5px;
   height: 30px;
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%);
   border-radius: var(--apx-radius-lg);
   background: var(--apx-fg-muted);
   pointer-events: none;
   content: "";
 }
+.chatpanes__divider.is-col::after {
+  width: 30px;
+  height: 5px;
+}
 .chatpanes__divider:hover::after,
 .chatpanes__divider:focus-within::after {
   background: var(--apx-brand);
 }
-.chatpanes.is-split .chatpane__body > .chat {
-  min-width: 0;
-  min-height: 0;
-}
+
+/* The window's own row: move it, its name, close it. */
 .chatpane__bar {
   display: flex;
   align-items: center;
   flex: none;
-  justify-content: flex-end;
   gap: 4px;
-  padding: 2px 6px 2px 12px;
+  min-height: 30px;
+  padding: 2px 6px;
   border-bottom: 1px solid var(--apx-border);
   background: var(--apx-surface);
   color: var(--apx-fg-muted);
@@ -76,30 +105,58 @@
   box-shadow: inset 0 2px var(--apx-brand);
   color: var(--apx-fg);
 }
+.chatpane__grip {
+  cursor: grab;
+}
+.chatpane__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chatpane__bar.is-note {
+  gap: 8px;
+  padding: 4px 12px;
+}
+
+/* While a chat is dragged: a mark on every free edge, and the place it would take. */
+.chatpanes__targets {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.chatpanes__edge {
+  position: absolute;
+  border-radius: var(--apx-radius-lg);
+  background: color-mix(in srgb, var(--apx-brand) 40%, transparent);
+}
 .chatpanes__drop {
   position: absolute;
-  inset: 4px 4px 4px 65%;
-  z-index: 8;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 16px;
-  border: 2px dashed var(--apx-brand);
+  border: 2px solid var(--apx-brand);
   border-radius: var(--apx-radius-lg);
-  background: color-mix(in srgb, var(--apx-bg) 90%, transparent);
+  background: color-mix(in srgb, var(--apx-brand) 12%, var(--apx-bg));
   color: var(--apx-brand);
   text-align: center;
-  pointer-events: none;
 }
-.chatpanes__dropzone.is-over .chatpanes__drop {
-  border-style: solid;
-  background: color-mix(in srgb, var(--apx-brand) 12%, var(--apx-bg));
+.chatpanes__drop.is-full {
+  border-style: dashed;
+  border-color: var(--apx-warning);
+  background: color-mix(in srgb, var(--apx-warning) 10%, var(--apx-bg));
+  color: var(--apx-warning-soft-fg);
 }
-.chatpanes__drop--replace {
-  inset: 4px;
-}
-.chatpanes.is-split .chat__titles {
-  min-width: 0;
+.chatpanes__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -8,7 +8,8 @@ import { client } from "../data/client.ts";
 import { mediaUrl } from "../data/media.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { go, useNav } from "../shell/nav.ts";
+import { go } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { DocumentActions } from "./DocumentActions.tsx";
 import { chatDocuments, type DocRef, withStored } from "./documents.ts";
 import { closeTab, useOpenTabs } from "./openTabs.ts";
@@ -16,8 +17,8 @@ import { LIST_TAB, PanelList, PanelRow, PanelTabs } from "./PanelTabs.tsx";
 
 export function DocumentPanel() {
   const t = useT();
-  const thread = useNav((s) => s.threadId);
-  const selected = useNav((s) => s.panelDocument);
+  const thread = usePaneNav((s) => s.threadId);
+  const selected = usePaneNav((s) => s.panelDocument);
   const messages = useData((s) => (thread ? s.messages[thread] : undefined));
   const loaded = useMemo(() => (thread && messages ? chatDocuments(messages, thread) : []), [messages, thread]);
   const [stored, setStored] = useState<{ thread: string; docs: DocRef[] }>();
@@ -97,7 +98,7 @@ export function DocumentPanel() {
 
 function DocumentBody({ doc }: { doc: DocRef }) {
   const t = useT();
-  const thread = useNav((s) => s.threadId);
+  const thread = usePaneNav((s) => s.threadId);
   const [raw, setRaw] = useState(doc.format === "text");
   return (
     <section className="documentpanel__page" aria-label={doc.title}>

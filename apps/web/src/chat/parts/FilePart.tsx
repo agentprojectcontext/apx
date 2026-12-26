@@ -7,7 +7,8 @@ import { downloadMedia } from "../../data/media.ts";
 import { useT } from "../../i18n/index.ts";
 import { DocumentActions, FileViewer } from "../../lazy.ts";
 import { docRef } from "../../panel/documents.ts";
-import { go, useNav } from "../../shell/nav.ts";
+import { go } from "../../shell/nav.ts";
+import { usePaneNav } from "../../shell/paneScope.ts";
 import { viewableAs } from "./fileKind.ts";
 import { useMediaUrl } from "./useMediaUrl.ts";
 
@@ -37,7 +38,7 @@ export function RemovedFile({ name }: { name: string }) {
 
 function KeptFile({ part }: { part: Extract<Part, { type: "file" }> }) {
   const t = useT();
-  const thread = useNav((s) => s.threadId);
+  const thread = usePaneNav((s) => s.threadId);
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState(false);
   const viewable = viewableAs(part.mime, part.bytes);

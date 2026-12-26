@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activeChatPane, paneNavigation, paneRoutine, routinePane } from "./chatPaneIdentity.ts";
-import { addPane, navigatePanes } from "./splitLayout.ts";
+import { insert, leaves, navigate } from "./splitLayout.ts";
 
 test("routine panes retain their aggregate identity while navigating beside threads", () => {
   const routine = routinePane("daily-check");
@@ -14,8 +14,7 @@ test("routine panes retain their aggregate identity while navigating beside thre
     routineId: undefined,
     contactId: undefined,
   });
-  const panes = addPane(["thread-one"], routine);
-  assert.deepEqual(navigatePanes(panes, routine, "thread-one"), panes);
-  assert.deepEqual(navigatePanes(panes, routine, "thread-two"), ["thread-one", "thread-two"]);
-  assert.deepEqual(addPane(panes, routine), panes);
+  const panes = insert({ id: "thread-one" }, "thread-one", routine, "right");
+  assert.deepEqual(navigate(panes, routine, "thread-one"), panes);
+  assert.deepEqual(leaves(navigate(panes, routine, "thread-two")), ["thread-one", "thread-two"]);
 });

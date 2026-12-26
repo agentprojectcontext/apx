@@ -8869,3 +8869,42 @@ owner said yes to a dialog that says so.
 The agent's card lists only the chats the agent spoke in (`runs.chats`): one it took over from another is not its own.
 
 Docs impact: updated `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-342"></a>
+## D-342 — 2026-12-26 — Chat windows in rows and columns, each with its side panel beside it
+
+The owner's words: more than two chats side by side, dropped on every side of a window like the Claude desktop app;
+a side panel opened from a window sits next to that window, not at the far right of the app; and a chat already in
+split view is never offered split view again. Amends the first version (2.19.0: one row of up to three, lost on
+reload, side panel at the page's edge).
+
+- **A tree of rows and columns** (`shell/splitLayout.ts`, pure and unit-tested). Dropping near a window's edge splits
+  that window on that side, which also covers "between two windows"; its middle opens the chat in that window's place
+  (an open one trades places). With one window, the middle opens beside it, as before. Windows are positioned from the
+  tree, not nested in it, so moving or splitting one never remounts a chat (drafts, scroll and composers stay).
+- **The limit is room, not a number.** A window keeps at least 360 × 300 px (the chat's own minimum width) and at
+  most six are open. An edge that would break that shows no mark; dropping there says there is no room and replaces
+  the chat under the pointer. Menus grey out **Open in split view**. A window made smaller than the arrangement needs
+  shows only the focused chat with a note, and the others come back with the room; phone width shows one, as before.
+- **Moving and resizing**: a handle on each window's bar is dragged like a chat, or moved with the arrow keys (swaps
+  with the neighbour on that side); each line between windows is a `ResizeHandle` (mouse, arrows, double-click resets).
+- **Side panels belong to a window.** The focused window's side panel is the one in `nav`; the others keep theirs in
+  the split store, swapped in when focus moves. A window with its panel open asks for room for both, so the panel
+  sits between it and the next window; when not every panel fits, the first windows in order keep that room and the
+  others' panels lie over their chat below the window's bar, so focusing a window never moves the windows. Panel code reads `usePaneNav` (`shell/paneScope.ts`), which is
+  `nav` for the focused window and the window's own state for the others. Closing a window closes its panel. The
+  embedded browser is one native view, so it shows in one window at a time. Floating windows (`Drawer`: a task, an
+  agent, a routine) stay at the page's edge: they are things of their own opened from many places (WORKFLOW.md,
+  UI changes).
+- **Kept per computer** in `localStorage` (`apx.splitWindows`): the tree and each window's open panel kind. The
+  focused window comes from the address as before. A plain list of chat ids is read as one row; anything else
+  unreadable opens one chat.
+- **Menus**: a chat already open in a window is offered **Take out of split view** (when there are several), never
+  **Open in split view**; the chat open alone is offered neither.
+
+Rejected: nesting windows in DOM rows and columns (every split remounted chats and their side panels); one side panel
+for all windows moving with focus (a window's browser or terminal vanished when typing in another); a fixed number of
+windows (unreadable on a laptop, wasteful on a wide screen); moving `Drawer` windows into the split (they are not part
+of a chat).
+
+Docs impact: updated `concepts/conversations.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

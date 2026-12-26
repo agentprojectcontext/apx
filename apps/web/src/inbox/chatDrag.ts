@@ -13,9 +13,9 @@ export function chatDrag(id: string) {
       }
       event.dataTransfer.setData(CHAT_DRAG_TYPE, id);
       event.dataTransfer.effectAllowed = "copy";
-      splitChats.set({ dragging: id, replaceTarget: undefined });
+      splitChats.set({ dragging: id, drop: undefined });
       preloadSplitChats();
     },
-    onDragEnd: () => splitChats.set({ dragging: undefined, replaceTarget: undefined }),
+    onDragEnd: () => splitChats.set({ dragging: undefined, drop: undefined }),
   };
 }

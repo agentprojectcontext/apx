@@ -1,13 +1,13 @@
 import type { TabInfo } from "@apx/protocol";
 import { useEffect, useState } from "react";
 import { useData } from "../data/state.ts";
-import { useNav } from "../shell/nav.ts";
+import { usePaneNav } from "../shell/paneScope.ts";
 import { useBrowserPoppedOut } from "./browserWindow.ts";
 
 /** The picked tab (or the first) and whether its actual browser lives in this desktop app. */
 export function useActiveTab(): { tabs: TabInfo[]; active: TabInfo | undefined; native: boolean } {
   const tabs = useData((s) => s.tabs);
-  const wanted = useNav((s) => s.browserTab);
+  const wanted = usePaneNav((s) => s.browserTab);
   const active = tabs.find((t) => t.tab === wanted) ?? tabs[0];
   const activeId = active?.tab;
   const [localId, setLocalId] = useState<string>();

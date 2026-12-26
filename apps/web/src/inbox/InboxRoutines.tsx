@@ -2,18 +2,20 @@ import type { Thread } from "@apx/protocol";
 import { ContextMenu, ConversationRow, Icons, Spinner } from "@apx/ui";
 import { useEffect, useMemo } from "react";
 import { shortWhen } from "../common/format.ts";
+import { useSlice } from "../data/createStore.ts";
 import { DEFAULT_PID, isWorking, projectName, routineName, threadAgent } from "../data/identity.ts";
 import { loadRoutines, useRoutines } from "../data/routines.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { openChatBeside } from "../lazy.ts";
 import { scheduleText } from "../routines/scheduleText.ts";
-import { routinePane } from "../shell/chatPaneIdentity.ts";
+import { activeChatPane, routinePane } from "../shell/chatPaneIdentity.ts";
 import { go, useNav } from "../shell/nav.ts";
+import { splitChats } from "../shell/splitChats.ts";
 import { chatDrag } from "./chatDrag.ts";
 import type { ListEntry } from "./groupThreads.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
 import { ROUTINE_FACE } from "./rowFace.ts";
+import { splitMenuItems } from "./splitMenu.tsx";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
 
 export function InboxRoutines({ entries }: { entries: Extract<ListEntry, { kind: "routine" }>[] }) {
@@ -43,11 +45,13 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
   // What its runs did, not whether it is on: the latest run's outcome, or running now.
   const state = working ? "is-running" : failed ? "is-failed" : "";
   const pane = routinePane(routineId);
+  // Read when the row renders: these change what the menu offers.
+  useSlice(splitChats, (s) => s.panes.join("\n"));
+  useNav(activeChatPane);
+  const splitItems = splitMenuItems(pane, t);
   return (
     <div {...chatDrag(pane)}>
-      <ContextMenu
-        items={[{ label: t("chat.split.open"), icon: <Icons.Columns2 />, onSelect: () => openChatBeside(pane) }]}
-      >
+      <ContextMenu items={splitItems} disabled={!splitItems.length}>
         <ConversationRow
           className="threadrow routinerow"
           selected={current === routineId || runs.some((th) => th.id === openThread)}

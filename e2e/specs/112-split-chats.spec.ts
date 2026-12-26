@@ -8,11 +8,11 @@ test.beforeAll(async () => {
 test("dragging opens three independent chats, sends to each thread and closes back to one", async ({ page }) => {
   const [a, b, c] = await chats();
   await open(page, `#thread=${a}`);
-  await page.setViewportSize({ width: 1560, height: 960 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   const box = (id: string) => pane(page, id).getByRole("textbox", { name: /^Escribile a/ });
   await box(a).fill("Draft for Northwind");
   const firstComposer = await box(a).elementHandle();
-  await dragChat(page, b, test.info().outputPath("split-drop-target.png"));
+  await dragChat(page, b, { preview: test.info().outputPath("split-drop-target.png") });
   await expect(page.locator("[data-chat-pane]")).toHaveCount(2);
   expect(await firstComposer?.evaluate((el) => el.isConnected)).toBe(true);
   await expect(box(a)).toHaveValue("Draft for Northwind");
@@ -20,6 +20,7 @@ test("dragging opens three independent chats, sends to each thread and closes ba
   await dragChat(page, c);
   await expect(page.locator("[data-chat-pane]")).toHaveCount(3);
   await box(c).fill("Draft for release");
+  // Dropping a chat that is already open moves its window, never a second copy.
   await dragChat(page, a);
   await expect(page.locator("[data-chat-pane]")).toHaveCount(3);
 
@@ -37,11 +38,11 @@ test("dragging opens three independent chats, sends to each thread and closes ba
   await box(a).fill("Keep Northwind");
   await box(c).fill("Keep release");
   await page.screenshot({ path: test.info().outputPath("three-chats.png") });
-  await pane(page, b).getByRole("button", { name: "Cerrar panel: Acme notes" }).click();
+  await pane(page, b).getByRole("button", { name: "Cerrar ventana: Acme notes" }).click();
   await expect(page.locator("[data-chat-pane]")).toHaveCount(2);
   await expect(box(a)).toHaveValue("Keep Northwind");
   await expect(box(c)).toHaveValue("Keep release");
-  await pane(page, a).getByRole("button", { name: "Cerrar panel: Northwind planning" }).click();
+  await pane(page, a).getByRole("button", { name: "Cerrar ventana: Northwind planning" }).click();
   await expect(page.locator("[data-chat-pane]")).toHaveCount(1);
   await expect(box(c)).toHaveValue("Keep release");
   await expect(
@@ -57,7 +58,7 @@ test("dragging opens three independent chats, sends to each thread and closes ba
 test("scrolling and an incoming response stay with their own pane", async ({ page }) => {
   const [a, b, c] = await chats();
   await open(page, `#thread=${a}`);
-  await page.setViewportSize({ width: 1560, height: 960 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   const box = (id: string) => pane(page, id).getByRole("textbox", { name: /^Escribile a/ });
   const long = Array.from({ length: 70 }, (_, i) => `Planning item ${i}: review this milestone before launch.`).join(
     "\n\n",

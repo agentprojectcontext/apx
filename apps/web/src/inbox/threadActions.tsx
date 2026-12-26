@@ -5,13 +5,10 @@ import { compactThread, markRead } from "../data/actions.ts";
 import { makeMySession } from "../data/promote.ts";
 import { openDeleteDialog, openRenameDialog, updateThread } from "../data/threadAdmin.ts";
 import { addPack, type T } from "../i18n/index.ts";
-import { openChatBeside } from "../lazy.ts";
-import { BREAKPOINTS } from "../shell/layout.ts";
-import { go, nav, showsChat } from "../shell/nav.ts";
+import { go } from "../shell/nav.ts";
 import { quickItem } from "../shell/quickItem.tsx";
-import { splitChats } from "../shell/splitChats.ts";
-import { MAX_CHAT_PANES } from "../shell/splitLayout.ts";
 import { togglePick } from "./chatPicks.ts";
+import { splitMenuItems } from "./splitMenu.tsx";
 import type { ThreadMenuOptions } from "./useThreadMenu.ts";
 
 // The menu's own words (threads pack) are there before it first shows.
@@ -74,16 +71,7 @@ export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
   const { t, agent } = o;
   const locked = lockedBy(thread, t);
   return [
-    ...(showsChat(nav.get()) && nav.get().threadId && window.innerWidth >= BREAKPOINTS.compact
-      ? [
-          {
-            label: t("chat.split.open"),
-            icon: <Icons.Columns2 />,
-            disabled: splitChats.get().panes.length >= MAX_CHAT_PANES && !splitChats.get().panes.includes(thread.id),
-            onSelect: () => openChatBeside(thread.id),
-          },
-        ]
-      : []),
+    ...splitMenuItems(thread.id, t),
     thread.pinned
       ? {
           label: t("thread.menu.unpin"),

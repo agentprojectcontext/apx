@@ -1,4 +1,5 @@
 import { say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
+import { dragChat } from "../split-chats.test-support.ts";
 import { expect, test } from "./kit.ts";
 
 test("routine drag and menu preserve all runs, drafts and resizing alongside ordinary chats", async ({
@@ -28,7 +29,7 @@ test("routine drag and menu preserve all runs, drafts and resizing alongside ord
       body: JSON.stringify(await env.client.call("system.health", {})),
       contentType: "application/json",
     });
-    await page.setViewportSize({ width: 1560, height: 960 });
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(`${env.core.url}/?lang=es#thread=${other.id}`);
     const ordinary = page.locator(`[data-chat-pane="${other.id}"]`);
     const draft = ordinary.getByRole("textbox", { name: /^Escribile a/ });
@@ -46,10 +47,9 @@ test("routine drag and menu preserve all runs, drafts and resizing alongside ord
     await ordinary.click();
     await expect(aggregate.locator(".rtchat__run")).toHaveCount(2);
     await expect(routineDraft).toHaveValue("Follow up on both runs");
-    const divider = page.getByRole("separator", { name: "Cambiar el ancho de Northwind daily" });
-    // The divider is named for the pane before it.
-    await page.locator(".chatpanes").getByRole("separator").press("ArrowRight");
-    await aggregate.getByRole("button", { name: "Cerrar panel: Northwind daily" }).click();
+    const divider = page.locator(".chatpanes").getByRole("separator", { name: "Cambiar el tamaño de las ventanas" });
+    await divider.press("ArrowRight");
+    await aggregate.getByRole("button", { name: "Cerrar ventana: Northwind daily" }).click();
     await inbox.getByRole("radio", { name: /^Rutinas/ }).click();
     await row.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Abrir en vista dividida" }).click();
@@ -64,9 +64,9 @@ test("routine drag and menu preserve all runs, drafts and resizing alongside ord
       .toContain("Follow up on both runs");
     await expect(draft).toHaveValue("Keep planning");
     await inbox.getByRole("radio", { name: /^Chats/ }).click();
-    await inbox.locator(`[data-chat-drag="${third.id}"] .apx-convrow`).dragTo(page.locator(".chatpanes"));
+    await dragChat(page, third.id);
     await expect(page.locator("[data-chat-pane]")).toHaveCount(3);
-    await expect(divider).toBeVisible();
+    await expect(divider).toHaveCount(2);
     await page.screenshot({ path: info.outputPath("desktop-routine-split.png") });
     await aggregate.click();
     await page.setViewportSize({ width: 390, height: 844 });
