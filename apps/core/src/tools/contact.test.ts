@@ -416,3 +416,16 @@ test("a contact's chat follows its account's rights for contacts, unless the own
     store.settings.write("channels", saved);
   }
 });
+
+test("a contact's request opens its task in the owner's language", async () => {
+  const c = await contact();
+  const { settings } = env.core.store;
+  const before = settings.get("owner_language");
+  try {
+    settings.set("owner_language", "es");
+    await c.submit({ kind: "request", summary: "Mandar el presupuesto" });
+    assert.equal(c.tasks()[0]?.title, `Pedido de ${c.person.name}: Mandar el presupuesto`);
+  } finally {
+    settings.set("owner_language", before ?? "en");
+  }
+});

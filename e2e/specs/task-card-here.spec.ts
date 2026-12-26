@@ -9,8 +9,10 @@ for (const [width, press] of [
   [390, "Rechazar"],
 ] as const)
   test(`an action a task asks for is settled in the task (${width}px, ${press})`, async ({ page }, info) => {
-    const llm = scriptedLlm((_req, { afterTool }) =>
-      afterTool ? say("Listo, seguí con eso.") : callTool("ask", "ask_owner", { action: ACTION }),
+    // It asks once: what comes after the answer is its work, not another card.
+    let asks = 0;
+    const llm = scriptedLlm(() =>
+      asks++ ? say("Listo, seguí con eso.") : callTool("ask", "ask_owner", { action: ACTION }),
     );
     const env = await startCore({ port: 0, llm });
     try {

@@ -86,6 +86,7 @@ export const enChannels = {
   "ch.failed.model": "With another model:",
   "ch.you": "You",
   "ch.agentDid": "{agent}: {what}",
+  "ch.agentLeft": "{agent} wrote it down in Tasks",
   "ch.who": "Who answers",
   "ch.agentAnswers": "{agent} answers",
   "ch.iWrite": "I'll write",

@@ -21,8 +21,9 @@ import { loadThread, markRead, send } from "../data/actions.ts";
 import { openContactChat, type PresenceState, recoverFiles, sendDirect } from "../data/channels.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
-import { EmailCard, InputPart, MediaGroup, ReceivedMail, SubthreadPart } from "../lazy.ts";
+import { EmailCard, InputPart, MediaGroup, ReceivedMail, StepTasks, SubthreadPart } from "../lazy.ts";
 import { go, nav } from "../shell/nav.ts";
+import { stepTasks } from "../tasks/taskLists.ts";
 import { chatAgentId } from "./answerers.ts";
 import { addressText, ContactFace } from "./ContactRow.tsx";
 import { FailedAnswer } from "./FailedAnswer.tsx";
@@ -220,6 +221,8 @@ export function ChannelConversation(props: {
       <div className="chat__composer chan__composer">
         <Composer
           className="composer--slim"
+          // The box's layout: the slim line is drawn over it.
+          toolbar={<></>}
           placeholder={writeLabel}
           inputLabel={writeLabel}
           labels={{ send: t("composer.send"), stop: t("composer.stop") }}
@@ -277,8 +280,14 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
   const asked = m.parts.filter((p) => p.type === "input");
   const consultations = m.parts.filter((p) => p.type === "subthread");
   const agents = useShownAgents();
+  // What it left for the owner is shown as its tasks, a click away; the looks it took before say nothing more.
+  const left = stepTasks(m.parts);
   const actions = m.parts.flatMap((p) =>
-    p.type === "tool" && p.status !== "error" && !(p.tool === "consult_super_agent" && consultations.length)
+    p.type === "tool" &&
+    p.status !== "error" &&
+    !p.task &&
+    !(p.tool === "pass_request" && left.length) &&
+    !(p.tool === "consult_super_agent" && consultations.length)
       ? [p.title]
       : [],
   );
@@ -300,6 +309,16 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
           <Icons.Bot size={12} /> {t("ch.agentDid", { agent: agentName, what: a })}
         </p>
       ))}
+      {left.length > 0 && (
+        <div className="chan__left">
+          <p className="chan__note">
+            <Icons.ListChecks size={12} /> {t("ch.agentLeft", { agent: agentName })}
+          </p>
+          <Suspense fallback={<Skeleton height={32} />}>
+            <StepTasks ids={left} />
+          </Suspense>
+        </div>
+      )}
       {consultations.map((part) => (
         <div key={part.thread_id} className="chan__consult">
           <Suspense fallback={<Skeleton height={32} />}>

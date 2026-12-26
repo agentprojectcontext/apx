@@ -89,6 +89,7 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "ch.failed.model": "Con otro modelo:",
   "ch.you": "Vos",
   "ch.agentDid": "{agent}: {what}",
+  "ch.agentLeft": "{agent} lo anotó en Tareas",
   "ch.who": "Quién contesta",
   "ch.agentAnswers": "{agent} responde",
   "ch.iWrite": "Escribo yo",

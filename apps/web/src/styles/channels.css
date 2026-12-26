@@ -16,6 +16,18 @@
 .chan.chan--single.has-card {
   grid-template-columns: minmax(0, 1fr) 340px;
 }
+/* A task opened from the chat takes the card's place where the three do not fit; the card is back when it closes. */
+@media (max-width: 1599px) {
+  body:has(.drawer--peek) .chan.has-card {
+    grid-template-columns: var(--chan-list-w, 320px) minmax(0, 1fr);
+  }
+  body:has(.drawer--peek) .chan.chan--single.has-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:has(.drawer--peek) .chan.has-card > .chan__card {
+    display: none;
+  }
+}
 .chan--empty,
 .chan__pick {
   display: grid;
@@ -492,6 +504,21 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
 }
+.chan__left {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: center;
+  justify-items: center;
+  width: min(100%, 540px);
+  min-width: 0;
+}
+.chan__left .chan__note {
+  justify-self: center;
+}
+.chan__left .turn__tasks {
+  justify-content: center;
+  max-width: 100%;
+}
 .chan__failed {
   align-self: center;
   display: flex;
@@ -774,7 +801,8 @@
 }
 @media (max-width: 767px) {
   .chan,
-  .chan.has-card {
+  .chan.has-card,
+  body:has(.drawer--peek) .chan.has-card {
     grid-template-columns: minmax(0, 1fr);
   }
   .chan.has-chat .chan__list,

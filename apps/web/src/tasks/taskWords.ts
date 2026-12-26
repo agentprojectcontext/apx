@@ -38,6 +38,10 @@ export function stateOf(task: Task, t: T): { word: string; tone: Tone } {
 export const activeNow = (task: Task): task is Task & { active_until: string } =>
   task.state === "open" && Boolean(task.active_until) && !task.paused_at && task.status !== "review";
 
+/** Delivered, and the owner is who says it is done. */
+export const toApprove = (task: Task): boolean =>
+  task.state === "open" && !task.proposed && !task.reviewer && task.status === "review";
+
 /** When it looks again by itself: not while it waits for the owner, nor a time already past. */
 export const looksAgain = (task: Task, now = Date.now()): string | undefined =>
   activeNow(task) &&

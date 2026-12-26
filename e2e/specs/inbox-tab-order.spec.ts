@@ -8,7 +8,7 @@ test("the Inbox's tabs are put in order by dragging or from their menu, and stay
     await env.client.call("setup.finish", {});
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${env.core.url}/?lang=es#view=inbox`);
-    const tabs = page.getByRole("radiogroup", { name: "Vista del Inbox" }).getByRole("radio");
+    const tabs = page.getByRole("radiogroup", { name: "Mostrar" }).getByRole("radio");
     const names = async () => (await tabs.allTextContents()).map((n) => n.replace(/\d+/g, "").trim());
     await expect.poll(names).toEqual(["Chats", "Rutinas", "Tareas"]);
 
@@ -36,6 +36,7 @@ test("the Inbox's tabs are put in order by dragging or from their menu, and stay
     await page.reload();
     await expect.poll(names).toEqual(["Chats", "Tareas", "Rutinas"]);
   } finally {
+    await page.goto("about:blank");
     await env.core.close();
     await env.cleanup();
   }

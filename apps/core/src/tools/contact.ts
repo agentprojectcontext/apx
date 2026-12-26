@@ -73,6 +73,13 @@ function mayPass(who: Holder, kind: Kind): boolean {
   return who.rights.requests || (who.relation !== undefined && CLOSE.has(who.relation));
 }
 
+/** Whose request it is, in the owner's language: it opens the title of the task they read. */
+function requestFrom(store: Store, kind: Kind, name: string): string {
+  if (store.settings.get("owner_language") === "en")
+    return `${{ appointment: "Appointment", request: "Request", message: "Message" }[kind]} from ${name}`;
+  return `${{ appointment: "Turno", request: "Pedido", message: "Mensaje" }[kind]} de ${name}`;
+}
+
 /** Which of them a contact's turn gets, from their rights on the account and their relation. */
 export function contactToolNames(who: Holder | undefined): Set<string> {
   const names = new Set<string>();
@@ -174,8 +181,7 @@ export function contactTools(store: Store): Tool[] {
           .some((s) => s.tool === "pass_request" && s.state === "ok" && s.result?.startsWith("No task changed."));
         if (requests.length && (a.task === undefined || (a.task === null && !checked)))
           return `No task changed. Compare these requests with the conversation. Call pass_request again with the matching task id and current summary; use task:null only for an unrelated new request.\n${untrusted("contact_requests", {}, JSON.stringify(requests))}`;
-        const label = { appointment: "Appointment", request: "Request", message: "Message" }[a.kind];
-        const title = `${label} from ${person.name}: ${a.summary}`.slice(0, 200);
+        const title = `${requestFrom(store, a.kind, person.name)}: ${a.summary}`.slice(0, 200);
         const description = [a.when ? `When: ${a.when}` : "", a.details ?? ""].filter(Boolean).join("\n");
         if (a.task) {
           const existing = store.tasks.get(a.task);

@@ -16,6 +16,7 @@ import { usePack, useT } from "../i18n/index.ts";
 import { historyLines } from "./history.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
 import { TaskAsked, TaskContactUpdates, TaskDescription, TaskGoalLine, TaskPlan } from "./TaskBrief.tsx";
+import { TaskDates } from "./TaskDates.tsx";
 import { TaskDetails } from "./TaskDetails.tsx";
 import { PRIORITY_KEY } from "./TaskFields.tsx";
 import { TaskFooter, TaskNotice } from "./TaskFooter.tsx";
@@ -112,6 +113,7 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
     >
       <div className="taskpanel__body">
         <TaskNotice task={task} waiting={detail?.waiting} />
+        <TaskDates quiet task={task} events={events} sessions={detail?.sessions} />
         <TaskRequest task={task} detail={detail} setRead={setRead} />
         {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
         {delivered && detail && !detail.load_error && <TaskResult task={task} result={detail.result} events={events} />}

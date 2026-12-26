@@ -1,6 +1,20 @@
 import type { enTaskPanel } from "./task-panel-en.ts";
 
 export const esTaskPanel: Record<keyof typeof enTaskPanel, string> = {
+  "taskPanel.answer": "Responder",
+  "taskPanel.actNamed": "{act}: {title}",
+  "taskPanel.moreNamed": "Más acciones: {title}",
+  "taskPanel.row.created": "Creada {when}",
+  "taskPanel.row.moved": "Último movimiento {when}",
+  "taskPanel.dates": "Fechas",
+  "taskPanel.dates.created": "Creada",
+  "taskPanel.dates.starts": "Empieza",
+  "taskPanel.dates.started": "Empezó",
+  "taskPanel.dates.moved": "Último movimiento",
+  "taskPanel.dates.next": "Vuelve a mirar",
+  "taskPanel.dates.reminder": "Recordatorio",
+  "taskPanel.dates.due": "Vence",
+  "taskPanel.dates.ended": "Terminó",
   "taskPanel.project.none": "Sin proyecto",
   "taskPanel.project.open": "Abrir {name}",
   "taskPanel.moment.started": "Empezó {when}",

@@ -14,6 +14,7 @@ import { go } from "../shell/nav.ts";
 import { closeWork, sideWindows } from "../shell/sideWindows.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
 import { TaskAsked, TaskContactUpdates } from "./TaskBrief.tsx";
+import { TaskDates } from "./TaskDates.tsx";
 import { TaskNotice } from "./TaskFooter.tsx";
 import { DeleteTask } from "./TaskForms.tsx";
 import { TaskProgress } from "./TaskProgress.tsx";
@@ -21,7 +22,7 @@ import { TaskResult } from "./TaskResult.tsx";
 import { TaskState } from "./TaskState.tsx";
 import { TaskTalk } from "./TaskTalk.tsx";
 import { TaskTile } from "./TaskTile.tsx";
-import { activeNow, standing, weekMore } from "./taskWords.ts";
+import { activeNow, standing, toApprove, weekMore } from "./taskWords.ts";
 
 /**
  * A task an agent keeps: where it stands, what waits for the owner, its stages, and a box to write about it. Nothing
@@ -136,7 +137,7 @@ export function TaskView({
         )}
         {activeNow(task) && <ActiveUntil task={task} />}
         <TaskNotice task={task} waiting={detail?.waiting} />
-        {inReview && !task.reviewer && (
+        {toApprove(task) && (
           <div>
             <Button size="sm" leadingIcon={<Icons.Check size={14} />} onClick={() => void closeTask(task.id, "done")}>
               {t("taskPanel.approve")}
@@ -166,6 +167,7 @@ export function TaskView({
               <TaskContactUpdates key={`contact-${task.id}`} updates={detail.contact_updates} />
             </div>
             <aside className="taskview__side">
+              <TaskDates task={task} events={detail.events} sessions={detail.sessions} />
               {(asked.length > 0 || task.description?.trim()) && (
                 <section>
                   <h3 className="progress__head">{t("tasks.asked")}</h3>

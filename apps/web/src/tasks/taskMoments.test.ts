@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Task, TaskEvent, Thread } from "@apx/protocol";
-import { taskMoment } from "./taskMoments.ts";
+import { taskDates, taskMoment } from "./taskMoments.ts";
 
 const task = (t: Partial<Task>) =>
   ({ state: "open", status: "todo", proposed: false, awaits_owner: false, ...t }) as Task;
@@ -44,4 +44,24 @@ test("a proposal says who proposed it", () => {
     at: "2026-12-19T16:42:00Z",
     by: "roby",
   });
+});
+
+test("a task's dates are only those it has, the next ones while it is open and its end once closed", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const at = { created_at: "2026-12-19T09:00:00Z", activity_at: "2026-12-20T11:00:00Z" };
+  const later = task({ ...at, start_at: "2026-12-21T09:00:00Z", due_at: "2026-12-22T09:00:00Z" });
+  assert.deepEqual(
+    taskDates(later, [], [], now).map((d) => d.key),
+    ["created", "starts", "moved", "due"],
+  );
+  const session = { created_at: "2026-12-19T10:02:00Z" } as Thread;
+  const events = [ev("create", at.created_at), ev("done", "2026-12-20T10:00:00Z")];
+  assert.deepEqual(
+    taskDates(task({ ...at, state: "done", remind_at: "2026-12-21T09:00:00Z" }), events, [session], now),
+    [
+      { key: "created", at: "2026-12-19T09:00:00Z" },
+      { key: "started", at: "2026-12-19T10:02:00Z" },
+      { key: "ended", at: "2026-12-20T10:00:00Z" },
+    ],
+  );
 });

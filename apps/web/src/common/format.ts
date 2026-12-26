@@ -39,6 +39,14 @@ export function shortWhen(iso: string, now = new Date()): string {
   return f.date.format(d);
 }
 
+/** A moment inside a line: "today 14:18", "yesterday", "Mon" this week, else "Sep 3". */
+export function whenInLine(iso: string, now = new Date()): string {
+  const said = shortWhen(iso, now);
+  const days = Math.round((dayStart(now) - dayStart(new Date(iso))) / 86_400_000);
+  if (days <= 0) return t("time.todayTime", { time: said }).toLowerCase();
+  return days === 1 ? said.toLowerCase() : said;
+}
+
 /** The hour alone: "14:18". */
 export function clockOf(iso: string): string {
   return fmt().time.format(new Date(iso));

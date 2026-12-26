@@ -1,8 +1,8 @@
 import type { Task } from "@apx/protocol";
 import { Icons, type MenuEntry } from "@apx/ui";
-import { pauseTask, updateTask } from "../data/tasks.ts";
+import { closeTask, pauseTask, updateTask } from "../data/tasks.ts";
 import type { T } from "../i18n/index.ts";
-import { activeNow, weekMore } from "./taskWords.ts";
+import { activeNow, toApprove, weekMore } from "./taskWords.ts";
 
 /**
  * All that is done by hand to a task of a list: open it, stop it or let it go on, how long it lasts, and delete it.
@@ -15,6 +15,15 @@ export function taskMenu(task: Task, o: { t: T; onOpen(): void; onDelete(): void
   const goes = task.state === "open" && !task.proposed;
   return [
     { label: t("tasks.menu.open"), icon: <Icons.PanelRight />, onSelect: o.onOpen },
+    ...(toApprove(task)
+      ? [
+          {
+            label: t("taskPanel.approve"),
+            icon: <Icons.Check />,
+            onSelect: () => void closeTask(task.id, "done"),
+          },
+        ]
+      : []),
     ...(goes
       ? [
           {

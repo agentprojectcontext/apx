@@ -323,10 +323,12 @@
   min-width: 0;
 }
 .tasklist__name {
+  display: -webkit-box;
   overflow: hidden;
   font-weight: var(--apx-weight-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .tasklist__item.is-closed .tasklist__name {
   color: var(--apx-fg-muted);
@@ -396,10 +398,56 @@
 .tasklist__state b + .tasklist__meta::before {
   content: "· ";
 }
+/* The narrow list says when beside the title; its menu takes that place under the pointer. */
+.tasklist__row.is-stacked .tasklist__text {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.tasklist__when {
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-xs);
+}
+.tasklist__state {
+  grid-column: 1 / -1;
+}
+.tasklist__item:has(.is-stacked) {
+  position: relative;
+}
+.tasklist__item:has(.is-stacked) > .tasklist__more {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  margin: 0;
+  background: var(--apx-surface);
+  opacity: 0;
+}
+.tasklist__item:has(.is-stacked):is(:hover, :focus-within) > .tasklist__more,
+.tasklist__item > .tasklist__more[data-popup-open] {
+  opacity: 1;
+}
+/* On a phone the title needs the room: that action is in the menu. */
 @media (max-width: 767px) {
-  .tasklist__name {
-    white-space: normal;
+  .tasklist__item > .tasklist__work {
+    display: none;
   }
+}
+.taskdates {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--apx-text-sm);
+}
+.taskdates > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.taskdates dt {
+  color: var(--apx-fg-muted);
+}
+.taskdates dd {
+  margin: 0;
+  text-align: right;
 }
 
 /* The deleted tasks, each with its way back. */
