@@ -145,7 +145,8 @@ test("beside a chat the task and its work both fit, and on a phone the work take
 test("a task that says what it is about has its icon, though its agent gave it none", async ({ page }) => {
   const icons = async (title: string) => {
     await rpc("tasks.create", { title, assignee: "superagent", start_at: later });
-    return page.getByRole("list", { name: "Tareas" }).getByRole("listitem").filter({ hasText: title }).locator("svg");
+    const row = page.getByRole("list", { name: "Tareas" }).getByRole("listitem").filter({ hasText: title });
+    return row.getByRole("button", { name: new RegExp(`^${title}`) }).locator("svg");
   };
   await open(page, "#view=tasks");
   await expect(await icons("Book the flight to Lisbon")).toHaveClass(/lucide-map-pin/);
