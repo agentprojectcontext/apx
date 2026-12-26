@@ -1,6 +1,6 @@
 import type { SurfaceSummary } from "@apx/protocol";
 import { Button, ContextMenu, IconButton, Icons, NavItem, Popover, SearchField, Tooltip } from "@apx/ui";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { setSurfaceFlags } from "../data/actions.ts";
 import { projectName } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
@@ -55,35 +55,36 @@ export function AppsDock({ rail }: { rail: boolean }) {
   }, [runningIds, surfaces, view, appId]);
 
   const item = (a: SurfaceSummary) => (
-    <ContextMenu
-      key={a.id}
-      items={artifactMenu(a, t, {
-        onMemory: () => setMemoryOf(a.id),
-        onProperties: () => setPropsOf(a.id),
-        running: running.has(a.id),
-      })}
-    >
-      <NavItem
-        icon={
-          <span className="appsdock__icon">
-            <KindTile kind={kindOf(a)} />
-          </span>
-        }
-        label={a.title}
-        trailing={
-          <>
-            <QuickMark kind="app" id={a.id} />
-            {running.has(a.id) && (
-              <Tooltip content={t("artifact.running")}>
-                <span className="navitem__running" />
-              </Tooltip>
-            )}
-          </>
-        }
-        active={view === "app" && appId === a.id}
-        onClick={() => go.app(a.id)}
-      />
-    </ContextMenu>
+    <AppRow key={a.id} id={a.id}>
+      <ContextMenu
+        items={artifactMenu(a, t, {
+          onMemory: () => setMemoryOf(a.id),
+          onProperties: () => setPropsOf(a.id),
+          running: running.has(a.id),
+        })}
+      >
+        <NavItem
+          icon={
+            <span className="appsdock__icon">
+              <KindTile kind={kindOf(a)} />
+            </span>
+          }
+          label={a.title}
+          trailing={
+            <>
+              <QuickMark kind="app" id={a.id} />
+              {running.has(a.id) && (
+                <Tooltip content={t("artifact.running")}>
+                  <span className="navitem__running" />
+                </Tooltip>
+              )}
+            </>
+          }
+          active={view === "app" && appId === a.id}
+          onClick={() => go.app(a.id)}
+        />
+      </ContextMenu>
+    </AppRow>
   );
 
   const memory = memoryOf ? surfaces[memoryOf] : undefined;
@@ -143,6 +144,27 @@ export function AppsDock({ rail }: { rail: boolean }) {
       {memory && <ArtifactMemoryDialog surface={memory} onClose={() => setMemoryOf(undefined)} />}
       {props && <ArtifactPropertiesDialog surface={props} onClose={() => setPropsOf(undefined)} />}
     </>
+  );
+}
+
+/** An app's row, which can be dragged to quick access (QuickAccess.tsx); Apps keep their own order. */
+function AppRow({ id, children }: { id: string; children: ReactNode }) {
+  const [dragging, setDragging] = useState(false);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only the drag; the row's button and menu do the same.
+    <div
+      className={`appsdock__drag${dragging ? " is-dragging" : ""}`}
+      data-app-id={id}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("application/x-apx-app", id);
+        e.dataTransfer.effectAllowed = "move";
+        setDragging(true);
+      }}
+      onDragEnd={() => setDragging(false)}
+    >
+      {children}
+    </div>
   );
 }
 

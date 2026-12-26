@@ -92,6 +92,23 @@ test("a project dragged from its list lands there", async ({ page }) => {
   await expect.poll(() => saved(page)).toEqual([`project:${id}`]);
 });
 
+test("an app dragged from its list lands there", async ({ page }) => {
+  const chat = await rpc<{ id: string }>("threads.create", { kind: "loose", agent_id: "superagent" });
+  const app = await rpc<{ id: string }>("surfaces.show", {
+    name: "drag-stock",
+    title: "Stock para arrastrar",
+    html: "<h1>Stock</h1>",
+    thread: chat.id,
+  });
+  await rpc("surfaces.update", { surface: app.id, in_apps: true });
+  await open(page, "#view=tasks");
+  const row = (await openSection(page, "Apps")).locator(`[data-app-id="${app.id}"]`);
+  await row.dragTo(list(page));
+  await expect.poll(() => saved(page)).toEqual([`app:${app.id}`]);
+  await expect.poll(() => labels(page)).toEqual(["Stock para arrastrar"]);
+  await rpc("surfaces.update", { surface: app.id, in_apps: false });
+});
+
 test("what cannot be used now is dimmed and says so", async ({ page }) => {
   const id = await project("Northwind");
   await page.route("**/rpc/projects.list", async (route) => {

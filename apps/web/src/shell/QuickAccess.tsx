@@ -37,7 +37,7 @@ type Shortcut = {
 };
 
 /** The rows of the sidebar that can be dropped here, by how each names its drag. */
-const DROPS = { project: "project", channel: "account", engine: "engine" } as const;
+const DROPS = { project: "project", app: "app", channel: "account", engine: "engine" } as const;
 
 /** What the shortcuts are read from. */
 type From = Pick<DataState, "projects" | "surfaces" | "engines" | "threads"> & {

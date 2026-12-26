@@ -138,6 +138,9 @@ body:has(.projboard__grid.is-dragging) .livelayer__box[data-shown] {
   display: inline-flex;
 }
 /* Opened, not pinned: below a line, with its pin and (on hover) its close over the row's right end. */
+.appsdock__drag.is-dragging {
+  opacity: 0.5;
+}
 .appsdock__sep {
   flex: none;
   width: calc(100% - 20px);
