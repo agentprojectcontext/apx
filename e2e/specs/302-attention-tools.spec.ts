@@ -43,8 +43,7 @@ test("the owner gives an agent tools for other people, and it answers with them"
     });
     await until(async () => (await h.call("channels.list", {})).channels[0]?.status === "running");
     await page.addInitScript(() => {
-      if (location.protocol === "http:")
-        localStorage.setItem("apx.prefs", JSON.stringify({ language: "es" }));
+      if (location.protocol === "http:") localStorage.setItem("apx.prefs", JSON.stringify({ language: "es" }));
     });
     await wide();
     await page.goto(`${h.env.core.url}/#project=${h.project}&tab=team`);

@@ -428,8 +428,9 @@ function renderCard(p: Part, agent: Agent | undefined, message: Msg, ended: bool
       );
     case "task":
     case "work_offer":
+    case "channel_plan":
       return (
-        <Suspense fallback={<span>{p.title}</span>}>
+        <Suspense fallback={"title" in p ? <span>{p.title}</span> : null}>
           <TaskPart part={p} message={message} />
         </Suspense>
       );

@@ -315,8 +315,13 @@ async function foldRecentChats(page: Page) {
  * Settings and cards open on the short view: this turns Advanced on as soon as one shows, as a person who wants all of
  * it does. A spec that needs the short view says so (`shortChannelSettings`).
  */
-export async function showAllChannelSettings(page: Page) {
-  const off = page.locator('.chan__advanced [role="switch"][aria-checked="false"]').first();
+async function showAllChannelSettings(page: Page) {
+  // Not the one of a card left behind an open dialog: it cannot be clicked until the dialog closes.
+  const off = page
+    .locator(
+      '.chan__advanced:not([aria-hidden="true"] *, [data-base-ui-inert] *) [role="switch"][aria-checked="false"]',
+    )
+    .first();
   await page.addLocatorHandler(off, () => off.click());
 }
 

@@ -6,22 +6,25 @@ import { taskStatus, taskStatusTone } from "../../common/taskStatus.ts";
 import { ensureTask, useTasks } from "../../data/tasks.ts";
 import { usePack, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
+import { ChannelPlanPart } from "./ChannelPlanPart.tsx";
 import { ProposedTaskCard } from "./ProposedTaskCard.tsx";
 import { WorkOfferPart } from "./WorkOfferPart.tsx";
 
 /**
- * A task an agent proposed in this chat, or a card asking before work apart from Home starts (WorkOfferPart): both
+ * A task an agent proposed in this chat, how it would answer an account, or a card asking before work apart from Home starts (WorkOfferPart): all
  * load in this one chunk, so the first screen's part switch carries no extra entry.
  */
 export function TaskPart({
   part,
   message,
 }: {
-  part: Extract<Part, { type: "task" | "work_offer" }>;
+  part: Extract<Part, { type: "task" | "work_offer" | "channel_plan" }>;
   message: Message;
 }) {
   if (part.type === "work_offer")
     return <WorkOfferPart part={part} threadId={message.thread_id} messageId={message.id} />;
+  if (part.type === "channel_plan")
+    return <ChannelPlanPart part={part} threadId={message.thread_id} messageId={message.id} />;
   return <ProposedTask part={part} />;
 }
 

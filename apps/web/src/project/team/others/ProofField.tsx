@@ -4,18 +4,19 @@ import { useState } from "react";
 import { client } from "../../../data/client.ts";
 import { useT } from "../../../i18n/index.ts";
 import { byPhone, errorText, type Fill, type Found, maybeOthers, pathWords, worded } from "./choice.ts";
+import type { Holder } from "./holder.ts";
 import { useIdentityOptions } from "./identities.ts";
 
 /** Which value of the answer says whose it is, and which ones the agent reads: the owner tries it once with a real one. */
 export function ProofField({
-  agent,
+  who,
   service,
   offer,
   fills,
   value,
   onChange,
 }: {
-  agent: string;
+  who: Holder;
   service: string;
   offer: AttentionOffer;
   fills: Record<string, Fill>;
@@ -45,7 +46,13 @@ export function ProofField({
       given[p.name] = p.type === "boolean" ? raw === "true" : number && Number.isFinite(n) ? n : raw;
     }
     try {
-      const r = await client.call("attention.try", { agent, service, tool: offer.tool, seen: offer.seen, args: given });
+      const r = await client.call("attention.try", {
+        ...who,
+        service,
+        tool: offer.tool,
+        seen: offer.seen,
+        args: given,
+      });
       if (r.error) setProblem(t("others.tryFailed", { error: r.error }));
       else if (!r.fields.length) setProblem(t("others.tryNothing"));
       else setFound(r.fields);

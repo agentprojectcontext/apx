@@ -15,6 +15,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { client } from "../../../data/client.ts";
 import { useT } from "../../../i18n/index.ts";
 import { choiceOf, errorText, type Form, formOf, gapOf, worded } from "./choice.ts";
+import { type Holder, ownOf } from "./holder.ts";
 import { MadeOf } from "./MadeOf.tsx";
 import { MakeForm } from "./MakeForm.tsx";
 import { ToolForm } from "./ToolForm.tsx";
@@ -22,7 +23,7 @@ import { ToolForm } from "./ToolForm.tsx";
 /** The service id of what the owner made (`attention.offers`). */
 const MADE = "own";
 
-type Service = { id: string; name: string };
+type Service = { id: string; name: string; project?: string | undefined };
 type Step =
   | { at: "services" }
   | { at: "tools"; service: Service }
@@ -31,24 +32,31 @@ type Step =
 
 /** Picks something the agent may do for other people, from what is connected or made, and says how; or changes one. */
 export function ToolDialog({
-  agent,
+  who,
   project,
   had,
+  start,
   onSaved,
   onClose,
 }: {
-  agent: string;
+  who: Holder;
   /** The agent's, when it belongs to one. */
   project: string | undefined;
   /** The one being looked at; without it, the dialog starts at the list of services. */
   had?: AttentionTool | undefined;
+  /** Opens straight on this one, not allowed yet. */
+  start?: { service: Service; tool: string } | undefined;
   onSaved(): void;
   onClose(): void;
 }) {
   const t = useT();
   const made: Service = { id: MADE, name: t("others.made") };
   const [step, setStep] = useState<Step>(
-    had ? { at: "tools", service: { id: had.service_id, name: had.service } } : { at: "services" },
+    had
+      ? { at: "tools", service: { id: had.service_id, name: had.service } }
+      : start
+        ? { at: "tools", service: start.service }
+        : { at: "services" },
   );
   const [services, setServices] = useState<Result<"attention.services">>();
   const [offers, setOffers] = useState<Result<"attention.offers">>();
@@ -67,7 +75,7 @@ export function ToolDialog({
     setProblem("");
     asked.current = service.id;
     client
-      .call("attention.offers", { agent, service: service.id })
+      .call("attention.offers", { ...who, service: service.id })
       .catch((e): Result<"attention.offers"> => ({ tools: [], error: errorText(e) }))
       .then((r) => {
         if (asked.current !== service.id) return;
@@ -77,7 +85,7 @@ export function ToolDialog({
       });
     if (service.id === MADE)
       client
-        .call("own_tools.list", { agent })
+        .call("own_tools.list", ownOf(who))
         .then((r) => setMine(r.tools))
         .catch(() => {});
   };
@@ -89,9 +97,10 @@ export function ToolDialog({
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it opens on is decided once
   useEffect(() => {
     if (had) open({ id: had.service_id, name: had.service }, had.tool);
+    else if (start) open(start.service, start.tool);
     else
       client
-        .call("attention.services", { agent })
+        .call("attention.services", who)
         .then(setServices)
         .catch((e) => setProblem(errorText(e)));
   }, []);
@@ -102,7 +111,7 @@ export function ToolDialog({
     setProblem("");
     try {
       await client.call("attention.allow", {
-        agent,
+        ...who,
         service: step.service.id,
         tool: step.offer.tool,
         seen: step.offer.seen,
@@ -119,7 +128,7 @@ export function ToolDialog({
     if (!had) return;
     setSaving(true);
     try {
-      await client.call("attention.remove", { agent, id: had.id });
+      await client.call("attention.remove", { ...who, id: had.id });
       onSaved();
       onClose();
     } catch (e) {
@@ -193,7 +202,7 @@ export function ToolDialog({
     if (step.at === "make")
       return (
         <MakeForm
-          agent={agent}
+          who={who}
           project={project}
           tool={step.tool}
           onDone={(slug) => (slug ? open(made, slug) : open(made))}
@@ -206,14 +215,7 @@ export function ToolDialog({
         <>
           {had?.state === "changed" && <p className="config__hint">{t("others.changedHint")}</p>}
           {own && <MadeOf tool={own} />}
-          <ToolForm
-            agent={agent}
-            service={step.service.id}
-            offer={step.offer}
-            had={had}
-            form={form}
-            onChange={setForm}
-          />
+          <ToolForm who={who} service={step.service.id} offer={step.offer} had={had} form={form} onChange={setForm} />
         </>
       );
     if (!services) return problem ? null : <Skeleton shape="block" height={160} />;
@@ -224,7 +226,7 @@ export function ToolDialog({
             key={x.id}
             leading={icon(x)}
             title={x.name}
-            description={"about" in x ? x.about : undefined}
+            description={"about" in x ? x.about : x.project}
             trailing={<Icons.ChevronRight size={16} aria-hidden="true" />}
             onClick={() => open(x)}
           />

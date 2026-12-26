@@ -163,8 +163,9 @@ test("with the owner too, it has the web and a question, and nothing of theirs",
   const offered = offeredIn(call);
   assert.ok(offered.includes("ask_owner"));
   assert.deepEqual(
-    offered.filter((n) => !["web_search", "web_read", "ask_owner"].includes(n)),
-    [],
+    offered.filter((n) => !["web_search", "web_read", "ask_owner"].includes(n)).sort(),
+    // This chat sets up its account: looking at it and showing a proposal, neither of which changes anything.
+    ["channel_propose", "channel_setup"],
   );
   const read = JSON.stringify(call?.messages);
   assert.ok(!read.includes(PRIVATE), "nor what the owner wrote about themselves");

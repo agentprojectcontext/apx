@@ -1,0 +1,91 @@
+/* How an account will answer people, proposed in the chat that sets it up (ChannelPlanPart). */
+.inputcard.chplan {
+  width: 100%;
+  max-width: 480px;
+  gap: 14px;
+  padding: 16px;
+}
+.chplan--closed {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.chplan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chplan__where {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.chplan__title {
+  margin: -6px 0 0;
+  font-size: var(--apx-text-md);
+  font-weight: var(--apx-weight-semibold);
+}
+.chplan__lane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chplan__lanetitle {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-medium);
+}
+.chplan__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.chplan__line > .apx-btn {
+  flex: none;
+}
+.chplan__icon {
+  display: inline-flex;
+  flex: none;
+  padding-top: 2px;
+  color: var(--apx-fg-muted);
+}
+.chplan__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.chplan__what {
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-medium);
+  overflow-wrap: anywhere;
+}
+.chplan__detail,
+.chplan__words,
+.chplan__note {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.chplan__words {
+  white-space: pre-wrap;
+}
+.chplan__words.is-cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.chplan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -3,19 +3,20 @@ import { Field, Input, SegmentedControl, Select, Switch } from "@apx/ui";
 import type { ReactNode } from "react";
 import { useT } from "../../../i18n/index.ts";
 import { choiceOf, type Fill, type Form, wantsProof, whoseWays, withWhose, worded } from "./choice.ts";
+import type { Holder } from "./holder.ts";
 import { useIdentityOptions } from "./identities.ts";
 import { ProofField } from "./ProofField.tsx";
 
 /** How one tool is allowed: whose data it touches, how APX knows them, what they may ask and when it goes alone. */
 export function ToolForm({
-  agent,
+  who,
   service,
   offer,
   had,
   form,
   onChange,
 }: {
-  agent: string;
+  who: Holder;
   service: string;
   offer: AttentionOffer;
   /** As it is allowed now, when it is. */
@@ -89,7 +90,7 @@ export function ToolForm({
         part(
           t("others.proof"),
           <ProofField
-            agent={agent}
+            who={who}
             service={service}
             offer={offer}
             fills={form.fills}

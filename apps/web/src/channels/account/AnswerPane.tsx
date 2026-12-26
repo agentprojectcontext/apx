@@ -7,6 +7,7 @@ import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
 import { accountName } from "../accountName.ts";
 import { AnswererNote, AnswererSelect } from "./AnswererSelect.tsx";
+import { ToolsRow } from "./ToolsRow.tsx";
 import type { PaneProps } from "./types.ts";
 
 /**
@@ -81,6 +82,14 @@ export function AnswerPane({ channel, draft, set, leave }: Omit<PaneProps, "save
         </SettingRow>
       )}
       <AnswererNote channel={channel} draft={draft} set={set} leave={leave} />
+      {attends && (
+        <ToolsRow
+          key={channel.id}
+          channel={channel}
+          answerer={draft.contacts_agent_id ?? draft.agent_id}
+          leave={leave}
+        />
+      )}
     </>
   );
 }

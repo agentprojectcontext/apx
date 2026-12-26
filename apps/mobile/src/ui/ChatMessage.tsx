@@ -17,6 +17,7 @@ import { AgentEventCard } from "./chat/AgentEventCard";
 import { BrowserCard } from "./chat/BrowserCard";
 import { formsImage, isAgentEvent } from "./chat/blocks";
 import { ChangesCard } from "./chat/ChangesCard";
+import { ChannelPlanCard } from "./chat/ChannelPlanCard";
 import { ChoicesCard, type ChoicesFor } from "./chat/ChoicesCard";
 import { ConnectCard } from "./chat/ConnectCard";
 import { chipDetails, chipFold } from "./chat/chips";
@@ -301,6 +302,8 @@ export function ChatMessage({
         );
       case "surface":
         return <SurfaceCard key={key} part={part} client={client} />;
+      case "channel_plan":
+        return <ChannelPlanCard key={key} part={part} messageId={message.id} client={client} />;
       case "work_offer":
         return (
           <WorkOfferCard

@@ -5,6 +5,7 @@ import { client } from "../../../data/client.ts";
 import { useData } from "../../../data/state.ts";
 import { useT } from "../../../i18n/index.ts";
 import { errorText, worded } from "./choice.ts";
+import { type Holder, ownOf } from "./holder.ts";
 
 type Flows = Result<"own_tools.list">["flows"];
 type Input_ = OwnToolDraft["inputs"][number];
@@ -22,13 +23,13 @@ const asName = (s: string) =>
 
 /** Turns a Flow or a file of a project into something the agent can use. */
 export function MakeForm({
-  agent,
+  who,
   project,
   tool,
   onDone,
   onBack,
 }: {
-  agent: string;
+  who: Holder;
   project: string | undefined;
   tool: OwnTool | undefined;
   /** With the one made or changed; without, it was removed. */
@@ -49,12 +50,13 @@ export function MakeForm({
   const [adding, setAdding] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the same one while it is open
   useEffect(() => {
     client
-      .call("own_tools.list", { agent })
+      .call("own_tools.list", ownOf(who))
       .then((r) => setFlows(r.flows))
       .catch((e) => setProblem(errorText(e)));
-  }, [agent]);
+  }, []);
 
   const chosen = flows?.find((f) => f.id === flow);
   // Its steps say what it does at least; only of a command or a call may the owner say less.
@@ -93,7 +95,11 @@ export function MakeForm({
         inputs,
         effect,
       };
-      const r = await client.call("own_tools.set", { agent, ...(tool ? { slug: tool.slug } : {}), tool: draft });
+      const r = await client.call("own_tools.set", {
+        ...ownOf(who),
+        ...(tool ? { slug: tool.slug } : {}),
+        tool: draft,
+      });
       return r.tool.slug;
     });
   const remove = () =>

@@ -32,6 +32,7 @@ export const esChannelsSlim: Partial<Record<MessageKey, string>> = {
   "room.card.addAgain": "Abrir la lista",
   "room.card.saveHint": "Guardar cuándo habla acá y las reglas",
   "ch.saved.room": "Guardado.",
+  "chs.setup": "Armarlo charlando",
   "chs.menu.edit": "Editar cuenta…",
   "chs.menu.contacts": "Contactos…",
   "chs.menu.quiet": "Silenciar avisos",

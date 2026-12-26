@@ -61,6 +61,17 @@
 .chnew__who > .apx-setting {
   border-top: 1px solid var(--apx-border);
 }
+.acct__simple > .acct__setup.apx-setting {
+  margin: 4px 0 10px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--apx-radius-lg);
+  background: var(--apx-fill);
+}
+.acct__tools {
+  margin: 0 -10px;
+  padding-bottom: 8px;
+}
 .acct__note {
   display: flex;
   gap: 12px;

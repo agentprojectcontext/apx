@@ -1,18 +1,6 @@
 import "../../../styles/others.css";
 import type { Agent, AttentionTool, Result } from "@apx/protocol";
-import {
-  Badge,
-  Button,
-  Card,
-  ChannelIcon,
-  Dialog,
-  Icons,
-  IntegrationIcon,
-  PickRow,
-  Skeleton,
-  Tag,
-  Textarea,
-} from "@apx/ui";
+import { Button, Card, ChannelIcon, Dialog, Icons, Skeleton, Tag, Textarea } from "@apx/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../../../data/client.ts";
 import { notify } from "../../../data/notices.ts";
@@ -20,6 +8,7 @@ import { agentGuide, saveAgentGuide } from "../../../data/team.ts";
 import { usePack, useT } from "../../../i18n/index.ts";
 import { errorText } from "./choice.ts";
 import { ToolDialog } from "./ToolDialog.tsx";
+import { ToolRow } from "./ToolRow.tsx";
 
 type Props = {
   agent: Agent;
@@ -52,37 +41,6 @@ function OthersPageBody({ agent, onCount, ownPlace }: Props) {
   if (problem) return <p className="config__hint is-error">{problem}</p>;
   if (!now) return <Skeleton shape="block" height={240} />;
 
-  const row = (g: AttentionTool) => {
-    const off = g.accounts.filter((a) => a.how === "unknown").map((a) => a.label);
-    const asks = g.choice.mode === "alone" ? g.accounts.filter((a) => a.how === "asks").map((a) => a.label) : [];
-    const less = off.length
-      ? t("others.row.unknown", { accounts: off.join(", ") })
-      : asks.length
-        ? t("others.row.asks", { accounts: asks.join(", ") })
-        : undefined;
-    return (
-      <PickRow
-        key={g.id}
-        leading={
-          g.service_id === "own" ? (
-            <Icons.Wrench size={18} />
-          ) : (
-            <IntegrationIcon id={g.service} name={g.service} size={24} />
-          )
-        }
-        title={g.title}
-        description={less ?? (g.service_id === "own" ? t("others.made") : g.service)}
-        trailing={
-          g.state !== "ready" ? (
-            <Badge tone="warning">{t(g.state === "changed" ? "others.changed" : "others.off")}</Badge>
-          ) : (
-            g.choice.data !== "public" && <Tag>{t(g.choice.data === "own" ? "others.own" : "others.told")}</Tag>
-          )
-        }
-        onClick={() => setOpen(g)}
-      />
-    );
-  };
   const lane = (mode: "alone" | "ask") => {
     const rows = now.tools.filter((g) => g.choice.mode === mode);
     return (
@@ -92,7 +50,7 @@ function OthersPageBody({ agent, onCount, ownPlace }: Props) {
           {t(mode === "alone" ? "others.alone" : "others.asks")}
         </h3>
         {rows.length ? (
-          rows.map(row)
+          rows.map((g) => <ToolRow key={g.id} tool={g} onClick={() => setOpen(g)} />)
         ) : (
           <p className="others__none">{t(mode === "alone" ? "others.aloneNone" : "others.asksNone")}</p>
         )}
@@ -136,7 +94,7 @@ function OthersPageBody({ agent, onCount, ownPlace }: Props) {
       )}
       {open && (
         <ToolDialog
-          agent={agent.id}
+          who={{ agent: agent.id }}
           project={agent.project_id}
           had={open === "new" ? undefined : open}
           onSaved={() => void load()}

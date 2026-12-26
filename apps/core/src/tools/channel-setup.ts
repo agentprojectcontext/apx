@@ -26,7 +26,8 @@ type Does = ChannelPlan["does"][number];
 const toLook = (o: Offer, mode: Does["mode"]): boolean =>
   !o.suggested ||
   o.needs_proof ||
-  o.doubts.length > 0 ||
+  // An input it can go without stays closed; one it needs, the owner opens.
+  o.params.some((p) => p.required && o.doubts.includes(p.name)) ||
   (mode === "alone" && (o.cannot_undo || o.suggested.data === "told"));
 
 export function channelSetupTools(store: Store, google: Google | undefined, offers: () => AttentionOffers): Tool[] {

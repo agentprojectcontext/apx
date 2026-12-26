@@ -22,6 +22,7 @@ import { BROWSER_SIGN_IN_NEWS } from "./browser-sign-in.ts";
 import { CALL_SERVICES_NEWS } from "./call-services.ts";
 import { CAR_WIDGET_NEWS } from "./car-widget.ts";
 import { CHANNEL_AGENTS_NEWS } from "./channel-agents.ts";
+import { CHANNEL_SETUP_NEWS } from "./channel-setup.ts";
 import { CHAT_CONTINUATIONS_NEWS } from "./chat-continuations.ts";
 import { CHROME_TABS_NEWS } from "./chrome-tabs.ts";
 import { COMPUTER_POINTER_NEWS } from "./computer-pointer.ts";
@@ -268,6 +269,7 @@ export const NEWS: readonly NewsEntry[] = [
   AGENT_REVIEW_NEWS,
   AGENT_MIGRATION_NEWS,
   TASK_GOALS_NEWS,
+  CHANNEL_SETUP_NEWS,
   CHANNEL_AGENTS_NEWS,
   WHATSAPP_GROUPS_NEWS,
   CONTACT_AGENT_NEWS,

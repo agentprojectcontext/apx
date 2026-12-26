@@ -8993,3 +8993,34 @@ not wait any more, and approving failed. A contact's requests offered "Reply" in
   are there, and stays attached only when nothing could transcribe it.
 
 Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-347"></a>
+## D-347 — 2026-12-26 — An account is set up by chatting, and its tools are its own
+
+The owner's words: there was nowhere in the channel to click and chat with the agent to set it up; the tools should be
+the channel's, at hand there, so any agent can use them and changing the agent is easy. This amends
+[D-336](#d-336) (grants held only by an agent) and [D-338](#d-338) (what was said in the chat of an answering agent had
+to be pasted in the settings).
+
+- **A grant is held by an agent or by an account** (`channel:<id>` in `attention_tools`). In an account's chats the
+  account's grants come first and the answering agent's are added; everything D-336 checks holds for both. An account
+  may take a service of any project, and the grant keeps which one. Removing the account removes them, since ids are
+  used again. An agent starting to answer someone on an account with tools is the owner's to say, as it was for an agent.
+- **One chat per account sets it up**, with whoever answers people there, opened from the account's settings, header or
+  menu (`channels.setup`). It is a chat of the owner's: another agent answering there gets a new one.
+- **The agent looks and proposes; only the owner's button applies.** Two tools exist in that chat alone, so no other turn
+  carries them: `channel_setup` reads, `channel_propose` leaves a card with what goes alone, what asks first, what it will
+  know, its rules and what cannot be done. `channels.setup.apply` refuses agents, outside apps and channels.
+- **What is applied is what was read.** The card holds each tool as it was (`seen`) and the account's settings it was made
+  on: a tool that changed stays out and says so, settings changed since refuse the card. The agent chooses only alone or
+  ask; whose data a tool touches comes from the core's own suggestion, and what needs the owner's word (a proof, an input
+  it needs, letting go alone what cannot be undone) stays out until they decide it by hand.
+- **Appointments can be proposed**, booked or left to confirm, with the limits of [D-239](#d-239) unchanged. An account
+  that answered at any time goes on so: the hours given are for the appointments.
+- **The settings always open on the short view.** Advanced is for that visit and is not kept.
+
+Rejected: letting the agent apply it when the owner says yes in words (what other people write can reach that chat), and
+moving the tools agents already had to their accounts (one may answer several).
+
+Docs impact: updated `channels/overview.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
+and Spanish.

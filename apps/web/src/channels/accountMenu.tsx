@@ -1,7 +1,9 @@
 // What a right click on a channel account offers, the same in the Channels screen and in the sidebar.
 import type { ChannelInfo, Thread } from "@apx/protocol";
+import { newAccountLine } from "@apx/protocol/new-account";
 import { Icons, type MenuEntry } from "@apx/ui";
 import { markAllRead } from "../data/actions.ts";
+import { openSetup } from "../data/channelSetup.ts";
 import { draftOf, saveChannel } from "../data/channels.ts";
 import type { T } from "../i18n/index.ts";
 import { unreadWhere } from "../inbox/groupThreads.ts";
@@ -22,6 +24,9 @@ export function accountItems(
   return [
     { label: t("nav.open"), icon: <Icons.MessageCircle />, onSelect: () => go.channel(channel.id) },
     quickItem("account", channel.id),
+    ...(kind && newAccountLine(kind) !== "owner"
+      ? [{ label: t("chs.setup"), icon: <Icons.Sparkles />, onSelect: () => void openSetup(channel.id) }]
+      : []),
     ...(kind
       ? [
           {

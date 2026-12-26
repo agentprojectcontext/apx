@@ -2,9 +2,10 @@
 // app's own come after them. What the full settings say that these do not is told in a line that opens it.
 import { CHANNEL_DEFAULTS } from "@apx/protocol/client";
 import { newAccountLine } from "@apx/protocol/new-account";
-import { Button, SettingRow, Switch, TagInput, Textarea } from "@apx/ui";
+import { Button, Icons, SettingRow, Switch, TagInput, Textarea } from "@apx/ui";
 import { type ReactNode, useState } from "react";
 import { About } from "../../common/About.tsx";
+import { openSetup } from "../../data/channelSetup.ts";
 import { useChannels } from "../../data/channels.ts";
 import { useData, useShownAgents } from "../../data/state.ts";
 import { type T, useT } from "../../i18n/index.ts";
@@ -15,6 +16,7 @@ import { NameRow } from "./NameRow.tsx";
 import { AgentPersonality } from "./Personality.tsx";
 import { NO_ROOMS, RoomList, roomName } from "./RoomList.tsx";
 import { type SimpleNote, sharedMode, simpleNotes } from "./simpleNotes.ts";
+import { ToolsRow } from "./ToolsRow.tsx";
 import type { PaneProps } from "./types.ts";
 import { WhenRow } from "./WhenRow.tsx";
 import { WhomRow } from "./WhomRow.tsx";
@@ -45,6 +47,21 @@ export function SimpleAccount({ kind, channel, draft, set, leave, people, waitin
           {noteText(n, agents[n.kind === "boss" ? n.agent : ""]?.name ?? "", t)}
         </Note>
       ))}
+      {!ownerOnly && answerer && (
+        <SettingRow
+          className="acct__setup"
+          title={t("simple.setup")}
+          description={t("simple.setup.hint", { agent: answerer.name })}
+        >
+          <Button
+            size="sm"
+            leadingIcon={<Icons.MessageCircle size={14} />}
+            onClick={() => leave(() => void openSetup(channel.id))}
+          >
+            {t("simple.setup.open", { agent: answerer.name })}
+          </Button>
+        </SettingRow>
+      )}
       <NameRow channel={channel} draft={draft} set={set} />
       <OnRow channel={channel} draft={draft} set={set} open={open} />
       {!ownerOnly && (
@@ -61,6 +78,12 @@ export function SimpleAccount({ kind, channel, draft, set, leave, people, waitin
           <WhomRow channel={channel} draft={draft} set={set} />
           <WhenRow channel={channel} draft={draft} set={set} />
           <WebRow draft={draft} set={set} />
+          <ToolsRow
+            key={channel.id}
+            channel={channel}
+            answerer={draft.contacts_agent_id ?? draft.agent_id}
+            leave={leave}
+          />
           <KnowsRow draft={draft} set={set} />
         </>
       )}

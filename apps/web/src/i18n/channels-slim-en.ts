@@ -30,6 +30,7 @@ export const enChannelsSlim = {
   "room.card.addAgain": "Open the list",
   "room.card.saveHint": "Keep how it speaks here and the rules",
   "ch.saved.room": "Saved.",
+  "chs.setup": "Set it up by chatting",
   "chs.menu.edit": "Edit account…",
   "chs.menu.contacts": "Contacts…",
   "chs.menu.quiet": "Silence notices",

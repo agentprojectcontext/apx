@@ -13,7 +13,7 @@ const texts = {
     hello: (account: string) =>
       `Listo, ya atiendo ${account}. Contame qué hacen y qué te piden o preguntan siempre.\n\nCon eso te muestro cómo voy a atender y vos lo prendés.`,
     setup: (account: string) =>
-      `Armemos cómo atiendo ${account}. ¿Qué te piden o preguntan los que escriben? Por ejemplo turnos, precios o cómo va un pedido.\n\nCon eso te muestro cómo voy a atender y vos lo prendés.`,
+      `Armemos cómo atiendo ${account}. ¿Qué te piden o preguntan los que escriben? Por ejemplo citas, precios o cómo va un pedido.\n\nCon eso te muestro cómo voy a atender y vos lo prendés.`,
   },
   en: {
     name: "Reception",
