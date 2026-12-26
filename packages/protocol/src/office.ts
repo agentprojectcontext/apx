@@ -195,6 +195,8 @@ export const TaskWaiting = z.object(
     text: () => z.string(),
     at: () => z.string(),
     input: () => Id.optional(),
+    /** The chat that holds its card. */
+    thread: () => Id.optional(),
     options: () => z.array(z.string()).optional(),
   }),
 );

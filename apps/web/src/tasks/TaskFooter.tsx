@@ -1,7 +1,9 @@
-import type { Task, TaskWaiting, Thread } from "@apx/protocol";
-import { Badge, Button, Icons } from "@apx/ui";
-import { useState } from "react";
+import type { Task, TaskWaiting } from "@apx/protocol";
+import { Badge, Button, Icons, Skeleton } from "@apx/ui";
+import { useEffect, useState } from "react";
+import { InputPart } from "../chat/parts/InputPart.tsx";
 import { shortWhen } from "../common/format.ts";
+import { loadThread } from "../data/actions.ts";
 import { useData } from "../data/state.ts";
 import { closeTask, settleTask, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
@@ -126,18 +128,10 @@ function AcceptProposalButton({ task }: { task: Task }) {
 }
 
 /**
- * Only when it is the owner's turn: what the work waits on them for, and answering it: from Home, or on its card;
- * or, for a proposal, that nothing starts until they accept it.
+ * Only when it is the owner's turn: what the work waits on them for, with its card or the way to answer it; or, for a
+ * proposal, that nothing starts until they accept it.
  */
-export function TaskNotice({
-  task,
-  waiting,
-  main,
-}: {
-  task: Task;
-  waiting: TaskWaiting[] | undefined;
-  main: Thread | undefined;
-}) {
+export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting[] | undefined }) {
   const t = useT();
   const name = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary")?.name ?? "APX");
   const parent = useTasks((s) => (task.parent_id ? s.tasks[task.parent_id] : undefined));
@@ -161,44 +155,83 @@ export function TaskNotice({
       </section>
     );
   if (!task.awaits_owner) return null;
-  const [ask, ...others] = waiting ?? [];
-  // An approval or a sign-in has its own card, and several waits one each: those are answered in its chat.
-  // So is the question of a task that is not to go on now: from Home the words would only be kept.
+  // A question goes to who keeps the task, in the box below. A card (an approval, a sign-in, one with choices), or one
+  // of several waits, is settled right here. So is a question of a task that is not to go on now: told below, the words
+  // would only be kept.
   const later = Boolean(task.start_at && Date.parse(task.start_at) > Date.now());
   const held = !task.assignee || Boolean(task.paused_at) || task.status === "review" || later;
-  const toCard = !waiting || others.length > 0 || ask?.kind === "card" || (ask?.kind === "question" && held);
+  const inCard = (w: TaskWaiting) =>
+    Boolean(w.input && w.thread) && (w.kind === "card" || held || Boolean(w.options) || (waiting?.length ?? 0) > 1);
+  const cards = waiting?.filter(inCard) ?? [];
+  const asks = waiting?.filter((w) => !inCard(w)) ?? [];
+  if (!waiting) return null;
   return (
-    <section className="taskpanel__notice apx-tone--warning" aria-label={t("taskPanel.wait.head")}>
-      <p className="taskpanel__noticehead">
-        <Icons.MessageSquare size={13} />
-        {t("taskPanel.wait.head")}
-      </p>
-      {waiting && !waiting.some((w) => w.text) && (
-        <p className="taskpanel__noticetext">{t("taskPanel.wait.unknown")}</p>
-      )}
-      {waiting?.map(
-        (w) =>
-          w.text && (
-            <p key={w.input ?? w.kind} className="taskpanel__noticeask">
-              {w.text}
-            </p>
-          ),
-      )}
-      {!others.length && ask?.options && <p className="taskpanel__noticetext">{ask.options.join(" · ")}</p>}
-      <div className="taskpanel__noticefoot">
-        <span>{ask && shortWhen(ask.at)}</span>
-        <span className="taskpanel__noticeacts">
-          {toCard ? (
-            <Button size="sm" onClick={() => go.thread(main?.id ?? task.thread_id)}>
-              {t("taskPanel.wait.open")}
-            </Button>
+    <>
+      {cards.map((w) => (
+        <WaitingCard key={w.input} wait={w} />
+      ))}
+      {(asks.length > 0 || !cards.length) && (
+        <section className="taskpanel__notice apx-tone--warning" aria-label={t("taskPanel.wait.head")}>
+          <p className="taskpanel__noticehead">
+            <Icons.MessageSquare size={13} />
+            {t("taskPanel.wait.head")}
+          </p>
+          {asks.some((w) => w.text) ? (
+            asks.map(
+              (w) =>
+                w.text && (
+                  <p key={w.input ?? w.kind} className="taskpanel__noticeask">
+                    {w.text}
+                  </p>
+                ),
+            )
           ) : (
-            <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => talkAbout(task.id)}>
-              {t("taskPanel.wait.answer", { name })}
-            </Button>
+            <p className="taskpanel__noticetext">{t("taskPanel.wait.unknown")}</p>
           )}
-        </span>
-      </div>
+          <div className="taskpanel__noticefoot">
+            <span>{asks[0] && shortWhen(asks[0].at)}</span>
+            <span className="taskpanel__noticeacts">
+              <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => talkAbout(task.id)}>
+                {t("taskPanel.wait.answer", { name })}
+              </Button>
+            </span>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** The card its work stopped at, with its own buttons: settled here, the work goes on. */
+function WaitingCard({ wait }: { wait: TaskWaiting }) {
+  const t = useT();
+  const { thread = "", input } = wait;
+  const load = useData((s) => s.threadLoad[thread]);
+  const part = useData((s) => {
+    for (const m of s.messages[thread] ?? [])
+      for (const p of m.parts) if (p.type === "input" && p.input_id === input) return p;
+    return undefined;
+  });
+  useEffect(() => {
+    if (load == null) void loadThread(thread);
+  }, [load, thread]);
+  return (
+    <section className="taskpanel__card" aria-label={t("taskPanel.wait.head")}>
+      {part ? (
+        <InputPart part={part} />
+      ) : load === "error" || load === "ready" ? (
+        <div className="taskpanel__notice apx-tone--warning">
+          <p className="taskpanel__noticeask">{wait.text}</p>
+          <div className="taskpanel__noticefoot">
+            <span>{t("taskPanel.wait.lost")}</span>
+            <Button size="sm" variant="secondary" onClick={() => void loadThread(thread)}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Skeleton height={120} />
+      )}
     </section>
   );
 }

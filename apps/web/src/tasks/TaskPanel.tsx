@@ -66,7 +66,6 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
   const open = task.state === "open";
   // A result is read once delivered: in review, or closed.
   const delivered = !open || (task.status === "review" && !task.proposed);
-  const main = detail?.primary_session;
   return (
     <Drawer
       className="taskpanel"
@@ -112,7 +111,7 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
       }
     >
       <div className="taskpanel__body">
-        <TaskNotice task={task} waiting={detail?.waiting} main={main} />
+        <TaskNotice task={task} waiting={detail?.waiting} />
         <TaskRequest task={task} detail={detail} setRead={setRead} />
         {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
         {delivered && detail && !detail.load_error && <TaskResult task={task} result={detail.result} events={events} />}

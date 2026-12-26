@@ -135,7 +135,7 @@ export function TaskView({
           </div>
         )}
         {activeNow(task) && <ActiveUntil task={task} />}
-        <TaskNotice task={task} waiting={detail?.waiting} main={detail?.primary_session} />
+        <TaskNotice task={task} waiting={detail?.waiting} />
         {inReview && !task.reviewer && (
           <div>
             <Button size="sm" leadingIcon={<Icons.Check size={14} />} onClick={() => void closeTask(task.id, "done")}>

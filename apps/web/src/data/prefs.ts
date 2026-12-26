@@ -100,7 +100,7 @@ export type BoardPrefs = {
   widths: Record<string, number>;
 };
 
-export const INBOX_TABS = ["chats", "channels", "routines", "tasks"] as const;
+const INBOX_TABS = ["chats", "channels", "routines", "tasks"] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /** The saved order, with a tab it does not know yet at the end. */

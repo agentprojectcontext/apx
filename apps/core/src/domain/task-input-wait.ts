@@ -121,6 +121,7 @@ export function taskWaiting(store: Store, task: Task): TaskWaiting[] {
       text: c.prompt,
       at: c.created_at,
       input: c.id,
+      thread: c.thread_id,
       ...(c.options?.length ? { options: c.options } : {}),
     }));
   // A hold set by hand is a wait of its own: answering the card does not end it.
