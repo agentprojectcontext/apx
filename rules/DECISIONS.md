@@ -8847,3 +8847,25 @@ theirs, on mail too, where the sender can be made up. The caps bound how many tr
 Rejected: flows for one trade (appointments, orders), and assuming a service ties an order to a phone.
 
 Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-341"></a>
+## D-341 — 2026-12-26 — Deleting an agent hands what it did to the super-agent
+
+The owner's words: wherever an agent they delete was put, for whatever it was, put the super-agent, so nothing is left
+without one. It replaces, for the owner's own delete, the refusal to archive an agent that answers an account.
+
+- **`agents.archive` with `hand_over`**, the owner's alone, is what the panel sends, after a dialog that names what
+  passes: the accounts it answers, its routines and its open tasks. Without it the refusal stays, so an agent, the
+  terminal or a client never puts the super-agent in front of other people as a side effect.
+- **A person or a room given to it goes back to who answers that account**, not to the super-agent: nobody is left
+  unanswered, and permission to read a project ends with the agent that had it.
+- **Nothing starts.** A task changes hands with its stand as it was; the super-agent does not begin all of them at once.
+- **Flows are not rewritten.** A published step names its agent and its limits; changing who runs it on its own could
+  give a step fed from outside more reach than the owner approved. An archived agent goes on in its steps.
+
+Accounts made since [D-338](#d-338) do not offer the super-agent to answer people; one gets it this way only because the
+owner said yes to a dialog that says so.
+
+The agent's card lists only the chats the agent spoke in (`runs.chats`): one it took over from another is not its own.
+
+Docs impact: updated `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

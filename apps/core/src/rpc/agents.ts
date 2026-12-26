@@ -11,6 +11,7 @@ import {
   updateAgentFile,
   writeNewAgent,
 } from "../apc/write.ts";
+import type { Channels } from "../channels/manager.ts";
 import { contactAgentOf } from "../channels/types.ts";
 import { agentDirectory, projectTeam } from "../domain/agent-directory.ts";
 import { acknowledgeAgentReview, agentRevision, pendingAgentReviews } from "../domain/agent-review.ts";
@@ -18,16 +19,24 @@ import { type AgentRecord, publicAgent, rulesText } from "../domain/agents.ts";
 import { attentionGrants } from "../domain/attention-grants.ts";
 import type { EngineIds } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
-import { badRequest, CallError, conflict, errorMessage, notFound } from "../errors.ts";
+import { badRequest, CallError, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
 import { refProblem } from "../models/choice.ts";
 import { toolCatalog } from "../tools/policy.ts";
 import type { Tool } from "../tools/types.ts";
 import { cloneAgents } from "./agent-clone.ts";
+import { handOver } from "./agent-handover.ts";
 import type { Handlers } from "./router.ts";
 
 /** Engines a model ref may name. Harness engines are asked live: ACP agents come from settings. */
 
-export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, tools: readonly Tool[] = []) {
+export function agentHandlers(
+  store: Store,
+  apc: ApcSync,
+  engines: EngineIds,
+  tools: readonly Tool[] = [],
+  /** Where an agent the owner deletes is taken off the accounts it answers. */
+  channels?: Pick<Channels, "set">,
+) {
   /** A choice that names a model nothing can run is refused when it is set, not on every turn after. */
   const checkChoice = (c: ModelChoice | null | undefined) => {
     for (const ref of [c?.model, ...(c?.fallbacks ?? [])]) {
@@ -260,13 +269,20 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
       return fresh(cur.id);
     },
 
-    "agents.archive": ({ agent }) => {
+    "agents.archive": async ({ agent, hand_over }, ctx) => {
       notMine(agent);
       const cur = store.agents.get(agent);
       if (!cur) throw notFound(`agent ${agent}`);
       if (cur.kind === "secretary") throw badRequest("the secretary cannot be archived");
       if (cur.project_id && store.projects.get(cur.project_id)?.hats === cur.id)
         throw conflict(`${cur.name} is the one agent its project works with: bring back the others first`);
+      if (hand_over && channels) {
+        if (ctx.agent || ctx.client || ctx.channel || ctx.flowEvent || ctx.extensionEvent)
+          throw unauthorized("only the owner hands an agent's work to the super-agent");
+        // Its folder is needed below: found out before anything moves.
+        if (cur.source === "apc" && cur.project_id && cur.slug) rootOf(cur.project_id);
+        await handOver(store, channels, cur.id);
+      }
       // A channel it answers would answer as nobody: the owner picks who takes it over first.
       const answered = store.settings
         .read("channels")

@@ -1,0 +1,14 @@
+.listpending {
+  display: grid;
+  gap: 18px;
+}
+.listpending > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.listpending > div > span:last-child {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}

@@ -178,9 +178,13 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.menu.options": "Opciones de {name}",
   "team.delete.title": "¿Borrar a {name}?",
   "team.delete.body":
-    "Sale del equipo y de todas las listas; sus chats quedan y quienes le reportaban pasan a su jefe. Lo podés recuperar o borrar para siempre en Config › Agentes.",
-  "team.delete.bodyFile":
-    "Sale del equipo y de todas las listas; su archivo {file} queda guardado en .apx/agents/.archived/ y sus chats quedan. Lo podés recuperar o borrar para siempre en Config › Agentes.",
+    "Deja de aparecer en tus listas y sus chats quedan para leer. Si te arrepentís, está en Config › Agentes.",
+  "team.delete.passes": "Lo que hacía lo sigue {name}:",
+  "team.delete.accounts": "Contestarle a la gente en {accounts}",
+  "team.delete.routine": "1 rutina",
+  "team.delete.routines": "{n} rutinas",
+  "team.delete.task": "1 tarea abierta",
+  "team.delete.tasks": "{n} tareas abiertas",
   "archived.title": "Archivados",
   "archived.note": "Agentes que sacaste del equipo. Restaurá uno para que vuelva, o borralo para siempre.",
   "archived.restore": "Restaurar",

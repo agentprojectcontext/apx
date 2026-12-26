@@ -442,6 +442,26 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
       ).map(toRun);
     },
     /** An agent's runs, newest first; `before` pages back by creation time. */
+    /** The top-level chats an agent ran in, by its latest turn there, newest first. */
+    chatsOf(agentId: string, limit: number): Array<{ id: string; title: string; kind: string; at: string }> {
+      return all(
+        qb
+          .selectFrom("runs")
+          .innerJoin("threads", "threads.id", "runs.thread_id")
+          .select((eb) => [
+            "threads.id",
+            eb.fn.coalesce("threads.custom_title", "threads.title").as("title"),
+            "threads.kind",
+            eb.fn.max("runs.created_at").as("at"),
+          ])
+          .where("runs.agent_id", "=", agentId)
+          .where("threads.parent_id", "is", null)
+          .where("threads.archived", "=", 0)
+          .groupBy("threads.id")
+          .orderBy("at", "desc")
+          .limit(limit),
+      ) as Array<{ id: string; title: string; kind: string; at: string }>;
+    },
     byAgent(agentId: string, limit: number, before?: string): RunRecord[] {
       return all(
         qb

@@ -153,6 +153,8 @@ export const en = {
   "error.openTab": "Could not open the tab: {error}",
   "error.closeTab": "Could not close the tab: {error}",
   "error.share": "Could not change access: {error}",
+  "list.loading": "Loading the list",
+  "list.failed": "It did not load",
   "error.load": "Could not load: {error}",
   "agent.super.profile": "Profile",
   "agent.super.owner": "What it knows about you",

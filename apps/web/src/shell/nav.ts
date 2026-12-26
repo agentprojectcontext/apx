@@ -25,6 +25,8 @@ export type CardPage =
   | "browser"
   | "computer"
   | "routines"
+  | "tasks"
+  | "chats"
   | "activity";
 
 export type PanelKind =

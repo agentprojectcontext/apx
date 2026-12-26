@@ -127,6 +127,8 @@ export const es: Partial<Record<MessageKey, string>> = {
   "error.openTab": "No se pudo abrir la pestaña: {error}",
   "error.closeTab": "No se pudo cerrar la pestaña: {error}",
   "error.share": "No se pudo cambiar el acceso: {error}",
+  "list.loading": "Cargando la lista",
+  "list.failed": "No se pudo cargar",
   "error.load": "No se pudo cargar: {error}",
   "agent.super.profile": "Perfil",
   "agent.super.owner": "Lo que sabe de vos",

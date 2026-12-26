@@ -19,6 +19,8 @@ export interface PickRowProps {
   selected?: boolean;
   /** Faded: turned off, inherited and overridden, muted. */
   muted?: boolean;
+  /** The row opens something under itself: whether it is open, and the id of what it opens. */
+  expands?: { open: boolean; id: string };
   onClick?: () => void;
   className?: string;
 }
@@ -34,6 +36,7 @@ export function PickRow({
   mono = false,
   selected = false,
   muted = false,
+  expands,
   onClick,
   className,
 }: PickRowProps) {
@@ -42,6 +45,7 @@ export function PickRow({
       type="button"
       className={cx("apx-pickrow", selected && "is-selected", muted && "is-muted", className)}
       aria-current={selected || undefined}
+      {...(expands ? { "aria-expanded": expands.open, "aria-controls": expands.open ? expands.id : undefined } : {})}
       onClick={onClick}
     >
       {leading && <span className="apx-pickrow__lead">{leading}</span>}

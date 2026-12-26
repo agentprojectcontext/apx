@@ -200,8 +200,13 @@ Cambiá campos con pares `clave=valor` (`name`, `role`, `slug`, `parent`, `blob`
 
 <Terminal command="apx agents set 3f9a1c0d7e21-vera parent=lucia blob=cobalto">{`Vera (3f9a1c0d7e21-vera) · vera · Marketing`}</Terminal>
 
-Archivá uno. Su archivo pasa a `.apx/agents/.archived/` (nunca se borra) y sus chats quedan. Un agente que responde
-un canal se archiva recién cuando elegís quién responde ese canal en su lugar:
+Borralo desde su ficha. Antes, APX te dice qué pasa a tu super-agente: las cuentas donde le contesta a la gente, sus
+rutinas y sus tareas abiertas. Nada arranca solo, y a una persona que le habías dado a ese agente le contesta quien
+atiende esa cuenta. Su archivo pasa a `.apx/agents/.archived/` (nunca se borra) y sus chats quedan. Un paso de un Flow
+que lo nombra lo conserva hasta que elijas otro ahí.
+
+Desde la terminal es igual, salvo que un agente que responde un canal se archiva recién cuando elegís quién responde
+ese canal en su lugar:
 
 <Terminal command="apx agents archive 3f9a1c0d7e21-vera">{`archived; file moved to ~/work/acme-store/.apx/agents/.archived/vera.md`}</Terminal>
 
@@ -215,7 +220,8 @@ Elegí su modelo (mirá [Modelos y motores](/es/concepts/models/)):
 
 La ficha de un agente se abre al costado de cualquier página: desde su nombre en un chat, desde el proyecto donde trabaja,
 desde la barra de arriba para tu superagente y desde [**Agentes**](#todos-los-agentes-juntos). Muestra su cara con
-[el sombrero que tiene puesto](/es/concepts/hats/), y cada fila abre una página:
+[el sombrero que tiene puesto](/es/concepts/hats/). El nombre, la foto, la personalidad, el modelo y los permisos se
+cambian ahí mismo; los ajustes más largos abren una página:
 
 - **Quién es**: su nombre, su foto y una **Personalidad** opcional, unas palabras sobre cómo habla. Tu superagente también
   tiene su voz.

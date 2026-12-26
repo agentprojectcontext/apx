@@ -14,14 +14,17 @@ export function PersonalityPage({
   draft,
   edit,
   channel,
+  onKept,
 }: {
   agent: Agent;
   draft: Draft;
   edit(patch: Partial<Draft>): void;
   channel: boolean;
+  /** The words an agent made for a channel has now. */
+  onKept(words: string): void;
 }) {
   const t = useT();
-  if (channel) return <AgentPersonality agent={agent.id} opened />;
+  if (channel) return <AgentPersonality agent={agent.id} opened onKept={onKept} />;
   return (
     <Field label={t("card.page.personality")} hint={t("card.personality.wordsHint")}>
       {(id) => (

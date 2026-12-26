@@ -71,6 +71,59 @@
 .acard__rows .apx-pickrow__title {
   flex: none;
 }
+.acard__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 14px;
+}
+.acard__field > span:first-child {
+  flex: none;
+  font-size: var(--apx-text-sm);
+}
+/* The fold above it says what it is. */
+.acard__foldbody .acct__manner .apx-setting__title {
+  display: none;
+}
+.acard__field > .apx-field {
+  flex: 0 1 260px;
+  background: var(--apx-surface-raised);
+}
+.acard__rows > .apx-setting {
+  padding: 12px 14px;
+}
+.acard__fold > .apx-pickrow {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 0;
+}
+.acard__fold.is-open > .apx-pickrow svg {
+  transform: rotate(180deg);
+}
+.acard__foldbody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 14px 16px;
+}
+.acard__foldbody .apx-textarea {
+  background: var(--apx-surface-raised);
+}
+.acard__delete {
+  color: var(--apx-danger);
+}
+.acard__delete .apx-btn {
+  color: inherit;
+}
+.agentdel p {
+  margin: 0 0 6px;
+}
+.agentdel ul {
+  margin: 0;
+  padding-left: 18px;
+}
 .acard__value,
 .acard__fact {
   display: flex;

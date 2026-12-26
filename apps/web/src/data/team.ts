@@ -2,12 +2,14 @@
 import type { Agent, AgentTemplate, Params, Result, TeamTemplate } from "@apx/protocol";
 import { slugOf } from "../common/slug.ts";
 import { t } from "../i18n/index.ts";
+import { loadChannels } from "./channels.ts";
 import { client } from "./client.ts";
 import { realProjectId } from "./identity.ts";
 import { notify } from "./notices.ts";
 import { loadOrg } from "./org.ts";
 import { loadRoutines } from "./routines.ts";
 import { data } from "./state.ts";
+import { loadTasks } from "./tasks.ts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -124,14 +126,12 @@ export async function agentToolCatalog(): Promise<Result<"agents.tools">["tools"
 }
 
 /** An agent's runs, newest first; `before` pages back. */
-export async function agentRuns(agent: string, before?: string): Promise<Result<"runs.list">> {
-  try {
-    return await client.call("runs.list", { agent, limit: 30, ...(before ? { before } : {}) });
-  } catch (e) {
-    notify(t("error.load", { error: errText(e) }));
-    return { runs: [], threads: [] };
-  }
-}
+export const agentRuns = (agent: string, before?: string): Promise<Result<"runs.list">> =>
+  client.call("runs.list", { agent, limit: 30, ...(before ? { before } : {}) });
+
+/** The chats an agent spoke in, the latest first. */
+export const agentChats = async (agent: string): Promise<Result<"runs.chats">["chats"]> =>
+  (await client.call("runs.chats", { agent, limit: 100 })).chats;
 
 /** Saves what changed in an agent (identity, prompt, parent…); true when the core took it. */
 export async function updateAgent(agent: string, fields: Omit<Params<"agents.update">, "agent">): Promise<boolean> {
@@ -219,10 +219,14 @@ export async function deleteAgentForGood(agent: Agent): Promise<boolean> {
   }
 }
 
-/** Removes an agent (its file is archived, its chats stay); its reports move up to its own parent. */
+/**
+ * Removes an agent (its file is archived, its chats stay): its reports move up to its own parent, and the accounts,
+ * routines and open tasks it had go to the super-agent.
+ */
 export async function archiveAgent(agent: Agent): Promise<boolean> {
   try {
-    await client.call("agents.archive", { agent: agent.id });
+    await client.call("agents.archive", { agent: agent.id, hand_over: true });
+    void Promise.all([loadChannels(), loadRoutines(), loadTasks()]);
     const { agents } = await client.call("agents.list", {});
     data.set({ agents: Object.fromEntries(agents.map((a) => [a.id, a])) });
     return true;

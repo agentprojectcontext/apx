@@ -410,6 +410,29 @@ export const appConnectionsMethods = {
     effect: false,
     access: "human",
   }),
+  /** The chats an agent spoke in, the latest first: not the ones it only took over from another. */
+  "runs.chats": deferMethod({
+    params: () =>
+      z
+        .object({
+          agent: Id,
+          limit: z.number().int().min(1).max(100).default(30),
+        })
+        .strict(),
+    result: () =>
+      z.object({
+        chats: z.array(
+          z.object({
+            id: Id,
+            title: z.string(),
+            kind: z.string(),
+            at: z.string(),
+          }),
+        ),
+      }),
+    effect: false,
+    access: "human",
+  }),
   "runs.get": deferMethod({
     params: () =>
       z

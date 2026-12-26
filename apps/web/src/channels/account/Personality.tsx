@@ -116,7 +116,15 @@ export function Personality({
 }
 
 /** The one an agent has now, read and kept as they change it: the same words in its card and on the accounts it answers. */
-export function AgentPersonality({ agent, opened }: { agent: string; opened?: boolean }) {
+export function AgentPersonality({
+  agent,
+  opened,
+  onKept,
+}: {
+  agent: string;
+  opened?: boolean;
+  onKept?(words: string): void;
+}) {
   const [saved, setSaved] = useState<string>();
   const [text, setText] = useState("");
   useEffect(() => {
@@ -137,7 +145,12 @@ export function AgentPersonality({ agent, opened }: { agent: string; opened?: bo
       value={text}
       onChange={setText}
       onLeave={(words) => {
-        if (words.trim() !== saved) void saveAgentGuide(agent, words.trim()).then((ok) => ok && setSaved(words.trim()));
+        if (words.trim() !== saved)
+          void saveAgentGuide(agent, words.trim()).then((ok) => {
+            if (!ok) return;
+            setSaved(words.trim());
+            onKept?.(words.trim());
+          });
       }}
       {...(opened ? { opened } : {})}
     />

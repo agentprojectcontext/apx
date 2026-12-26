@@ -192,8 +192,13 @@ Change fields with `key=value` pairs (`name`, `role`, `slug`, `parent`, `blob`):
 
 <Terminal command="apx agents set 3f9a1c0d7e21-vera parent=lucia blob=cobalto">{`Vera (3f9a1c0d7e21-vera) · vera · Marketing`}</Terminal>
 
-Archive one. Its file moves to `.apx/agents/.archived/`, never erased, and its chats stay. An agent that answers a
-channel is archived only once you choose who answers that channel instead:
+Delete it from its card. APX first tells you what passes to your super-agent: the accounts where it answers people, its
+routines and its open tasks. Nothing starts by itself, and a person you had given to that agent is answered by whoever
+answers that account. Its file moves to `.apx/agents/.archived/`, never erased, and its chats stay. A Flow step that
+names it keeps it until you pick another one there.
+
+From the terminal it is the same, except that an agent that answers a channel is archived only once you choose who
+answers that channel instead:
 
 <Terminal command="apx agents archive 3f9a1c0d7e21-vera">{`archived; file moved to ~/work/acme-store/.apx/agents/.archived/vera.md`}</Terminal>
 
@@ -207,7 +212,8 @@ Pick its model (see [Models and engines](/concepts/models/)):
 
 An agent's card opens at the side of any page: from its name in a chat, from the project it works in, from the top bar
 for your super-agent, and from [**Agents**](#every-agent-in-one-place). It shows its face with
-[the hat it has on](/concepts/hats/), and each row opens a page:
+[the hat it has on](/concepts/hats/). Its name, photo, personality, model and permissions are changed right there; the
+longer settings open a page:
 
 - **Who it is**: its name, its photo and an optional **Personality**, a few words on how it talks. Your super-agent also
   has its voice.

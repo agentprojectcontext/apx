@@ -16,7 +16,6 @@ import {
 } from "@apx/ui";
 import { useState } from "react";
 import { slugOf } from "../../../common/slug.ts";
-import { AgentFallbacks, AgentModelPicker } from "../../../config/models/AgentModelPicker.tsx";
 import { DEFAULT_PID } from "../../../data/identity.ts";
 import { saveOrg, useOrg } from "../../../data/org.ts";
 import { useData } from "../../../data/state.ts";
@@ -43,16 +42,6 @@ function freshSlug(name: string, taken: string[]): string {
   let slug = root;
   for (let n = 2; taken.includes(slug); n++) slug = `${root}-${n}`;
   return slug;
-}
-
-/** What it is called. */
-export function NamePage({ draft: d, edit }: PageProps) {
-  const t = useT();
-  return (
-    <Field label={t("agentedit.name")} hint={t("agentedit.nameHint")}>
-      {(id) => <Input id={id} autoFocus value={d.name} onChange={(e) => edit({ name: e.currentTarget.value })} />}
-    </Field>
-  );
 }
 
 /** The face it is drawn with. */
@@ -327,23 +316,6 @@ export function OwnWordsPage({ draft: d, edit }: PageProps) {
       <span className={`agentedit__hint${chars > PROMPT_LONG_CHARS ? " is-long" : ""}`} role="status">
         {t(chars > PROMPT_LONG_CHARS ? "agentedit.promptLong" : "agentedit.promptSize", size)}
       </span>
-    </div>
-  );
-}
-
-/** The model it works with, and which ones go on when that one fails. */
-export function ModelPage({ agent }: { agent: Agent }) {
-  const t = useT();
-  return (
-    <div className="agentedit__rows">
-      <SettingRow title={t("agentedit.model")} description={t("agentedit.modelHint")}>
-        <AgentModelPicker agent={agent} />
-      </SettingRow>
-      {agent.model_choice?.model && (
-        <SettingRow stacked title={t("agentedit.fallbacks")} description={t("agentedit.fallbacksHint")}>
-          <AgentFallbacks agent={agent} />
-        </SettingRow>
-      )}
     </div>
   );
 }

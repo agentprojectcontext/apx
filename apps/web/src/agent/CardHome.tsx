@@ -1,12 +1,12 @@
-import type { Agent } from "@apx/protocol";
+import type { Agent, Autonomy } from "@apx/protocol";
 import { hatName, hatsOf } from "@apx/protocol/hat-place";
-import { Button, Icons, PickRow } from "@apx/ui";
-import { type ReactNode, Suspense, useEffect, useState } from "react";
+import { Button, Icons, Input, PickRow, SettingRow } from "@apx/ui";
+import { type ReactNode, Suspense, useEffect, useId, useState } from "react";
 import { shortWhen } from "../common/format.ts";
 import { HatMark } from "../common/Hats.tsx";
+import { AgentFallbacks, AgentModelPicker } from "../config/models/AgentModelPicker.tsx";
 import { useChannels } from "../data/channels.ts";
 import { PROFILE_KEY } from "../data/engines.ts";
-import { choiceLabel, useModels } from "../data/models.ts";
 import { activeProfileName, loadProfiles, useProfiles } from "../data/profiles.ts";
 import { useRoutines } from "../data/routines.ts";
 import { useData } from "../data/state.ts";
@@ -18,9 +18,13 @@ import { type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import { startChat } from "../inbox/NewChatMenu.tsx";
 import { CallButton, MoveAgentDialog } from "../lazy.ts";
 import { DeleteAgentDialog } from "../project/team/AgentDialogs.tsx";
+import { PhotoPage, RolePage } from "../project/team/editor/IdentityPages.tsx";
+import { AutonomyPage, BrowserPage } from "../project/team/editor/RulesPages.tsx";
 import { type CardPage, go } from "../shell/nav.ts";
 import { AgentFigure } from "./AgentFigure.tsx";
+import { tasksOf, useAgentChats } from "./AgentWork.tsx";
 import { OneAgentPast } from "./OneAgentPast.tsx";
+import { PersonalityPage } from "./PersonalityPage.tsx";
 import type { AgentDraft } from "./useAgentDraft.ts";
 import { type AgentRole, answers, hatNow } from "./who.ts";
 
@@ -31,7 +35,15 @@ type Props = {
   /** How many things it may do when it answers other people. */
   serves: number | undefined;
   open(page: CardPage): void;
+  /** The setting of the card itself it was opened for. */
+  unfolded?: CardPage | undefined;
+  projectAutonomy: Autonomy;
 };
+
+/** What is changed right in the card, under its own row: everything short enough to read at a glance. */
+const IN_CARD = ["name", "photo", "personality", "role", "model", "autonomy", "browser"] as const;
+export const inCard = (page: CardPage): page is (typeof IN_CARD)[number] =>
+  (IN_CARD as readonly CardPage[]).includes(page);
 
 function Row({ title, value, onClick }: { title: string; value?: ReactNode; onClick(): void }) {
   return (
@@ -48,6 +60,42 @@ function Row({ title, value, onClick }: { title: string; value?: ReactNode; onCl
   );
 }
 
+/** A row that opens under itself, so changing it never leaves the card. */
+function Fold({
+  title,
+  value,
+  unfolded = false,
+  children,
+}: {
+  title: string;
+  value?: ReactNode;
+  unfolded?: boolean | undefined;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(unfolded);
+  return (
+    <div className={open ? "acard__fold is-open" : "acard__fold"}>
+      <PickRow
+        title={title}
+        expands={{ open, id }}
+        trailing={
+          <span className="acard__value">
+            {!open && value != null && value !== "" && <span>{value}</span>}
+            <Icons.ChevronDown size={14} />
+          </span>
+        }
+        onClick={() => setOpen(!open)}
+      />
+      {open && (
+        <div id={id} className="acard__foldbody">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Group({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="acard__group" aria-label={title}>
@@ -61,7 +109,8 @@ function Group({ title, action, children }: { title: string; action?: ReactNode;
 }
 
 /** The card itself: its face with the hat it has on, what it is asked most, and every setting a row away. */
-export function CardHome({ agent, role, d, serves, open }: Props) {
+export function CardHome(props: Props) {
+  const { agent, role, d, serves, open, unfolded } = props;
   const t = useT();
   const { draft } = d;
   const project = useData((s) => s.projects.find((p) => p.id === agent.project_id));
@@ -71,6 +120,7 @@ export function CardHome({ agent, role, d, serves, open }: Props) {
     useChannels((s) => s.channels),
   );
   const isSuper = role === "super";
+  const [photo, setPhoto] = useState(unfolded === "photo");
   const where =
     role === "project" && project
       ? t("card.works", { project: project.name })
@@ -97,10 +147,11 @@ export function CardHome({ agent, role, d, serves, open }: Props) {
         <Suspense fallback={null}>
           <CallButton agent={agent} labeled />
         </Suspense>
-        <Button size="sm" variant="secondary" onClick={() => open("photo")}>
+        <Button size="sm" variant="secondary" aria-expanded={photo} onClick={() => setPhoto(!photo)}>
           {t("card.photo")}
         </Button>
       </div>
+      {photo && draft && <PhotoPage agent={agent} draft={draft} edit={d.edit} />}
       {role === "channel" && (
         <Group title={t("card.others")}>
           <Row title={t("card.page.others")} value={serves || undefined} onClick={() => open("others")} />
@@ -117,12 +168,18 @@ export function CardHome({ agent, role, d, serves, open }: Props) {
         </p>
       )}
       <Group title={t("card.who")}>
-        <Row title={t("card.page.name")} value={name} onClick={() => open("name")} />
-        {role === "channel" ? (
-          <Manner agent={agent.id} onClick={() => open("personality")} />
-        ) : (
-          <Personality draft={d} onClick={() => open("personality")} />
-        )}
+        <div className="acard__field">
+          <span>{t("card.page.name")}</span>
+          <Input
+            size="sm"
+            aria-label={t("card.page.name")}
+            value={draft?.name ?? agent.name}
+            disabled={!draft}
+            autoFocus={unfolded === "name"}
+            onChange={(e) => d.edit({ name: e.currentTarget.value })}
+          />
+        </div>
+        <Personality {...props} />
         {isSuper && <Row title={t("card.voice")} onClick={() => go.config("voices")} />}
       </Group>
       {(role === "project" || role === "super") && (
@@ -131,7 +188,7 @@ export function CardHome({ agent, role, d, serves, open }: Props) {
             <>
               <Row title={t("card.project")} value={project.name} onClick={() => go.project(project.id, "overview")} />
               <Row
-                title={t("card.knows", { project: project.name })}
+                title={t("card.itKnows", { project: project.name })}
                 onClick={() => go.project(project.id, "memory")}
               />
             </>
@@ -140,9 +197,9 @@ export function CardHome({ agent, role, d, serves, open }: Props) {
           <Channels accounts={accounts} />
         </Group>
       )}
-      <HowItWorks agent={agent} isSuper={isSuper} open={open} />
+      <HowItWorks {...props} isSuper={isSuper} />
       <DayToDay agent={agent} open={open} />
-      <More agent={agent} role={role} d={d} serves={serves} open={open} />
+      <More {...props} />
     </div>
   );
 }
@@ -159,31 +216,29 @@ function Channels({ accounts }: { accounts: ReturnType<typeof answers> }) {
   );
 }
 
-function Personality({ draft: d, onClick }: { draft: AgentDraft; onClick(): void }) {
+/** How it talks. One made for people has the words its accounts show, kept as they are written. */
+function Personality({ agent, role, d, unfolded }: Props) {
   const t = useT();
-  return (
-    <Row title={t("card.page.personality")} value={d.draft?.personality.trim() || t("card.none")} onClick={onClick} />
-  );
-}
-
-/** The words an agent made for people has with them, as its accounts show them. */
-function Manner({ agent, onClick }: { agent: string; onClick(): void }) {
-  const t = useT();
+  const channel = role === "channel";
   const [words, setWords] = useState<string>();
   useEffect(() => {
+    if (!channel) return;
     let live = true;
-    void agentGuide(agent).then((text) => live && setWords(text));
+    void agentGuide(agent.id).then((text) => live && setWords(text));
     return () => {
       live = false;
     };
-  }, [agent]);
-  const first = words?.trim().split("\n")[0];
+  }, [agent.id, channel]);
+  const text = channel ? words : d.draft?.personality;
+  const first = text?.trim().split("\n")[0];
   return (
-    <Row
+    <Fold
       title={t("card.page.personality")}
-      value={words === undefined ? undefined : first || t("card.none")}
-      onClick={onClick}
-    />
+      value={text === undefined ? undefined : first || t("card.none")}
+      unfolded={unfolded === "personality"}
+    >
+      {d.draft && <PersonalityPage agent={agent} draft={d.draft} edit={d.edit} channel={channel} onKept={setWords} />}
+    </Fold>
   );
 }
 
@@ -228,25 +283,38 @@ function CardHats({ project, worn }: { project: { id: string; name: string }; wo
   );
 }
 
-function HowItWorks({ agent, isSuper, open }: { agent: Agent; isSuper: boolean; open(page: CardPage): void }) {
+function HowItWorks({ agent, d, isSuper, open, unfolded, projectAutonomy }: Props & { isSuper: boolean }) {
   const t = useT();
-  const catalog = useModels((s) => s.catalog);
-  const config = useModels((s) => s.config);
-  const choice = agent.model_choice;
+  const { draft } = d;
+  const autonomy = draft?.autonomy || undefined;
   return (
-    <Group title={t("card.how")}>
-      <Row
-        title={t("card.page.model")}
-        value={choice ? choiceLabel(choice, catalog, config) : t("card.modelUsual")}
-        onClick={() => open("model")}
-      />
+    <Group title={t("card.itWorks")}>
+      <div className="acard__field">
+        <span>{t("card.page.model")}</span>
+        <AgentModelPicker agent={agent} />
+      </div>
+      {agent.model_choice?.model && (
+        <SettingRow stacked title={t("agentedit.fallbacks")} description={t("agentedit.fallbacksHint")}>
+          <AgentFallbacks agent={agent} />
+        </SettingRow>
+      )}
       {/* One made for people has no tools of the owner's, whatever its settings say (DECISIONS.md#d-338). */}
       {!agent.serving && (
-        <Row
+        <Fold
           title={t("card.page.autonomy")}
-          value={agent.autonomy ? t(`team.autonomy.${agent.autonomy}`) : agent.project_id && t("agentedit.fromProject")}
-          onClick={() => open("autonomy")}
-        />
+          value={autonomy ? t(`team.autonomy.${autonomy}`) : agent.project_id && t("agentedit.fromProject")}
+          unfolded={unfolded === "autonomy"}
+        >
+          {draft && (
+            <AutonomyPage
+              agent={agent}
+              draft={draft}
+              edit={d.edit}
+              projectAutonomy={projectAutonomy}
+              onRules={() => open("rules")}
+            />
+          )}
+        </Fold>
       )}
       {isSuper && <ProfileRow onClick={() => open("profile")} />}
       {isSuper && <Row title={t("card.page.reach")} onClick={() => open("reach")} />}
@@ -272,32 +340,32 @@ function DayToDay({ agent, open }: { agent: Agent; open(page: CardPage): void })
   const routines = useRoutines((s) => s.routines).filter(
     (r) => r.agent_id === agent.id && r.enabled && r.action !== "relay",
   ).length;
-  const tasks = Object.values(useTasks((s) => s.tasks)).filter(
-    (x) => x.state === "open" && x.assignee === agent.id,
-  ).length;
-  const last = useData((s) => {
-    let at: string | undefined;
-    for (const th of Object.values(s.threads))
-      if (th.agent_ids.includes(agent.id) && !th.parent_id && (!at || th.updated_at > at)) at = th.updated_at;
-    return at;
-  });
-  const at = (tab: "tasks" | "chats") =>
-    agent.project_id ? go.project(agent.project_id, tab) : tab === "tasks" ? go.view("tasks") : go.inbox();
+  const tasks = tasksOf(
+    useTasks((s) => s.tasks),
+    agent.id,
+  ).filter((x) => x.state === "open").length;
+  const { chats } = useAgentChats(agent.id);
+  const last = chats?.[0]?.at;
+  const none = t("card.none");
   return (
     <Group title={t("card.day")}>
-      <Row title={t("card.page.routines")} value={count("card.on", routines)} onClick={() => open("routines")} />
-      <Row title={t("card.tasks")} value={count("card.tasks.open", tasks)} onClick={() => at("tasks")} />
       <Row
-        title={t("card.chats")}
-        value={last && t("card.chats.last", { when: shortWhen(last) })}
-        onClick={() => at("chats")}
+        title={t("card.page.routines")}
+        value={count("card.on", routines) ?? none}
+        onClick={() => open("routines")}
+      />
+      <Row title={t("card.page.tasks")} value={count("card.tasks.open", tasks) ?? none} onClick={() => open("tasks")} />
+      <Row
+        title={t("card.page.chats")}
+        value={chats && (last ? t("card.chats.last", { when: shortWhen(last) }) : t("card.chats.none"))}
+        onClick={() => open("chats")}
       />
       <Row title={t("card.page.activity")} onClick={() => open("activity")} />
     </Group>
   );
 }
 
-function More({ agent, role, d, serves, open }: Props) {
+function More({ agent, role, d, serves, open, unfolded, projectAutonomy }: Props) {
   const t = useT();
   const { draft } = d;
   const [moving, setMoving] = useState(false);
@@ -310,42 +378,61 @@ function More({ agent, role, d, serves, open }: Props) {
   const tools = draft?.tools.filter((x) => names.has(x) || x.toLowerCase().startsWith("mcp_")).length;
   const rules = Object.keys(draft?.rules ?? {}).length;
   const team = role === "project" && !one;
+  const dialog = deleting && <DeleteAgentDialog agent={agent} onClose={() => setDeleting(false)} />;
+  // There is nothing else to set on one made for people: no fold for a single thing.
+  if (agent.serving)
+    return (
+      <div className="acard__delete">
+        <Button size="sm" variant="ghost" leadingIcon={<Icons.Trash2 size={14} />} onClick={() => setDeleting(true)}>
+          {t("card.delete")}
+        </Button>
+        {dialog}
+      </div>
+    );
   return (
-    <details className="acard__more">
+    <details className="acard__more" open={unfolded === "role" || unfolded === "browser"}>
       <summary>
         {t("card.more")}
         <Icons.ChevronDown size={14} />
       </summary>
       <div className="acard__rows">
-        {!isSuper && !agent.serving && (
-          <Row title={t("card.page.role")} value={agent.role} onClick={() => open("role")} />
+        {!isSuper && draft && (
+          <Fold title={t("card.page.role")} value={draft.role} unfolded={unfolded === "role"}>
+            <RolePage agent={agent} draft={draft} edit={d.edit} team={d.team} />
+          </Fold>
         )}
         {/* What a team's agent is told is what will be its hat: until its project changes, it is written here. */}
         {(team || role === "free") && !draft?.prompt.trim() && (
           <Row title={t("card.page.own")} onClick={() => open("own")} />
         )}
-        {!agent.serving && (
-          <>
-            <Row title={t("card.page.tools")} value={tools || t("agentedit.all")} onClick={() => open("tools")} />
-            <Row
-              title={t("card.page.skills")}
-              value={draft?.skills.length || t("agentedit.all")}
-              onClick={() => open("skills")}
+        <Row title={t("card.page.tools")} value={tools || t("agentedit.all")} onClick={() => open("tools")} />
+        <Row
+          title={t("card.page.skills")}
+          value={draft?.skills.length || t("agentedit.all")}
+          onClick={() => open("skills")}
+        />
+        <Row
+          title={t("card.page.rules")}
+          value={rules ? t("agentedit.ownRules", { count: rules }) : undefined}
+          onClick={() => open("rules")}
+        />
+        <Row title={t("card.page.granted")} value={d.mine.length || undefined} onClick={() => open("granted")} />
+        {draft && (
+          <Fold
+            title={t("card.page.browser")}
+            value={t(PROFILE_KEY[draft.browser_profile])}
+            unfolded={unfolded === "browser"}
+          >
+            <BrowserPage
+              agent={agent}
+              draft={draft}
+              edit={d.edit}
+              projectAutonomy={projectAutonomy}
+              onRules={() => open("rules")}
             />
-            <Row
-              title={t("card.page.rules")}
-              value={rules ? t("agentedit.ownRules", { count: rules }) : undefined}
-              onClick={() => open("rules")}
-            />
-            <Row title={t("card.page.granted")} value={d.mine.length || undefined} onClick={() => open("granted")} />
-            <Row
-              title={t("card.page.browser")}
-              value={t(PROFILE_KEY[agent.browser_profile])}
-              onClick={() => open("browser")}
-            />
-            <Row title={t("card.page.computer")} onClick={() => open("computer")} />
-          </>
+          </Fold>
         )}
+        <Row title={t("card.page.computer")} onClick={() => open("computer")} />
         {role !== "channel" && (
           <Row title={t("card.page.others")} value={serves || undefined} onClick={() => open("others")} />
         )}
@@ -364,7 +451,7 @@ function More({ agent, role, d, serves, open }: Props) {
           <MoveAgentDialog agent={agent} onClose={() => setMoving(false)} />
         </Suspense>
       )}
-      {deleting && <DeleteAgentDialog agent={agent} onClose={() => setDeleting(false)} />}
+      {dialog}
     </details>
   );
 }

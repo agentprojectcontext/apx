@@ -234,9 +234,13 @@ export const enTeam = {
   "team.menu.options": "Options for {name}",
   "team.delete.title": "Delete {name}?",
   "team.delete.body":
-    "It leaves the team and every list; its chats stay and agents that reported to it move up to its manager. You can bring it back or delete it for good in Config › Agents.",
-  "team.delete.bodyFile":
-    "It leaves the team and every list; its file {file} is kept in .apx/agents/.archived/ and its chats stay. You can bring it back or delete it for good in Config › Agents.",
+    "It leaves your lists and its chats stay for you to read. If you change your mind, it is in Settings › Agents.",
+  "team.delete.passes": "{name} goes on with what it did:",
+  "team.delete.accounts": "Answering people on {accounts}",
+  "team.delete.routine": "1 routine",
+  "team.delete.routines": "{n} routines",
+  "team.delete.task": "1 open task",
+  "team.delete.tasks": "{n} open tasks",
   "archived.title": "Archived",
   "archived.note": "Agents you took off the team. Restore one to bring it back, or delete it for good.",
   "archived.restore": "Restore",

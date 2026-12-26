@@ -1,7 +1,8 @@
 import type { Agent, Result, Run, RunFailure } from "@apx/protocol";
-import { Badge, Button, EmptyState, Icons, Skeleton } from "@apx/ui";
+import { Badge, Button, EmptyState, Icons } from "@apx/ui";
 import { useCallback, useEffect, useState } from "react";
 import { formatSeconds, shortWhen } from "../../common/format.ts";
+import { ListPending } from "../../common/ListPending.tsx";
 import { agentRuns } from "../../data/team.ts";
 import { type MessageKey, usePack, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
@@ -40,27 +41,34 @@ export function AgentActivity({ agent }: { agent: Agent }) {
   const worded = usePack("notices");
   const [page, setPage] = useState<Result<"runs.list">>();
   const [more, setMore] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another try reads it again
   useEffect(() => {
     let current = true;
     setPage(undefined);
-    void agentRuns(agent.id).then((r) => {
-      if (!current) return;
-      setPage(r);
-      setMore(r.runs.length >= 30);
-    });
+    setFailed(false);
+    agentRuns(agent.id)
+      .then((r) => {
+        if (!current) return;
+        setPage(r);
+        setMore(r.runs.length >= 30);
+      })
+      .catch(() => current && setFailed(true));
     return () => {
       current = false;
     };
-  }, [agent.id]);
+  }, [agent.id, tries]);
   const older = useCallback(async () => {
     const last = page?.runs.at(-1);
     if (!page || !last) return;
-    const next = await agentRuns(agent.id, last.started_at);
+    const next = await agentRuns(agent.id, last.started_at).catch(() => undefined);
+    if (!next) return setFailed(true);
     setMore(next.runs.length >= 30);
     setPage({ runs: [...page.runs, ...next.runs], threads: [...page.threads, ...next.threads] });
   }, [agent.id, page]);
 
-  if (!page) return <Skeleton shape="block" height={120} />;
+  if (failed || !page) return <ListPending failed={failed} onRetry={() => setTries((n) => n + 1)} />;
   if (!page.runs.length)
     return (
       <EmptyState icon={<Icons.Activity />} title={t("agent.activity.empty")}>

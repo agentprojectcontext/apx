@@ -16,17 +16,16 @@ import { GrantsPage, SkillsTab, ToolsTab } from "../project/team/AgentAccess.tsx
 import { AgentActivity } from "../project/team/AgentActivity.tsx";
 import { AgentRoutines } from "../project/team/AgentRoutines.tsx";
 import { ComputerPage } from "../project/team/editor/ComputerPage.tsx";
-import { ModelPage, NamePage, PhotoPage, RolePage } from "../project/team/editor/IdentityPages.tsx";
 import { useModifierHeld } from "../project/team/editor/keys.ts";
 import { ProfilePage } from "../project/team/editor/ProfilePage.tsx";
 import { ReachPage } from "../project/team/editor/ReachPage.tsx";
-import { AutonomyPage, BrowserPage, RulesPage } from "../project/team/editor/RulesPages.tsx";
+import { RulesPage } from "../project/team/editor/RulesPages.tsx";
 import { OthersPage } from "../project/team/others/OthersPage.tsx";
 import { type CardPage, go, useNav } from "../shell/nav.ts";
 import { QuickPin } from "../shell/quickItem.tsx";
-import { CardHome } from "./CardHome.tsx";
+import { AgentChats, AgentTasks } from "./AgentWork.tsx";
+import { CardHome, inCard } from "./CardHome.tsx";
 import { OwnWords } from "./OwnWords.tsx";
-import { PersonalityPage } from "./PersonalityPage.tsx";
 import { useAgentDraft } from "./useAgentDraft.ts";
 import { agentRole } from "./who.ts";
 
@@ -37,14 +36,20 @@ const LEAD: ReadonlySet<CardPage> = new Set([
   "tools",
   "skills",
   "others",
-  "autonomy",
   "rules",
   "granted",
-  "browser",
   "computer",
 ]);
 /** The pages that keep each change as it is made: nothing on them waits for Save. */
-const AS_THEY_GO: ReadonlySet<CardPage> = new Set(["model", "profile", "reach", "others", "routines", "activity"]);
+const AS_THEY_GO: ReadonlySet<CardPage> = new Set([
+  "profile",
+  "reach",
+  "others",
+  "routines",
+  "tasks",
+  "chats",
+  "activity",
+]);
 
 /**
  * An agent's card, floating at the page's right wherever it is opened from: its id is enough. Who it is, its hats,
@@ -66,7 +71,9 @@ export function AgentCard() {
   );
 }
 
-function Card({ agent, page }: { agent: Agent; page: CardPage | undefined }) {
+function Card({ agent, page: asked }: { agent: Agent; page: CardPage | undefined }) {
+  // What is changed in the card itself has no page: it opens there.
+  const page = asked && !inCard(asked) ? asked : undefined;
   const t = useT();
   const d = useAgentDraft(agent);
   const { draft } = d;
@@ -91,24 +98,25 @@ function Card({ agent, page }: { agent: Agent; page: CardPage | undefined }) {
     };
   }, [agent.id]);
 
+  const projectAutonomy = project?.autonomy ?? DEFAULT_AUTONOMY;
   const body = (): ReactNode => {
-    if (!page) return <CardHome agent={agent} role={role} d={d} serves={serves} open={open} />;
+    if (!page)
+      return (
+        <CardHome
+          agent={agent}
+          role={role}
+          d={d}
+          serves={serves}
+          open={open}
+          unfolded={asked}
+          projectAutonomy={projectAutonomy}
+        />
+      );
     if (!draft) return <Skeleton shape="block" height={240} />;
     const common = { agent, draft, edit: d.edit };
-    const projectAutonomy = project?.autonomy ?? DEFAULT_AUTONOMY;
     switch (page) {
-      case "name":
-        return <NamePage {...common} />;
-      case "photo":
-        return <PhotoPage {...common} />;
-      case "personality":
-        return <PersonalityPage {...common} channel={role === "channel"} />;
       case "own":
         return <OwnWords agent={agent} d={d} channel={role === "channel"} onDone={() => open()} />;
-      case "role":
-        return <RolePage {...common} team={d.team} />;
-      case "model":
-        return <ModelPage agent={agent} />;
       case "profile":
         return <ProfilePage agent={agent} onClose={close} />;
       case "reach":
@@ -129,8 +137,6 @@ function Card({ agent, page }: { agent: Agent; page: CardPage | undefined }) {
         return <SkillsTab agent={agent} value={draft.skills} onChange={(skills) => d.edit({ skills })} />;
       case "others":
         return <OthersPage agent={agent} onCount={setServes} ownPlace={role === "channel"} />;
-      case "autonomy":
-        return <AutonomyPage {...common} projectAutonomy={projectAutonomy} onRules={() => open("rules")} />;
       case "rules":
         return (
           <RulesPage
@@ -144,12 +150,14 @@ function Card({ agent, page }: { agent: Agent; page: CardPage | undefined }) {
         );
       case "granted":
         return <GrantsPage agent={agent} grants={d.grants} changes={d.grantChanges} onChange={d.changeGrant} />;
-      case "browser":
-        return <BrowserPage {...common} projectAutonomy={projectAutonomy} onRules={() => open("rules")} />;
       case "computer":
         return <ComputerPage agent={agent} grants={d.grants} onChanged={d.loadGrants} />;
       case "routines":
         return <AgentRoutines agent={agent} />;
+      case "tasks":
+        return <AgentTasks agent={agent} />;
+      case "chats":
+        return <AgentChats agent={agent} />;
       case "activity":
         return <AgentActivity agent={agent} />;
     }

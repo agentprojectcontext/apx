@@ -397,7 +397,7 @@ type HandlerDeps = {
 /** The handler table the router serves: one entry per protocol method. */
 export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
   const app = appHandlers({ ...d.app, store: d.store, secrets: d.secrets, services: d.services });
-  const agents = agentHandlers(d.store, d.apc, d.engines, d.tools);
+  const agents = agentHandlers(d.store, d.apc, d.engines, d.tools, d.channels);
   // What the owner adds by hand reaches the super-agent, which offers to adapt it; an agent's own calls do not.
   const added = (ctx: CallContext, a: Added) => {
     if (ctx.actor === "human" && !ctx.agent) tellAdded(d.store, d.engine.admit, a);

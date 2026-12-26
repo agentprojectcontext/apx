@@ -56,6 +56,7 @@ export function runHandlers(
       });
       return { runs: runs.map(publicRun), threads };
     },
+    "runs.chats": ({ agent, limit }) => ({ chats: store.runs.chatsOf(agent, limit) }),
     "runs.get": ({ run }) => {
       const r = store.runs.get(run);
       if (!r) throw notFound(`run ${run}`);

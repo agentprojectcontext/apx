@@ -62,8 +62,8 @@ test("the super-agent's face opens its card beside the chat: who it is, its pers
     await expect(card.getByText(name, { exact: true })).toHaveCount(0);
   await cardPage(page, "Personalidad");
   await card.getByLabel("Personalidad", { exact: true }).fill("Signs every message with a lemon.");
-  // A page left with changes keeps them, and the card says so.
-  await card.getByRole("button", { name: /^Volver a / }).click();
+  // Folded with changes it keeps them, and the card says so.
+  await card.getByRole("button", { name: /^Personalidad/ }).click();
   await expect(card.getByText("Cambios sin guardar")).toBeVisible();
   await expect(card.getByRole("button", { name: /^Personalidad/ })).toContainText("lemon");
   await saveCard(page);

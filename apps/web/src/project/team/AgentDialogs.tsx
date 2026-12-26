@@ -2,17 +2,21 @@ import type { Agent } from "@apx/protocol";
 import { randomAgentName } from "@apx/protocol/client";
 import { Button, Dialog, Field, IconButton, Icons, Input, Textarea } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
+import { answers } from "../../agent/who.ts";
 import { slugOf } from "../../common/slug.ts";
+import { useChannels } from "../../data/channels.ts";
 import { client } from "../../data/client.ts";
 import { type ProjectEntry, realProjectId } from "../../data/identity.ts";
 import { notify } from "../../data/notices.ts";
+import { useRoutines } from "../../data/routines.ts";
 import { useData } from "../../data/state.ts";
+import { useTasks } from "../../data/tasks.ts";
 import { archiveAgent, createAgent } from "../../data/team.ts";
 import { useT } from "../../i18n/index.ts";
 import { HelperDialog } from "../ProjectHelper.tsx";
 import { applyDraftProposal } from "../prompt-proposal.ts";
 
-/** Asks before removing an agent: a project agent's file is archived, never deleted; its chats stay. */
+/** Asks before removing an agent, saying what passes to the super-agent. Its file is archived and its chats stay. */
 export function DeleteAgentDialog({ agent, onClose }: { agent: Agent; onClose(): void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -22,12 +26,25 @@ export function DeleteAgentDialog({ agent, onClose }: { agent: Agent; onClose():
     setBusy(false);
     if (ok) onClose();
   };
-  const file = agent.source === "apc" && agent.slug ? `.apx/agents/${agent.slug}.md` : undefined;
+  const boss = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary"))?.name ?? "";
+  const accounts = answers(
+    agent,
+    useChannels((s) => s.channels),
+  );
+  const routines = useRoutines((s) => s.routines).filter((r) => r.agent_id === agent.id).length;
+  const tasks = Object.values(useTasks((s) => s.tasks)).filter(
+    (x) => x.state === "open" && x.assignee === agent.id,
+  ).length;
+  const passes = [
+    accounts.length && t("team.delete.accounts", { accounts: accounts.map((c) => c.label).join(", ") }),
+    routines && t(routines === 1 ? "team.delete.routine" : "team.delete.routines", { n: routines }),
+    tasks && t(tasks === 1 ? "team.delete.task" : "team.delete.tasks", { n: tasks }),
+  ].filter((x): x is string => Boolean(x));
   return (
     <Dialog
       open
       title={t("team.delete.title", { name: agent.name })}
-      description={file ? t("team.delete.bodyFile", { file }) : t("team.delete.body")}
+      description={t("team.delete.body")}
       onOpenChange={(open) => !open && !busy && onClose()}
       footer={
         <>
@@ -39,7 +56,18 @@ export function DeleteAgentDialog({ agent, onClose }: { agent: Agent; onClose():
           </Button>
         </>
       }
-    />
+    >
+      {passes.length > 0 && (
+        <div className="agentdel">
+          <p>{t("team.delete.passes", { name: boss })}</p>
+          <ul>
+            {passes.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Dialog>
   );
 }
 

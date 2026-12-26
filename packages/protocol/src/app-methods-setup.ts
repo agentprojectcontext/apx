@@ -440,6 +440,8 @@ export const appSetupMethods = {
       z
         .object({
           agent: Id,
+          /** What was its own goes to the super-agent first: the accounts it answers, its routines and open tasks. */
+          hand_over: z.boolean().optional(),
         })
         .strict(),
     result: () =>
