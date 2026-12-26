@@ -12,8 +12,8 @@ export interface SearchSelectProps {
   label: string;
   /** Placeholder of the search box inside the list. */
   searchPlaceholder: string;
-  /** Shown when nothing matches the search. */
-  emptyLabel: string;
+  /** Shown when nothing matches the search; a function says it for what was typed. */
+  emptyLabel: string | ((query: string) => string);
   size?: "sm" | "md";
   disabled?: boolean;
   className?: string;
@@ -33,7 +33,7 @@ export interface SearchSelectProps {
 type Group = { value: string; items: SelectOption[] };
 
 /** Lowercase without accents, so "sao" finds "São Paulo". */
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -147,7 +147,7 @@ export function SearchSelect({
             </div>
             {!options.some((o) => matches(o, query)) && (
               <div className="apx-searchselect__empty" role="status">
-                {emptyLabel}
+                {typeof emptyLabel === "string" ? emptyLabel : emptyLabel(query)}
               </div>
             )}
             <Combobox.List className="apx-searchselect__list">

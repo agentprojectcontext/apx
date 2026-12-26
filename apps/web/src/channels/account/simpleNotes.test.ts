@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Person } from "@apx/protocol";
-import { everyDay, sharedMode, simpleNotes } from "./simpleNotes.ts";
+import { sharedMode, simpleNotes } from "./simpleNotes.ts";
 
 const person = (id: string, fields: Partial<Person> = {}): Person =>
   ({
@@ -27,19 +27,17 @@ test("who waits, who is answered in another way and another agent for the owner 
     person("carla", { muted: true }),
     person("elsewhere", { muted: true, addresses: [{ channel: "northwind", external_id: "1" }] as never }),
   ];
-  assert.deepEqual(simpleNotes({ ...account, agent_id: "lead" }, people, 0, "superagent"), [
+  assert.deepEqual(simpleNotes({ ...account, agent_id: "lead" }, people, 1, "superagent"), [
     { kind: "waiting", count: 1, pane: "contacts" },
     { kind: "own", count: 2, pane: "contacts" },
     { kind: "boss", agent: "lead", pane: "behavior" },
   ]);
-  assert.deepEqual(simpleNotes(account, people.slice(0, 1), 2, "superagent"), [
-    { kind: "waiting", count: 3, pane: "approvals" },
+  assert.deepEqual(simpleNotes(account, people.slice(0, 1), 3, "superagent"), [
+    { kind: "waiting", count: 3, pane: "contacts" },
   ]);
 });
 
-test("a schedule and the places are summed up only when one line tells the truth", () => {
-  assert.equal(everyDay({ days: [0, 1, 2, 3, 4, 5, 6], from: "09:00", to: "18:00" } as never), true);
-  assert.equal(everyDay({ days: [1, 2, 3, 4, 5], from: "09:00", to: "18:00" } as never), false);
+test("the places are summed up only when one line tells the truth", () => {
   assert.equal(sharedMode([{ mode: "mention" }, { mode: "mention" }]), "mention");
   assert.equal(sharedMode([{ mode: "mention" }, { mode: "read" }]), undefined);
 });

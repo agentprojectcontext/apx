@@ -29,14 +29,11 @@ test("Discord hours: the two room options start off and save independently at de
       await dialog.getByRole("button", { name: "Comportamiento" }).click();
     };
     await behavior();
-    const hours = dialog.getByRole("switch", { name: "Horario de atención" });
     const notice = dialog.getByRole("switch", { name: "Avisar fuera del horario" });
     const reopen = dialog.getByRole("switch", { name: "Responder al reabrir" });
     await expect(notice).toHaveCount(0);
-    await hours.click();
-    await expect(
-      dialog.getByText("El bot sigue este horario para responderles a otras personas.", { exact: false }),
-    ).toBeVisible();
+    await dialog.getByRole("combobox", { name: "¿Cuándo contesta?" }).click();
+    await page.getByRole("option", { name: "En un horario" }).click();
     await expect(notice).not.toBeChecked();
     await expect(reopen).not.toBeChecked();
     await notice.click();
@@ -48,6 +45,7 @@ test("Discord hours: the two room options start off and save independently at de
 
     await page.setViewportSize({ width: 390, height: 844 });
     await behavior();
+    await dialog.getByRole("button", { name: "Cambiar", exact: true }).click();
     await expect(notice).toBeChecked();
     await notice.click();
     await reopen.click();

@@ -1,29 +1,25 @@
 // The few things most people change on an account. The first rows are the same on every app, in the same order; the
 // app's own come after them. What the full settings say that these do not is told in a line that opens it.
-import type { ChannelInfo } from "@apx/protocol";
 import { CHANNEL_DEFAULTS } from "@apx/protocol/client";
 import { newAccountLine } from "@apx/protocol/new-account";
-import { Button, Select, SettingRow, Switch, TagInput, Textarea } from "@apx/ui";
-import { type ReactNode, useEffect, useState } from "react";
-import { DAY_KEY } from "../../common/dayKeys.ts";
-import { WEEK } from "../../common/week.ts";
+import { Button, SettingRow, Switch, TagInput, Textarea } from "@apx/ui";
+import { type ReactNode, useState } from "react";
+import { About } from "../../common/About.tsx";
 import { useChannels } from "../../data/channels.ts";
 import { useData, useShownAgents } from "../../data/state.ts";
-import { type MessageKey, type T, useT } from "../../i18n/index.ts";
+import { type T, useT } from "../../i18n/index.ts";
 import type { AccountPane } from "../../shell/nav.ts";
-import { loadBlocks, useBlocks } from "../blocks.ts";
 import { type ChannelKind, isRoomsKind, type RoomsKind, roomsWord } from "../kinds.ts";
-import { AnswererSelect } from "./AnswererSelect.tsx";
-import { listsOnly } from "./ApprovalsPane.tsx";
-import { FIRST_HOURS } from "./BehaviorPane.tsx";
-import { BlockedPane } from "./BlockedPane.tsx";
+import { AnswererNote, AnswererSelect } from "./AnswererSelect.tsx";
 import { AgentPersonality } from "./Personality.tsx";
 import { NO_ROOMS, RoomList, roomName } from "./RoomList.tsx";
-import { everyDay, type SimpleNote, sharedMode, simpleNotes } from "./simpleNotes.ts";
+import { type SimpleNote, sharedMode, simpleNotes } from "./simpleNotes.ts";
 import type { PaneProps } from "./types.ts";
+import { WhenRow } from "./WhenRow.tsx";
+import { WhomRow } from "./WhomRow.tsx";
 
 type Open = (pane: AccountPane) => void;
-type Props = Pick<PaneProps, "channel" | "draft" | "set"> & {
+type Props = Pick<PaneProps, "channel" | "draft" | "set" | "leave"> & {
   kind: ChannelKind;
   people: number;
   waiting: number;
@@ -31,7 +27,7 @@ type Props = Pick<PaneProps, "channel" | "draft" | "set"> & {
   open: Open;
 };
 
-export function SimpleAccount({ kind, channel, draft, set, people, waiting, open }: Props) {
+export function SimpleAccount({ kind, channel, draft, set, leave, people, waiting, open }: Props) {
   const t = useT();
   const agents = useShownAgents();
   const persons = useChannels((s) => s.persons);
@@ -51,34 +47,32 @@ export function SimpleAccount({ kind, channel, draft, set, people, waiting, open
       <OnRow channel={channel} draft={draft} set={set} open={open} />
       {!ownerOnly && (
         <>
-          <SettingRow title={t("simple.who")}>
-            <AnswererSelect channel={channel} draft={draft} set={set} none={t("simple.nobody")} />
+          <SettingRow title={t("simple.who")} help={<About what={t("simple.who")}>{t("who.help")}</About>}>
+            <AnswererSelect channel={channel} draft={draft} set={set} leave={leave} none={t("simple.nobody")} />
           </SettingRow>
+          <AnswererNote channel={channel} draft={draft} set={set} leave={leave} />
           {!alone && answerer?.serving && <AgentPersonality key={answerer.id} agent={answerer.id} />}
         </>
       )}
       {!alone && (
         <>
           <WhomRow channel={channel} draft={draft} set={set} />
-          <HoursRow draft={draft} set={set} open={open} />
+          <WhenRow channel={channel} draft={draft} set={set} />
           <WebRow draft={draft} set={set} />
           <KnowsRow draft={draft} set={set} />
         </>
       )}
       {!ownerOnly && (
-        <>
-          <SettingRow
-            title={t(kind === "email" ? "acct.pane.senders" : "simple.people")}
-            description={
-              people === 0
-                ? t("simple.people.none")
-                : t(people === 1 ? "simple.people.one" : "simple.people.other", { n: people })
-            }
-          >
-            <See onClick={() => open("contacts")} what={t(kind === "email" ? "acct.pane.senders" : "simple.people")} />
-          </SettingRow>
-          <BlockedRow channel={channel} />
-        </>
+        <SettingRow
+          title={t(kind === "email" ? "acct.pane.senders" : "simple.people")}
+          description={
+            people === 0
+              ? t("simple.people.none")
+              : t(people === 1 ? "simple.people.one" : "simple.people.other", { n: people })
+          }
+        >
+          <See onClick={() => open("contacts")} what={t(kind === "email" ? "acct.pane.senders" : "simple.people")} />
+        </SettingRow>
       )}
       {isRoomsKind(kind) && <PlacesRow kind={kind} channel={channel} draft={draft} set={set} open={open} />}
       {kind === "email" && <SendersRow draft={draft} set={set} />}
@@ -163,68 +157,15 @@ function OnRow({ channel, draft, set, open }: Pick<Props, "channel" | "draft" | 
   );
 }
 
-function WhomRow({ channel, draft, set }: Pick<Props, "channel" | "draft" | "set">) {
-  const t = useT();
-  const lists = listsOnly({ type: channel.type, self_owner: draft.self_owner });
-  // Where "pair" sends nothing, it is the way to wait for the owner's yes. A code is offered in the full settings only.
-  const offered = ["answer", lists ? "pair" : "ask", "ignore"] as const;
-  const options = offered.some((o) => o === draft.strangers) ? offered : [...offered, draft.strangers];
-  const word = (v: ChannelInfo["strangers"]) => (lists && v === "pair" ? "ask" : v);
-  const n = (draft.limits ?? CHANNEL_DEFAULTS.limits).per_contact_hour;
-  return (
-    <SettingRow title={t("simple.whom")} description={t(`simple.whom.${word(draft.strangers)}Hint`, { n })}>
-      <Select
-        size="sm"
-        label={t("simple.whom")}
-        value={draft.strangers}
-        onValueChange={(v) => {
-          const strangers = options.find((o) => o === v);
-          if (strangers) set({ strangers });
-        }}
-        options={options.map((value) => ({ value, label: t(`simple.whom.${word(value)}`) }))}
-      />
-    </SettingRow>
-  );
-}
-
-function HoursRow({ draft, set, open }: Pick<Props, "draft" | "set" | "open">) {
-  const t = useT();
-  const { hours } = draft;
-  const days =
-    hours &&
-    (everyDay(hours)
-      ? t("simple.when.everyDay")
-      : WEEK.filter((d) => hours.days.includes(d))
-          .map((d) => t(DAY_KEY[d] as MessageKey))
-          .join(", "));
-  return (
-    <>
-      <SettingRow title={t("simple.when")}>
-        <Select
-          size="sm"
-          label={t("simple.when")}
-          value={hours ? "hours" : "always"}
-          onValueChange={(v) => set({ hours: v === "hours" ? (hours ?? FIRST_HOURS) : undefined })}
-          options={[
-            { value: "always", label: t("simple.when.always") },
-            { value: "hours", label: t("simple.when.hours") },
-          ]}
-        />
-      </SettingRow>
-      {hours && days && (
-        <Note onOpen={() => open("behavior")} action={t("simple.change")}>
-          {t("simple.when.days", { days, from: hours.from, to: hours.to })}
-        </Note>
-      )}
-    </>
-  );
-}
-
 function WebRow({ draft, set }: Pick<Props, "draft" | "set">) {
   const t = useT();
   const research = draft.research ?? CHANNEL_DEFAULTS.research;
   return (
-    <SettingRow title={t("simple.web")} description={t(`simple.web.${research}`)}>
+    <SettingRow
+      title={t("simple.web")}
+      help={<About what={t("simple.web")}>{t("simple.web.help")}</About>}
+      {...(research === "owner" ? { description: t("simple.web.owner") } : {})}
+    >
       <Switch
         size="sm"
         checked={research === "everyone"}
@@ -251,24 +192,6 @@ function KnowsRow({ draft, set }: Pick<Props, "draft" | "set">) {
         value={draft.knowledge ?? ""}
         onChange={(e) => set({ knowledge: e.currentTarget.value })}
       />
-    </Fold>
-  );
-}
-
-function BlockedRow({ channel }: { channel: ChannelInfo }) {
-  const t = useT();
-  const blocks = useBlocks(channel.id);
-  useEffect(() => {
-    void loadBlocks(channel.id);
-  }, [channel.id]);
-  const n = blocks?.length ?? 0;
-  return (
-    <Fold
-      title={n ? `${t("simple.blocked")} · ${n}` : t("simple.blocked")}
-      description={t(n ? "simple.blocked.hint" : "simple.blocked.none")}
-      action={t(n ? "simple.see" : "card.block")}
-    >
-      <BlockedPane channel={channel} />
     </Fold>
   );
 }

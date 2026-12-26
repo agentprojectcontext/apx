@@ -1,4 +1,4 @@
-// What a contact may do stopped being set person by person in the app (DECISIONS.md#d-341). Read once at start: a yes of
+// What a contact may do stopped being set person by person in the app (DECISIONS.md#d-341-contacts). Read once at start: a yes of
 // a person's own that all their accounts already give goes, so taking it from the account takes it from them too. No
 // right is given, a no is never touched, and what each person may do on each account stays exactly as it was.
 import type { PersonPerms } from "@apx/protocol";

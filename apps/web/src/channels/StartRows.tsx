@@ -14,27 +14,17 @@ import { PhoneForm, phoneOf } from "./PhoneForm.tsx";
 import { initials } from "./people.ts";
 import { respondPairing } from "./personWrites.ts";
 
-/**
- * Someone who wrote and waits to be let in, first in the list with what they said. "It's me" asks for the code the
- * bot sent — so the owner links their own chat, never a stranger's — and "Contact" or "Ignore" answer at once.
- */
-export function PairingRow({ request }: { request: PairingRequest }) {
+/** What can be answered to someone who waits to be let in, wherever they are listed. */
+export function usePairing(request: PairingRequest) {
   const t = useT();
-  const [mine, setMine] = useState(false);
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const { ref, flash } = useFlash<HTMLLIElement>(`pairing:${request.code}`);
-  // Before the owner's own chat is linked, the likely writer is the owner; after, a new person. On the owner's own
-  // number (WhatsApp) it is never the owner.
   const linked = useChannels((s) => ownerOn(s.persons, request.channel));
   const channel = useChannels((s) => s.channels.find((c) => c.id === request.channel));
   // WhatsApp shows the number, so the owner can tell their own phone at a glance; on their own number it is never them.
   const whatsapp = channel?.type === "whatsapp";
-  const ownNumber = whatsapp && channel?.self_owner === true;
-  const itsMe = () => (whatsapp ? void answer(request.code, "owner") : setMine(true));
-  const answer = async (c: string, decision: "owner" | "contact" | "deny") => {
+  const answer = async (code: string, decision: "owner" | "contact" | "deny") => {
     setBusy(true);
-    await respondPairing(c, decision);
+    await respondPairing(code, decision);
     setBusy(false);
   };
   const block = async () => {
@@ -43,6 +33,22 @@ export function PairingRow({ request }: { request: PairingRequest }) {
     if (refused && !refused.length) notify(t("ch.blockDone", { name: request.name }), "info");
     setBusy(false);
   };
+  return { linked, whatsapp, ownNumber: whatsapp && channel?.self_owner === true, busy, answer, block };
+}
+
+/**
+ * Someone who wrote and waits to be let in, first in the list with what they said. "It's me" asks for the code the
+ * bot sent — so the owner links their own chat, never a stranger's — and "Contact" or "Ignore" answer at once.
+ */
+export function PairingRow({ request }: { request: PairingRequest }) {
+  const t = useT();
+  const [mine, setMine] = useState(false);
+  const [code, setCode] = useState("");
+  const { ref, flash } = useFlash<HTMLLIElement>(`pairing:${request.code}`);
+  // Before the owner's own chat is linked, the likely writer is the owner; after, a new person. On the owner's own
+  // number (WhatsApp) it is never the owner.
+  const { linked, whatsapp, ownNumber, busy, answer, block } = usePairing(request);
+  const itsMe = () => (whatsapp ? void answer(request.code, "owner") : setMine(true));
   return (
     <li ref={ref} className={`chan__pending${flash ? " is-flash" : ""}`}>
       <div className="chan__row is-unread">

@@ -40,17 +40,6 @@ export async function finishChannel(
   }
 }
 
-/** Leaves an account in use to a new agent made to answer people; its id, or undefined (and a notice). */
-export async function newAnswerer(id: string): Promise<string | undefined> {
-  try {
-    const r = await client.call("channels.answerer", { id });
-    setChannels({ channels: r.channels });
-    return r.agent;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return undefined;
-  }
-}
 /** Lets agents read and send iMessages on this Mac (or stops them). */
 export async function setIMessage(on: boolean): Promise<void> {
   try {

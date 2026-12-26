@@ -622,25 +622,6 @@
   font: inherit;
   cursor: pointer;
 }
-.agentedit__blobs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.agentedit__blob {
-  display: inline-grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border: 1px solid transparent;
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-fill);
-  cursor: pointer;
-}
-.agentedit__blob.is-on {
-  border-color: var(--apx-brand);
-  box-shadow: 0 0 0 2px var(--apx-brand-soft);
-}
 .agentaccess__group {
   display: grid;
   gap: 6px;

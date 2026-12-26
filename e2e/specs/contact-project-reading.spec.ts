@@ -22,9 +22,7 @@ for (const language of ["en", "es"] as const) {
         person: person.id,
       });
       const title = language === "es" ? "Contacto" : "Contact";
-      const label = language === "es" ? "Consultar el proyecto del agente" : "Consult the agent’s project";
-      const yes = language === "es" ? "Sí" : "Yes";
-      const no = "No";
+      const label = language === "es" ? `Puede leer Acme ${suffix}` : `Can read Acme ${suffix}`;
       const save = language === "es" ? "Guardar" : "Save";
       const showCard = async () => {
         await open(page, "#channel=whatsapp");
@@ -46,20 +44,27 @@ for (const language of ["en", "es"] as const) {
         return card;
       };
       let card = await showCard();
-      let choice = card.getByRole("radiogroup", { name: label, exact: true });
-      await expect(choice.getByRole("radio", { name: no, exact: true })).toBeChecked();
-      await expect(choice.getByRole("radio", { name: yes, exact: true })).toBeDisabled();
-      await choice.scrollIntoViewIfNeeded();
+      let choice = card.getByRole("switch", { name: label, exact: true });
+      // Without an agent of their own there is no project to read, so nothing to choose.
+      await expect(card.getByRole("combobox").first()).toBeVisible();
+      await expect(choice).toHaveCount(0);
       await page.screenshot({ path: info.outputPath(`project-reading-unassigned-${suffix}.png`) });
 
       await rpc("contacts.set", { id: person.id, name: person.name, agent_id: agent.id });
       await page.reload();
       card = await showCard();
-      choice = card.getByRole("radiogroup", { name: label, exact: true });
-      await expect(choice.getByRole("radio", { name: yes, exact: true })).toBeEnabled();
-      await expect(choice.getByRole("radio")).toHaveCount(2);
-      await expect(card.getByText(new RegExp(`Alex ${suffix}.*Acme ${suffix}`))).toBeVisible();
-      await choice.getByRole("radio", { name: yes, exact: true }).click();
+      choice = card.getByRole("switch", { name: label, exact: true });
+      await expect(choice).not.toBeChecked();
+      // Who reads what, before turning it on.
+      await card
+        .getByRole("button", {
+          name: language === "es" ? "Sobre El proyecto de su agente" : "About: Its agent's project",
+          exact: true,
+        })
+        .click();
+      await expect(page.getByText(new RegExp(`Alex ${suffix}.*Acme ${suffix}`))).toBeVisible();
+      await page.keyboard.press("Escape");
+      await choice.click();
       await card.getByRole("button", { name: save, exact: true }).click();
       await expect
         .poll(async () => {
@@ -78,7 +83,7 @@ for (const language of ["en", "es"] as const) {
         name: person.name,
         perms: { project_reading: false },
       });
-      await expect(choice.getByRole("radio", { name: no, exact: true })).toBeChecked();
+      await expect(choice).not.toBeChecked();
       await card.getByRole("textbox", { name: language === "es" ? "Apodo" : "Nickname", exact: true }).fill("Buyer");
       await card.getByRole("button", { name: save, exact: true }).click();
       await expect
@@ -88,13 +93,17 @@ for (const language of ["en", "es"] as const) {
           return { nickname: current?.nickname, granted: current?.perms.project_reading };
         })
         .toEqual({ nickname: "Buyer", granted: false });
-      await choice.getByRole("radio", { name: yes, exact: true }).click();
+      await choice.click();
       await card.getByRole("button", { name: save, exact: true }).click();
 
-      const answers = card.locator(".chan__answers");
-      await answers.getByRole("radio").first().click();
-      await expect(choice.getByRole("radio", { name: no, exact: true })).toBeChecked();
-      await expect(choice.getByRole("radio", { name: yes, exact: true })).toBeDisabled();
+      await card
+        .getByRole("combobox", {
+          name: language === "es" ? `Agente que le contesta a Reader ${suffix}` : `Agent that answers Reader ${suffix}`,
+          exact: true,
+        })
+        .click();
+      await page.getByRole("option", { name: language === "es" ? /^El de la cuenta/ : /^The account's/ }).click();
+      await expect(choice).toHaveCount(0);
       await card.getByRole("button", { name: save, exact: true }).click();
       await expect
         .poll(async () => {

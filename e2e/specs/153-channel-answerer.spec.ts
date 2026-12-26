@@ -57,7 +57,7 @@ for (const width of [1440, 412]) {
       status: "running",
       rooms,
       // What it does for everyone on it shows as marks beside its name.
-      contacts: { appointments: true },
+      contacts: { appointments: "note" },
     };
     const desk = { ...superagent, id: "agt_desk", slug: "desk", name: "Reception", kind: "agent", serving: true };
     const saved: unknown[] = [];
@@ -147,7 +147,7 @@ for (const width of [1440, 412]) {
     }
     // Which account it is and who answers, without the app's name again; what it does, as marks.
     await expect(header.locator(".inbox__accountsubtext")).toHaveText(`Acme bot · Atiende ${superagent.name}`);
-    await expect(header.getByRole("img", { name: "Anota citas" })).toBeVisible();
+    await expect(header.getByRole("img", { name: "Las citas que piden te llegan como tarea" })).toBeVisible();
     // The face starts the agent's part, after what comes first.
     expect(await beforeFace(header.locator(".inbox__accountsubtext"))).toBe("Acme bot ·");
     const listed = page.locator(".inbox__list .apx-convrow", { hasText: "#general" });
@@ -177,7 +177,7 @@ for (const width of [1440, 412]) {
     }
     // As slim as the Inbox's: which account it is and who answers; no note under the list.
     await expect(head.locator(".chan__metatext")).toHaveText(`Acme bot · Atiende ${superagent.name}`);
-    await expect(head.getByRole("img", { name: "Anota citas" })).toBeVisible();
+    await expect(head.getByRole("img", { name: "Las citas que piden te llegan como tarea" })).toBeVisible();
     await expect(page.getByText("Conversaciones con otras personas", { exact: false })).toHaveCount(0);
     if (width >= 1280) {
       // Its edge resizes it, like the Inbox's list.

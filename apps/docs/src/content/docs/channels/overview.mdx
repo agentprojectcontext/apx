@@ -36,20 +36,26 @@ reaches people once you paste it in **What it knows and can answer**.
 
 ### Its settings
 
-The gear opens the few things most people change: **On**, **Who answers**, **Who it answers**, **When it answers**,
-**Search the web** (off on a new account), what it knows, its contacts, who is **Blocked**, and the groups, channels or
-senders the app has. **Done** saves and closes.
+The gear opens the few things most people change: **On**, **Who answers**, **Who it answers**, **When does it answer?**,
+**Search the web** (off on a new account), what it knows, its **Contacts**, and the groups, channels or senders the app
+has. **Done** saves and closes. The **?** beside a setting says what it does and what each option is for.
+
+**Who answers** opens a list of the agents made to answer people. **New agent to answer people** asks first: its name,
+face and personality, or one you already have, and whether it answers everyone on the account or only the contacts you
+tick. Nothing is created until you confirm. Below it says who answered before, with **Undo** until you close the
+settings, and a link to open the new agent and keep setting it up. Your super-agent is not in the list, because it talks
+only with you; an account it already answered keeps it, and offers it again until you close the settings.
 
 Turn on **Advanced** at the bottom for everything else. It stays as you leave it in that browser, for a contact's or a
 group's card too. If something set there changes what the short view says, the short view tells you, with a link to it.
 
-Advanced settings are grouped in parts: **Account** (its name, connection and
-sign-in), **Behavior** (who you talk to, where your messages go, who answers your contacts, a
-message while it works, the web, hours, **Answers other people**, **Limits**, and **What it knows and can answer** and **Rules** for
-everyone who writes to the account; a group's or a contact's own rules go after and win), **Stickers and emoji** in chat apps, **Groups**, **Spaces** or **Channels** where the app has them (named as the app names them),
-**Contacts** (everyone who wrote on the account, in private or in its groups, and those you added; see
-[Who is on an account](#who-is-on-an-account)), **Approvals** (what someone new gets, and who waits), **Blocked** and
-**Activity** (what went out).
+Advanced settings are grouped in parts: **Account** (its name, connection and sign-in), **Behavior** (who you talk to,
+where your messages go, who answers other people, whom and when, a message while it works, the web, **Limits**, **What it
+knows and can answer** and **Rules** for everyone who writes to the account, and whether [what it cannot
+solve](#what-it-cannot-solve) reaches you as a task; a group's or a contact's own rules go after and win), **Stickers and
+emoji** in chat apps, **Groups**, **Spaces** or **Channels** where the app has them (named as the app names them),
+**Contacts** (who waits for your OK, everyone else and who is blocked; see [Who is on an
+account](#who-is-on-an-account)) and **Activity** (what went out).
 
 ## Available channels
 
@@ -202,17 +208,17 @@ channels a card arrives without buttons and says where to answer it.
 ## Who gets an answer
 
 APX answers you, and the people you approve. Everyone else is a stranger, and you choose what happens when one
-writes (**Who it answers** in the account's settings, **Strangers** under **Advanced**):
+writes (**Who it answers** in the account's settings):
 
 A new account asks you first until you finish creating it; then a business one answers and a personal one keeps asking.
-None of them sends a code: that is for accounts you set to **Send a code**.
+None of them sends a code: that is for accounts you set to **With a code**.
 
 | Option | What happens |
 |---|---|
-| **Send a code** | They get a pairing code. Nobody answers them until you approve it, from the channel's settings or from your notice. |
-| **Ask me** | You get a notice with who wrote and what they said. Say yes (the notice's button, or tell your agent) and their message is answered. |
-| **Answer** | They're answered right away as a new contact, in a sealed chat with an hourly limit. |
-| **Ignore** | Nobody answers them and they aren't listed. |
+| **Anyone** | They're answered right away as a new contact, in a sealed chat with an hourly limit. |
+| **Those I accept** | They wait, with no answer. You get a notice with who wrote and what they said. Say yes (the notice's button, **Accept** in **Contacts**, or tell your agent) and their message is answered. |
+| **With a code** (in **Advanced**) | They get a pairing code. Nobody answers them until you approve it, from **Contacts** or from your notice. |
+| **Only my contacts** | Nobody answers them and they aren't listed. |
 
 You can also approve from the terminal, or just tell your agent ("let her in"). The agent asks for your OK before it
 lets anyone in.
@@ -229,7 +235,8 @@ apx pairing me 482913          # this address is mine (yours, the owner's)
 
 Until you say which account is yours, what you write to a channel is somebody else's message. Write to it from your own
 account, open that chat and press **This account is mine** on its card; it asks first. On WhatsApp you can also type
-your number. An account set to **Send a code** answers you with one: type it under **Your account** in its settings.
+your number. An account set to **With a code** answers you with one: in **Contacts**, open the menu of that request, pick
+**It's me** and type it.
 
 ## Block someone
 
@@ -237,11 +244,12 @@ A blocked person does not exist for APX on that account: what they send is throw
 reads it. No contact, no chat, no notice, no code, no answer, and no model sees it. Their pictures and files are not
 downloaded.
 
-- **From the list**: the account's settings › **Blocked**, with how many there are. Pick someone who wrote, add one, or paste several (one per line, or separated by
-  commas), even people who never wrote. On email, `@company.com` blocks everyone there, subdomains included. An ending many
-  companies share, like `@co.uk`, is not taken.
-- **From a person**: **Block** on their request to talk, in the menu of their row in **Contacts**, or the **Blocked**
-  switch on their card, which covers every account you know them on.
+- **From the list**: the account's **Contacts** › **Block someone** (**Block a number** where people are phone numbers).
+  Paste one or several (one per line, or separated by commas), even people who never wrote. On email, `@company.com`
+  blocks everyone there, subdomains included. An ending many companies share, like `@co.uk`, is not taken.
+- **From a person**: **Block** on their line in **Contacts**, or the **Blocked** switch on their card, which covers every
+  account you know them on. **Unblock** takes its place on the same line.
+- **To see only them**: the **Blocked** filter over the list, with how many there are.
 
 A number is the same person with or without its country code, and a username in any case. On Telegram, Discord, Twitch
 and Mattermost, someone blocked by username stays blocked if they change it, once they wrote. On IRC that holds only for people signed in to an
@@ -266,16 +274,21 @@ too.
 
 ## Who is on an account
 
-An account's **Contacts** lists everyone who wrote on it, in private or in its rooms and groups, and those you added
-with **Add contact**: their name, their address there, their relation and when they last wrote. Being listed gives
-nobody anything: someone who only spoke in a room is not a contact until you make them one, and is answered there only
-as the room's settings say. The platforms' bots are never listed.
+An account's **Contacts** is one list: on top, who waits for your OK, with **Accept** and **Block**; then everyone else
+who wrote on it, in private or in its rooms and groups, those you added with **Add contact** and those you blocked. Each
+line says how they are answered, their relation or address and when they last wrote. Being listed gives nobody anything:
+someone who only spoke in a room is not a contact until you make them one, and is answered there only as the room's
+settings say. The platforms' bots are never listed.
 
-- **Relation**, right from the list. Someone who only wrote in a room becomes a contact you haven't reviewed: kept
-  silenced, so nobody answers them in private until you approve them (on their card or from your notice).
-- **Open where they wrote** opens the room of their last message.
+- **Click someone** to open what is set for them right there, without leaving the settings. **Go to the chat** takes you
+  to their chat, asking first if something is not saved.
+- **Someone who only wrote in a room** opens with a way to that room and their **Relation**. Picking one keeps them as a
+  contact who waits for your OK: nobody answers them in private until you accept them.
+- **Forget this person**, in a line's menu, deletes their name, relation, what you wrote about them, their rules and their
+  own agent. Their chat, the tasks that came from it and a block stay. It cannot be undone, and it asks first saying all
+  this. If they write again, they are someone new.
 - **You** is the row with the addresses APX knows as yours, saying which: what is written from them counts as yours.
-  An address becomes yours with `apx pairing me <code>`, **It's me** in an approval, or **This account is mine** in a
+  An address becomes yours with `apx pairing me <code>`, **It's me** in a request's menu, or **This account is mine** in a
   row's menu (asked first; a contact with that address is removed). **This account is not mine** asks first too, and
   turns it back into a contact you haven't reviewed. On Discord and Slack your super-agent still checks it's really
   you before APX acts on what you write.
@@ -286,42 +299,55 @@ An approved person is a **contact**, with a role: you (owner), contact, or block
 the agent answers them with no tools and none of your memory, so a stranger's message can't make it act for you.
 
 Click the name at the top of a contact's chat to open their card; under the name, small marks show what is set
-for them (silenced, supervised, rules of their own, what their chat may do). The card sets:
+for them (silenced, supervised, rules of their own, and what of yours reaches their chat). The short card has their name
+and:
+
+- **How it answers**: **On its own**; **Shows you first**, where you get the answer the agent would send, to send it, edit
+  it or drop it (see [Supervised contacts](/channels/supervised/)); or **Does not answer**, where their messages are kept
+  and never reach a model. The last two show an eye or a crossed-out bell beside their name in the Inbox.
+- **When does it answer them?**: at the account's hours, which it shows with a link to change them, or **Always**.
+- **Who answers them**: the account's agent, or an agent of their own. What the agent can do for them comes from that agent
+  and what you connected to it, so someone who needs other treatment gets another agent; **New agent for** them makes one
+  right there. Their own agent answers them on every account, their open chats move to it, and changing the account's
+  agent leaves them with theirs.
+- **What it should know**: who they are, in your words. It reaches only the turns that answer this person.
+
+**Advanced** adds:
 
 - **Relation**: client, lead, associate, provider, family, friend, partner, coworker or other. It shapes how the agent
   talks to them; **Not set** clears it.
-- **Answers**: **Like the account** (its agent for contacts) or **Another agent**, picked from your super-agent and
-  your projects' heads. Their own agent answers them on every account, their open chats move to it, and changing the
-  account's agent for contacts leaves them with theirs.
-- **Who they are**, in your words. It reaches only the turns that answer this person.
-- **Rules**, which go last in the prompt and win over the agent's caution.
-- **What this conversation may do**: **Appointments**, **Take requests** (each becomes a task for you, which you open from
-  the chat, under the message where the agent noted it),
-  **Answer from my notes** (read-only general notes you wrote; when you choose **Another agent** for this person,
-  also that project's notes and that agent's notebook in the same project) and **Answer at any hour**. Each one follows the account by
-  default (**Account: …**), or you set it for this person only: **Yes** or **No**, and for appointments **No**,
-  **Note** or **Book**.
-- **Silenced** (a switch): their messages are kept but never reach a model. A silenced contact's chat shows a
-  crossed-out bell beside its name in the Inbox, and a supervised one an eye.
-- **Supervise** (a switch): they aren't answered on their own; you get the answer the agent would send, to send it, edit it or
-  drop it. See [Supervised contacts](/channels/supervised/).
+- **Rules**, which win over the account's and over the agent's caution.
+- **Its agent's project**: whether the agent of their own may [read its project](#reading-the-assigned-agents-project) for
+  them. It shows only when that agent has one.
+- **Only for this person**: what was set for them before and differs from what the account does with everyone, such as
+  answering without your notes, each with **Like the account** to leave it. It is not there when nothing differs.
+
+### What it cannot solve
+
+When someone asks for something the agent cannot do, it can leave it in **Tasks** with their name; you open it from the
+chat, under the message where the agent noted it. Turn on **What it cannot solve reaches you as a task** in the
+account's settings, **Advanced › Behavior**. It is off on a new account.
 
 A contact can confirm or amend a request already passed on without creating another task. If your working summary is full,
 APX keeps it intact and shows the latest 20 passed-on changes under **Contact updates**, read-only. These are the contact's
 words, not your instructions; they add no task comments and start no work. Each change is saved with the task even if you
 later delete the contact's chat. The rest of their conversation is not copied.
 
-With **Answer from my notes** enabled, choosing a specific agent shares its project's standing notes with this
-person, including notes saved by agents. The agent searches them when needed; this does not automatically share files,
-past chats, other agents' notebooks or other projects. Pending and forgotten notes are excluded. Turning notes off prevents new
-lookups, but cannot take back answers already sent. If memory is disabled in Settings, note searches are unavailable.
-A contact using **Like the account** keeps access only to general notes you wrote, not the account agent's project.
+#### Your notes
+
+**Answers with your notes** lets an account's agent search the general notes you wrote to answer anyone there. It is in
+**Advanced › Behavior** only on the accounts that already had it; to turn it on for an account or for one person, ask your
+super-agent, which waits for your confirmation. For a person with an agent of their own it also shares that agent's
+project's standing notes, those saved by agents included, and its notebook there. The agent searches them when needed; it
+does not share files, past chats, other agents' notebooks or other projects, nor pending or forgotten notes. Turning it off
+prevents new lookups, but cannot take back answers already sent. If memory is disabled in Settings, note searches are
+unavailable.
 
 #### Documents for a specific contact
 
 Ask your super-agent to authorize the exact documents the assigned agent needs for this person. You review each
 selection in the app. It shares only that document's reviewed version, not the whole project folder. The contact
-must have **Answer from my notes** enabled, memory must be on, and the same agent must still be assigned in the same
+must be answered with your notes (above), memory must be on, and the same agent must still be assigned in the same
 project. The agent can list the authorized documents, search passages and read more, citing their labels.
 
 Supported sources are existing UTF-8 Markdown, text and CSV files up to 400 KB inside that project's folder.
@@ -349,9 +375,9 @@ resolutions always require the owner's app confirmation, even in Total. Mark onl
 
 #### Reading the assigned agent's project
 
-When this person should get answers like the ones you get from that agent, open their contact card and turn on
-**Consult the agent’s project** under **What this conversation may do**. Choose a specific agent first; the option is
-unavailable if that agent has no available project. This is independent of **Answer from my notes**. Changing the
+When this person should get answers like the ones you get from that agent, open their contact card, turn on **Advanced**
+and turn on **Can read** the project under **Its agent's project**. It is there once this person has an agent of their own
+that belongs to a project. It does not depend on [your notes](#your-notes). Changing the
 assigned agent or moving that agent to another project turns project consultation off; enable it again for the new
 assignment if you want to share that project.
 
@@ -402,9 +428,6 @@ linked conversation remains a plain note.
 For agents, the owner turns it on with `apx_settings` `contacts.set` and `perms: { project_reading: true }` for that
 person; it always asks in the app.
 
-What every contact of an account gets by default is in that account's settings, **Contacts › For your contacts, by
-default**: all off until you turn one on. A contact's own choice wins over it, on that account and any other.
-
 A room's or a group's chat has its own card, beside the chat like a contact's (the **Room** or **Group** button at the
 top shows and hides it): **Answers** (**Like the account** or **Another agent** for that room only; changing the
 account's agent for contacts leaves it with its own), **When it speaks in the room** (when called, when useful, always,
@@ -417,23 +440,25 @@ list. Accounts with rooms or groups have a **Rooms**, **Groups** or **Spaces** b
 
 An account goes by the name you gave it. If you left the app's own name (WhatsApp, Telegram), it goes by the name the
 app gives it instead (your WhatsApp profile, the bot's name) or by its number, address or bot; its icon says the app.
-Small marks show what it does for everyone on it: answers only you, keeps attention hours, has rules, notes or books
-appointments, takes requests or answers from your notes. In **Manage channels** what it does not do shows dimmed, so
-accounts compare at a glance. Point at a mark to read it. A contact's own marks show at the end of their row.
+Small marks show how it answers everyone on it: only you, at set hours, with rules, taking appointments or with your
+notes. Point at a mark to read it. A contact's own marks show at the end of their row.
 
 The account's mark and name at the top of its list are one button: it opens a menu with its rooms, contacts and
 settings, then your other accounts. On a phone those tools are only in that menu.
 
 ### Appointments
 
-When a contact asks for an appointment, the account (or their card) says what happens:
+An agent books, moves or cancels with the tools you [give it](#what-an-agent-can-do-for-other-people): your calendar app,
+your booking system or a Flow. Accounts that took appointments in the way below keep it, in **Advanced › Behavior**:
 
-- **No**: their agent does not take appointments.
-- **Note**: it becomes a task for you to confirm, and you are told on your channel right away. Nothing is booked.
-- **Book**: it goes straight on your Google Calendar. This needs Google Calendar connected and the account's
-  attention hours set; until both are there, appointments are noted instead. Pick how long each one lasts (15 to 60
-  minutes), or say it in **How it serves** or in a hat, such as "a first visit takes 90 minutes": the agent picks by what
-  you wrote, up to two hours.
+- **Appointments they ask for reach you as a task**: you confirm them, and you are told on your channel right away.
+  Nothing is booked.
+- **Books appointments on your calendar**: they go straight on your Google Calendar. This needs Google Calendar connected
+  and the account's hours set; until both are there, appointments reach you as tasks. Pick how long each one lasts (15 to
+  60 minutes), or say it in **How it serves** or in a hat, such as "a first visit takes 90 minutes": the agent picks by
+  what you wrote, up to two hours.
+
+Turned off, the switch is gone the next time you open the settings; ask your super-agent to turn it on again.
 
 A booked appointment is only ever at a time that is free on your calendar, inside the account's attention hours, at
 least two hours ahead and at most two weeks ahead. The agent sees only which times are free, never your events. Each
@@ -493,9 +518,10 @@ reactions (Slack, iMessage) the emoji goes as a message. Turn it off and the age
 
 ## Attention hours
 
-A channel answers contacts at any hour until you turn on **Attention hours** in its settings: the days it answers and
+**When does it answer?** in an account's settings is **Always** until you pick **At set hours**: the days it answers and
 from when to when, in the time zone of your account (**Settings › Account**). Hours that end after midnight belong to
-the day they start on (Friday 20:00–02:00 covers the first hours of Saturday).
+the day they start on (Friday 20:00–02:00 covers the first hours of Saturday). The hours show under the question, with
+**Change**.
 
 - Outside them, a contact's message is kept in their chat, unread for you, and no turn runs: nothing goes back. A
   voice note is still transcribed and a sticker named, so the answer later can read them.
@@ -503,10 +529,10 @@ the day they start on (Friday 20:00–02:00 covers the first hours of Saturday).
   are answered a few at a time, the longest waiting first. A supervised contact gets its draft then.
 - If they write again once the hours have begun, that message is answered with the earlier ones in view, and only
   once.
-- You are always answered, on any channel. A contact with **Answer at any hour** (in their card, or for every contact in the account's settings) is too.
+- You are always answered, on any channel. So is a contact set to **Always** on their card.
 - In rooms, only you are answered outside the hours by default.
 
-On a Discord account, **Behavior › Attention hours** has two independent switches for rooms where the bot can answer:
+On a Discord account, the hours have two independent switches for rooms where the bot can answer:
 
 - **Show an after-hours notice** posts one short reply per room and upcoming opening, with the time shown in each reader’s local time.
 - **Answer when attention hours begin** picks up requests addressed to the bot by mention, name or reply. It does not

@@ -5,7 +5,7 @@ import { Button, Dialog, Icons, Kbd, Menu, NavItem } from "@apx/ui";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { MOD } from "../../common/modKey.ts";
 import { SectionHead } from "../../config/SectionHead.tsx";
-import { type ChannelDraft, draftOf, saveChannel, useChannels } from "../../data/channels.ts";
+import { type ChannelDraft, channelNow, draftOf, saveChannel, useChannels } from "../../data/channels.ts";
 import { useShownAgents } from "../../data/state.ts";
 import { type MessageKey, usePack, useT } from "../../i18n/index.ts";
 import { LAYOUT } from "../../shell/layout.ts";
@@ -18,9 +18,8 @@ import { KindTile } from "../KindIcon.tsx";
 import { CHANNEL_KINDS, type ChannelKind, isChannelKind, isRoomsKind, roomsWord } from "../kinds.ts";
 import { AccountPane } from "./AccountPane.tsx";
 import { ActivityPane } from "./ActivityPane.tsx";
-import { ApprovalsPane } from "./ApprovalsPane.tsx";
+import { forgetChanges, openedWith } from "./answerer.ts";
 import { BehaviorPane } from "./BehaviorPane.tsx";
-import { BlockedPane } from "./BlockedPane.tsx";
 import { Confirm } from "./Confirm.tsx";
 import { ContactsPane } from "./ContactsPane.tsx";
 import { keptAfter } from "./draft.ts";
@@ -31,7 +30,7 @@ import { clearRemoveAsk, removeAsked } from "./removeAsk.ts";
 import { SimpleAccount } from "./SimpleAccount.tsx";
 import { hasStickersPane, StickersPane } from "./StickersPane.tsx";
 import { accountPeople, loadSeen, useSeen } from "./seen.ts";
-import type { PaneProps } from "./types.ts";
+import type { CardDraft, PaneProps } from "./types.ts";
 
 // The dialog portals outside .shell, so it gets its sizes here instead of the --shell-* variables.
 const SIZE = {
@@ -39,6 +38,9 @@ const SIZE = {
   height: `min(${LAYOUT.configH}px, calc(100vh - 64px))`,
   "--config-nav-w": `${LAYOUT.configNavW}px`,
 } as CSSProperties;
+
+/** The parts the simple settings have too: the rest open among all of them. */
+const isSimple = (pane: Pane) => pane === "account" || pane === "contacts";
 
 const GROUPS: { label: MessageKey; panes: { id: Pane; icon: ReactNode }[] }[] = [
   {
@@ -52,11 +54,7 @@ const GROUPS: { label: MessageKey; panes: { id: Pane; icon: ReactNode }[] }[] = 
   },
   {
     label: "acct.group.people",
-    panes: [
-      { id: "contacts", icon: <Icons.Users /> },
-      { id: "approvals", icon: <Icons.Check /> },
-      { id: "blocked", icon: <Icons.Hand /> },
-    ],
+    panes: [{ id: "contacts", icon: <Icons.Users /> }],
   },
   { label: "acct.group.record", panes: [{ id: "activity", icon: <Icons.Activity /> }] },
 ];
@@ -67,8 +65,6 @@ const LEAD: Record<Pane, MessageKey> = {
   stickers: "acct.lead.stickers",
   rooms: "acct.lead.rooms",
   contacts: "acct.lead.contacts",
-  approvals: "acct.lead.approvals",
-  blocked: "acct.lead.blocked",
   activity: "acct.lead.activity",
 };
 
@@ -120,26 +116,36 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
   const agents = useShownAgents();
   const counts = useAccountCounts();
   // Another part than the first was asked for: it is among all the settings, without changing what is remembered.
-  const [advanced, setAdvanced] = useState(useAdvancedView() || edit.pane !== "account");
+  const [advanced, setAdvanced] = useState(useAdvancedView() || !isSimple(edit.pane));
   const [pane, setPane] = useState<Pane>(edit.pane);
   const [edits, setEdits] = useState<Partial<ChannelDraft>>({});
+  // A contact's card open in the list with something not saved: Save keeps it too, and leaving asks first.
+  const [card, setCard] = useState<CardDraft>();
   const [asking, setAsking] = useState<"leave" | "remove">();
   const [leaveTo, setLeaveTo] = useState<() => void>();
   useEffect(() => {
     setPane(edit.pane);
-    if (edit.pane !== "account") setAdvanced(true);
+    if (!isSimple(edit.pane)) setAdvanced(true);
   }, [edit.pane]);
   const channel = channels.find((c) => c.id === id);
   useFreshChannels(channel?.status === "starting");
+  const known = Boolean(channel);
+  useEffect(() => {
+    const now = known ? channelNow(id) : undefined;
+    if (now) openedWith(now);
+    return () => forgetChanges(id);
+  }, [id, known]);
 
   const base = channel ? draftOf(channel) : undefined;
   const draft: ChannelDraft | undefined = base && { ...base, ...edits };
-  const dirty = Object.entries(edits).some(
+  const changed = Object.entries(edits).some(
     ([k, v]) => JSON.stringify(v) !== JSON.stringify(base?.[k as keyof ChannelDraft]),
   );
   const set = (patch: Partial<ChannelDraft>) => setEdits((e) => ({ ...e, ...patch }));
+  const dirty = changed || card !== undefined;
   const save = async (secret?: string) => {
-    if (!draft) return false;
+    if (!draft || (card && !(await card.save()))) return false;
+    if (!changed && !secret) return true;
     const sent = edits;
     const label = draft.label?.trim();
     const { label: _typed, ...rest } = draft;
@@ -149,13 +155,25 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     return ok;
   };
   const close = () => go.closeChannelDialogs();
-  const leave = (then: () => void) => {
-    if (dirty) {
+  const ask = (unsaved: boolean, then: () => void) => {
+    if (unsaved) {
       setLeaveTo(() => then);
       setAsking("leave");
       return;
     }
     then();
+  };
+  const leave = (then: () => void) => ask(dirty, then);
+  /** Another part of the same settings: only a contact's card would be lost. */
+  const show = (p: Pane, all = advanced) =>
+    ask(card !== undefined, () => {
+      setPane(p);
+      setAdvanced(all);
+    });
+  const drop = () => {
+    setEdits({});
+    card?.discard();
+    setCard(undefined);
   };
   // ⌘S saves, as in the editors.
   useEffect(() => {
@@ -171,14 +189,11 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
 
   const kindName = t(CHANNEL_KINDS[edit.kind].name);
   const paneProps: PaneProps | undefined =
-    channel && draft ? { channel, draft, set, saveNow: (secret) => save(secret) } : undefined;
+    channel && draft ? { channel, draft, set, leave, saveNow: (secret) => save(secret) } : undefined;
   const panes = GROUPS.map((g) => ({
     ...g,
     panes: g.panes.filter(
-      (p) =>
-        (p.id !== "rooms" || isRoomsKind(edit.kind)) &&
-        (p.id !== "stickers" || hasStickersPane(edit.kind)) &&
-        (p.id !== "blocked" || edit.kind !== "ntfy"),
+      (p) => (p.id !== "rooms" || isRoomsKind(edit.kind)) && (p.id !== "stickers" || hasStickersPane(edit.kind)),
     ),
   }));
   const trailing = (p: Pane): ReactNode => {
@@ -187,7 +202,8 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     if (p === "account") return t(`tg.status.${channel.enabled ? channel.status : "off"}`);
     if (p === "behavior") return agents[draft?.agent_id ?? channel.agent_id]?.name;
     if (p === "rooms") return channel.rooms?.rooms.length || undefined;
-    if (p === "approvals") return c?.waiting || undefined;
+    if (p === "contacts" && c?.waiting)
+      return t(c.waiting === 1 ? "people.wait.one" : "people.wait.other", { n: c.waiting });
     return undefined;
   };
   const seen = useSeen(channel?.id ?? "");
@@ -216,7 +232,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     p.id === "rooms" && word === "groups" ? <Icons.MessagesSquare /> : p.icon;
 
   const done = () => void (dirty ? save().then((ok) => ok && close()) : close());
-  const toggle = <AdvancedSwitch on={advanced} onChange={setAdvanced} />;
+  const toggle = <AdvancedSwitch on={advanced} onChange={setAdvanced} ask={(then) => ask(card !== undefined, then)} />;
   const head = (
     <Head
       channel={channel}
@@ -245,18 +261,30 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
         <>
           {head}
           <div className="acct__simplebody">
-            {paneProps && (
+            {paneProps && pane === "contacts" ? (
+              <>
+                <div className="acct__back">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leadingIcon={<Icons.ChevronLeft size={14} />}
+                    onClick={() => show("account")}
+                  >
+                    {t("common.back")}
+                  </Button>
+                  <span>{paneLabel("contacts")}</span>
+                </div>
+                <ContactsPane {...paneProps} onCard={setCard} onHours={() => show("account")} />
+              </>
+            ) : paneProps ? (
               <SimpleAccount
                 kind={edit.kind}
                 {...paneProps}
                 people={contactsCount - (mine ? 1 : 0)}
                 waiting={counts.get(id)?.waiting ?? 0}
-                open={(p) => {
-                  setPane(p);
-                  setAdvanced(true);
-                }}
+                open={(p) => show(p, !isSimple(p) || p === "account")}
               />
-            )}
+            ) : null}
           </div>
           <footer className="acct__foot">
             {toggle}
@@ -283,7 +311,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
                       count={p.id === "contacts" ? contactsCount : undefined}
                       trailing={<span className="acct__trail">{trailing(p.id)}</span>}
                       active={pane === p.id}
-                      onClick={() => setPane(p.id)}
+                      onClick={() => show(p.id)}
                     />
                   ))}
                 </div>
@@ -295,14 +323,21 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
               <div className="config__inner">
                 <SectionHead title={paneLabel(pane)} lead={t(pane === "rooms" ? `acct.lead.${word}` : LEAD[pane])} />
                 {paneProps && (
-                  <PaneOf pane={pane} kind={edit.kind} onRemove={() => setAsking("remove")} {...paneProps} />
+                  <PaneOf
+                    pane={pane}
+                    kind={edit.kind}
+                    onRemove={() => setAsking("remove")}
+                    onCard={setCard}
+                    onHours={() => show("behavior")}
+                    {...paneProps}
+                  />
                 )}
               </div>
             </div>
             <footer className="acct__foot">
               {toggle}
               <span className="acct__state">{dirty ? t("acct.unsaved") : t("acct.saved")}</span>
-              <Button variant="ghost" disabled={!dirty} onClick={() => setEdits({})}>
+              <Button variant="ghost" disabled={!dirty} onClick={drop}>
                 {t("acct.discard")}
               </Button>
               <Button
@@ -325,7 +360,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
           yes={t("acct.discard")}
           onYes={() => {
             setAsking(undefined);
-            setEdits({});
+            drop();
             leaveTo?.();
           }}
           onClose={() => setAsking(undefined)}
@@ -349,7 +384,20 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
 }
 
 /** One part of the full settings. */
-function PaneOf({ pane, kind, onRemove, ...props }: PaneProps & { pane: Pane; kind: ChannelKind; onRemove(): void }) {
+function PaneOf({
+  pane,
+  kind,
+  onRemove,
+  onCard,
+  onHours,
+  ...props
+}: PaneProps & {
+  pane: Pane;
+  kind: ChannelKind;
+  onRemove(): void;
+  onCard(card: CardDraft | undefined): void;
+  onHours(): void;
+}) {
   const { channel, draft, set } = props;
   if (pane === "account") return <AccountPane kind={kind} onRemove={onRemove} {...props} />;
   if (pane === "behavior") return <BehaviorPane {...props} />;
@@ -364,9 +412,7 @@ function PaneOf({ pane, kind, onRemove, ...props }: PaneProps & { pane: Pane; ki
         save={async (rooms) => set({ rooms })}
       />
     ) : null;
-  if (pane === "contacts") return <ContactsPane {...props} />;
-  if (pane === "approvals") return <ApprovalsPane {...props} />;
-  if (pane === "blocked") return <BlockedPane channel={channel} />;
+  if (pane === "contacts") return <ContactsPane {...props} onCard={onCard} onHours={onHours} />;
   return <ActivityPane channel={channel} />;
 }
 

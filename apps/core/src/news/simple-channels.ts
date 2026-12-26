@@ -10,17 +10,19 @@ export const SIMPLE_CHANNELS_NEWS: NewsEntry = {
   about: {
     en:
       "Pick the app, connect it and say who answers: a new agent made for people is ready, with nothing of yours. " +
-      "The settings of every channel now open on the few things you change most.",
+      "The settings of every channel now open on the few things you change most, and its people are one list.",
     es:
       "Elegís la app, la conectás y decís quién atiende: un agente nuevo, hecho para eso, queda listo y sin nada tuyo. " +
-      "Los ajustes de cada canal ahora abren con lo que más se cambia.",
+      "Los ajustes de cada canal ahora abren con lo que más se cambia, y su gente está en una sola lista.",
   },
   applies: () => true,
   text:
     "In Channels, New channel, the owner picks the app, connects it and says who answers the people who write there. " +
     "A new agent made for people comes chosen: it has no terminal, files or tools the owner did not allow, and never " +
     "sees the owner's chats, mail or memory. The channels they already have did not change. A channel's settings open " +
-    "on the few things most people change, and Advanced has the rest. Creating the channel is theirs to do in the panel.",
+    "on the few things most people change, and Advanced has the rest. On an account they already have, Who answers › New " +
+    "agent to answer people makes one for everyone or only for some contacts, and Undo puts back whoever answered. " +
+    "Contacts lists who waits for their OK, everyone else and who is blocked. All of it is theirs to do in the panel.",
   actions: [
     {
       label: { en: "Help me choose what it says", es: "Ayudame a pensar qué contesta" },

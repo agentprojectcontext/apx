@@ -49,7 +49,7 @@ export function accountItems(
                 {
                   label: t("chs.waiting", { n: waiting }),
                   icon: <Icons.Check />,
-                  onSelect: () => go.channelSettings(kind, channel.id, "approvals"),
+                  onSelect: () => go.channelSettings(kind, channel.id, "contacts"),
                 },
               ]
             : []),

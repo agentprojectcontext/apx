@@ -5174,6 +5174,9 @@ computer line names the shared Linux computer. [Text as decided](HISTORY.md#merg
 
 <a id="d-239"></a>
 ## D-239 — 2026-11-17 — A contact may book on the owner's calendar, inside limits APX checks
+
+*Amended by [D-341](#d-341-contacts) (2026-12-26): the choice shows only on the accounts that had it.*
+
 Until now a contact's chat never acted for the owner (D-022): an appointment they asked for became a task for the owner
 to confirm. The owner asked for a third choice, booking it straight on their Google Calendar. It is the first time a
 contact's words write to something of the owner's without a confirmation, so the owner's choice is the confirmation and
@@ -8739,6 +8742,9 @@ and Spanish.
 <a id="d-338"></a>
 ## D-338 — 2026-12-24 — A new channel is three steps, and who answers people has nothing of the owner's
 
+*Amended by [D-341](#d-341-contacts) (2026-12-26): what a contact may do is no longer set person by person, a new answering agent is asked about
+first, and Approvals and Blocked are part of Contacts.*
+
 Making a channel asked for a name, a connection and then eight pages of settings, and a stranger who wrote first got a
 code signed by the super-agent. The owner wants to pick the app, connect it, say who answers, and be done.
 
@@ -8847,3 +8853,39 @@ theirs, on mail too, where the sender can be made up. The caps bound how many tr
 Rejected: flows for one trade (appointments, orders), and assuming a service ties an order to a phone.
 
 Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-341-contacts"></a>
+## D-341 — 2026-12-26 — What an agent does for someone comes from the agent, and a channel's people are one list
+
+The owner's words: the rights on a person's card were the old mechanics, "answer from my notes" was never understood, the
+hours read the other way round in each screen, and making the agent that answers did it at once with no question. This
+amends [D-338](#d-338) ("two views, nothing removed"), [D-337](#d-337) and the per-person rights of
+[D-239](#d-239).
+
+- **A new answering agent is asked about first.** A step takes its name, face and personality, or one that exists, and
+  whether it gets the whole account or some contacts; the core makes and moves it in one call (`channels.answerer`) only
+  on confirming. `channels.answerer_back` gives everything back, and removes the agent if it was made there and never
+  used. Both are the owner's alone.
+- **Whoever answered can be put back.** They stay in the picker until the settings close, the super-agent included, and
+  the search says why it is not offered otherwise. New accounts still never offer it.
+- **No fixed rights per person.** Appointments, orders, notes and hours by person leave the owner's view: someone who needs
+  other treatment gets another agent. What was set stays, read by the core as before: a "no" for one person is never
+  dropped, and shows under **Only for this person** with the way to leave it to the account. At the first start, once, a
+  person's "yes" that every account of theirs already gives becomes the account's; nothing else moves, so nobody gains
+  access to notes, projects or a calendar. An account's own booking and notes stay in Advanced only where they are on.
+- **Two things stay by choice**: what the agent cannot solve reaching the owner as a task (one switch per account, the
+  `requests` right under a name people understand), and an agent reading its project for one person ([D-263](#d-263)),
+  shown only where that agent has a project.
+- **One question about time**, the same words on the account and on the card, with the hours beside it. An account with
+  hours that answered at any time keeps them for its groups and its bookings, and says so.
+- **One list of people.** Who waits, who is answered and who is blocked are lines of the same list, with one action by
+  state. Approvals and Blocked are no longer parts of their own. A click opens the card there; leaving for the chat is a
+  button. Forgetting says what goes and what stays.
+- **An explanation is behind a "?"**, a slot of `SettingRow` and `Field` in `packages/ui`: hover, touch and keyboard. A line
+  under a setting only says how it stands now.
+
+Rejected: turning each old right into a tool of the agent by itself (it would give one person's grant to everyone that
+agent answers), and dropping the old grants (orders would stop arriving).
+
+Docs impact: updated `channels/overview.mdx`, `channels/email.mdx` and `reference/whats-new.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.

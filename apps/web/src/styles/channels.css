@@ -696,28 +696,6 @@
   align-items: flex-start;
   gap: 8px;
 }
-/* What the chat may do: each switch with what it does under it, a line between them. */
-.chan__perms {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.chan__perms > li {
-  padding: 10px 0;
-  border-top: 1px solid var(--apx-border);
-}
-.chan__perms .apx-choice {
-  align-items: center;
-  gap: 12px;
-}
-.chan__perms .apx-choice__desc {
-  font-size: var(--apx-text-2xs);
-  color: var(--apx-fg-subtle);
-  text-wrap: pretty;
-}
-
 /* A few choices as bordered pills that wrap; the one picked is filled. */
 .chips {
   display: flex;
@@ -1217,11 +1195,12 @@
 }
 .acct__tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 .acct__tools > .apx-field {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
 }
 .acct__add {
@@ -1237,71 +1216,124 @@
   justify-content: flex-end;
   gap: 8px;
 }
-.acct__table {
+.acct__toolsdo {
   display: flex;
-  flex-direction: column;
-  font-size: var(--apx-text-sm);
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.acct__thead,
-.acct__trow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px 110px 32px;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 4px;
+/* The account's contacts: one line each, and what is set for one of them open under it, inside a border. */
+.acct__simplebody > :is(.acct__people, .acct__add) {
+  margin-top: 14px;
 }
-.acct__thead {
+.acct__people > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acct__peopletitle {
+  margin: 4px 0 6px;
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-medium);
 }
-.acct__trow {
+.acct__contact {
   border-top: 1px solid var(--apx-border);
 }
-.acct__relation {
-  min-width: 0;
+.acct__contact:first-child {
+  border-top: 0;
 }
-.acct__relation .apx-select {
-  width: 100%;
+.acct__contact.is-open {
+  margin: 4px 0;
+  border: 1px solid var(--apx-border-strong);
+  border-radius: var(--apx-radius-md);
 }
-.acct__trow.is-off {
-  opacity: 0.6;
+.acct__contact.is-open + .acct__contact {
+  border-top: 0;
 }
-.acct__person {
+.acct__contactline {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px;
+}
+.is-open > .acct__contactline {
+  padding-inline: 12px;
+}
+.acct__contactwho {
+  display: flex;
+  flex: 1;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 0;
+  padding: 4px 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
+}
+button.acct__contactwho {
   cursor: pointer;
 }
-.acct__person:disabled {
-  cursor: default;
-}
-.acct__personname {
+.acct__contactmain {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
-.acct__address,
-.acct__muted {
+.acct__contactname,
+.acct__contactsub {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct__contactname {
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-medium);
+}
+.acct__contactsub {
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.acct__none {
-  margin: 0;
-  padding: 12px 4px;
+.acct__contactarrow {
+  flex: none;
   color: var(--apx-fg-subtle);
+  transition: transform var(--apx-duration);
+}
+.acct__contactwho[aria-expanded="true"] .acct__contactarrow {
+  transform: rotate(180deg);
+}
+.acct__contactdo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.acct__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 12px 14px;
+}
+.acct__carddo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.acct__says {
+  display: block;
+}
+.acct__says + .acct__says {
+  margin-top: 8px;
+}
+.acct__back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-medium);
 }
 .acct__log {
   margin: 0;
@@ -1371,38 +1403,64 @@
   .acct__foot .apx-kbd {
     display: none;
   }
-  .acct__thead {
-    display: none;
+  /* What can be done about someone goes under their name, so the name keeps the width. */
+  .acct__contactline {
+    flex-wrap: wrap;
+    padding-block: 8px;
   }
-  /* On a phone the relation stays, settable; when they last wrote gives way. */
-  .acct__trow {
-    grid-template-columns: minmax(0, 1fr) 130px 32px;
+  .acct__contactwho {
+    flex-basis: 100%;
   }
-  .acct__trow > :nth-child(3) {
-    display: none;
+  .acct__contactdo {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .acct__contactdo > .apx-badge {
+    margin-right: auto;
+    margin-left: 40px;
   }
 }
-.acct__tbody {
+/* The "?" of a field stands off its label. */
+.pform__label > .apx-help,
+.chan__block .apx-help {
+  margin-left: 4px;
+}
+/* On a contact's card: a fact and the one thing to do about it, in one line that wraps. */
+.chan__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.chan__own {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
+  font-size: var(--apx-text-sm);
   list-style: none;
 }
-/* A contact's right: its name over its three choices (as the account says, or theirs on or off). */
-.chan__right {
+.chan__own > li {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
-.chan__rightlabel {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--apx-text-sm);
-}
-.chan__righthint {
+.chan__own small {
+  display: block;
   color: var(--apx-fg-subtle);
-  font-size: var(--apx-text-xs);
-  line-height: 1.4;
+}
+.chan__block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  font-size: var(--apx-text-sm);
+  border-top: 1px solid var(--apx-border);
 }
 /* Settings on a contact's card that apply at once: silenced, supervised, a mail sender never read again. */
 .chan__switches {

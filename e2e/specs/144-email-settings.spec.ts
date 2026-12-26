@@ -53,13 +53,13 @@ test("email settings: own addresses typed, no Home or while-it-works choice, str
     await dialog.getByRole("button", { name: "Comportamiento" }).click();
     await expect(dialog.getByText("Con quién hablás")).toBeVisible();
     await expect(dialog.getByText("Tus mensajes")).toHaveCount(0);
-    await expect(dialog.getByText("Horario de atención")).toBeVisible();
+    await expect(dialog.getByText("¿Cuándo contesta?")).toBeVisible();
     await expect(dialog.getByText("Mientras trabaja")).toHaveCount(0);
 
-    await dialog.getByRole("button", { name: "Aprobaciones" }).click();
-    await expect(
-      dialog.getByText("Queda anotado acá para que lo apruebes; no se le manda ningún correo."),
-    ).toBeVisible();
+    // A stranger's mail never gets a code: waiting for the owner's yes is the choice.
+    await dialog.getByRole("combobox", { name: "A quién le contesta" }).click();
+    await expect(page.getByRole("option", { name: "Con un código" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
   } finally {
     await rpc("channels.set", { id, channel: null });
   }

@@ -94,6 +94,9 @@ export type ChannelDraft = {
   limits?: ChannelInfo["limits"];
 };
 
+/** An account as it is now, outside a view. */
+export const channelNow = (id: string): ChannelInfo | undefined => store.get().channels.find((c) => c.id === id);
+
 /** What a save sends for an account as it is now: every setting it keeps, so a change of one drops none. */
 export const draftOf = (c: ChannelInfo): ChannelDraft => ({
   label: c.label,

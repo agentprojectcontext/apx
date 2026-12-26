@@ -86,6 +86,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   // Palabras compartidas
   "common.agent": "Agente",
   "common.app": "App",
+  "common.about": "Sobre {what}",
   "common.back": "Volver",
   "common.backToInbox": "Volver al Inbox",
   "common.cancel": "Cancelar",

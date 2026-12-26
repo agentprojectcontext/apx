@@ -57,10 +57,24 @@ export function ChatCard({
 }
 
 /** A labelled part of the card: a few words over the control they name. */
-export function CardField({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function CardField({
+  label,
+  hint,
+  help,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  /** An `About` after the label, for what need not stay in sight. */
+  help?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="pform__field">
-      <span className="pform__label">{label}</span>
+      <span className="pform__label">
+        {label}
+        {help}
+      </span>
       {children}
       {hint && <span className="pform__hint">{hint}</span>}
     </div>
