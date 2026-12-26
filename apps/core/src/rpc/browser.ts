@@ -48,6 +48,13 @@ function deadlineFor(method: BrowserMethod, params: unknown): number {
   return DEADLINE_MS;
 }
 
+/** The tab a call leaves in use: the one it named, or the one it opened. */
+function usedTab(method: BrowserMethod, params: unknown, out: unknown): string | undefined {
+  if (method === "browser.close") return undefined;
+  const tab = ((method === "browser.open" ? out : params) as { tab?: unknown } | undefined)?.tab;
+  return typeof tab === "string" ? tab : undefined;
+}
+
 /**
  * Every browser.* method is executed by the desktop node when one is connected; with none, by the core's own headless
  * browser (when there is one); a turn the owner started from APX's panel in Chrome, by their Chrome. The core only
@@ -72,6 +79,16 @@ export function browserHandlers(
       node && {
         key: node.session,
         send: (run, tabs) => broker.invoke(BROWSER_CAP, BROWSER_HOLD, { run, tabs }, HOLD_MS),
+      }
+    );
+  });
+  // The same for the tabs APX opens in the owner's Chrome, told to its own node.
+  const chromeHolds = createBrowserHolds(() => {
+    const node = broker.withCap(CHROME_CAP);
+    return (
+      node && {
+        key: node.session,
+        send: (run, tabs) => broker.invoke(CHROME_CAP, BROWSER_HOLD, { run, tabs }, HOLD_MS),
       }
     );
   });
@@ -123,9 +140,12 @@ export function browserHandlers(
         "APX opened the owner's Chrome but its APX extension did not connect: ask them to check it is turned on there",
       );
   };
-  const inOwnersChrome = async (method: BrowserMethod, params: unknown) => {
+  const inOwnersChrome = async (method: BrowserMethod, params: unknown, ctx: Ctx) => {
     await reachChrome(method);
-    return broker.invoke(CHROME_CAP, method, params, deadlineFor(method, params));
+    const out = await broker.invoke(CHROME_CAP, method, params, deadlineFor(method, params));
+    const tab = usedTab(method, params, out);
+    if (ctx.agent && tab) chromeHolds.hold(ctx.agent.run_id, tab);
+    return out;
   };
   let connection = backend();
   let observedTabs: readonly TabInfo[] | undefined;
@@ -155,6 +175,7 @@ export function browserHandlers(
   bus?.on((e) => {
     if (e.type === "run.updated" && TERMINAL.has(e.run.state)) {
       holds.end(e.run.id);
+      chromeHolds.end(e.run.id);
       for (const grant of store?.approvals.list() ?? [])
         if (grant.browser?.run === e.run.id && browserEpochBackend(grant.browser.epoch)?.startsWith("vm:"))
           store?.approvals.revoke(grant.key, grant.thread_id, grant.agent_id);
@@ -202,8 +223,7 @@ export function browserHandlers(
         (chromeTurn(ctx) || forChrome(method, params))
       )
         throw conflict("this tab is in the owner's Chrome: typing there waits for the owner; try again");
-      // The owner's own tabs: nothing is held or bound here, their Chrome closes nothing for being idle.
-      if (chromeTurn(ctx)) return (await inOwnersChrome(method, params)) as never;
+      if (chromeTurn(ctx)) return (await inOwnersChrome(method, params, ctx)) as never;
       if (forChrome(method, params)) {
         // A contact's words, an outside app or an agent working on its own never reach the owner's signed-in Chrome;
         // neither does a model-driven caller with no run to follow up to the owner (DECISIONS.md#d-265).
@@ -211,7 +231,7 @@ export function browserHandlers(
           throw unauthorized(
             "only the owner's own work (their turn, routine or task, or a helper's part of it) may use their Chrome",
           );
-        return (await inOwnersChrome(method, params)) as never;
+        return (await inOwnersChrome(method, params, ctx)) as never;
       }
       const isLocal = local();
       const backend = isLocal ? "headless" : (broker.withCap(BROWSER_CAP)?.session ?? "unavailable");
@@ -223,9 +243,8 @@ export function browserHandlers(
       // The owner taking over a tab may log in there: its profile may hold their sessions (DECISIONS.md#d-283).
       if (store && method === "browser.control" && (params as { mode?: unknown }).mode === "user")
         markOwnerSessions(store, (out as { profile: string }).profile);
-      const tab =
-        (params as { tab?: unknown }).tab ?? (method === "browser.open" ? (out as { tab?: unknown }).tab : undefined);
-      if (ctx.agent && method !== "browser.close" && typeof tab === "string") holds.hold(ctx.agent.run_id, tab);
+      const tab = usedTab(method, params, out);
+      if (ctx.agent && tab) holds.hold(ctx.agent.run_id, tab);
       return out as never;
     };
   const handlers = Object.fromEntries(BROWSER_METHODS.map((m) => [m, forward(m)])) as {
@@ -268,7 +287,7 @@ export function browserHandlers(
   handlers["browser.tabs"] = async (params, ctx) => {
     const own = await ownBrowserTabs(params, ctx);
     if (!ctx.agent || chromeTurn(ctx) || !ownersTurn(ctx) || !broker.withCap(CHROME_CAP)) return own;
-    const chrome = (await inOwnersChrome("browser.tabs", {}).catch(() => ({ tabs: [] }))) as { tabs: TabInfo[] };
+    const chrome = (await inOwnersChrome("browser.tabs", {}, ctx).catch(() => ({ tabs: [] }))) as { tabs: TabInfo[] };
     return { tabs: [...own.tabs, ...chrome.tabs] };
   };
   return handlers;

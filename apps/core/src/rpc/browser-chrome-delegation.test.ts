@@ -22,6 +22,7 @@ let env: Awaited<ReturnType<typeof startCore>>;
 let desktop: ApxSocket;
 let chrome: ApxSocket;
 const calls: Array<{ node: string; method: string }> = [];
+const held: Array<{ node: string; run: string; tabs: string[] }> = [];
 
 /** A browser node whose tabs start with `open`, recording every call. */
 function fakeNode(socket: ApxSocket, node: string, prefix: string, open: string[] = []) {
@@ -34,6 +35,10 @@ function fakeNode(socket: ApxSocket, node: string, prefix: string, open: string[
   }));
   socket.onRequest(async (method, raw) => {
     const params = (raw ?? {}) as Record<string, unknown>;
+    if (method === "browser.hold") {
+      held.push({ node, ...(params as { run: string; tabs: string[] }) });
+      return { ok: true };
+    }
     calls.push({ node, method });
     if (method === "browser.tabs") return { tabs };
     if (method === "browser.open") {
@@ -47,7 +52,6 @@ function fakeNode(socket: ApxSocket, node: string, prefix: string, open: string[
       tabs.push(tab);
       return tab;
     }
-    if (method === "browser.hold") return { ok: true };
     if (method === "browser.text")
       return { url: "https://northwind.example/late", text: `${node} text`, total: 9, truncated: false };
     throw new Error(`unexpected ${method}`);
@@ -281,4 +285,19 @@ test("the reach follows every hop up to whoever asked, and stops after ten", () 
   // A chain that loops on itself ends without reach.
   runs.set("r_loop", { origin: helperOf("t", "r_loop"), task: undefined });
   assert.equal(chromeReach(helperOf("t", "r_loop"), undefined, at), undefined);
+});
+
+test("a turn holds the Chrome tabs it uses and lets them go when it ends", async () => {
+  const thread = await chat();
+  held.length = 0;
+  await env.client.call("threads.send", { thread, text: "touch tab c1", via: "chrome" });
+  const { messages } = await env.settle(thread, 15_000);
+  const run = messages.findLast((m) => m.author.kind === "agent")?.run_id;
+  assert.deepEqual(
+    held.filter((h) => h.run === run).map((h) => [h.node, h.tabs]),
+    [
+      ["chrome", ["c1"]],
+      ["chrome", []],
+    ],
+  );
 });

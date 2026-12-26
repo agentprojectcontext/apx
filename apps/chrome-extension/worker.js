@@ -106,8 +106,8 @@ async function answer(message) {
   }
 }
 
-async function groupsOf(windowId) {
-  return chrome.tabGroups.query(windowId === undefined ? { title: GROUP } : { title: GROUP, windowId });
+async function groupsOf() {
+  return chrome.tabGroups.query({ title: GROUP });
 }
 
 async function inGroup(tabId) {
@@ -140,8 +140,11 @@ async function run(message) {
     }
     case "open": {
       const win = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
-      const tab = await chrome.tabs.create({ url: "about:blank", active: true, windowId: win.id });
-      const [group] = await groupsOf(tab.windowId);
+      // One group in the whole browser: the one in front when there is one, else wherever it already is.
+      const groups = await groupsOf();
+      const group = groups.find((g) => g.windowId === win.id) ?? groups[0];
+      const windowId = group?.windowId ?? win.id;
+      const tab = await chrome.tabs.create({ url: "about:blank", active: true, windowId });
       const groupId = await chrome.tabs.group(
         group
           ? { tabIds: [tab.id], groupId: group.id }
