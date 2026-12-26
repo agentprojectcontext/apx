@@ -8865,7 +8865,7 @@ amends [D-338](#d-338) ("two views, nothing removed"), [D-337](#d-337) and the p
 - **A new answering agent is asked about first.** A step takes its name, face and personality, or one that exists, and
   whether it gets the whole account or some contacts; the core makes and moves it in one call (`channels.answerer`) only
   on confirming. `channels.answerer_back` gives everything back, and removes the agent if it was made there and never
-  used. Both are the owner's alone.
+  used. Both are the owner's alone. Going back also closes an account that answered only the owner.
 - **Whoever answered can be put back.** They stay in the picker until the settings close, the super-agent included, and
   the search says why it is not offered otherwise. New accounts still never offer it.
 - **No fixed rights per person.** Appointments, orders, notes and hours by person leave the owner's view: someone who needs
@@ -8883,6 +8883,8 @@ amends [D-338](#d-338) ("two views, nothing removed"), [D-337](#d-337) and the p
   button. Forgetting says what goes and what stays.
 - **An explanation is behind a "?"**, a slot of `SettingRow` and `Field` in `packages/ui`: hover, touch and keyboard. A line
   under a setting only says how it stands now.
+- **A save carries only what the owner touched.** Rights are kept as edits one by one and dropped when back to what is
+  saved, so a right taken away elsewhere while a screen is open is not given back by saving something else there.
 
 Rejected: turning each old right into a tool of the agent by itself (it would give one person's grant to everyone that
 agent answers), and dropping the old grants (orders would stop arriving).

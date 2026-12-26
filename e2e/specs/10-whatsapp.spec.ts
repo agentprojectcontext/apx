@@ -104,7 +104,11 @@ test("strangers 'ask me': whoever writes is an unreviewed contact, the owner hea
   await pickAccount(page, ACCOUNT_NAME.whatsapp);
   await page.getByRole("button", { name: /^Lucía/ }).click();
   await expect(page.getByText("hola, ¿vamos el sábado?").last()).toBeVisible();
-  await page.getByRole("switch", { name: /^Silenciado/ }).click();
+  const card = page.getByRole("complementary", { name: "Contacto" });
+  await expect(card.getByRole("radio", { name: "No le contesta" })).toBeChecked();
+  await card.getByRole("radio", { name: "Solo", exact: true }).click();
+  await card.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(card.getByRole("button", { name: "Guardar", exact: true })).toBeDisabled();
   await world.whatsapp.message(FRIEND, "¿y a qué hora?");
   await until(async () => (await world.whatsapp.sentTo(FRIEND.phone)).some((t) => t.startsWith("Got it:")));
 });

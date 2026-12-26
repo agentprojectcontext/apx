@@ -15,12 +15,12 @@ test("the owner turns off answering other people on one account, and on again", 
   await dialog.getByRole("button", { name: /^Comportamiento/ }).click();
   const attends = dialog.getByRole("switch", { name: TITLE });
   await expect(attends).toBeChecked();
-  await expect(dialog.getByText("Quién responde a tus contactos", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Quién atiende", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/others-on.png", animations: "disabled" });
 
   await attends.click();
   await expect(attends).not.toBeChecked();
-  await expect(dialog.getByText("Quién responde a tus contactos", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Quién atiende", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "test-results/others-off.png", animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   await attends.scrollIntoViewIfNeeded();

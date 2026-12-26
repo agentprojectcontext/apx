@@ -79,8 +79,15 @@ const accountOf = (store: Store, id: string): ChannelConfig => {
   return saved as ChannelConfig;
 };
 
+/** Changes an account as it stands once the saves before this one are in, never one gone meanwhile. */
+const edit = (channels: Channels, id: string, how: (now: ChannelConfig) => ChannelConfig) =>
+  channels.change(id, (now) => {
+    if (!now) throw notFound(`channel ${id}`);
+    return how(now);
+  });
+
 /** Gives people an agent of their own (none: each account's), and their open chats with them, on every channel. */
-export function movePeople(
+function movePeople(
   store: Store,
   channels: Pick<Channels, "info">,
   given: ReadonlyArray<{ person: string; agent?: string | undefined }>,
@@ -106,7 +113,7 @@ export function moveChats(store: Store, channels: Pick<Channels, "info">, p: Per
 
 /**
  * An account already in use is left to an agent that answers people, made here or the owner's already: all of it, or
- * only some of its contacts. Whom it answers and when stay as they were.
+ * only some of its contacts, who are answered by it on every account they are on. When it answers stays as it was.
  */
 export async function leaveTo(store: Store, channels: Channels, { id, agent, people, ...wanted }: Leave) {
   const saved = accountOf(store, id);
@@ -122,6 +129,7 @@ export async function leaveTo(store: Store, channels: Channels, { id, agent, peo
   });
   const before: Before = {
     ...(saved.contacts_agent_id ? { agent: saved.contacts_agent_id } : {}),
+    ...(saved.owner_only ? { owner_only: true } : {}),
     made: !chosen,
     people: theirs.map((p) => ({ person: p.id, ...(p.agent_id ? { agent: p.agent_id } : {}) })),
   };
@@ -137,8 +145,7 @@ export async function leaveTo(store: Store, channels: Channels, { id, agent, peo
       return { channels: channels.info(), agent: to, before };
     }
     // One that answers only the owner goes on so: opening it to people is a change of its own, saved in its settings.
-    const { id: _id, ...rest } = saved;
-    return { channels: await channels.set(id, { ...rest, contacts_agent_id: to }), agent: to, before };
+    return { channels: await edit(channels, id, (now) => ({ ...now, contacts_agent_id: to })), agent: to, before };
   } catch (err) {
     dropUnused(store, id, made?.id);
     throw err;
@@ -151,8 +158,8 @@ export async function leaveBack(
   channels: Channels,
   { id, agent, before }: Parameters<Handlers["channels.answerer_back"]>[0],
 ) {
-  const { id: _id, contacts_agent_id: now, ...rest } = accountOf(store, id);
-  const there = (a: string | undefined) => (a && store.agents.active(a) ? a : undefined);
+  accountOf(store, id);
+  const there = (a: string | undefined) => (a && store.agents.serves(a) ? a : undefined);
   movePeople(
     store,
     channels,
@@ -161,8 +168,17 @@ export async function leaveBack(
       .map((p) => ({ person: p.person, agent: there(p.agent) })),
   );
   const back = there(before.agent);
-  if (!before.people.length && now === agent && back !== agent)
-    await channels.set(id, { ...rest, ...(back ? { contacts_agent_id: back } : {}) });
+  if (!before.people.length)
+    await edit(channels, id, ({ contacts_agent_id: now, ...rest }) =>
+      now === agent
+        ? {
+            ...rest,
+            ...(back ? { contacts_agent_id: back } : {}),
+            // One that answered only the owner does again, also when it was opened to people meanwhile.
+            ...(before.owner_only ? { owner_only: true } : {}),
+          }
+        : { ...rest, ...(now ? { contacts_agent_id: now } : {}) },
+    );
   if (before.made) dropUnusedServingAgent(store, agent);
   return { channels: channels.info() };
 }

@@ -828,9 +828,18 @@ export function createChannels(deps: {
     },
     /** Adds, changes or removes a channel and (re)starts it. */
     async set(id: string, config: Omit<ChannelConfig, "id"> | null, token?: string): Promise<ChannelInfo[]> {
+      return this.change(id, () => config, token);
+    },
+    /** The same, from how the account stands when its turn comes: a save waiting before this one is not undone. */
+    async change(
+      id: string,
+      make: (now: ChannelConfig | undefined) => Omit<ChannelConfig, "id"> | null,
+      token?: string,
+    ): Promise<ChannelInfo[]> {
       await serially(id, async () => {
-        if (token) secrets.set(tokenName(id), token);
         const before = configs().find((c) => c.id === id);
+        const config = make(before);
+        if (token) secrets.set(tokenName(id), token);
         const rest = configs().filter((c) => c.id !== id);
         store.tx(() => {
           store.settings.write("channels", config ? [...rest, kindFixed({ ...config, id })] : rest);

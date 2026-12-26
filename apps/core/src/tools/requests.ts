@@ -27,7 +27,7 @@ const ago = (iso: string) => {
 function unreviewed(store: Store, channels?: Set<string>) {
   return store.persons
     .list()
-    .filter((p) => p.unreviewed && p.muted)
+    .filter((p) => p.unreviewed && p.muted && p.role === "contact")
     .flatMap((p) => {
       const a = p.addresses.find((x) => !channels || channels.has(x.channel));
       return a ? [{ person: p, address: a }] : [];

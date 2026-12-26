@@ -13,7 +13,7 @@ import type { PaneProps } from "./types.ts";
 type Props = Pick<PaneProps, "draft" | "set" | "leave"> & { channel: ChannelInfo };
 
 /** Closes the settings (asking first when something is not saved) and opens the agent, to go on making it. */
-export const openAgent = (agent: string, leave: PaneProps["leave"]) =>
+const openAgent = (agent: string, leave: PaneProps["leave"]) =>
   leave(() => {
     go.closeChannelDialogs();
     go.agent(agent);

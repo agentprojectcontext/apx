@@ -10,10 +10,10 @@ const YES_NO = ["requests", "notes", "any_hour"] as const;
 /** The person's own rights that say no more than every one of these accounts does. */
 export function repeated(own: PersonPerms, accounts: readonly (PersonPerms | undefined)[]): (keyof PersonPerms)[] {
   if (!accounts.length) return [];
-  const booked = own.appointments;
   return [
     ...YES_NO.filter((k) => own[k] === true && accounts.every((a) => a?.[k] === true)),
-    ...(booked && booked !== "off" && accounts.every((a) => a?.appointments === booked)
+    // Only the most there is to give: a "note" of their own keeps them out of the calendar if the account books later.
+    ...(own.appointments === "book" && accounts.every((a) => a?.appointments === "book")
       ? (["appointments"] as const)
       : []),
   ];
@@ -21,8 +21,11 @@ export function repeated(own: PersonPerms, accounts: readonly (PersonPerms | und
 
 export function settleContactRights(store: Store): void {
   if (store.settings.get(DONE)) return;
+  const saved = store.settings.read("channels");
+  // Accounts there but not readable now are left alone, and this waits for a start that can read them.
+  if (!saved.length && ![undefined, "[]"].includes(store.settings.get("channels"))) return;
   store.tx(() => {
-    const accounts = store.settings.read("channels").map((account) => {
+    const accounts = saved.map((account) => {
       // "At any hour" with no hours says nothing today and would silently undo hours set later.
       if (account.hours || account.contacts?.any_hour === undefined) return account;
       const { any_hour: _said, ...contacts } = account.contacts;

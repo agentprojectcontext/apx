@@ -74,6 +74,16 @@ export function AnswererDialog({
   const [who, setWho] = useState<string[]>(person ? [person.id] : []);
   const [busy, setBusy] = useState(false);
   const own = people.filter((p) => p.agent_id && p.agent_id !== picked?.id).map((p) => p.name);
+  const accounts = useChannels((s) => s.channels);
+  // Their own agent answers them everywhere, also where nobody but the owner gets an answer today.
+  const opened = !some
+    ? []
+    : people
+        .filter((p) => who.includes(p.id) && !p.agent_id)
+        .flatMap((p) => {
+          const shut = accounts.filter((c) => c.owner_only && p.addresses.some((a) => a.channel === c.id));
+          return shut.length ? [`${p.name} (${shut.map((c) => c.label).join(", ")})`] : [];
+        });
   const ready = (kind === "new" ? name.trim() : picked) && (!some || who.length);
   const done = async () => {
     setBusy(true);
@@ -178,6 +188,12 @@ export function AnswererDialog({
           />
         </SettingRow>
         {some && <PickPeople people={people} channel={channel.id} value={who} onChange={setWho} />}
+        {some && who.length > 0 && (
+          <p className="pform__hint">
+            {t("who.everywhere")}
+            {opened.length > 0 && ` ${t("who.opens", { list: opened.join(", ") })}`}
+          </p>
+        )}
         {!some && channel.owner_only && <p className="pform__hint">{t("who.wasNobody")}</p>}
       </div>
     </Dialog>

@@ -2,27 +2,7 @@ import type { ChannelInfo, Person } from "@apx/protocol";
 import { useEffect, useRef, useState } from "react";
 import { saveContact } from "../data/channels.ts";
 import { useData, useShownAgents } from "../data/state.ts";
-
-/** Whether they are answered on their own, after the owner sees it, or not at all. */
-export type How = "alone" | "show" | "none";
-const HOW: Record<How, { muted: boolean; supervised: boolean }> = {
-  alone: { muted: false, supervised: false },
-  show: { muted: false, supervised: true },
-  none: { muted: true, supervised: false },
-};
-export const howOf = (p: Person): How => (p.muted ? "none" : p.supervised ? "show" : "alone");
-
-/** What a contact's card changes. Of the rights, only those touched: a value sets one, null gives it back to the account. */
-type Edits = {
-  name?: string;
-  nickname?: string;
-  relation?: Person["relation"] | null;
-  note?: string;
-  rules?: string;
-  agent_id?: string | null;
-  how?: How;
-  perms?: { [K in keyof Person["perms"]]?: Person["perms"][K] | null };
-};
+import { type Edits, HOW, howOf, settled } from "./contactEdits.ts";
 
 /** A contact's card being edited: what it shows, what is not saved yet, and saving it. */
 export function useContactDraft(person: Person, channel: ChannelInfo) {
@@ -43,7 +23,9 @@ export function useContactDraft(person: Person, channel: ChannelInfo) {
     how: edits.how ?? howOf(person),
   };
   const set = (patch: Edits) =>
-    setEdits((e) => ({ ...e, ...patch, ...(patch.perms ? { perms: { ...e.perms, ...patch.perms } } : {}) }));
+    setEdits((e) =>
+      settled({ ...e, ...patch, ...(patch.perms ? { perms: { ...e.perms, ...patch.perms } } : {}) }, person),
+    );
 
   const agent = agents[d.agent_id ?? ""];
   const project = useData((s) => s.projects.find((p) => p.id === agent?.project_id));

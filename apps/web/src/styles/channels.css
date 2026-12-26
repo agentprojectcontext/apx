@@ -1315,6 +1315,17 @@ button.acct__contactwho {
   gap: 14px;
   padding: 6px 12px 14px;
 }
+/* On a phone the card takes the whole width: only the lines above and below set it apart. */
+@media (max-width: 640px) {
+  .acct__contact.is-open {
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .is-open > .acct__contactline,
+  .acct__card {
+    padding-inline: 4px;
+  }
+}
 .acct__carddo {
   display: flex;
   flex-wrap: wrap;

@@ -111,11 +111,14 @@ export function channelHandlers(
       store.settings.write("others_guide", text ? { ...rest, [agent]: text } : rest);
       return { text };
     },
-    "channels.blocks": ({ channel }) => ({ blocks: channels.blocks.list(channel) }),
-    "channels.block": ({ channel, addresses }, ctx) => {
+    "channels.blocks": ({ channel }) => ({
+      blocks: channels.blocks.list(channel),
+      covers: channel ? channels.blocks.covers(channel) : {},
+    }),
+    "channels.block": ({ channel, addresses, ids }, ctx) => {
       ownerOnly(ctx);
       if (!channels.info().some((c) => c.id === channel)) throw notFound(`channel ${channel}`);
-      return orRefuse(() => channels.blocks.add(channel, addresses));
+      return orRefuse(() => channels.blocks.add(channel, addresses, ids));
     },
     "channels.unblock": ({ id }, ctx) => {
       ownerOnly(ctx);

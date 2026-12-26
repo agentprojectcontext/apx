@@ -16,6 +16,13 @@ type Account = Pick<ChannelConfig, "id" | "type">;
 
 /** An address as the owner reads it: a WhatsApp number as a number. */
 const shownAddress = (external: string) => external.replace(/^(\d+)@s\.whatsapp\.net$/, "+$1");
+/** What one person is blocked by, never everyone at their domain. */
+const personalKeys = (type: string, id: string) => senderKeys(type, { id }).filter((k) => !k.startsWith("domain:"));
+/** Someone who wrote, by the id the app knows them by: digits are that id here, never a username. */
+function seenBlock(type: string, id: string): ReturnType<typeof typedBlock> {
+  const keys = personalKeys(type, id);
+  return keys.length ? { address: shownAddress(id), keys } : { problem: `"${id}" cannot be blocked here` };
+}
 
 export function createBlocks(deps: {
   store: Store;
@@ -137,7 +144,7 @@ export function createBlocks(deps: {
         );
   }
 
-  function add(channel: string, typed: string[]) {
+  function add(channel: string, typed: string[], ids = false) {
     const cfg = deps.configs().find((c) => c.id === channel);
     if (!cfg) throw new Error(`no channel ${channel}`);
     // A number typed without its country code is read in the owner's country.
@@ -150,7 +157,7 @@ export function createBlocks(deps: {
     const refused: Array<{ address: string; reason: string }> = [];
     const mine = new Set(addressesOn(store.persons.owner(), cfg.id).flatMap((a) => senderKeys(cfg.type, asSender(a))));
     for (const text of [...new Set(typed.map((x) => x.trim()).filter(Boolean))]) {
-      const t = typedBlock(cfg.type, text, country);
+      const t = ids ? seenBlock(cfg.type, text) : typedBlock(cfg.type, text, country);
       if ("problem" in t) refused.push({ address: text, reason: t.problem });
       else if (t.keys.some((k) => mine.has(k) && !k.startsWith("domain:")))
         refused.push({ address: text, reason: "this address is yours" });
@@ -196,6 +203,19 @@ export function createBlocks(deps: {
     });
   }
 
+  /** The block each contact's address on an account falls under. */
+  function covers(channel: string): Record<string, string> {
+    const type = typeOf(channel);
+    if (!type) return {};
+    const found = store.persons.list().flatMap((p) =>
+      addressesOn(p, channel).flatMap((a) => {
+        const block = match({ id: channel, type }, asSender(a));
+        return block ? [[a.external_id, block.id] as const] : [];
+      }),
+    );
+    return Object.fromEntries(found);
+  }
+
   /** A contact blocked on every account they are on, or let in again. */
   function person(id: string, on: boolean): Person {
     const p = store.persons.get(id);
@@ -207,7 +227,7 @@ export function createBlocks(deps: {
     });
     if (on) {
       for (const { cfg, id: address } of known) {
-        const keys = senderKeys(cfg.type, { id: address }).filter((k) => !k.startsWith("domain:"));
+        const keys = personalKeys(cfg.type, address);
         settle(cfg, blocks.add({ channel: cfg.id, address: shownAddress(address), name: p.name, keys }));
       }
       return setRole(store, id, "blocked") as Person;
@@ -218,7 +238,9 @@ export function createBlocks(deps: {
     if (domain) throw new Error(`everyone at ${domain.address} is blocked: take that off the list first`);
     return store.tx(() => {
       for (const b of found) remove(b.id);
-      return setRole(store, id, "contact") as Person;
+      // Lifting their block already made them a contact again, one still to be looked at if they were.
+      const now = store.persons.get(id) as Person;
+      return now.role === "blocked" ? (setRole(store, id, "contact") as Person) : now;
     });
   }
 
@@ -242,7 +264,7 @@ export function createBlocks(deps: {
     }
   }
 
-  return { adopt, drops, blocked, askerBlocked, silenced, add, remove, person, list: blocks.list };
+  return { adopt, drops, blocked, askerBlocked, silenced, add, remove, person, covers, list: blocks.list };
 }
 
 export type Blocks = ReturnType<typeof createBlocks>;

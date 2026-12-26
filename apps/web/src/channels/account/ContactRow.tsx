@@ -9,9 +9,10 @@ import { notify } from "../../data/notices.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
 import { useAdvancedView } from "../AdvancedSwitch.tsx";
-import { blockAddresses, loadBlocks, unblock } from "../blocks.ts";
+import { blockSeen, loadBlocks, unblock } from "../blocks.ts";
 import { ContactFields } from "../ContactFields.tsx";
-import { howOf, useContactDraft } from "../contactDraft.ts";
+import { useContactDraft } from "../contactDraft.ts";
+import { howOf } from "../contactEdits.ts";
 import { PersonAvatar } from "../PersonAvatar.tsx";
 import { phoneOf } from "../PhoneForm.tsx";
 import { initials, RELATION_KEY, RELATIONS } from "../people.ts";
@@ -45,6 +46,8 @@ export function ContactRow({
 }) {
   const t = useT();
   const { person, state, block } = line;
+  // Under a whole domain's block only: that line is the one to lift.
+  const locked = state === "blocked" && !line.lifts.length && Boolean(block);
   const [asking, setAsking] = useState<Asking>();
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<unknown>) => {
@@ -54,11 +57,11 @@ export function ContactRow({
   };
   const shut = async () => {
     if (person) await setPersonRole(person, "blocked").then(() => loadBlocks(channel.id));
-    else if (line.address) await blockAddresses(channel.id, [line.address]);
+    else if (line.address) await blockSeen(channel.id, line.address);
   };
   const letIn = async () => {
     if (person?.role === "blocked") await setPersonRole(person, "contact").then(() => loadBlocks(channel.id));
-    else if (block) await unblock(channel.id, block.id);
+    else for (const id of line.lifts) await unblock(channel.id, id);
   };
   const handle = line.address ? phoneOf(line.address) : undefined;
   const menu =
@@ -94,29 +97,29 @@ export function ContactRow({
             {t("people.accept")}
           </Button>
         )}
-        {state === "blocked" ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            loading={busy}
-            aria-label={t("acct.blocked.undo", { name: line.name })}
-            onClick={() => void run(letIn)}
-          >
-            {t("tg.unblock")}
-          </Button>
-        ) : (
-          state !== "owner" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              aria-label={t("people.blockOne", { name: line.name })}
-              onClick={() => void run(shut)}
-            >
-              {t("tg.block")}
-            </Button>
-          )
-        )}
+        {state === "blocked"
+          ? !locked && (
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={busy}
+                aria-label={t("acct.blocked.undo", { name: line.name })}
+                onClick={() => void run(letIn)}
+              >
+                {t("tg.unblock")}
+              </Button>
+            )
+          : state !== "owner" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                aria-label={t("people.blockOne", { name: line.name })}
+                onClick={() => void run(shut)}
+              >
+                {t("tg.block")}
+              </Button>
+            )}
         {menu.length > 0 && <More items={menu} name={line.name} />}
       </Line>
       {open && opens && (
@@ -282,7 +285,8 @@ function subLine(line: ContactLine, handle: string | undefined, t: ReturnType<ty
     const said = block?.dropped
       ? t(block.dropped === 1 ? "acct.blocked.dropped.one" : "acct.blocked.dropped.many", { n: block.dropped, when })
       : t("acct.blocked.quiet");
-    return [handle !== line.name && handle, said].filter(Boolean).join(" · ");
+    const all = block && !line.lifts.length && t("people.domainBlocked", { domain: block.address });
+    return [handle !== line.name && handle, all, said].filter(Boolean).join(" · ");
   }
   if (line.state === "owner") return handle && t("acct.youBy", { address: handle });
   return [

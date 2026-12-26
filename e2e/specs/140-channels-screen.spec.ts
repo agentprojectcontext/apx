@@ -119,7 +119,7 @@ test("leaving with unsaved edits asks first; contacts and what went out are list
 
   // Contacts: everyone on the account, and Add contact. A click opens someone's card right there.
   await dialog.getByRole("button", { name: /^Contactos/ }).click();
-  await expect(dialog.getByRole("button", { name: /Lucía/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Lucía/ }).first()).toBeVisible();
   await dialog.getByRole("button", { name: "Agregar contacto" }).click();
   await dialog.getByRole("textbox", { name: "Nombre" }).fill("Northwind");
   await dialog.getByRole("textbox", { name: "Su dirección en WhatsApp" }).fill("+5491100000011");

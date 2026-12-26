@@ -62,7 +62,9 @@ for (const language of ["en", "es"] as const) {
           exact: true,
         })
         .click();
-      await expect(page.getByText(new RegExp(`Alex ${suffix}.*Acme ${suffix}`))).toBeVisible();
+      await expect(
+        page.locator(".apx-help__body", { hasText: new RegExp(`Alex ${suffix}.*Acme ${suffix}`) }),
+      ).toBeVisible();
       await page.keyboard.press("Escape");
       await choice.click();
       await card.getByRole("button", { name: save, exact: true }).click();

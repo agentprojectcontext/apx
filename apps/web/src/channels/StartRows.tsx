@@ -7,7 +7,7 @@ import { useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
-import { blockAddresses } from "./blocks.ts";
+import { blockSeen } from "./blocks.ts";
 import { CHANNEL_KINDS, isChannelKind } from "./kinds.ts";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { PhoneForm, phoneOf } from "./PhoneForm.tsx";
@@ -29,8 +29,8 @@ export function usePairing(request: PairingRequest) {
   };
   const block = async () => {
     setBusy(true);
-    const refused = await blockAddresses(request.channel, [request.external_id]);
-    if (refused && !refused.length) notify(t("ch.blockDone", { name: request.name }), "info");
+    if (await blockSeen(request.channel, request.external_id))
+      notify(t("ch.blockDone", { name: request.name }), "info");
     setBusy(false);
   };
   return { linked, whatsapp, ownNumber: whatsapp && channel?.self_owner === true, busy, answer, block };

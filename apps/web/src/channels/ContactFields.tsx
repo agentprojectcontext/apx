@@ -88,7 +88,7 @@ export function ContactFields({
           options={(["alone", "show", "none"] as const).map((value) => ({ value, label: t(`card.how.${value}`) }))}
         />
       </CardField>
-      {d.how !== "none" && <When channel={channel} form={form} onAccount={onAccount} />}
+      {d.how !== "none" && <When person={person} channel={channel} form={form} onAccount={onAccount} />}
       <Answerer person={person} channel={channel} form={form} />
       <CardField label={t("card.knows")} help={<About what={t("card.knows")}>{t("card.knowsHint")}</About>}>
         <Textarea
@@ -123,7 +123,7 @@ export function ContactFields({
 }
 
 /** The same question the account asks, for this person: in the account's hours, or always. */
-function When({ channel, form, onAccount }: Pick<Props, "channel" | "form"> & { onAccount(): void }) {
+function When({ person, channel, form, onAccount }: Props & { onAccount(): void }) {
   const t = useT();
   const { hours, contacts } = channel;
   const account = contacts?.any_hour === true;
@@ -138,7 +138,8 @@ function When({ channel, form, onAccount }: Pick<Props, "channel" | "form"> & { 
           // What the account already does is left to the account, so changing it there reaches them.
           onValueChange={(v) => {
             const on = v === "always";
-            form.set({ perms: { any_hour: on === account ? null : on } });
+            const saved = person.perms.any_hour;
+            form.set({ perms: { any_hour: saved === on ? saved : on === account ? null : on } });
           }}
           options={[
             { value: "hours", label: t("when.person.hours") },

@@ -115,6 +115,22 @@ test("a yes the account already gives goes with the account, and a no of their o
 test("a mode of booking that differs is never folded into the account's", () => {
   assert.deepEqual(repeated({ appointments: "note" }, [{ appointments: "book" }]), []);
   assert.deepEqual(repeated({ appointments: "book" }, [{ appointments: "note" }]), []);
+  // Dropped, it would become a booking the day the account books.
+  assert.deepEqual(repeated({ appointments: "note" }, [{ appointments: "note" }]), []);
   assert.deepEqual(repeated({ appointments: "off" }, [{ appointments: "off" }]), []);
   assert.deepEqual(repeated({ requests: true }, []), []);
+});
+
+test("accounts that cannot be read are left as they are, and settled once they can", () => {
+  const s = store();
+  try {
+    s.store.settings.set("channels", "[{not json");
+    settleContactRights(s.store);
+    assert.equal(s.store.settings.get("channels"), "[{not json");
+    s.store.settings.write("channels", [account("shop", { any_hour: true })]);
+    settleContactRights(s.store);
+    assert.deepEqual(s.store.settings.read("channels")[0]?.contacts, {});
+  } finally {
+    s.done();
+  }
 });

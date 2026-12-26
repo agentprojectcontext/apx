@@ -121,7 +121,7 @@ test("an agent that is not there, or a save that fails, leaves the account as it
     /made for that/,
     "the owner's own agents answer nobody else",
   );
-  t.mock.method(env.core.channels, "set", async () => {
+  t.mock.method(env.core.channels, "change", async () => {
     throw new Error("the disk is full");
   });
   await assert.rejects(
@@ -304,7 +304,7 @@ test("leaving an account to somebody is refused whole: a wrong agent, or a perso
   await assert.rejects(call({ name: "Front", people: [ana.id, other.id] }), /contact/);
   await assert.rejects(call({ name: "Front", people: ["owner"] }), /contact|owner/);
   assert.equal(env.person(ANA).agent_id, undefined);
-  t.mock.method(env.core.channels, "set", async () => {
+  t.mock.method(env.core.channels, "change", async () => {
     throw new Error("the disk is full");
   });
   await assert.rejects(call({ name: "Front" }), /disk is full|internal/i);
@@ -320,4 +320,45 @@ test("one that answered somebody stays in the team when the owner goes back", as
   await env.client.call("channels.answerer_back", { id: env.id, agent: r.agent, before: r.before });
   assert.equal(env.person(ANA).agent_id, undefined);
   assert.ok(env.store.agents.get(r.agent));
+});
+
+test("an account that answered only the owner does again when the owner goes back, also once it was opened", async (t) => {
+  const env = await oldDesk(t);
+  const { id: _id, ...now } = env.store.settings.read("channels").find((c) => c.id === env.id) as { id: string };
+  await env.core.channels.set(env.id, { ...now, owner_only: true } as never);
+  const r = await env.client.call("channels.answerer", { id: env.id, name: "Front" });
+  assert.equal(r.before.owner_only, true);
+  assert.equal((await env.saved()).owner_only, true, "opening it is a save of its own");
+  await env.core.channels.set(env.id, { ...now, contacts_agent_id: r.agent } as never);
+  await env.client.call("channels.answerer_back", { id: env.id, agent: r.agent, before: r.before });
+  const back = await env.saved();
+  assert.deepEqual([back.owner_only, back.contacts_agent_id], [true, undefined]);
+});
+
+test("what was taken from an account while an agent was being changed stays taken", async (t) => {
+  const env = await oldDesk(t);
+  const { id: _id, ...now } = env.store.settings.read("channels").find((c) => c.id === env.id) as { id: string };
+  await env.core.channels.set(env.id, { ...now, contacts: { notes: true } } as never);
+  const taken = env.core.channels.set(env.id, { ...now, contacts: { notes: false } } as never);
+  await env.client.call("channels.answerer", { id: env.id, name: "Front" });
+  await taken;
+  assert.deepEqual((await env.saved()).contacts, { notes: false });
+});
+
+test("a hat of a project that answered before answers again, on the account and for one person", async (t) => {
+  const env = await oldDesk(t);
+  const ana = env.person(ANA);
+  const { id: _id, ...now } = env.store.settings.read("channels").find((c) => c.id === env.id) as { id: string };
+  const hat = env.first;
+  await env.core.channels.set(env.id, { ...now, contacts_agent_id: hat } as never);
+  env.store.persons.update(ana.id, { agent_id: hat });
+  // Its project took one agent since: this one is a hat of it, which still answers where it did.
+  const { active, serves } = env.store.agents;
+  t.mock.method(env.store.agents, "active", (id: string) => id !== hat && active(id));
+  t.mock.method(env.store.agents, "serves", (id: string) => id === hat || serves(id));
+  for (const people of [undefined, [ana.id]]) {
+    const r = await env.client.call("channels.answerer", { id: env.id, name: "Front", ...(people ? { people } : {}) });
+    await env.client.call("channels.answerer_back", { id: env.id, agent: r.agent, before: r.before });
+  }
+  assert.deepEqual([(await env.saved()).contacts_agent_id, env.person(ANA).agent_id], [hat, hat]);
 });

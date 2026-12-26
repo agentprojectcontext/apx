@@ -22,14 +22,15 @@ import { forgetChanges, openedWith } from "./answerer.ts";
 import { BehaviorPane } from "./BehaviorPane.tsx";
 import { Confirm } from "./Confirm.tsx";
 import { ContactsPane } from "./ContactsPane.tsx";
-import { keptAfter } from "./draft.ts";
+import { accountPeople } from "./contactLines.ts";
+import { drafted, keptAfter, withEdit } from "./draft.ts";
 import { KindPicker, NewChannel } from "./NewChannel.tsx";
 import { useFreshChannels } from "./polling.ts";
 import { RoomsSection } from "./RoomsPane.tsx";
 import { clearRemoveAsk, removeAsked } from "./removeAsk.ts";
 import { SimpleAccount } from "./SimpleAccount.tsx";
 import { hasStickersPane, StickersPane } from "./StickersPane.tsx";
-import { accountPeople, loadSeen, useSeen } from "./seen.ts";
+import { loadSeen, useSeen } from "./seen.ts";
 import type { CardDraft, PaneProps } from "./types.ts";
 
 // The dialog portals outside .shell, so it gets its sizes here instead of the --shell-* variables.
@@ -137,11 +138,11 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
   }, [id, known]);
 
   const base = channel ? draftOf(channel) : undefined;
-  const draft: ChannelDraft | undefined = base && { ...base, ...edits };
+  const draft: ChannelDraft | undefined = base && drafted(base, edits);
   const changed = Object.entries(edits).some(
-    ([k, v]) => JSON.stringify(v) !== JSON.stringify(base?.[k as keyof ChannelDraft]),
+    ([k]) => JSON.stringify(draft?.[k as keyof ChannelDraft]) !== JSON.stringify(base?.[k as keyof ChannelDraft]),
   );
-  const set = (patch: Partial<ChannelDraft>) => setEdits((e) => ({ ...e, ...patch }));
+  const set = (patch: Partial<ChannelDraft>) => setEdits((e) => (base ? withEdit(e, patch, base) : e));
   const dirty = changed || card !== undefined;
   const save = async (secret?: string) => {
     if (!draft || (card && !(await card.save()))) return false;

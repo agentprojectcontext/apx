@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useChannels } from "../../data/channels.ts";
 import { useData } from "../../data/state.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
-import { loadBlocks, useBlocks } from "../blocks.ts";
+import { type Blocked, loadBlocks, useBlocks } from "../blocks.ts";
 import { isChannelKind } from "../kinds.ts";
 import { Confirm } from "./Confirm.tsx";
 import { AddContact, BlockForm, byPhone } from "./ContactForms.tsx";
@@ -21,6 +21,8 @@ type Props = Pick<PaneProps, "channel" | "leave"> & {
   /** Opens where the account's hours are. */
   onHours(): void;
 };
+
+const NONE: Blocked = { blocks: [], covers: {} };
 
 /**
  * Everyone on the account in one list: who waits for the owner's yes on top, then the rest with how they are answered,
@@ -47,8 +49,16 @@ export function ContactsPane({ channel, leave, onCard, onHours }: Props) {
     onCard(c);
   };
   const lines = useMemo(
-    () => contactLines({ channel: channel.id, persons, seen, blocks: blocks ?? [], threads: Object.values(threads) }),
-    [channel.id, persons, seen, blocks, threads],
+    () =>
+      contactLines({
+        channel: channel.id,
+        email: channel.type === "email",
+        persons,
+        seen,
+        blocked: blocks ?? NONE,
+        threads: Object.values(threads),
+      }),
+    [channel.id, channel.type, persons, seen, blocks, threads],
   );
   const requests = useMemo(() => pairing.filter((r) => r.channel === channel.id), [pairing, channel.id]);
   const q = query.trim().toLowerCase();

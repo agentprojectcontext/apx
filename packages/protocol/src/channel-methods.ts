@@ -15,6 +15,8 @@ const NewAnswerer = {
 const AnsweredBefore = z
   .object({
     agent: Id.optional(),
+    /** The account answered only the owner. */
+    owner_only: z.boolean().optional(),
     /** The agent that took over was made then. */
     made: z.boolean(),
     people: z.array(z.object({ person: Id, agent: Id.optional() }).strict()).max(500),
@@ -158,7 +160,8 @@ export const channelMethods = {
   /** Everyone blocked, on one account or on all of them, the newest first. */
   "channels.blocks": deferMethod({
     params: () => z.object({ channel: z.string().min(1).max(32).optional() }).strict(),
-    result: () => z.object({ blocks: z.array(ChannelBlock) }),
+    /** `covers`: which block each contact's address there falls under, however the owner wrote it. */
+    result: () => z.object({ blocks: z.array(ChannelBlock), covers: z.record(z.string(), z.string()) }),
     effect: false,
     access: "human",
   }),
@@ -172,6 +175,8 @@ export const channelMethods = {
         .object({
           channel: z.string().min(1).max(32),
           addresses: z.array(z.string().trim().min(1).max(254)).min(1).max(500),
+          /** They are the ids of people who wrote, as the app lists them, not something the owner typed. */
+          ids: z.boolean().optional(),
         })
         .strict(),
     result: () =>

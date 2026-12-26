@@ -42,15 +42,6 @@ const NOBODY: Seen[] = [];
 /** Who wrote on an account, once its settings read it. */
 export const useSeen = (channel: string): Seen[] => useSlice(store, (s) => s.seen[channel] ?? NOBODY);
 
-/** The people an account lists: those on file with an address on it, and whoever wrote there and is not. */
-export function accountPeople(persons: Person[], seen: Seen[], channel: string) {
-  const onFile = persons.filter((p) => p.addresses.some((a) => a.channel === channel));
-  const known = new Set(
-    onFile.flatMap((p) => p.addresses.filter((a) => a.channel === channel).map((a) => a.external_id)),
-  );
-  return { onFile, wroteOnly: seen.filter((s) => !known.has(s.address)) };
-}
-
 /** Someone who wrote on the account kept as a person: the owner, or a contact not yet approved to be answered. */
 export async function keepSeen(
   channel: string,
