@@ -7,6 +7,7 @@ import { type CatalogEngine, choiceLabel, type ModelChoice } from "./chat/models
 import { isNewChat } from "./chat/newChat";
 import { showsStartHint, type TranscriptRow, usageText, withDays } from "./chat/transcript";
 import { type Attachment, useAttachments } from "./chat/useAttachments";
+import { useSlash } from "./chat/useSlash";
 import { useVoiceNote } from "./chat/useVoiceNote";
 import { inLine, pendingChat } from "./chat/waiting";
 import type { Creds } from "./creds";
@@ -40,6 +41,7 @@ import { HatPill, HatSheet } from "./ui/chat/HatSheet";
 import { QueueTray } from "./ui/chat/QueueTray";
 import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
 import { CameFrom, formerLine, SessionMove } from "./ui/chat/SessionMove";
+import { SlashMenu } from "./ui/chat/SlashMenu";
 import { EngineIcon } from "./ui/EngineIcon";
 import { Icon } from "./ui/Icon";
 import {
@@ -258,6 +260,19 @@ export function ChatScreen({
   // The audio uploads first: what it goes with is the chat as it is then.
   const latestSend = useRef(send);
   latestSend.current = send;
+  const slash = useSlash({
+    client: live.client,
+    thread: base.id,
+    project: thread.project_id,
+    direct: Boolean(thread.engine),
+    fresh,
+    busy: working,
+    text,
+    setText,
+    onNew: onNewChat,
+    onModel: () => setSheet("model"),
+    onStop: () => void live.stop(),
+  });
   const loadCatalog = useCallback(
     async () => (await live.client.call("models.list", {})).engines as CatalogEngine[],
     [live.client],
@@ -491,13 +506,14 @@ export function ChatScreen({
       ) : (
         <>
           <QueueTray key={thread.id} pending={pending} line={line} name={name} actions={live.waiting} />
+          <SlashMenu rows={slash.rows} onPick={slash.pick} />
           <ChatComposer
             text={text}
             onChangeText={(value) => {
               sendKeys.edited();
               setText(value);
             }}
-            onSend={() => send()}
+            onSend={() => (!files.items.length && slash.runTyped()) || send()}
             onStop={() => void live.stop()}
             onAttach={() => setSheet("attach")}
             write={write}

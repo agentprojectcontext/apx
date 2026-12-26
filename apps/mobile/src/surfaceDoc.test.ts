@@ -40,7 +40,7 @@ test("mobile apps fill the viewport while widgets retain their safe inset", () =
   assert.match(widget, /--apx-content-width:1100px;--apx-page-padding:clamp/);
 });
 
-test("a page reaches only its own store and database from the phone, under this view's surface id", () => {
+test("a page reaches only its own store, database and declared services from the phone, under this view's surface id", () => {
   const msg = (m: object) => JSON.stringify({ apx: "n1", kind: "call", id: 7, ...m });
   assert.deepEqual(
     readSurfaceMessage(msg({ method: "store_get", params: { keys: ["btc"], surface: "x" } }), "n1", "s1"),
@@ -48,7 +48,15 @@ test("a page reaches only its own store and database from the phone, under this 
       call: { id: 7, method: "surfaces.store_get", params: { keys: ["btc"], surface: "s1" } },
     },
   );
-  for (const method of ["fetch", "export", "memory_clear", "surfaces.db_exec", "__proto__"])
+  assert.deepEqual(
+    readSurfaceMessage(
+      msg({ method: "fetch", params: { url: "https://api.example.com/x", surface: "x" } }),
+      "n1",
+      "s1",
+    ),
+    { call: { id: 7, method: "surfaces.fetch", params: { url: "https://api.example.com/x", surface: "s1" } } },
+  );
+  for (const method of ["export", "memory_clear", "surfaces.db_exec", "__proto__"])
     assert.deepEqual(readSurfaceMessage(msg({ method, params: {} }), "n1", "s1"), { refused: 7 }, method);
   assert.deepEqual(readSurfaceMessage(msg({ method: "db_query", params: "x" }), "n1", "s1"), { refused: 7 });
   assert.equal(readSurfaceMessage(msg({ method: "store_get", params: {} }), "n2", "s1"), undefined);

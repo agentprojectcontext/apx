@@ -13,7 +13,7 @@ import { palettes } from "./tokens";
 
 /** Least time between two prompts from one widget, as in the panel. */
 const PROMPT_GAP_MS = 1500;
-/** Bridge calls (store, db) one page may have waiting at once, as in the panel. */
+/** Bridge calls (store, db, fetch) one page may have waiting at once, as in the panel. */
 const CALLS_MAX = 16;
 /** A widget in a chat grows with its content up to this; past it, it scrolls inside or opens full screen. */
 const FIT_MAX = 560;
@@ -21,7 +21,7 @@ const FIT_MIN = 80;
 
 /**
  * A widget, app or web page an agent made, live: drawn in the app's scheme with its bridge (its own store and
- * database, prompts after a touch), or a page as a browser shows it. `fit` makes it as tall as its content (a chat).
+ * database, the services it declares, prompts after a touch), or a page as a browser shows it. `fit` makes it as tall as its content (a chat).
  */
 export function SurfaceWeb({ surface, client, fit }: { surface: Surface; client: ApxClient; fit?: boolean }) {
   const theme = useTheme();
