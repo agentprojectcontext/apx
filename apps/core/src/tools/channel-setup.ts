@@ -15,8 +15,8 @@ import type { Google } from "../integrations/google.ts";
 import { untrusted } from "./result.ts";
 import { defineTool, type Tool } from "./types.ts";
 
-export const CHANNEL_SETUP = "channel_setup";
-export const CHANNEL_PROPOSE = "channel_propose";
+const CHANNEL_SETUP = "channel_setup";
+const CHANNEL_PROPOSE = "channel_propose";
 export const CHANNEL_SETUP_TOOLS = [CHANNEL_SETUP, CHANNEL_PROPOSE] as const;
 
 type Offer = Awaited<ReturnType<AttentionOffers["offers"]>>["tools"][number];
