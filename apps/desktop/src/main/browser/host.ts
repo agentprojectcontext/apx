@@ -18,7 +18,7 @@ import { type Session, session, type WebContents, WebContentsView } from "electr
 import type { ProcessOwner } from "../memory.ts";
 import { CdpTab } from "./cdp.ts";
 import { discoverSources, importCookies, listDomains } from "./cookies.ts";
-import { idleTabs } from "./idle.ts";
+import { type IdleCandidate, idleTabs, longestIdle } from "./idle.ts";
 
 type Tab = {
   id: string;
@@ -299,8 +299,15 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
 
   async open(url: string, profile: BrowserProfile, control: TabControl): Promise<Tab> {
     assertNavigable(url);
+    if (this.#tabs.size >= MAX_TABS) {
+      const free = longestIdle(this.#candidates(), (id) => id === this.#active);
+      if (free) await this.close(free).catch(() => {});
+    }
     if (this.#tabs.size >= MAX_TABS)
-      throw new ApxError({ code: "unavailable", message: `tab limit (${MAX_TABS}) reached` });
+      throw new ApxError({
+        code: "unavailable",
+        message: `all ${MAX_TABS} tabs of APX's browser are in use: try again when one is free, or ask the owner to close one`,
+      });
     const id = `t${randomUUID()}`;
     const ses = session.fromPartition(partitionFor(profile, ++this.#seq));
     this.#configure(ses);
@@ -436,27 +443,27 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
     return tab;
   }
 
+  #candidates(): IdleCandidate[] {
+    return [...this.#tabs.values()].map((t) => ({
+      id: t.id,
+      used: t.used,
+      locked:
+        this.#busy.has(t.id) ||
+        this.#holds.held(t.id) ||
+        t.control.kind === "user" ||
+        t.control.kind === "handoff" ||
+        this.#handoffs.has(t.id),
+    }));
+  }
+
   /** Closes the tabs off screen that nobody used for a while and that are not locked; returns how many. */
   async closeIdle(onScreen: (view: WebContentsView) => boolean, now = Date.now()): Promise<number> {
     // The time off screen counts from when the page left it.
     for (const t of this.#tabs.values()) if (onScreen(t.view)) t.used = now;
-    const ids = idleTabs(
-      [...this.#tabs.values()].map((t) => ({
-        id: t.id,
-        used: t.used,
-        locked:
-          this.#busy.has(t.id) ||
-          this.#holds.held(t.id) ||
-          t.control.kind === "user" ||
-          t.control.kind === "handoff" ||
-          this.#handoffs.has(t.id),
-      })),
-      now,
-      (id) => {
-        const t = this.#tabs.get(id);
-        return Boolean(t && onScreen(t.view));
-      },
-    );
+    const ids = idleTabs(this.#candidates(), now, (id) => {
+      const t = this.#tabs.get(id);
+      return Boolean(t && onScreen(t.view));
+    });
     for (const id of ids) await this.close(id).catch(() => {});
     return ids.length;
   }

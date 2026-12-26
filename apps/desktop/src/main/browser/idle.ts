@@ -21,3 +21,8 @@ export function idleTabs(
 ): string[] {
   return tabs.filter((t) => !t.locked && !onScreen(t.id) && now - t.used >= idleMs).map((t) => t.id);
 }
+
+/** The tab to close when another one has to open and there is no room: the one unused the longest, if any is free. */
+export function longestIdle(tabs: readonly IdleCandidate[], onScreen: (id: string) => boolean): string | undefined {
+  return tabs.filter((t) => !t.locked && !onScreen(t.id)).sort((a, b) => a.used - b.used)[0]?.id;
+}

@@ -407,7 +407,15 @@ export function createHeadlessBrowser(deps: {
 
   async function open(url: string, profile: BrowserProfile, control: TabControl): Promise<Tab> {
     assertNavigable(url, deps.blockedPorts());
-    if (tabs.size >= MAX_TABS) throw new ApxError({ code: "unavailable", message: `tab limit (${MAX_TABS}) reached` });
+    if (tabs.size >= MAX_TABS) {
+      const free = [...tabs.values()].filter((t) => !holds.held(t.id) && !human(t)).sort((a, b) => a.used - b.used)[0];
+      if (free) await close(free.id).catch(() => {});
+    }
+    if (tabs.size >= MAX_TABS)
+      throw new ApxError({
+        code: "unavailable",
+        message: `all ${MAX_TABS} tabs of APX's browser are in use: try again when one is free, or ask the owner to close one`,
+      });
     const p = await ready();
     const browserContextId = await contextFor(p, profile);
     const { targetId } = await p.send<{ targetId: string }>("Target.createTarget", {

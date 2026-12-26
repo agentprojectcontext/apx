@@ -100,6 +100,22 @@ test("embedded downloads leave the save or cancel choice to Electron", async () 
   wc.close();
 });
 
+test("with every tab taken a new one takes the place of the one unused the longest, never one being used", async () => {
+  const host = new BrowserHost();
+  const tabs = [];
+  for (let i = 0; i < 8; i++) tabs.push((await opened(host)).tab);
+  for (const [i, tab] of tabs.entries()) tab.used = i;
+  const [held, oldest] = tabs;
+  assert.ok(held && oldest);
+  held.control = { kind: "user", since: new Date().toISOString() };
+  const extra = (await opened(host)).tab;
+  const left = host.list().map((t) => t.tab);
+  assert.equal(left.length, 8);
+  assert.ok(left.includes(held.id) && left.includes(extra.id) && !left.includes(oldest.id));
+  for (const tab of [...tabs, extra]) tab.control = { kind: "user", since: new Date().toISOString() };
+  await assert.rejects(opened(host), /all 8 tabs of APX's browser are in use/);
+});
+
 test("CDP invalidation survives a missing view wrapper and retires destroyed contents", async () => {
   const host = new BrowserHost();
   const { tab, view, wc } = await opened(host);
