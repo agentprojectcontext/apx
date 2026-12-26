@@ -46,7 +46,7 @@ for (const [width, colorScheme] of [
 
       // Its face, its name, how it talks and its model, all without a page to come back from.
       await card.getByRole("button", { name: "Cambiar foto" }).click();
-      await expect(card.locator(".agentedit__blobs")).toBeVisible();
+      await expect(card.locator(".facepick")).toBeVisible();
       await shot("photo");
       await card.getByRole("button", { name: "Cambiar foto" }).click();
       await card.getByRole("button", { name: /^Personalidad/ }).click();
