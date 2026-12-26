@@ -524,6 +524,16 @@ export function threadsRepo(
     children(parentId: string): string[] {
       return all(qb.selectFrom("threads").select("id").where("parent_id", "=", parentId)).map((r) => r.id);
     },
+    /** Calls with no message at all. */
+    emptyCalls(): string[] {
+      return all(
+        qb
+          .selectFrom("threads")
+          .select("id")
+          .where("kind", "=", "call")
+          .where("id", "not in", qb.selectFrom("messages").select("thread_id").distinct()),
+      ).map((r) => r.id);
+    },
     /** Chats marked as at work (in line, started, working or waiting on the owner). */
     atWork(): string[] {
       return all(

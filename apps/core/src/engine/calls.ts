@@ -484,8 +484,31 @@ export function createCalls(deps: {
     if (run) answered(run);
   });
 
+  /** A call where the owner said nothing (it never connected, or was hung up at once) leaves no chat behind. */
+  function dropSilent(thread: string) {
+    if (live?.thread === thread) return;
+    if ([...tickets.values()].some((t) => t.thread === thread)) return;
+    // A call cut off as APX closes finds the store closed: `sweep` takes it at the next start.
+    try {
+      if (store.threads.get(thread)?.kind !== "call") return;
+      if (store.messages.list(thread, 1_000).some((m) => m.author.kind === "user")) return;
+      store.tx(() => {
+        store.notifications.dropThreads([thread]);
+        store.threads.remove([thread]);
+      });
+      log.info({ thread }, "call with nothing said removed");
+    } catch (err) {
+      log.warn({ thread, err: err instanceof Error ? err.message : String(err) }, "call with nothing said not removed");
+    }
+  }
+
   function endLive(thread: string) {
-    if (live?.thread !== thread) return;
+    if (live?.thread !== thread) {
+      // Hung up before it connected: its ticket lets nobody in any more.
+      for (const [k, t] of tickets) if (t.thread === thread) tickets.delete(k);
+      dropSilent(thread);
+      return;
+    }
     const { hangUp, thinking, quick, callId, startedAt } = live;
     quick?.stop();
     for (const ac of thinking.values()) ac.abort();
@@ -493,6 +516,7 @@ export function createCalls(deps: {
     previews.flush(thread);
     log.info({ thread, call: callId, elapsedMs: now() - startedAt }, "call ended");
     hangUp?.();
+    dropSilent(thread);
   }
 
   function rotateSpokenLine(l: Live, text: string) {
@@ -552,7 +576,8 @@ export function createCalls(deps: {
     }) {
       if (live) throw conflict("a call is already going on");
       let thread = p.thread ? store.threads.get(p.thread) : undefined;
-      if (p.thread && thread?.kind !== "call") throw notFound("call");
+      // One whose chat is gone (nothing was ever said in it) starts anew.
+      if (thread && thread.kind !== "call") throw notFound("call");
       // Calling again from a call's chat calls the same agent.
       const agent = callable(thread?.agent_ids[0] ?? p.agent_id);
       const mode = p.mode ?? "call";
@@ -571,7 +596,11 @@ export function createCalls(deps: {
         store.threads.mergeContext(threadId, {
           call: { mode: thread.call?.mode ?? mode, ...(p.device ? { device: p.device } : {}) },
         });
-      for (const [k, t] of tickets) if (t.until < now()) tickets.delete(k);
+      for (const [k, t] of tickets)
+        if (t.until < now()) {
+          tickets.delete(k);
+          dropSilent(t.thread);
+        }
       const ticket = crypto.randomBytes(24).toString("base64url");
       tickets.set(ticket, {
         thread: threadId,
@@ -584,6 +613,10 @@ export function createCalls(deps: {
         ...(p.greeted ? { greeted: true, helloIndex: callLineIndex(store, "hello", mode, p.locale) } : {}),
         until: now() + TICKET_MS,
       });
+      // The device never came for it: the call did not happen.
+      timers.after(TICKET_MS, () => {
+        if (tickets.delete(ticket)) dropSilent(threadId);
+      });
       return { thread_id: threadId, ticket, expires_in: TICKET_MS / 1000 };
     },
 
@@ -591,8 +624,11 @@ export function createCalls(deps: {
     redeem(ticket: string) {
       const t = tickets.get(ticket);
       tickets.delete(ticket);
-      if (!t || t.until < now()) throw unauthorized("the call's ticket expired");
-      if (live) throw conflict("a call is already going on");
+      if (!t || t.until < now() || live) {
+        if (t) dropSilent(t.thread);
+        if (t && live && t.until >= now()) throw conflict("a call is already going on");
+        throw unauthorized("the call's ticket expired");
+      }
       const agent = callable(t.agent);
       const lang = t.locale === "en-US" ? "en" : "es";
       const l: Live = {
@@ -774,6 +810,11 @@ export function createCalls(deps: {
       preview(thread, text);
       l.send({ type: "typed", text });
       return true;
+    },
+
+    /** At start no call goes on: the ones cut off before a word was said, when APX closed, leave no chat either. */
+    sweep() {
+      for (const id of store.threads.emptyCalls()) dropSilent(id);
     },
 
     /** The call is over (hung up, the socket dropped, the engine stopped). Asks still running finish in their chats. */

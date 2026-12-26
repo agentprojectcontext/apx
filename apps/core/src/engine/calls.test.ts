@@ -73,6 +73,7 @@ test("a call opens a thread of its own with the super-agent, and its ticket lets
   assert.equal(call.setup.locale, "es-AR");
   assert.match(call.setup.who, /personal assistant/);
   assert.throws(() => calls.start({ voice: "female", locale: "es" }), /already going on/);
+  calls.hear(thread_id, { type: "heard", text: "Hola" });
   calls.end(thread_id);
   assert.throws(() => calls.redeem(ticket), /expired/, "a ticket is used once");
 
@@ -167,6 +168,66 @@ test("two consecutive prepared requests get the next recording and advance only 
     enabled = false;
     greetings.refresh();
     await dir.remove();
+  }
+});
+
+test("a call where the owner said nothing leaves no chat: never connected, hung up first, or only greeted", () => {
+  const { threads } = env.core.store;
+  const timers = manualTimers();
+  const calls = createCalls({
+    store: env.core.store,
+    bus: env.core.bus,
+    admit: env.core.engine.admit,
+    respond: env.core.engine.respond,
+    log: quiet,
+    llm,
+    models: () => ["fake/fake-1"],
+    now: timers.now,
+    timers,
+  });
+  const gone: string[] = [];
+  const off = env.core.bus.on((e) => {
+    if (e.type === "thread.deleted") gone.push(e.thread_id);
+  });
+  try {
+    const place = (thread?: string) => calls.start({ voice: "female", locale: "es", ...(thread ? { thread } : {}) });
+
+    const lost = place();
+    assert.ok(threads.get(lost.thread_id), "its chat is there while it connects");
+    timers.tick(59_000);
+    assert.ok(threads.get(lost.thread_id));
+    timers.tick(2_000);
+    assert.equal(threads.get(lost.thread_id), undefined, "the phone never came");
+
+    const canceled = place();
+    calls.end(canceled.thread_id);
+    assert.equal(threads.get(canceled.thread_id), undefined);
+    assert.throws(() => calls.redeem(canceled.ticket), /expired/);
+
+    const greeted = calls.redeem(place().ticket);
+    calls.hear(greeted.thread, { type: "said", text: greeted.setup.greeting });
+    calls.end(greeted.thread);
+    assert.equal(threads.get(greeted.thread), undefined);
+    const again = place(lost.thread_id);
+    assert.notEqual(again.thread_id, lost.thread_id, "calling again after a failed one starts a new call");
+    calls.end(again.thread_id);
+    gone.pop();
+    assert.deepEqual(gone, [lost.thread_id, canceled.thread_id, greeted.thread], "the screens are told");
+
+    const talked = calls.redeem(place().ticket);
+    calls.hear(talked.thread, { type: "heard", text: "¿Qué tengo hoy?" });
+    calls.end(talked.thread);
+    assert.ok(threads.get(talked.thread), "one with words stays");
+    place(talked.thread);
+    timers.tick(61_000);
+    assert.ok(threads.get(talked.thread), "calling again from it and failing keeps what was said");
+
+    const cut = threads.create({ kind: "call", title: "Call", agent_ids: ["superagent"] });
+    calls.sweep();
+    assert.equal(threads.get(cut.id), undefined, "one cut off when APX closed goes at the next start");
+    assert.ok(threads.get(talked.thread));
+  } finally {
+    off();
   }
 });
 

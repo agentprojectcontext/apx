@@ -877,6 +877,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       },
     }),
   };
+  voice.calls.sweep();
   try {
     native.boot();
   } catch (err) {
