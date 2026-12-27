@@ -1,20 +1,22 @@
 import type { Task } from "@apx/protocol";
-import { TagInput } from "@apx/ui";
+import { Select, TagInput } from "@apx/ui";
 import type { ReactNode } from "react";
 import { ErrandPlaceField } from "../car/ErrandPlaceField.tsx";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { ProjectSelect } from "../common/pickers/ProjectSelect.tsx";
 import type { TaskDetail } from "../data/task-detail.ts";
-import { updateTask } from "../data/tasks.ts";
+import { updateTask, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { DueField, KindControl, OwedByControl, PersonSelect, PrioritySelect, ReminderField } from "./TaskFields.tsx";
-import { KindHelp } from "./TaskForms.tsx";
+import { ColumnDot, columnHint, columnLabel, KindHelp } from "./TaskForms.tsx";
 import { TaskParent, TaskSubtasks } from "./TaskWork.tsx";
+import { listOf } from "./taskLists.ts";
 import { pickerValue, type Reminder, remindAt, reminderOf } from "./when.ts";
 
 /** Every property, editable where it is shown; changes save at once. */
 export function TaskDetails({ task, detail }: { task: Task; detail: TaskDetail | undefined }) {
   const t = useT();
+  const columns = useTasks((s) => s.columns);
   const due = pickerValue(task.due_at);
   const remind = pickerValue(task.remind_at);
   const reminder = reminderOf(due, remind);
@@ -27,6 +29,24 @@ export function TaskDetails({ task, detail }: { task: Task; detail: TaskDetail |
       <Prop label={t("tasks.type")} help={<KindHelp />}>
         <KindControl value={task.kind} onChange={(kind) => void updateTask(task.id, { kind })} />
       </Prop>
+      {task.state === "open" && listOf(task) !== "ideas" && (
+        <Prop label={t("tasks.column")}>
+          <Select
+            size="sm"
+            label={t("tasks.column")}
+            value={task.status}
+            onValueChange={(v) =>
+              v && v !== task.status && void updateTask(task.id, { status: v, awaits_owner: false })
+            }
+            options={columns.map((c) => ({
+              value: c.id,
+              label: columnLabel(c, t),
+              description: columnHint(c.id, t),
+              icon: <ColumnDot id={c.id} />,
+            }))}
+          />
+        </Prop>
+      )}
       {task.kind === "commitment" && (
         <Prop label={t("commitments.person.label")}>
           <div className="taskprops__pair">

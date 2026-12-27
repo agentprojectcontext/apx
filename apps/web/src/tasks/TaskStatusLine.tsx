@@ -1,17 +1,16 @@
 import type { Task, TaskEvent, Thread } from "@apx/protocol";
-import { Badge, Button, Icons, Select } from "@apx/ui";
+import { Button, Icons } from "@apx/ui";
 import { duration, shortWhen } from "../common/format.ts";
 import { useData, useShownAgents } from "../data/state.ts";
-import { updateTask, useTasks } from "../data/tasks.ts";
+import { updateTask } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { DueField } from "./TaskFields.tsx";
-import { ColumnDot, columnHint, columnLabel } from "./TaskForms.tsx";
+import { listOf } from "./taskLists.ts";
 import { taskMoment } from "./taskMoments.ts";
 import { pickerValue } from "./when.ts";
 
-/** State and dates in one line: its column (each explained in the list), whether it waits on the owner, the due date
- * (edited in place) and one time fact. Closed, how it ended. */
+/** Its dates in one line: when it is due, edited in place, and one time fact. How it stands is on top (TaskHead). */
 export function TaskStatusLine({
   task,
   events,
@@ -24,40 +23,13 @@ export function TaskStatusLine({
   deliveredAt: string | undefined;
 }) {
   const t = useT();
-  const columns = useTasks((s) => s.columns);
   const agents = useShownAgents();
   const due = pickerValue(task.due_at);
   const moment = events && taskMoment(task, events, sessions, deliveredAt);
   const open = task.state === "open";
   return (
     <div className="taskpanel__status">
-      {open ? (
-        <Select
-          size="sm"
-          label={t("tasks.column")}
-          className="taskpanel__column"
-          value={task.status}
-          onValueChange={(v) => v && v !== task.status && void updateTask(task.id, { status: v, awaits_owner: false })}
-          options={columns.map((c) => ({
-            value: c.id,
-            label: columnLabel(c, t),
-            description: columnHint(c.id, t),
-            icon: <ColumnDot id={c.id} />,
-          }))}
-        />
-      ) : (
-        <Badge tone={task.state === "done" ? "brand" : "neutral"} className="taskpanel__ended">
-          {task.state === "done" ? <Icons.Check size={12} /> : <Icons.X size={12} />}
-          {t(task.state === "done" ? "tasks.done" : "tasks.dropped")}
-        </Badge>
-      )}
-      {open && task.proposed && <Badge tone="violet">{t("tasks.row.proposed")}</Badge>}
-      {open && !task.proposed && task.awaits_owner && (
-        <Badge tone="warning" dot>
-          {t("tasks.awaitsYou")}
-        </Badge>
-      )}
-      {open && (
+      {open && (due || listOf(task) !== "ideas") && (
         <span className="taskpanel__due">
           <DueField
             size="sm"
@@ -88,7 +60,7 @@ export function ProjectChip({ task }: { task: Task }) {
   const project = useData((s) => s.projects.find((p) => p.id === task.project_id));
   // One out of reach shows no chip rather than its bare id.
   if (!project)
-    return task.project_id ? null : (
+    return task.project_id || listOf(task) === "ideas" ? null : (
       <span className="taskpanel__project taskpanel__project--none">
         <Icons.Folder size={12} />
         {t("taskPanel.project.none")}

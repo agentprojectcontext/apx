@@ -148,7 +148,7 @@ export function NewTask({
             />
           )}
         </Field>
-        <Field label={t("tasks.description")} hint={idea ? undefined : t("tasks.descriptionHelp")}>
+        <Field label={t(idea ? "taskPanel.idea" : "tasks.description")} hint={idea ? undefined : t("tasks.descriptionHelp")}>
           {(id) => (
             <Textarea
               id={id}

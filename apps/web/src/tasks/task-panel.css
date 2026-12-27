@@ -32,16 +32,9 @@
   align-items: center;
   gap: 6px 8px;
 }
-.taskpanel__column {
-  width: auto;
-  min-width: 132px;
-}
 .taskpanel__due .apx-datewrap,
 .taskpanel__due .apx-datefield {
   width: auto;
-}
-.taskpanel__ended {
-  gap: 4px;
 }
 .taskpanel__since {
   color: var(--apx-fg-muted);

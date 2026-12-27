@@ -40,6 +40,9 @@ export function TaskSummary({
   const asked = detail?.original_requests ?? task.asked ?? [];
   const delivered = task.state !== "open" || task.status === "review";
   const line = standing(task);
+  // With nothing said yet its line is the request, already here in full.
+  const request = asked.length ? asked.map((a) => a.text) : [task.description ?? ""];
+  const news = !request.some((text) => text.replace(/\s+/g, " ").trim() === line);
   const read = detail && !detail.load_error;
   return (
     <div className="taskpanel__body taskview">
@@ -48,7 +51,7 @@ export function TaskSummary({
           <TaskNotice task={task} waiting={detail?.waiting} session={detail?.primary_session} />
           {activeNow(task) && <ActiveUntil task={task} />}
           <AtRest task={task} />
-          {line && !task.proposed && (
+          {line && news && !task.proposed && (
             <p className="taskview__standing">
               <Line key={task.id} text={line} />
             </p>

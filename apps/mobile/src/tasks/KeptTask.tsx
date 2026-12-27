@@ -40,7 +40,9 @@ export function KeptTask({ task, data, back, actions, openThread, talk }: TaskPa
   const [menu, setMenu] = useState(false);
   const { detail, reload } = useTaskDetail(task.id, task.activity_at, actions.detail);
   const open = task.state === "open";
-  const line = standing(task);
+  // With nothing said yet its line is the request, already here in full.
+  const said = standing(task);
+  const line = task.asked?.some((a) => a.text.replace(/\s+/g, " ").trim() === said) ? "" : said;
   const chat = taskTalk(task, data, detail);
   const chats = taskChats({ sessions: detail?.sessions ?? [], primary_session: detail?.primary_session });
   const nameOf = (id: string) => data.agents.find((agent) => agent.id === id)?.name ?? "";
