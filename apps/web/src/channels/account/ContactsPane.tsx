@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useChannels } from "../../data/channels.ts";
 import { useData } from "../../data/state.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
-import { accountName } from "../accountName.ts";
+import { appName } from "../accountName.ts";
 import { type Blocked, loadBlocks, useBlocks } from "../blocks.ts";
 import { isChannelKind } from "../kinds.ts";
 import { Confirm } from "./Confirm.tsx";
@@ -131,7 +131,7 @@ export function ContactsPane({ channel, leave, onCard, onHours }: Props) {
         </span>
       </div>
       {form === "add" && (
-        <AddContact channelId={channel.id} label={accountName(channel, t)} done={() => setForm(undefined)} />
+        <AddContact channelId={channel.id} label={appName(channel, t)} done={() => setForm(undefined)} />
       )}
       {form === "block" && <BlockForm channel={channel} done={() => setForm(undefined)} />}
       {asked.length + waiting.length > 0 && (

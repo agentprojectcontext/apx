@@ -198,8 +198,8 @@ for (const width of [412, 1280]) {
         const image = avatar.locator("img.chan__avatarimg");
         await expect(image).toBeVisible();
         await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-        // The Inbox starts slim.
-        const size = 22;
+        // No taller than the title it sits beside.
+        const size = 18;
         const imageBox = await image.boundingBox();
         const parentBox = await avatar.getByRole("img", { name: item.identity, exact: true }).boundingBox();
         expect(imageBox).not.toBeNull();

@@ -320,7 +320,8 @@ async function showAllChannelSettings(page: Page) {
   const unchecked =
     '.chan__advanced:not([aria-hidden="true"] *, [data-base-ui-inert] *) [role="switch"][aria-checked="false"]';
   const off = page.locator(`body:not(:has(.apx-dialog__backdrop)) ${unchecked}, [role="dialog"] ${unchecked}`).first();
-  await page.addLocatorHandler(off, () => off.click());
+  // One may still open between finding the switch and the click: it is let go, and found again later.
+  await page.addLocatorHandler(off, () => off.click({ timeout: 1_000 }).catch(() => {}));
 }
 
 /** In New channel: the app, named after "Another app" when it is not one of the first. */
