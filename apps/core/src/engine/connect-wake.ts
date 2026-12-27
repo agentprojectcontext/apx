@@ -1,5 +1,6 @@
 // The owner connected an app or channel an agent offered on a card: that agent gets a turn to go on with what they
 // asked, wherever the owner connected it from (the card, Settings, the terminal) and however the chat moved on.
+import type { HatPlan, Message } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
 import type { AdmitFn } from "./engine.ts";
 import { chatAtWork } from "./task-next-stage.ts";
@@ -40,4 +41,19 @@ export function wakeAfterConnect(store: Store, admit: AdmitFn, c: Connected, at 
       text: `Connected: ${label}`,
     });
   }
+}
+
+/** The owner saved on its card a hat they had asked for: the agent that wrote it goes on with the rest. */
+export function wakeAfterHat(store: Store, admit: AdmitFn, message: Message, hat: HatPlan): void {
+  if (!hat.goes_on || !hat.hat || message.author.kind !== "agent") return;
+  const agent = store.agents.get(message.author.id);
+  const thread = store.threads.get(message.thread_id);
+  if (!agent || !thread || thread.archived) return;
+  admit({
+    thread_id: chatAtWork(store, thread),
+    agent_id: agent.id,
+    trigger: "user",
+    origin: { kind: "connected", what: "hat", id: hat.hat, label: hat.name, message_id: message.id },
+    text: `Saved: ${hat.name}`,
+  });
 }

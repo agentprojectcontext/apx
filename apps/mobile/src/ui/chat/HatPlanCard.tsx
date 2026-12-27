@@ -1,12 +1,15 @@
 import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { Agent, Thread } from "../../hooks/useWorkspace";
 import { t } from "../../i18n";
 import { type ApxClient, letUseHat, type Message, offersHats } from "../../protocol";
 import { Button, HatMark } from "../kit";
 import { OptionSheet } from "../OptionSheet";
 import { PlanLine, usePlanStyles } from "./PlanLine";
+
+/** The pick that puts it on this chat, among the projects a session can start in. */
+const WEAR = "here";
 
 type HatPlan = Extract<Message["parts"][number], { type: "hat_plan" }>;
 
@@ -43,6 +46,7 @@ export function HatPlanCard({
         <Text style={s.detail}>{t("chPlanClosed")}</Text>
       </View>
     );
+  if (plan.state === "saved") return <SavedHat plan={plan} client={client} chat={chat} />;
   const save = async () => {
     if (busy || !client) return;
     setBusy(true);
@@ -60,7 +64,6 @@ export function HatPlanCard({
     <View style={s.card}>
       <View style={s.head}>
         <Text style={s.where}>{t(plan.base ? "hatPlanChange" : "hatPlanNew")}</Text>
-        {plan.state === "saved" ? <Text style={s.on}>{t("hatPlanSaved")}</Text> : null}
       </View>
       <View style={s.named}>
         <HatMark look={{ shape: plan.shape }} size={56} />
@@ -76,88 +79,92 @@ export function HatPlanCard({
       {plan.project ? <PlanLine icon="Folder" title={t("hatPlanProject", { project: plan.project.name })} /> : null}
       {problem ? (
         <Text accessibilityRole="alert" style={s.problem}>
-          {t(plan.state === "saved" ? "hatPlanNextFailed" : "hatPlanFailed", { error: problem })}
+          {t("hatPlanFailed", { error: problem })}
         </Text>
       ) : null}
-      {plan.state === "offered" ? (
-        <View style={s.actions}>
-          <Button size="sm" label={t("save")} busy={busy} disabled={busy || !client} onPress={() => void save()} />
-          <Text style={s.hint}>{t("chPlanChange")}</Text>
-        </View>
-      ) : null}
-      {plan.state === "saved" && plan.hat && client && chat ? (
-        <HatNext hat={plan.hat} project={plan.project?.id} client={client} chat={chat} say={setProblem} />
-      ) : null}
+      <View style={s.actions}>
+        <Button size="sm" label={t("save")} busy={busy} disabled={busy || !client} onPress={() => void save()} />
+        <Text style={s.hint}>{t("chPlanChange")}</Text>
+      </View>
     </View>
   );
 }
 
-/** What to do with it now: put it on this chat's agent, or start a session with one that can wear it. */
-function HatNext({
-  hat,
-  project,
+/** Once saved, one line: what it is and that it is there. A press offers what to do with it. */
+function SavedHat({
+  plan,
   client,
-  chat: { thread, projects, agents, openThread },
-  say,
+  chat,
 }: {
-  hat: string;
-  project?: string | undefined;
-  client: ApxClient;
-  chat: HatChat;
-  say: (problem: string) => void;
+  plan: HatPlan;
+  client?: ApxClient | undefined;
+  chat?: HatChat | undefined;
 }) {
   const s = usePlanStyles();
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
   const [picking, setPicking] = useState(false);
+  const { thread, projects = [], agents = [] } = chat ?? {};
+  const hat = plan.hat ?? "";
   const nameOf = (id?: string) => agents.find((a) => a.id === id)?.name ?? "";
-  const places = projects.filter((p) => nameOf(p.hats) && (!project || p.id === project));
-  const run = async (what: () => Promise<void>) => {
-    if (busy) return;
+  const places = projects.filter((p) => nameOf(p.hats) && (!plan.project || p.id === plan.project.id));
+  const here = thread?.project_id && offersHats(thread, projects) ? thread.project_id : undefined;
+  const worn = Boolean(here) && thread?.hat === hat;
+  const wearer = nameOf(thread?.agent_ids[0]);
+  const pick = async (place: string) => {
+    if (busy || !client || !chat) return;
     setBusy(true);
-    say("");
-    await what().catch((error: unknown) => say(error instanceof Error ? error.message : String(error)));
+    setProblem("");
+    try {
+      if (place === WEAR && here) {
+        await letUseHat(client, here, hat);
+        await client.call("threads.hat", { thread: chat.thread.id, hat });
+      } else {
+        await letUseHat(client, place, hat);
+        const made = await client.call("threads.create", { kind: "loose", agent_id: hat, project_id: place });
+        chat.openThread(made.id);
+      }
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    }
     setBusy(false);
   };
-  const start = (place: string) =>
-    run(async () => {
-      await letUseHat(client, place, hat);
-      openThread((await client.call("threads.create", { kind: "loose", agent_id: hat, project_id: place })).id);
-    });
-  const here = thread.project_id && offersHats(thread, projects) ? thread.project_id : undefined;
-  const wear = (place: string) =>
-    run(async () => {
-      await letUseHat(client, place, hat);
-      await client.call("threads.hat", { thread: thread.id, hat });
-    });
-  const only = places.length === 1 ? places[0] : undefined;
-  const variant = here ? "secondary" : "primary";
-  if (!here && !places.length) return null;
+  const options = [
+    ...(here && !worn ? [{ value: WEAR, label: t("hatPlanWear", { agent: wearer }) }] : []),
+    ...places.map((p) => ({ value: p.id, label: t("hatPlanSession", { agent: nameOf(p.hats) }), sub: p.name })),
+  ];
   return (
-    <View style={s.actions}>
-      {here && thread.hat === hat ? (
-        <Text style={s.hint}>{t("hatPlanWorn", { agent: nameOf(thread.agent_ids[0]) })}</Text>
-      ) : here ? (
-        <Button
-          size="sm"
-          label={t("hatPlanWear", { agent: nameOf(thread.agent_ids[0]) })}
-          disabled={busy}
-          onPress={() => void wear(here)}
-        />
-      ) : null}
-      {places.length ? (
-        <Button
-          size="sm"
-          variant={variant}
-          label={only ? t("hatPlanSession", { agent: nameOf(only.hats) }) : t("hatPlanSessionWith")}
-          disabled={busy}
-          onPress={() => (only ? void start(only.id) : setPicking(true))}
-        />
+    <View style={[s.card, s.small]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("hatPlanMore", { name: plan.name })}
+        disabled={!options.length || !client || busy}
+        onPress={() => setPicking(true)}
+        style={s.named}
+      >
+        <HatMark look={{ shape: plan.shape }} size={32} />
+        <View style={s.text}>
+          <Text numberOfLines={1} style={s.what}>
+            {plan.name}
+          </Text>
+          {worn || plan.description ? (
+            <Text numberOfLines={1} style={s.detail}>
+              {worn ? t("hatPlanWorn", { agent: wearer }) : plan.description}
+            </Text>
+          ) : null}
+        </View>
+        <Text style={s.on}>{t("hatPlanSaved")}</Text>
+      </Pressable>
+      {problem ? (
+        <Text accessibilityRole="alert" style={s.problem}>
+          {t("hatPlanNextFailed", { error: problem })}
+        </Text>
       ) : null}
       {picking ? (
         <OptionSheet
-          title={t("hatPlanSessionWith")}
-          options={places.map((p) => ({ value: p.id, label: nameOf(p.hats), sub: p.name }))}
-          onPick={(place) => void start(place)}
+          title={plan.name}
+          options={options}
+          onPick={(place) => void pick(place)}
           onClose={() => setPicking(false)}
         />
       ) : null}

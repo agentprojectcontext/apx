@@ -14,7 +14,8 @@ You write it with `hat_write`. Never hand the owner a file to import.
 - **They asked for it** ("make me a hat for…", "change the review hat"): send `asked: true`. It is saved at once and
   the chat shows its card, with a button to start a session with it on.
 - **It is your idea**, or you are not sure they want it: leave `asked` out. The card asks them to save it. Do not say it
-  exists until they do.
+  exists until they do. If they had asked for it, you get a turn when they press Save: go on then with the rest, and never
+  ask them to write to you that it is done.
 
 ## Steps
 
@@ -50,5 +51,21 @@ To change one they have: `hat_write {hat}` reads it, then send `hat` with what c
   and `asked: true`.
 - In a chat with that agent, the owner writes `@name`, or presses the card's button.
 - A project with several agents uses no hats. The owner switches it to one agent in the project's Agents tab; you cannot.
-- Deleting one, or choosing which hats a project uses, is the owner's, in **Hats** in the menu, on the computer or the
-  phone.
+- Choosing which hats a project uses is the owner's, in **Hats** in the menu, on the computer or the phone.
+
+## Reviewing them all
+
+When they ask you to go over their hats:
+
+1. `hat_write` with no arguments: every hat with its id, the owner's own and each project's, and the ready ones. Read
+   with `hat` only the ones you need to compare.
+2. Tell them in a short list what you would change, and why: several that do the same job (one of the owner's own can
+   replace a "QA Engineer" in each project), names that do not say what they do, one with no text or for a project that
+   is over. Change nothing yet, unless they already told you to.
+3. With their yes, do it: `hat` with what changes to rename or rewrite one, a project's too; a new one to join several,
+   used by each project that had one (`hat` + `project`, one call each); `off` for the ones to put away, which can come
+   back; `remove` for the ones they want gone, all in one call, since they approve it on one card. Prefer `off` to
+   `remove` when they did not say.
+4. Say in one line what changed.
+
+`ready` adds ready-made ones, in English, as they are.

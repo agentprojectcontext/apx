@@ -1,5 +1,6 @@
 import { Button, Icons, type SelectOption } from "@apx/ui";
 import { Suspense, useMemo, useState } from "react";
+import { writeNext } from "../chat/composer/writeNext.ts";
 import { useAgentOptions } from "../common/pickers/agentOptions.tsx";
 import { DEFAULT_PID, findProject, inProject, isListed, realProjectId } from "../data/identity.ts";
 import { newChatId } from "../data/newChat.ts";
@@ -70,13 +71,16 @@ export function NewChatPicker({ projectId, trigger, onStart, disabled, side, ali
     if (!agent) return;
     if (onStart) {
       const project = projectId ? pid : agent.project_id;
-      onStart(newChatId({ agent: agent.id, ...(project ? { project } : {}) }));
+      const id = newChatId({ agent: agent.id, ...(project ? { project } : {}) });
+      writeNext(id);
+      onStart(id);
       return;
     }
     if (projectId) return startChat(agent, projectId);
     // From the sidebar: the chat belongs to the agent's project. It opens in the Chats tab open beside it only when it
     // is that project's; another project's Chats would put its own latest chat back, so it opens in the Inbox.
     const chat = newChatId({ agent: agent.id, ...(agent.project_id ? { project: agent.project_id } : {}) });
+    writeNext(chat);
     const s = nav.get();
     if (s.view === "project" && s.projectTab === "chats" && !inProject(agent, s.projectId)) go.inboxThread(chat);
     else go.thread(chat);
@@ -99,6 +103,7 @@ export function NewChatPicker({ projectId, trigger, onStart, disabled, side, ali
           align={align ?? (beside ? "start" : "end")}
           width={300}
           popupClassName="newchat"
+          leaves
           footer={
             onStart || !home
               ? undefined

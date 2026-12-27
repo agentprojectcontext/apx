@@ -1,5 +1,6 @@
 import type { Agent } from "@apx/protocol";
 import { type ReactElement, Suspense, useMemo } from "react";
+import { writeNext } from "../chat/composer/writeNext.ts";
 import { forWork, inProject, realProjectId } from "../data/identity.ts";
 import { newChatId } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
@@ -23,6 +24,7 @@ export function useChatAgents(projectId: string | undefined): Agent[] {
 export function startChat(agent: Agent, projectId: string | undefined): void {
   const project = realProjectId(projectId);
   const id = newChatId({ agent: agent.id, ...(project ? { project } : {}) });
+  writeNext(id);
   if (projectId) go.project(projectId, "chats", id);
   else go.thread(id);
 }

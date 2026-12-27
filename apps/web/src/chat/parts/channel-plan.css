@@ -97,3 +97,21 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* A hat already saved: one line, so what the chat goes on with stays in sight. */
+.inputcard.chplan--saved {
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+}
+.chplan--saved .chplan__text {
+  gap: 0;
+}
+.chplan--saved .chplan__what {
+  margin: 0;
+}
+.chplan--saved .chplan__what,
+.chplan--saved .chplan__detail {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

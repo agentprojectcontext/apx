@@ -88,7 +88,7 @@ export const esCards: Record<keyof typeof enCards, string> = {
   "hatPlan.wear": "Ponérselo a {agent}",
   "hatPlan.worn": "{agent} lo tiene puesto",
   "hatPlan.session": "Empezar una sesión con {agent}",
-  "hatPlan.sessionWith": "Empezar una sesión con…",
+  "hatPlan.more": "Qué hacer con {name}",
   "hatPlan.nextFailed": "No se pudo: {error}",
   "hatPlan.failed": "No se guardó: {error}",
   "chPlan.title": "Así voy a atender",

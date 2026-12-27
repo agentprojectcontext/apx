@@ -31,6 +31,7 @@ import { useThreadUsage } from "./usage.ts";
 import { useAttachments } from "./useAttachments.ts";
 import { useDictation } from "./useDictation.ts";
 import { useFileDrop } from "./useFileDrop.ts";
+import { useWriteNext, writingNow } from "./writeNext.ts";
 
 /**
  * The chat's composer, one line: + (files, a folder, audio, a skill, connectors, commands), the field, the mic
@@ -236,6 +237,12 @@ export function ChatComposer({
       el?.focus();
       el?.setSelectionRange(el.value.length, el.value.length);
     }, 0);
+  const writesNext = useWriteNext(thread.id);
+  useEffect(() => {
+    if (!writesNext) return;
+    writingNow();
+    field.current?.focus();
+  }, [writesNext]);
   const lastModel = runs.find((r) => r.model)?.model;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (slash.onKey(e)) return true;

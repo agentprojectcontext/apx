@@ -43,10 +43,14 @@ test("a hat asked for in a chat is made at once, and goes on an agent from its c
     const card = chat.locator(".chplan").last();
     await expect(card.getByRole("heading", { name: "Impresoras 3D" })).toBeVisible();
     await expect(card.getByText("Guardado")).toBeVisible();
+    // One line: how it works is on its page.
+    await expect(card.getByText("Cómo trabaja")).toHaveCount(0);
+    expect((await card.boundingBox())?.height).toBeLessThan(72);
     const hat = await mine("Impresoras 3D");
     expect(hat).toBeDefined();
     await both("1-creado");
-    await card.getByRole("button", { name: "Empezar una sesión con Rosa" }).click();
+    await card.getByRole("button", { name: "Qué hacer con Impresoras 3D" }).click();
+    await page.getByRole("menuitem", { name: "Empezar una sesión con Rosa" }).click();
     await expect
       .poll(() => h.store.threads.list().filter((t) => t.agent_ids[0] === h.lead && t.hat === hat?.id).length)
       .toBe(1);
@@ -61,7 +65,8 @@ test("a hat asked for in a chat is made at once, and goes on an agent from its c
     expect(await mine("Revisar")).toBeUndefined();
     await both("3-propuesto");
     await card.getByRole("button", { name: "Guardar" }).click();
-    await card.getByRole("button", { name: "Ponérselo a Rosa" }).click();
+    await card.getByRole("button", { name: "Qué hacer con Revisar" }).click();
+    await page.getByRole("menuitem", { name: "Ponérselo a Rosa" }).click();
     await expect(card.getByText("Rosa lo tiene puesto")).toBeVisible();
     await expect(page.getByText("Un sombrero borrado")).toHaveCount(0);
     expect(h.store.threads.get(own)?.hat).toBe((await mine("Revisar"))?.id);

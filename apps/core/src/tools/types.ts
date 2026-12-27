@@ -46,6 +46,8 @@ export type ToolContext = {
   signal: AbortSignal;
   /** Whether outside content (web, another agent, a message) is in this turn's context right now. */
   untrusted(): boolean;
+  /** Whether this very turn read any of it, whatever the chat had before. */
+  readOutside(): boolean;
   /** Whether nothing but the owner's words and APX's own is in this turn's context (engine/owner-only.ts). */
   onlyOwner?(): boolean;
   /** The owner said yes to this very call on its card, not a mode, a rule or Auto's judge. */

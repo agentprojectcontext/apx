@@ -1054,7 +1054,7 @@ export const es: Record<Key, string> = {
   hatPlanWear: "Ponérselo a {agent}",
   hatPlanWorn: "{agent} lo tiene puesto",
   hatPlanSession: "Empezar una sesión con {agent}",
-  hatPlanSessionWith: "Empezar una sesión con…",
+  hatPlanMore: "Qué hacer con {name}",
   hatPlanNextFailed: "No se pudo: {error}",
   hatsEditShort: "Editar",
   chPlanWhere: "Con otras personas · {account}",

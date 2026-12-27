@@ -53,6 +53,10 @@ export function myHatsRepo(
     const { [id]: _was, ...rest } = settings.read("hat_looks");
     settings.write("hat_looks", shape ? { ...rest, [id]: shape } : rest);
   };
+  const setOff = (id: string, off: boolean): void => {
+    const rest = settings.read("hats_off").filter((x) => x !== id);
+    settings.write("hats_off", off ? [...rest, id] : rest);
+  };
   const one = (id: string): AgentRecord => {
     const hat = agents.mine().find((h) => h.id === id);
     if (!hat) throw notFound(`hat ${id}`);
@@ -102,6 +106,13 @@ export function myHatsRepo(
       const known = new Set(agents.mine().map((h) => h.id));
       const kept = picked === "all" ? picked : [...new Set(picked)].filter((id) => known.has(id));
       settings.write("hat_picks", { ...settings.read("hat_picks"), [project]: kept });
+      changed();
+    },
+    isOff: (id: string): boolean => settings.read("hats_off").includes(id),
+    /** Any hat, the owner's or a project's: off, nothing offers it, and a chat that has it on keeps it. */
+    setOff(id: string, off: boolean): void {
+      if (!agents.isHat(id)) throw notFound(`hat ${id}`);
+      setOff(id, off);
       changed();
     },
     /** The drawing of any hat, the owner's or a project's. */
@@ -171,6 +182,7 @@ export function myHatsRepo(
         }
         q.run(qb.deleteFrom("agents").where("id", "=", id));
         setLook(id, undefined);
+        setOff(id, false);
         const picks = Object.entries(settings.read("hat_picks"));
         settings.write(
           "hat_picks",
