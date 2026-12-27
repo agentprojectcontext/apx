@@ -103,6 +103,7 @@ test("a bundle install runs through current, and its terminal finds the install 
   );
   assert.equal(bundleAppOf("/home/u/work/apx-v2/apps/terminal/src"), undefined);
   assert.ok(serviceEnv({ APX_APP: "/home/u/.apx/v2/app" }).APX_APP);
+  assert.equal(serviceEnv({ APX_ONE_AGENT: "on" }).APX_ONE_AGENT, "on");
 });
 
 test("a checkout leaves APX_APP unset; a bundle's terminal sets it, and an APX_APP already given wins", () => {
