@@ -122,7 +122,7 @@ export function SidebarMenu({ rail }: { rail: boolean }) {
     routines: (
       <NavItem
         collapsed={rail}
-        icon={<Icons.Clock />}
+        icon={<Icons.RefreshCw />}
         label={t("nav.routines")}
         active={view === "routines"}
         onClick={() => go.view("routines")}

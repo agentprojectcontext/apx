@@ -148,7 +148,7 @@ export function RoutinesScreen() {
     >
       <div className="routines">
         {empty ? (
-          <EmptyState variant="dashed" size="lg" icon={<Icons.Clock />} title={t("routines.emptyTitle")}>
+          <EmptyState variant="dashed" size="lg" icon={<Icons.RefreshCw />} title={t("routines.emptyTitle")}>
             {t("routines.empty")}
           </EmptyState>
         ) : groups.length === 0 ? (

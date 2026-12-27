@@ -62,7 +62,7 @@ function AboutBrings({ a }: { a: About }) {
     rows.push(
       <SummaryItem
         key="routines"
-        icon={<Icons.Clock size={13} />}
+        icon={<Icons.RefreshCw size={13} />}
         title={a.routines.length === 1 ? t("box.routinesOne") : t("box.routinesN", { n: a.routines.length })}
       >
         {t(a.routines.length === 1 ? "box.routineLine" : "box.routinesLine", { list: listText(a.routines, t) })}

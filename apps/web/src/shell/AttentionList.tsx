@@ -17,7 +17,7 @@ const KIND_ICON: Record<Notification["kind"], typeof Icons.Bell> = {
   input: Icons.Hand,
   task: Icons.ListChecks,
   due: Icons.Calendar,
-  routine: Icons.Clock,
+  routine: Icons.RefreshCw,
   channel: Icons.Send,
   agent: Icons.Bell,
   run: Icons.Activity,

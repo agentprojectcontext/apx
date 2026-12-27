@@ -190,7 +190,7 @@ export function ExtensionRoutines({
         const there = routines.find((x) => x.name === r.name && !x.project_id);
         return (
           <div key={r.name} className="extroutine">
-            <Icons.Clock size={14} className="extroutine__icon" />
+            <Icons.RefreshCw size={14} className="extroutine__icon" />
             <div className="extroutine__main">
               <div className="extroutine__name">
                 {r.name} <span className="extroutine__when">· {scheduleText(r.schedule, t)}</span>
