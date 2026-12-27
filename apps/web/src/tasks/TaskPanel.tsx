@@ -98,6 +98,7 @@ export function TaskPanel({
           {!page && (
             <IconButton
               size="sm"
+              className="taskhead__larger"
               label={t("taskPanel.larger")}
               icon={<Icons.Maximize2 size={14} />}
               onClick={() => (reads ? openTaskChat(reads.id) : go.inboxTask(task.id))}

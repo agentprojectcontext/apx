@@ -10,11 +10,11 @@ import Shot from "../../../../components/Shot.astro";
 import Terminal from "../../../../components/Terminal.astro";
 
 Las tareas son el tablero de pendientes de la oficina, compartido entre vos y tus agentes. Asigná una tarea a un
-agente para que empiece. Abrila para seguir los avances, y escribile a tu superagente sobre ella para cambiar el
+agente para que empiece. Abrila para seguir los avances, y escribile a quien la lleva para cambiar el
 pedido o responder una pregunta; la tarea muestra su **Resultado** en cuanto se entrega el trabajo, en revisión y después de cerrarse. **Tareas** en la barra lateral las muestra de todos los
 proyectos; cada proyecto tiene además su pestaña **Tareas** con **Nueva tarea**.
 
-<Shot name="tasks" alt="La pantalla de Tareas con los grupos En curso, Pendiente, En revisión y Te esperan, cada uno con tareas, responsable y vencimiento" caption="Tareas, de todos los proyectos" />
+<Shot name="tasks" alt="La pantalla de Tareas agrupadas por a quién le toca, cada una con su estado y lo próximo que podés hacer" caption="Tareas, de todos los proyectos" />
 
 Antes de crear otra tarea, los agentes tienen la instrucción de revisar las tareas abiertas y seguir una
 existente si ya cubre el mismo trabajo o uno muy relacionado. No es una detección automática de duplicados.
@@ -48,20 +48,20 @@ declarar que son trabajos independientes.
 | **Vencimiento y recordatorio** | Cuando vence, 1 hora antes, 1 día antes, otro momento o sin recordatorio. |
 | **Etiquetas** | Palabras libres (`cliente`, `lanzamiento`…). |
 
-Al pie del panel de la tarea, **Marcar como hecha** la cierra (en revisión, **Aprobar y cerrar**) y
-**Descartar** la deja sin hacer; una propuesta tiene ahí **Aceptar** y **Descartar**; **Reabrir** trae de vuelta una
-tarea cerrada.
+Al lado del estado de la tarea está lo que más probablemente quieras hacer ahora, como **Aprobar**, **Reabrir** o
+**Detener**. Tocá el estado para ver todo lo que podés hacer: **Darla por terminada** la cierra y **Descartar** la deja
+sin hacer.
 
 ### Cómo se divide la pantalla
 
 **Tareas** tiene cuatro listas, cada una con su cantidad:
 
-- **Tareas**: lo que lleva un agente. Primero las que te necesitan, marcadas con **Te espera**; después el resto, por
-  actividad. Cada fila dice en qué está, con las palabras de su agente.
+- **Tareas**: lo que lleva un agente. Se agrupan por a quién le toca ([Los estados de una
+  tarea](#los-estados-de-una-tarea)). Cada fila dice su estado y, con las palabras de su agente, en qué está.
 - **Compromisos**: lo que prometiste, lo que te deben y los recordatorios con fecha que no hace ningún agente. Mirá
   [Compromisos](#compromisos).
-- **Ideas**: lo que guardaste para después y lo que proponen los agentes. **Convertir en tarea** pregunta quién la
-  hace y qué hay que hacer, y ahí arranca el trabajo; si hay varias propuestas, **Aceptar todas** las toma juntas.
+- **Ideas**: lo que guardaste para después y lo que proponen los agentes. Una idea es un
+  título y, si hace falta, una línea más. **Empezar** pregunta quién la hace, y ahí arranca el trabajo; si hay varias propuestas, **Aceptar todas** las toma juntas.
   Mirá [Propuestas](#propuestas).
 - **Recados**: mandados para hacer en auto o andando, con el lugar. **Hecho** lo cierra.
 
@@ -69,17 +69,34 @@ Cada tarea tiene un ícono de lo que trata: el que le puso su agente, o uno que 
 
 Lo terminado queda plegado al final de cada lista, en **Terminadas**. **+** agrega uno a mano,
 que empieza siendo de la lista donde estás; una tarea sin nadie que la haga queda como idea. Con
-clic derecho en una fila la abrís o la eliminás; a una tarea también podés detenerla o dejarla seguir. Eliminar detiene
+clic derecho en una fila la abrís o la eliminás; a una tarea también podés detenerla, reanudarla o aprobarla. Eliminar detiene
 el trabajo y la saca de tus listas; **Deshacer** la trae de vuelta, detenida. Más tarde, **Eliminadas** (arriba en Tareas
 en el panel, al final de la lista en el teléfono) muestra lo que eliminaste en los últimos 30 días, cada una con
 **Recuperar**.
+
+### Los estados de una tarea
+
+Una tarea siempre dice su estado, con las mismas palabras en las listas, en la tarea y en el teléfono:
+
+| A quién le toca | Estado | Qué quiere decir |
+|---|---|---|
+| **Te toca a vos** | **Te necesita** | Te preguntó algo y espera. |
+| | **Para revisar** | Está entregada: aprobala o decí qué cambiar. |
+| | **Propuesta** | La sugiere un agente. No empieza hasta que la aceptes. |
+| **En marcha** | **En curso** | La lleva un agente: está trabajando, o lista para tomar lo que llegue. |
+| | **Hasta el 9 de enero** | Sigue algo hasta ese día. |
+| **Quietas** | **Empieza el lunes 9:00** | Arranca sola en ese momento. |
+| | **Detenida desde…** | La detuviste, o quedó para más adelante. |
+| | **Sin empezar** | Todavía no la empezó nadie. |
+
+Las terminadas van aparte, plegadas al final.
 
 ### Filtrar y buscar
 
 El filtro, al lado de **+**, vale para las cuatro listas a la vez, y sus cantidades lo siguen:
 
-- **Estado**: **Todo lo abierto** (como arranca la pantalla), **Pendientes** (las tareas que te esperan y todos los
-  recados, ideas y compromisos abiertos), **En curso**, **Detenidas** o **Terminadas**.
+- **Estado**: **Todo lo abierto** (como arranca la pantalla), **Te toca a vos** (las tareas que te necesitan y todos
+  los recados, ideas y compromisos abiertos), **En marcha**, **Quietas** o **Terminadas**.
 - **Proyecto**: uno solo o **Todos los proyectos**; este navegador recuerda la elección. La pestaña **Tareas** de un
   proyecto no lo tiene.
 - **Quién lo hace**: un agente, o **Cualquiera**.
@@ -96,7 +113,7 @@ trabajo. También se avisa si falla o se interrumpe un comando en segundo plano,
 pueda responder o siga corriendo otro comando. Los siguientes fallos actualizan el aviso pendiente de esa tarea en vez
 de agregar uno por resultado. Abrir el chat de trabajo marca el aviso como leído; cerrar la tarea lo despeja.
 
-El aviso informa qué se frenó: no cierra la tarea, no la pasa a **Esperando por vos**, no aprueba una acción ni vuelve a
+El aviso informa qué se frenó: no cierra la tarea, no la pasa a **Te necesita**, no aprueba una acción ni vuelve a
 ejecutar el comando fallido. Un límite del proveedor de modelos puede seguir retomándose con la recuperación existente.
 Si la tarea espera tu respuesta, conserva esa espera. Un resultado de comando no reinicia el trabajo si hay una
 aprobación pendiente, la tarea te espera, está en revisión, es solo una propuesta, está cerrada o cambió de responsable.
@@ -114,7 +131,7 @@ un resumen breve; los errores detallados quedan dentro de APX.
 ### Responder una consulta de una tarea
 
 Una tarjeta de pregunta o acción que necesita tu respuesta, abierta en el chat de tarea del agente asignado, pone
-la tarea en **Te espera** automáticamente. Responder esa tarjeta quita únicamente su propia espera. Si queda otra
+la tarea en **Te necesita** automáticamente. Responder esa tarjeta quita únicamente su propia espera. Si queda otra
 tarjeta o un bloqueo manual independiente, la tarea sigue esperando. Las preguntas opcionales no la bloquean.
 Responder no cierra la tarea, no evita una revisión ni autoriza una acción que rechazaste. Una respuesta parcial
 puede necesitar otra pregunta.
@@ -129,19 +146,25 @@ si ya hay trabajo en curso.
 
 #### En la tarea
 
-Cuando un agente que está trabajando te espera, el aviso de arriba tiene un cuadro para contestarle **a ese agente** ahí
-mismo, y **Abrir su chat**. Cuando le contestás, ahí o en su chat, el aviso se va.
+Lo que la tarea te pregunta está arriba en su **Resumen**: su tarjeta con botones, o la pregunta con las palabras del
+agente. Para contestar escribiendo, usá el cuadro de la tarea: dice **Respondele a** y el nombre de quien preguntó.
+Hay un solo cuadro y un solo chat, así no tenés que elegir dónde contestar.
 
-Cada tarea tiene abajo un cuadro. Mientras el trabajo sigue, le escribe a quien la hace, en su propio chat; elegí
-**Roby** arriba del cuadro para escribirle a tu superagente sobre la tarea: es el mismo cuadro de un chat, con archivos, dictado y el
-modelo. **Responderle a Roby** te lleva ahí. Lo que escribís abre **un chat sobre esa tarea**, y las respuestas se ven
-en el mismo lugar, arriba del cuadro. Con su título, **Con Roby**, lo plegás en un renglón; tu próximo mensaje sigue en
-el mismo chat.
+El cuadro está al pie del **Resumen** y del **Chat**, y lo que estabas escribiendo se conserva entre los dos: con archivos,
+dictado y el modelo, como en cualquier chat. Le escribe a quien lleva la tarea, y a tu superagente cuando todavía no la
+lleva nadie o es una propuesta. Lo que dice te cuenta qué va a pasar con tus palabras:
 
-El modelo que elijas ahí vale solo para ese chat: Home y tus otros chats quedan con el suyo. Estos chats no figuran en
-Chats: los encontrás en su tarea. En el teléfono el cuadro abre el chat, y al volver quedás en la tarea.
+| Estado de la tarea | Qué hace tu mensaje |
+|---|---|
+| **En curso** | El agente lo lee y sigue. |
+| **Te necesita** | Es la respuesta, y el trabajo sigue. |
+| **Detenida** | La tarea se reanuda, con lo que escribiste. |
+| **Sin empezar**, o para otro día | La tarea empieza. |
+| **Para revisar** | Vuelve a trabajarse con tus cambios. |
+| **Propuesta** | Tu superagente la cambia con vos. No empieza hasta que la aceptes. |
+| Terminada | Te contesta, y la tarea queda terminada. **Reabrir** la pone a trabajar otra vez. |
 
-Escribí como a una persona:
+Cuando le escribís a tu superagente sobre una tarea que espera:
 
 - Si lo que escribiste contesta la pregunta, a la tarea le llegan **tus palabras, tal como las escribiste**, y sigue.
   El chat muestra lo que le pasó bajo **Le pasé esto, tal cual**. Ningún agente cuenta tu respuesta con otras
@@ -152,17 +175,14 @@ Escribí como a una persona:
 - Los archivos que agregues no viajan con las palabras: tu agente los suma a la tarea aparte.
 
 Las aprobaciones, los inicios de sesión, las preguntas con opciones y una tarea que espera varias cosas a la vez
-muestran sus **tarjetas** en la tarea, cada una con sus botones: los tocás ahí mismo y el trabajo sigue. Lo mismo la
-pregunta de una tarea que detuviste, en revisión o que empieza más adelante: desde el cuadro solo guarda tus palabras y
-no arranca.
+muestran sus **tarjetas** en la tarea, cada una con sus botones: los tocás ahí mismo y el trabajo sigue.
 
 **Ya no me espera** quita la espera cuando ya no te queda nada por hacer: quien tiene la tarea sigue. Está en el aviso,
-en el menú del botón derecho de la tarea y en el teléfono. Si todavía hay una pregunta o una aprobación abierta, la
+en el estado de la tarea y en su menú del botón derecho. Si todavía hay una pregunta o una aprobación abierta, la
 tarea sigue esperando y APX te lo dice.
 
-**Abrir el chat con** quien trabaja la tarea abre su chat entero, con su navegador y sus otros paneles: andá ahí cuando
-te pida hacer algo juntos, como entrar a un sitio con tu cuenta. El cuadro al pie de la tarea tiene el mismo **Abrir
-chat**. En ese chat, **Ver tarea** trae la tarea al lado. Cuando la espera se pidió desde otro chat, como el de una rutina, y nadie trabaja
+Cuando tengan que hacer algo juntos, como entrar a un sitio con tu cuenta, abrí el **Chat** de la tarea: tiene el navegador
+y los otros paneles. Cuando la espera se pidió desde otro chat, como el de una rutina, y nadie trabaja
 todavía la tarea, **Ver dónde lo pidió** abre ese. Las tarjetas que dejó abiertas se ven también en la tarea, para
 resolverlas ahí.
 
@@ -217,34 +237,32 @@ conversación de la tarea junto a lo que te pregunta, y también queda entre los
 no se muestra ni se copia dos veces; uno nuevo con un nombre que la tarea ya tiene aparece como su siguiente versión,
 por ejemplo `cut (v2).mp4`.
 
-Los chats de una tarea no se listan en **Chats**, ni en el Inbox ni en un proyecto, y ahí no cuentan como no leídos:
-llegás a ellos desde la tarea, para mirarlos. Una idea, un recado
-o un compromiso además lista sus sesiones, cada una con **Abrir**, y los compañeros a los que se consultó. Un enlace al
-chat de una tarea lo sigue abriendo. Las sesiones externas de programación que un agente inicia desde una tarea quedan
-con esa tarea, incluso las anteriores cuyo linaje de chats guardado permite identificarla. Las sesiones iniciadas desde
-un chat ajeno siguen en **Chats**; compartir título o carpeta no las vincula con una tarea.
+Los chats de una tarea no se listan en **Chats** ni en un proyecto, y ahí no cuentan como no leídos:
+llegás a ellos desde la tarea, en su **Chat**. Una idea, un recado o un compromiso además lista sus sesiones, cada una con
+**Abrir**, y los compañeros a los que se consultó. Un enlace al chat de una tarea abre la tarea en ese chat. Las sesiones
+externas de programación que un agente inicia desde una tarea quedan con esa tarea, incluso las anteriores cuyo linaje de
+chats guardado permite identificarla. Las sesiones iniciadas desde un chat ajeno siguen en **Chats**; compartir título o
+carpeta no las vincula con una tarea.
 
-En el chat de una tarea, su estado es un botón arriba a la derecha, antes del menú **···**: un clic muestra la tarea
-al costado del chat, que se corre para dejarle lugar, y otro la oculta. Debajo del título, después de quiénes
-la trabajan, **Sesión de …** pasa al chat de otro agente en la misma tarea. La descripción inicial conserva párrafos y listas.
+Cuando una tarea tiene varios chats (uno por etapa, o el de un agente anterior), el botón al lado de **Resumen** y **Chat**
+dice cuál estás viendo y te deja pasar a otro. Los anteriores son para leer, con un botón para ir al que sigue.
 
 ## Asignar arranca el trabajo
 
 Dale una tarea a un agente (al crearla o después) y empieza a trabajar enseguida, en **su propio chat para esa
-tarea**. Ese chat es el trabajo de la tarea: lo ves ahí, y le escribís al agente mientras sigue. Abrí la tarea para seguir su
-progreso y escribirle a tu superagente sobre ella, elegí **Ver el trabajo** para ver paso a paso lo que se hizo, y
-[seguila vos en un chat](#seguirla-vos-en-un-chat) cuando quieras continuarla.
+tarea**. Abrí la tarea para seguir su progreso en **Resumen**, o paso a paso en **Chat**, y escribile al agente
+desde cualquiera de los dos.
 
 <Steps>
 
 1. Lucía crea "Escribir la página de tarifas de envío" en Acme Store y elige a **Tomás** en **Quién la hace**.
 2. Se abre la sesión principal de Tomás con el pedido y el resumen de trabajo. Lee el proyecto y arma un borrador.
 3. Tomás cuenta los avances y comparte evidencia en la sesión principal. Si cambiás una indicación, escribila en el
-   cuadro al pie de la tarea.
+   cuadro de la tarea.
    Cuando cierra la tarea, la ficha muestra su resultado. En la conversación queda el detalle del trabajo. Los
    archivos que entrega al cerrar quedan en la tarea; si APX no puede guardarlos, el agente aclara que la entrega
    está incompleta.
-4. Cuando necesita una decisión, te pregunta, con los archivos de los que se trata. La tarea pasa a **Te esperan**
+4. Cuando necesita una decisión, te pregunta, con los archivos de los que se trata. La tarea dice **Te necesita**
    hasta que respondas.
 
 </Steps>
@@ -252,40 +270,43 @@ progreso y escribirle a tu superagente sobre ella, elegí **Ver el trabajo** par
 ### El panel de la tarea
 
 Cada fila dice cuándo se creó la tarea y cuándo fue el último movimiento, con lo que podés hacer ahora al lado:
-**Responder**, **Aprobar y cerrar**, **Detener** o **Seguir**; el resto está en su menú **⋯**, también con el clic derecho.
+**Responder**, **Aprobar**, **Detener**, **Reanudar** o **Empezar**; el resto está en su menú **⋯**, también con el clic derecho.
 
 En **Tareas**, una tarea se abre en una ventana al costado y la página se corre para hacerle lugar, así nada queda
-tapado; solo en una ventana angosta, o en el teléfono, cubre la página. Las que llevan tus agentes también están en
-el **Inbox**, en su propia pestaña **Tareas**: ahí cada una se abre donde se abre un chat. En los dos lados leés su progreso:
+tapado; solo en una ventana angosta, o en el teléfono, cubre la página. **Ver en grande** le da toda la página. Las que
+llevan tus agentes también están en el **Inbox**, en su propia pestaña **Tareas**. Es la misma pantalla en todos lados,
+con dos vistas, **Resumen** y **Chat**, y lo mismo arriba de las dos:
 
-- Su **estado**, siempre a la vista bajo el título (**En curso**, **Te espera**, **Detenida**…), con lo que podés hacer al
-  lado: **Ver el trabajo** y **Detener**, que la deja quieta hasta que elijas **Seguir**. Una que sigue algo hasta una
-  fecha tiene también **Una semana más** y **Terminar ahora**.
-- En qué está, en una o dos líneas (si es más largo, tocalo para leerlo entero). Si te necesita, abajo está la pregunta, con **Responderle a Roby**
-  (el nombre de tu agente), o su tarjeta con los botones para aceptar o rechazar ([Contestarle a una tarea](#responder-una-consulta-de-una-tarea)); si la entregó
-  para que la revises, **Aprobar y cerrar**, o **Pedir cambios**: escribís qué cambiar y vuelve a trabajarse con tus palabras.
-- **Progreso**: sus etapas desde el inicio, cada una hecha, en curso o pendiente, con su nota, su fecha y enlaces a lo que
-  la respalda. Se ven las últimas terminadas; **Ver etapas anteriores** abre el resto. **Ver el trabajo**, en
-  una terminada, te lleva a lo que se hizo en ella.
+- Su **estado**, un botón que abre todo lo que podés hacer para cambiarlo: detenerla, reanudarla, aprobarla, darla por
+  terminada, descartarla, una semana más…
+- Al lado, lo más probable: **Aceptar** una propuesta, **Empezar** la que no arrancó, **Detener** la que está en marcha, **Reanudar** la detenida,
+  **Aprobar** la entregada, **Reabrir** la terminada. **Detener** la deja quieta hasta que la reanudes o le escribas.
+- En el menú **⋯**, **Sacar a un chat suelto** y **Eliminar**.
+
+**Resumen** muestra, en este orden:
+
+- Qué necesita de vos, si necesita algo ([Contestarle a una tarea](#responder-una-consulta-de-una-tarea)).
+- Hasta cuándo está activa, o por qué está quieta y qué la hace seguir.
+- En qué está, en una o dos líneas (si es más largo, tocalo para leerlo entero).
 - **Resultado**, una vez entregada: qué hizo, qué verificó y la evidencia que adjuntó.
-- **Lo que pediste**, con tus palabras, y en **Guardado** los archivos que tiene.
-- Al pie, un cuadro para escribir sobre ella: el mensaje le llega a tu agente en Home, que sabe de qué tarea hablás.
-  Pedile ahí un cambio, otra fecha o una corrección.
-- En el menú **⋯**, **Eliminar**.
+- **Progreso**: sus etapas desde el inicio, cada una hecha, en curso o pendiente, con su nota, su fecha y enlaces a lo que
+  la respalda. Se ven las últimas terminadas; el botón de arriba abre el resto. **Ver en el chat**, en
+  una terminada, abre el chat donde se hizo.
+- **Lo que pediste**, con tus palabras, sus fechas, y en **Guardado** los archivos que tiene.
 
-**Ver el trabajo** abre lo que se hizo, por día (pasos, palabras y etapas), para mirar. Es una columna más entre la página
-y la tarea, con el estado de la tarea arriba: arrastrá su borde para ensancharla, y cerrala con su **×** o con **Ver el
-trabajo** otra vez. Si no hay lugar para otra columna ocupa el de la tarea, con una flecha para volver.
+**Chat** es el trabajo mismo, paso a paso, con quien lo hace. Pasar de una vista a la otra nunca te saca de la tarea.
+
+Para corregir una tarea entregada, escribí qué cambiar en su cuadro: vuelve a trabajarse con tus palabras.
 
 ### Seguirla vos en un chat
 
-Mientras una tarea sigue, podés escribirle a su agente en el chat donde trabaja; detenida, entregada o terminada, queda
-para leer. Cuando quieras seguirla vos, abrí **Ver
-el trabajo** y elegí **Seguir en Chats**. Se abre un chat nuevo tuyo con el agente que la hacía, desde donde estaba el
-trabajo, y la tarea **se detiene, con todo lo que se hizo**. No avanza sola mientras trabajás en ese chat.
+Al agente de una tarea le podés escribir en la tarea en cualquier momento, así que esto casi no hace falta. Cuando quieras
+seguir el trabajo por tu cuenta, aparte de la tarea, elegí **Sacar a un chat suelto** en su menú **⋯**. Se abre un chat
+nuevo tuyo con el agente que la hacía, desde donde estaba el trabajo, y la tarea **se detiene, con todo lo que se hizo**.
+No avanza sola mientras trabajás en ese chat.
 
 - El chat es uno de los tuyos, en **Chats**. Arriba, **Viene de la tarea …** te lleva de vuelta a la tarea.
-- La tarea conserva sus etapas, archivos y trabajo, y muestra **Abrir el chat**. **Seguir** deja que su agente la continúe.
+- La tarea conserva sus etapas, archivos y trabajo, y muestra **Abrir ese chat**. **Reanudar** deja que su agente la continúe.
 - Si lo volvés a hacer se abre el mismo chat, salvo que la tarea haya trabajado desde entonces: ahí empieza uno nuevo.
 - Una tarea terminada queda terminada; el chat solo arranca desde donde quedó.
 
@@ -294,26 +315,23 @@ está terminando.
 
 ### Una idea, un recado o un compromiso
 
-Se abre como una ficha que llevás vos:
+Arriba tiene lo mismo, **Resumen**, **Chat** y su estado, y es una ficha que llevás vos:
 
-- Su **proyecto** sobre el título (lo abre), después su columna, **Te espera** o **Propuesta** cuando corresponde, el
-  vencimiento (lo cambiás ahí mismo) y un dato de tiempo: cuándo empezó, cuándo se entregó, o cuándo se cerró y
-  cuánto llevó. Cada columna dice qué significa en la lista donde la elegís.
-- **Fechas**: cuándo se creó, empezó y se movió por última vez, su recordatorio, cuándo vence y cuándo terminó. Las que
-  lleva un agente también las muestran, con cuándo vuelve a mirar.
-- Cuando te toca a vos, un aviso arriba: la pregunta por la que espera el trabajo, con **Responderle a Roby**, o su tarjeta con sus botones; en
-  una propuesta, que no empieza hasta que la aceptes.
-- **Lo que pediste**, con **Tiene que quedar** (el objetivo) bajo tus palabras; el resumen de trabajo y tus adjuntos
-  se pliegan debajo. Una propuesta que nadie pidió con palabras muestra **Qué haría** en su lugar.
+- Su **proyecto** (lo abre), el vencimiento, que cambiás ahí mismo, y un dato de tiempo: cuándo empezó, cuándo se
+  entregó, o cuándo se cerró y cuánto llevó.
+- Una **idea** es su título y una línea. **Empezar** pregunta quién la hace y la convierte en tarea; si solo tiene título, empieza con eso.
+- **Lo que pediste**, con **Tiene que quedar** (el objetivo) bajo tus palabras, en un recado o un compromiso; el resumen de
+  trabajo y tus adjuntos se pliegan debajo.
+- **Fechas**: cuándo se creó, empezó y se movió por última vez, su recordatorio, cuándo vence y cuándo terminó.
 - **Detalles** (tipo, proyecto, sombrero, quién la revisa, recordatorio, prioridad, etiquetas, la tarea madre, las
-  subtareas que existan) e **Historial**, plegados. Los comentarios anteriores de una tarea vieja quedan dentro de
-  Historial.
-- Al pie, las acciones de su estado: **Marcar como hecha**, o **Cumplido** en un compromiso; **Aceptar** o
-  **Descartar** en una propuesta; **Reabrir** una vez cerrada. **Descartar** también
-  está ahí en una idea o un recado abiertos; un compromiso tiene **Liberar**.
+  subtareas que existan, y la columna de un recado o un compromiso) e **Historial**, plegados. Los comentarios anteriores
+  de una tarea vieja quedan dentro de Historial.
+- Al lado de su estado, **Hecho** en un recado y **Cumplido** en un compromiso. **Descartar** está en el estado; un
+  compromiso tiene ahí **Liberar**.
+- Su cuadro le escribe a tu superagente sobre ella.
 
-Si reasignás la tarea, el nuevo agente tiene su propia sesión principal y las anteriores quedan en la tarea:
-**Sesión de …**, en el encabezado de su chat, pasa de una a otra.
+Si reasignás la tarea, el nuevo agente tiene su propia sesión principal y las anteriores quedan en la tarea, a un toque
+en su **Chat**.
 
 ### Objetivo, lo que pediste y el plan
 
@@ -342,7 +360,7 @@ dijiste del resumen editable:
   vuelve a empezar la cuenta.
   Mientras está en pausa, un resultado nuevo de un ayudante o de un comando se sigue leyendo; no se mandan
   recordatorios para seguir, y los mensajes de otros agentes te esperan.
-- **Quieta mientras te espera**: una tarea en **Esperando por vos** no avanza sola. Ningún recordatorio,
+- **Quieta mientras te espera**: una tarea que dice **Te necesita** no avanza sola. Ningún recordatorio,
   continuación, rutina ni otro agente arranca a su agente. Los resultados que llegan mientras tanto se guardan y se leen
   primero cuando actuás: respondés, escribís o comentás en ella, la cambiás o quitás la espera. Cerrarla o borrarla los
   descarta.
@@ -379,7 +397,7 @@ después) no frenan la transferencia: solo lo que empezó el turno actual.
 Su agente deja los avances, decisiones, preguntas y evidencias nuevas en la sesión principal. Las tareas antiguas pueden
 mostrar **Comentarios anteriores** como referencia, con sus preguntas y archivos. Ese historial es de solo lectura.
 Los mensajes del dueño que ya estaban en cola en la conversación anterior todavía le llegan una vez al agente a
-cargo; lo que quieras decir ahora va en el cuadro al pie de la tarea.
+cargo; lo que quieras decir ahora va en el cuadro de la tarea.
 
 ### Una sesión corta por etapa
 
@@ -389,7 +407,8 @@ etapas y esas notas, y puede leer las anteriores si necesita más. Sigue con el 
 modelo, y con lo que ya le permitiste en esa sesión. Las etapas cortas pueden compartir una, y una tarea sin etapas
 tiene una sola.
 
-Vos ves siempre una sola tarea: su progreso y **Ver el trabajo** de cada etapa. Lo que escribís le llega a la sesión que
+Vos ves siempre una sola tarea: su progreso y su **Chat**. **Ver en el chat**, en una etapa terminada, abre la parte donde
+se hizo. Lo que escribís le llega a la sesión que
 está trabajando. La **sesión principal** es la última. Las tareas que ya se estaban trabajando cuando actualizaste
 terminan como empezaron.
 

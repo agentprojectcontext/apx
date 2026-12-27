@@ -85,6 +85,13 @@
   }
 }
 
+/* Here it already takes the whole screen (layout.ts floatFull). */
+@media (max-width: 767px) {
+  .taskhead__larger {
+    display: none;
+  }
+}
+
 /* How a task stands, in its tone: a pill that opens what changes it, or plain words in a row. */
 .taskstate {
   color: var(--apx-tone-soft-fg);

@@ -10,11 +10,11 @@ import Shot from "../../../components/Shot.astro";
 import Terminal from "../../../components/Terminal.astro";
 
 Tasks are the office's to-do board, shared by you and your agents. Assign a task to an agent to start work. Open it
-to follow its progress, and write about it to your super-agent to change the request or answer a question; the task shows its **Result** once the work is
+to follow its progress and to write to whoever works it, to change the request or answer a question; the task shows its **Result** once the work is
 delivered, in review and after it closes. **Tasks** in the sidebar shows them from every project; each project has its
 own **Tasks** tab with **New task**.
 
-<Shot name="tasks" alt="The Tasks screen with groups In progress, Pending, In review and Waiting for you, each listing tasks with assignee and due date" caption="Tasks, across every project" />
+<Shot name="tasks" alt="The Tasks screen grouped by whose turn it is, each with how it stands and what to do next" caption="Tasks, across every project" />
 
 Before creating another task, agents are instructed to check the open tasks and continue an existing task when
 it already covers the same or closely related work. This is not automatic duplicate detection. For a task that
@@ -47,19 +47,19 @@ it cannot verify that an agent's claim of independent work is correct.
 | **Due date and reminder** | When it is due, 1 hour before, 1 day before, another time, or no reminder. |
 | **Tags** | Free words (`client`, `launch`…). |
 
-At the foot of the task panel, **Mark as done** closes a task (in review, **Approve and close**) and
-**Drop** leaves it undone; a proposal has **Accept** and **Drop** there; **Reopen** brings a closed task back.
+Beside the task's state is what you would most likely do now, such as **Approve**, **Reopen** or **Stop**. Press the state
+itself for everything you can do: **Mark as done** closes a task and **Drop** leaves it undone.
 
 ### How the screen is split
 
 **Tasks** has four lists, each with its count:
 
-- **Tasks**: what an agent keeps. Those that need you come first, marked **Waiting for you**; the rest follow by
-  latest activity. Each row says where the task stands, in its agent's words.
+- **Tasks**: what an agent keeps, grouped by whose turn it is ([How a task stands](#how-a-task-stands)). Each row says how
+  the task stands and, in its agent's words, what it is on.
 - **Commitments**: what you promised, what others owe you, and reminders with a date that no agent does. See
   [Commitments](#commitments).
-- **Ideas**: what you saved for later and what agents propose. **Turn into a task** asks who does it and what is to
-  be done, then the work starts; with several proposals, **Accept all** takes them together. See
+- **Ideas**: what you saved for later and what agents propose. An idea is a title and, if it helps, one more
+  line. **Start** asks who does it, and the work begins; with several proposals, **Accept all** takes them together. See
   [Proposals](#proposals).
 - **Errands**: things to do on the way, by car or on foot, with where. **Done** closes one.
 
@@ -67,16 +67,33 @@ Each task has an icon for what it is about: the one its agent picked, or one rea
 
 Finished ones fold at the end of each list, under **Finished**. **+** adds one by hand, starting
 as what the list you are in holds; a task with nobody to do it is saved as an idea. Right-click a
-row to open or delete it; on a task you can also stop it or let it go on. Deleting stops the work and takes the task off
+row to open or delete it; on a task you can also stop, resume or approve it. Deleting stops the work and takes the task off
 your lists; **Undo** brings it back, stopped. Later, **Deleted** (at the top of Tasks in the panel, at the end of the list
 on the phone) shows what you deleted in the last 30 days, each with **Bring back**.
+
+### How a task stands
+
+A task always says how it stands, in the same words in the lists, in the task and on the phone:
+
+| Whose turn | How it stands | What it means |
+|---|---|---|
+| **Your turn** | **Needs you** | It asked you something and waits. |
+| | **To review** | It was delivered: approve it or say what to change. |
+| | **Proposal** | An agent suggests it. Nothing starts until you accept it. |
+| **Under way** | **In progress** | An agent has it, working now or ready to take what comes. |
+| | **Until January 9** | It follows something until that day. |
+| **Not moving** | **Starts Monday 9:00** | It starts by itself then. |
+| | **Stopped since…** | You stopped it, or it was left for later. |
+| | **Not started** | Nobody began it yet. |
+
+Finished ones are apart, folded at the end.
 
 ### Filter and search
 
 The filter, beside **+**, applies to the four lists at once, and their counts follow it:
 
-- **Status**: **Everything open** (how the screen starts), **To-dos** (tasks waiting for you, and every open errand, idea
-  and commitment), **Under way**, **Stopped** or **Finished**.
+- **Status**: **Everything open** (how the screen starts), **Your turn** (tasks that need you, and every open errand, idea
+  and commitment), **Under way**, **Not moving** or **Finished**.
 - **Project**: one project or **All projects**; this browser remembers the choice. A project's own **Tasks** tab does not
   have it.
 - **Who does it**: one agent, or **Anyone**.
@@ -93,7 +110,7 @@ A failed or interrupted background command is reported there too, even if the ag
 another command is still running. Further failures update the task's unread notice rather than adding one per result.
 Opening the work chat marks that notice read; closing the task clears it.
 
-This reports what stopped; it does not close the task, move it to **Waiting for you**, approve an action or retry the
+This reports what stopped; it does not close the task, make it say **Needs you**, approve an action or retry the
 failed command. A model-provider limit can still resume through the existing limit recovery. A task waiting on your
 answer keeps that wait. A command result does not restart work while an approval is pending, the task waits for you,
 is in review, is only proposed, is closed or has a different assignee. The result stays saved for a later authorized
@@ -108,7 +125,7 @@ Phone notifications use a short summary; detailed errors stay inside APX.
 
 ### Answering a task's question
 
-A blocking question or action card opened in the assigned agent's task chat puts the task in **Waiting for you**
+A blocking question or action card opened in the assigned agent's task chat makes the task say **Needs you**
 automatically. Answering that card removes only its own wait. If another card or a separate manual blocker remains,
 the task still waits. Optional questions do not block it. An answer does not close the task, bypass a review, or
 approve an action that you declined. A partial answer may need a follow-up question.
@@ -122,18 +139,25 @@ work once; it does not dismiss unanswered cards or start a second executor while
 
 #### In the task
 
-When an agent at work waits for you, the notice at the top has a box to answer **that agent** right there, and **Open its
-chat**. Once you answer, there or in its chat, the notice goes.
+What the task asks is at the top of its **Summary**: its card with buttons, or the question in the agent's words. To answer
+with words, write in the task's box: it says **Answer** and the name of who asked. There is one box and one chat, so
+you never have to choose where to answer.
 
-Every task has a box at its foot. While the work goes on it writes to who works it, in its own chat; choose **Roby**
-over it to write to your super-agent about the task: the same box as in a chat, with files, dictation and the
-model. **Answer Roby** takes you to it. What you write opens **a chat about that task**, and the answers show right
-there, over the box. Fold it to one line with its title, **With Roby**; your next message goes on in the same chat.
+The box is at the foot of the **Summary** and of the **Chat**, with what you were typing kept between them: files,
+dictation and the model, as in any chat. It writes to whoever works the task, and to your super-agent when nobody does yet
+or it is still a proposal. What it says tells you what your words will do:
 
-The model you pick there is for that chat only: Home and your other chats keep theirs. These chats are not listed in
-Chats: you find them in their task. On the phone the box opens the chat, and going back returns to the task.
+| How the task stands | What your message does |
+|---|---|
+| **In progress** | The agent reads it and goes on. |
+| **Needs you** | It is the answer, and the work goes on. |
+| **Stopped** | The task resumes, with what you wrote. |
+| **Not started**, or for another day | The task starts. |
+| **To review** | It goes back to work with your changes. |
+| **Proposal** | Your super-agent changes the proposal with you. Nothing starts until you accept it. |
+| Finished | You are answered, and the task stays finished. **Reopen** to have it worked again. |
 
-Write as you would to a person:
+When you write to your super-agent about a task that waits:
 
 - If what you wrote answers the question, the task gets **your own words, exactly as you wrote them**, and goes on. The chat
   shows what it passed on under **I passed this on, word for word**. An agent never retells your answer.
@@ -143,18 +167,15 @@ Write as you would to a person:
 - Files you add do not travel with the words: your agent adds them to the task apart.
 
 Approvals, sign-ins, questions with choices and a task that waits for several things at once show their **cards** in the
-task, each with its own buttons: press them right there and the work goes on. So does the question of a task you
-stopped, in review or set to start later: from the box, it only keeps your words and does not start.
+task, each with its own buttons: press them right there and the work goes on.
 
 **Not waiting for me** takes the wait off when there is nothing left for you to do: whoever has the task goes on. It is
-in the notice, in the task's right-click menu and on the phone. A question or an approval still open keeps the task
+in the notice, under the task's state and in its right-click menu. A question or an approval still open keeps the task
 waiting, and APX tells you so.
 
-**Open the chat with** whoever works the task opens their whole chat, with its browser and its other panels: go there
-when they ask you to do something with them, such as signing in to a site. The box at the foot of the task has the same
-**Open chat**. In that chat, **See task** brings the task beside it. When the wait was asked from another chat, such as a routine's, and nobody
-works the task yet, **See where it asked** opens that one. The cards it left open show in the task too, to settle them
-there.
+When you need to do something together, such as signing in to a site, open the task's **Chat**: it has the browser and the
+other panels. When the wait was asked from another chat, such as a routine's, and nobody works the task yet, **See where it
+asked** opens that one. The cards it left open show in the task too, to settle them there.
 
 #### With its card
 
@@ -204,33 +225,30 @@ When an agent hands you a file on a task (a video to review, the final copy), it
 next to what the agent asks, and it is kept with the task's attachments too. The same file is not shown or copied
 twice; a new file under a name the task already has is shown as its next version, such as `cut (v2).mp4`.
 
-A task's chats are not listed under **Chats**, in the Inbox or in a project, and they do not count as unread there: you
-reach them from the task, to look at. An idea, an errand or a
-commitment also lists its sessions, each with **Open**, and the teammates asked on it. A link to a task's chat still
-opens it. External coding sessions an agent starts from a task stay with that task, including older sessions whose
-saved parent chain identifies it. Sessions started from an unrelated chat stay in **Chats**; titles and folders
-alone do not link a session to a task.
+A task's chats are not listed under **Chats** or in a project, and they do not count as unread there: you
+reach them from the task, in its **Chat**. An idea, an errand or a commitment also lists its sessions, each with **Open**, and the
+teammates asked on it. A link to a task's chat opens the task on that chat. External coding sessions an agent starts from a
+task stay with that task, including older sessions whose saved parent chain identifies it. Sessions started from an
+unrelated chat stay in **Chats**; titles and folders alone do not link a session to a task.
 
-In a task's chat the task's state is a button at the top right, before the **···** menu: click it to see the task
-beside the chat, which moves aside for it, and again to hide it. Under the title, after who works the task,
-the button that names whose session it is (**Tomás's session**) switches to another agent's chat for the same task. The opening task description preserves paragraphs and lists.
+When a task has several chats (one per stage, or an earlier agent's), the button beside **Summary** and **Chat** names
+the one on screen and switches to another. Earlier ones are to read, with a button to go to the one that goes on.
 
 ## Assigning starts the work
 
 Give a task to an agent (when you create it, or later) and it starts working right away, in **its own chat for that
-task**. That chat is the task's own work: you see it there, and write to the agent while it goes on. Open the task to
-follow its progress and write to your super-agent about it, choose **See the work** for what was done step by step, and
-[take over in a chat](#take-over-in-a-chat) when you want to go on with it yourself.
+task**. Open the task to follow its progress in **Summary**, or step by step in **Chat**, and write to the agent
+from either one.
 
 <Steps>
 
 1. Lucía creates "Write the shipping rates page" in Acme Store and picks **Tomás** in **Who does it**.
 2. Tomás’s main session opens with the request and the working summary. He reads the project and drafts the page.
 3. Tomás reports progress and shares evidence in the main session. If you change an instruction, write it in the
-   box at the foot of the task.
+   task's box.
    When he closes the task, the task shows his result. The conversation keeps the details of how he got there.
    Files delivered at close are kept on the task; if APX cannot save them, the agent says delivery is incomplete.
-4. When he needs a decision, he asks you, with the files it is about. The task moves to **Waiting for you** until you
+4. When he needs a decision, he asks you, with the files it is about. The task says **Needs you** until you
    answer.
 
 </Steps>
@@ -238,40 +256,43 @@ follow its progress and write to your super-agent about it, choose **See the wor
 ### The task panel
 
 Each row says when the task was created and when something last happened on it, with what you can do now beside it:
-**Answer**, **Approve and close**, **Stop** or **Go on**; the rest is in its **⋯** menu, also on a right click.
+**Answer**, **Approve**, **Stop**, **Resume** or **Start**; the rest is in its **⋯** menu, also on a right click.
 
 In **Tasks**, a task opens in a window at the side and the page moves over for it, so nothing stays under it; only in a
-narrow window, or on a phone, does it cover the page. The tasks agents keep are in the **Inbox** too, in
-their own **Tasks** tab: there each one opens where a chat does. Either way you read its progress:
+narrow window, or on a phone, does it cover the page. **Open larger** gives it the whole page. The tasks agents keep are
+in the **Inbox** too, in their own **Tasks** tab. It is the same screen everywhere, with two views, **Summary** and **Chat**,
+and the same top over both:
 
-- Its **state**, always in sight under the title (**In progress**, **Waiting for you**, **Stopped**…), with what you can do
-  beside it: **See the work** and **Stop**, which keeps it still until you choose **Go on**. One that follows something
-  until a date also has **One more week** and **End it now**.
-- Where it stands, in a line or two (press a longer one to read it whole). When it needs you, the question is right below, with **Answer Roby** (the
-  name of your own agent), or its card with the buttons to approve or decline ([Answer a task](#answering-a-tasks-question)); delivered for you to
-  review, **Approve and close**, or **Ask for changes**: write what to change and it goes back to work with your words.
-- **Progress**: its stages from the start, each done, under way or still to do, with its note, its date and links to
-  what backs it. Only the latest finished ones show; **See earlier stages** opens the rest. **See the work**, on a
-  finished one, takes you to what was done in it.
+- Its **state**, a button that opens all you can do to change it: stop it, resume it, approve it, mark it as done, drop it,
+  one more week…
+- Beside it, the likeliest one: **Accept** a proposal, **Start** what has not begun, **Stop** what is under way, **Resume** what is stopped,
+  **Approve** what was delivered, **Reopen** what ended. **Stop** keeps the task still until you resume it or write to it.
+- In the **⋯** menu, **Take to a separate chat** and **Delete**.
+
+**Summary** shows, in this order:
+
+- What it needs from you, if anything ([Answer a task](#answering-a-tasks-question)).
+- Until when it is active, or why it is not moving and what makes it go on.
+- Where it stands, in a line or two (press a longer one to read it whole).
 - **Result**, once delivered: what it did, what it checked and the evidence it attached.
-- **What you asked**, in your words, and under **Saved** the files it keeps.
-- At the foot, a box to write about it: your message goes to your agent in Home, which knows which task you mean. Ask
-  there for a change, a new date or a correction.
-- In the **⋯** menu, **Delete**.
+- **Progress**: its stages from the start, each done, under way or still to do, with its note, its date and links to
+  what backs it. Only the latest finished ones show; the button over them opens the rest. **See it in the chat**, on a
+  finished one, opens the chat where it was done.
+- **What you asked**, in your words, its dates, and under **Saved** the files it keeps.
 
-**See the work** opens what was done, by day (steps, words and stages), to look at. It is one more column between the page
-and the task, with the task's state at its top: drag its edge to widen it, and close it with its **×** or **See the work**
-again. Where there is no room for another column it takes the task's place, with an arrow back.
+**Chat** is the work itself, step by step, with whoever does it. Going from one view to the other never leaves the task.
+
+To have a delivered task corrected, write what to change in its box: it goes back to work with your words.
 
 ### Take over in a chat
 
-While a task goes on you can write to its agent in the chat where it works; stopped, delivered or ended, it is there to
-read. When you want to go on with it yourself, open **See the
-work** and choose **Continue in Chats**. A new chat of yours opens with the agent who was doing it, from where the work
-was, and the task **stops, with everything done so far**. It does not move on its own while you work in that chat.
+You can write to a task's agent in the task at any time, so you rarely need this. When you want to go on with the work on
+your own, apart from the task, choose **Take to a separate chat** in its **⋯** menu. A new chat of yours opens with the
+agent who was doing it, from where the work was, and the task **stops, with everything done so far**. It does not move on
+its own while you work in that chat.
 
 - The chat is one of yours, in **Chats**. At its top, **From the task …** takes you back to the task.
-- The task keeps its stages, files and work, and shows **Open the chat**. **Go on** lets its agent continue the task.
+- The task keeps its stages, files and work, and shows **Open that chat**. **Resume** lets its agent continue the task.
 - Doing it again opens the same chat, unless the task worked since: then a new one starts from there.
 - A finished task stays finished; the chat only starts from where it ended.
 
@@ -280,25 +301,22 @@ finishing.
 
 ### An idea, an errand or a commitment
 
-It opens as an entry you keep yourself:
+It has the same top, with **Summary**, **Chat** and its state, and it is an entry you keep yourself:
 
-- Its **project** above the title (it opens the project), then its column, **Waiting for you** or **Proposed** when
-  so, the due date (change it right there) and one time fact: when it started, was delivered, or closed and how
-  long it took. Each column says what it means in the list where you pick it.
-- **Dates**: when it was created, began and last moved, its reminder, when it is due and when it ended. A task an agent
-  keeps lists them too, with when it looks again.
-- When it is your turn, a notice at the top: the question the work waits on, with **Answer Roby**, or its card with its buttons; for a
-  proposal, that nothing starts until you accept it.
-- **What you asked**, with **Must end with** (the goal) under your words; the working summary and your attachments
-  fold under them. A proposal nobody asked for in words shows **What it would do** instead.
-- **Details** (type, project, hat, reviewer, reminder, priority, tags, its parent task, existing subtasks) and
-  **History**, folded. Earlier comments of an older task sit inside History.
-- At the foot, one set of actions for its state: **Mark as done**, or **Kept** for a commitment; **Accept** or
-  **Drop** for a proposal; **Reopen** once closed. **Drop** is there for an open idea or errand
-  too; a commitment has **Release**.
+- Its **project** (it opens the project), the due date, changed right there, and one time fact: when it started, was
+  delivered, or closed and how long it took.
+- An **idea** is its title and a line. **Start** asks who does it and makes it a task; an idea with no more than a title starts from it.
+- **What you asked**, with **Must end with** (the goal) under your words, in an errand or a commitment; the working summary
+  and your attachments fold under them.
+- **Dates**: when it was created, began and last moved, its reminder, when it is due and when it ended.
+- **Details** (type, project, hat, reviewer, reminder, priority, tags, its parent task, existing subtasks, and the
+  column of an errand or a commitment) and **History**, folded. Earlier comments of an older task sit inside History.
+- Beside its state, **Done** for an errand and **Kept** for a commitment. **Drop** is under the state; a commitment has
+  **Release** there.
+- Its box writes to your super-agent about it.
 
-If you reassign the task, the new agent gets its own main session; the earlier ones stay with the task:
-the button that names whose session it is, in its chat's header, switches between them.
+If you reassign the task, the new agent gets its own main session; the earlier ones stay with the task, one press away
+in its **Chat**.
 
 ### Goal, what you asked and the plan
 
@@ -326,10 +344,10 @@ brief:
   over.
   While paused, a new result from a helper or a command is still read; reminders to go on are not sent, and other
   agents' messages wait for you.
-- **Still while it waits for you**: a task in **Waiting for you** does not move on its own. No reminder, follow-up,
+- **Still while it waits for you**: a task that says **Needs you** does not move on its own. No reminder, follow-up,
   routine or other agent starts its agent. Results that arrive meanwhile are kept and read first when you act: you
   answer, write or comment on it, change it, or clear the wait. Closing or deleting it discards them.
-- A task you stop stays stopped: tell your agent to stop it or to let it go on. What arrives meanwhile is kept and read
+- A task you stop stays stopped until you press **Resume** or write to it. What arrives meanwhile is kept and read
   first. Deleting a task stops it too, and it is kept for 30 days, in **Deleted**, before it goes for good.
 - **One agent is responsible**: the assigned agent owns the work through delivery. It can delegate a narrow
   question or check; the helper reports back to that session and cannot change the original task. A configured
@@ -360,8 +378,7 @@ only what the current turn started does.
 
 Its agent keeps new progress, decisions, questions and evidence in the main session. Older tasks may show **Earlier comments**
 for reference, including previous questions and their files. This history is read-only. Owner messages already
-queued in the old conversation still reach the responsible agent once; what you want to say now goes in the box at the
-foot of the task.
+queued in the old conversation still reach the responsible agent once; what you want to say now goes in the task's box.
 
 ### One short session per stage
 
@@ -370,7 +387,8 @@ and APX opens the next stage in a new session, by itself. That session starts wi
 those notes, and can read the earlier ones if it needs more. It keeps the same agent, folder and model, and what you
 allowed for that session. Short stages may share one, and a task with no stages has only one.
 
-You see one task all along: its progress, and **See the work** of each stage. What you write reaches the session at work.
+You see one task all along: its progress, and its **Chat**. **See it in the chat**, on a finished stage, opens the part where
+it was done. What you write reaches the session at work.
 The **main session** is the latest one. Tasks that were already being worked when you updated finish as they started.
 
 ### An agent works a task until it is done
@@ -582,7 +600,7 @@ before it is late.
 <Shot name="commitments" alt="Tasks filtered to Commitments: what you owe each person and what each person owes you, with due dates" caption="The Commitments filter" />
 
 What a contact asks for on a channel and your agent could not solve arrives here, with who asked. It offers two things:
-**Turn into a task**, where you pick the project and the agent that does it, and **Write to** that person, which opens
+**Start**, where you pick the project and the agent that does it, and **Write to** that person, which opens
 their chat. On the phone the same request is a card in **Inbox**.
 
 A commitment ends one of three ways, or gets a new date:
