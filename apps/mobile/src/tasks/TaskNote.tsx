@@ -37,9 +37,8 @@ export function NeedsCard({
   if (toApprove(task) && !waiting.length) return null;
   // An approval or a question with options is answered on its card, in the chat that has it.
   const card = waiting.find((w) => w.input && w.thread)?.thread;
-  // Left from a chat that is not the task's, as a routine's: what was said there is only there.
-  const from = waiting.find((w) => w.kind === "hold")?.thread;
-  const elsewhere = from && from !== detail.primary_session?.id ? from : undefined;
+  // Left from another chat, as a routine's, with nobody on it yet: that chat is all there is to read.
+  const elsewhere = detail.primary_session ? undefined : waiting.find((w) => w.kind === "hold")?.thread;
   const options = waiting.length === 1 ? waiting[0]?.options : undefined;
   return (
     <Card style={s.card}>

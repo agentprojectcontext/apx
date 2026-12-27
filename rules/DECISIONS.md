@@ -9216,7 +9216,9 @@ it, a loose one, and a log. Amends [D-326](#d-326), [D-331](#d-331), [D-332](#d-
 - **The owner's yes starts it.** Starting an idea takes its title when it has no more: an idea is a title and a line, and
   is added so. An ended task they open again goes on with its agent, however it ended. An agent or an outside app doing
   either starts nothing by itself, as before.
-- **What waits for them comes first, with one way to answer**: its card, or the chat. No second box.
+- **What waits for them comes first, with one box to answer in.** Words written there while who works the task waits on
+  one question are its answer, as its card's are, and the same turn goes on; with files or too long for an answer, they
+  take that turn's place. An approval is given on its card, and several questions open are answered each on its own.
 - **Going to a loose chat is in the "…" menu**, for whoever wants it. The log screen and "See the work" are gone: each done
   stage opens the chat where it was done.
 - **On the phone, back from a task's chat is always to the task**, also when a notice opened the chat.

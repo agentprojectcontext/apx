@@ -506,7 +506,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "tasks.header.hide": "Ocultar la tarea",
   "tasks.header.task": "Tarea",
   "tasks.header.session": "Sesión de {name}",
-  "tasks.header.sessions": "Sesiones de la tarea",
+  "tasks.header.sessions": "Chats de la tarea",
   "tasks.header.noWords": "Todavía sin mensajes",
   "inbox.delegated.open": "Ver los chats que delegó",
   "inbox.delegated.close": "Ocultar los chats que delegó",

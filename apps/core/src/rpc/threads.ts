@@ -34,6 +34,7 @@ import { folderInProject } from "../tools/folders.ts";
 import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
 import { attachedFiles, postWords } from "./post-words.ts";
+import { fitsAnswer, questionOf } from "./question-answer.ts";
 
 /** Said to the owner who writes in a task's chat that no longer goes on (DECISIONS.md#d-355). */
 const TASK_WORK =
@@ -547,7 +548,14 @@ export function threadHandlers(
         return channelSend(thread, agent.id, text, mode === "send" ? "queue" : mode, ctx.channel, files);
       }
       if (store.tasks.byThread(thread)) throw badRequest("task history is read-only; continue in its primary session");
-      if (mode === "interrupt") engine.interrupt(thread);
+      const question = work && mode !== "interrupt" ? questionOf(store, thread) : undefined;
+      if (question && fitsAnswer(text, attachments?.length ?? 0)) {
+        engine.respond(question.input.id, { text });
+        // They show on its card, as its answer: that is the message they became.
+        const message = store.messages.get(question.message.id) ?? question.message;
+        return { message, run: publicRun(store.runs.get(question.run.id) ?? question.run), steered: true };
+      }
+      if (mode === "interrupt" || question) engine.interrupt(thread);
       // The agent that opened an owner's session gives it its first words, then it is the owner's (DECISIONS.md#d-311).
       const opener =
         target.parent_id ??

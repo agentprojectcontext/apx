@@ -185,7 +185,7 @@ export function ownerTalksTo(store: Store, thread: Thread): Task | undefined {
   return there && !thread.engine && !thread.parent_id && !thread.archived ? task : undefined;
 }
 
-/** The owner wrote in the chat a hold was left from: that is its answer. A card is still answered on the card. */
+/** The owner wrote in the chat a hold was left from: that is its answer. A question on a card is answered in rpc/question-answer.ts. */
 export function answeredInChat(store: Store, threadId: string): string | undefined {
   const id = store.threads.get(threadId)?.task_id;
   const task = id ? store.tasks.get(id) : undefined;

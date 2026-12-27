@@ -51,9 +51,8 @@ export function TaskNotice({
   const inCard = (w: TaskWaiting) => Boolean(w.input && w.thread);
   const cards = waiting?.filter(inCard) ?? [];
   const asks = waiting?.filter((w) => !inCard(w)) ?? [];
-  // Left from a chat that is not the task's, as a routine's: what was said there is only there.
-  const from = asks.find((w) => w.kind === "hold")?.thread;
-  const elsewhere = from && from !== session?.id ? from : undefined;
+  // Left from another chat, as a routine's, with nobody on it yet: that chat is all there is to read.
+  const elsewhere = session ? undefined : asks.find((w) => w.kind === "hold")?.thread;
   if (!waiting) return null;
   return (
     <>
