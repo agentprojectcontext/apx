@@ -187,7 +187,9 @@ the bytecode. On Linux the process's own heap goes from 27.4 to 18.1 MB, the sam
 sample; the whole number moves more from one start to the next ([memory pools](#linux-memory-pools)). A
 copy is used only while its source's size and dates (`ctime` too, which no copy can keep) and the Node version match,
 so an edit or an update strips again; hashing the source instead read all of it at every start. Positions
-stay, as Node's own stripping keeps them. Without a compile cache nothing changes.
+stay, as Node's own stripping keeps them. Without a compile cache nothing changes,
+and the core holds Node's TypeScript compiler too: on macOS 137 MB against 98 with it. Whoever starts the core sets the
+cache (`serviceCache` for `apx service install`, the Dockerfile); set from `main.ts` it comes too late and saves nothing.
 **Where:** `apps/core/src/stripped-source.ts`, `apps/core/src/main.ts`.
 
 <a id="linux-memory-pools"></a>

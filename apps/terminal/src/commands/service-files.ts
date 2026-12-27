@@ -86,6 +86,14 @@ export function serviceEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return out;
 }
 
+/**
+ * Where a service's core keeps its compiled code. Without it Node loads its TypeScript compiler at every start and the
+ * core holds about 40 MB more; set from outside because by the time the core could, that is already loaded.
+ */
+export const serviceCache = (home: string): Record<string, string> => ({
+  NODE_COMPILE_CACHE: path.join(home, "cache", "node-compile"),
+});
+
 /** systemd splits on spaces and expands % specifiers: quote every word and double the percents. */
 const sdQuote = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%")}"`;
 

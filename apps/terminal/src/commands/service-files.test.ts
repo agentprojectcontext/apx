@@ -9,6 +9,7 @@ import {
   bundleRun,
   coreMain,
   launchdPlist,
+  serviceCache,
   serviceEnv,
   serviceNames,
   serviceOwnsHome,
@@ -36,6 +37,16 @@ test("the service environment keeps only what the core needs and always marks it
     APX_HOME: "/h",
     PATH: "/usr/bin",
   });
+});
+
+test("a service keeps its compiled code in its home, and on Linux starts with the core's memory settings", () => {
+  const home = path.resolve("/data/apx");
+  const env = serviceCache(home);
+  assert.equal(env.NODE_COMPILE_CACHE, path.join(home, "cache", "node-compile"));
+  const unit = systemdUnit({ ...spec, env });
+  assert.match(unit, /^Environment="NODE_COMPILE_CACHE=.*node-compile"$/m);
+  assert.match(unit, /^Environment="MALLOC_ARENA_MAX=2"$/m);
+  assert.doesNotMatch(launchdPlist({ ...spec, env }), /MALLOC_/);
 });
 
 test("the systemd unit restarts the core always and quotes paths with spaces and percents", () => {

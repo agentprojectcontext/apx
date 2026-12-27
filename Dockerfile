@@ -38,7 +38,7 @@ RUN set -eu; \
 # image, never from inside. The home is a folder in the volume because the core keeps its start lock beside it.
 ENV APX_HOME=/data/apx APX_HOST=0.0.0.0 APX_PORT=7440 APX_SECRETS=file APX_UPDATES=off APX_RUNTIME_SKILLS=off
 # The core's memory on Linux (packages/protocol/src/core-memory.ts).
-ENV MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072
+ENV MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 NODE_COMPILE_CACHE=/data/apx/cache/node-compile
 USER apx
 WORKDIR /projects
 VOLUME ["/data"]
