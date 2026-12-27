@@ -106,6 +106,13 @@
   .hatview__body {
     grid-template-columns: minmax(0, 1fr);
   }
+  .hatview__head {
+    gap: 20px;
+  }
+  .hatview__head > .apx-hat {
+    width: 84px;
+    height: auto;
+  }
 }
 .hatview__who .hatview__off {
   font-size: var(--apx-text-sm);
