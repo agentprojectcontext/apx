@@ -13,7 +13,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type State = { hats: OwnerHat[]; projects: HatPlace[]; ready: boolean };
 const store = createStore<State>({ hats: [], projects: [], ready: false });
 
-async function loadHats(): Promise<void> {
+export async function loadHats(): Promise<void> {
   try {
     store.set({ ...(await client.call("hats.list", {})), ready: true });
   } catch {
@@ -94,6 +94,20 @@ async function change<R>(run: () => Promise<R>): Promise<R | undefined> {
     return undefined;
   }
 }
+
+/** Adds several of the owner's own at once: all of them or none. */
+export const addHats = (forms: readonly HatForm[]) =>
+  change(async () => {
+    const hats = forms.map((f) => ({ ...f, shape: f.shape as Params<"hats.look">["shape"] | undefined }));
+    return (await client.call("hats.add", { hats })).hats;
+  });
+
+/** Off, a hat is kept and nothing offers it. */
+export const turnHat = (hat: string, off: boolean) =>
+  change(async () => {
+    await client.call("hats.off", { hats: [hat], off });
+    return true;
+  });
 
 export const deleteHat = (hat: string) => change(() => client.call("hats.delete", { hat }));
 export const pickHats = (project: string, hats: "all" | string[]) =>

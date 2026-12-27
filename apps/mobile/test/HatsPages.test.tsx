@@ -6,6 +6,7 @@ import { useHats } from "../src/hats/useHats";
 import { t } from "../src/i18n";
 import { HatEditPage } from "../src/pages/HatEditPage";
 import { HatPage } from "../src/pages/HatPage";
+import { HatsImportPage } from "../src/pages/HatsImportPage";
 import { HatsPage } from "../src/pages/HatsPage";
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
@@ -19,30 +20,94 @@ const list = {
     { id: "h1", name: "Printers", description: "3D printing", look: { shape: "hardhat" }, used_in: [], now },
     { id: "h2", name: "Prices", look: { shape: "beret" }, used_in: [{ id: "p1", name: "Acme" }], now },
     { id: "h3", name: "Copy", project: { id: "p1", name: "Acme" }, used_in: [{ id: "p1", name: "Acme" }], now },
+    { id: "h4", name: "Old", off: true, look: { shape: "beret" }, used_in: [], now },
   ] as unknown as OwnerHat[],
   projects: [{ id: "p1", name: "Acme" }],
 };
-const core = () =>
+const core = (prompt = "Measure first.") =>
   jest.fn(async (method: string, _params: Record<string, unknown>): Promise<unknown> => {
     if (method === "hats.list") return list;
-    if (method === "agents.get") return { prompt: "Measure first." };
+    if (method === "agents.get") return { prompt };
+    if (method === "hats.ready")
+      return {
+        hats: [
+          {
+            id: "sales",
+            group: "sell",
+            name: "Sales",
+            description: "Sell",
+            instructions: "Ask first.",
+            shape: "fedora",
+          },
+          {
+            id: "ideas",
+            group: "learn",
+            name: "Ideas",
+            description: "Think",
+            instructions: "Many first.",
+            shape: "beret",
+          },
+          { id: "prices", group: "run", name: "Prices", description: "Cost", instructions: "Add up.", shape: "beret" },
+        ],
+      };
     if (method === "hats.save") return { hat: { id: "h9" } };
     return {};
   });
 
-test("the list shows the owner's hats, then a project's, and adds a ready one", async () => {
-  const call = core();
+test("the list shows the owner's hats, one project's when asked, and the ones off apart", async () => {
   const open = jest.fn();
-  const write = jest.fn();
-  const List = () => <HatsPage hats={useHats(call, 0)} call={call} open={open} write={write} />;
+  const bring = jest.fn();
+  const start = jest.fn(async () => {});
+  const List = () => (
+    <HatsPage hats={useHats(core(), 0)} open={open} write={jest.fn()} bring={bring} review={{ name: "Roby", start }} />
+  );
   const ui = await mount(<List />);
   await waitFor(() => ui.getByText("Printers"));
   expect(ui.getByText("Copy")).toBeTruthy();
+  expect(ui.getByText(t("hatsOffTitle"))).toBeTruthy();
   await press(ui.getByText("Printers"));
   expect(open).toHaveBeenCalledWith("h1");
-  await press(ui.getAllByText(t("hatsAdd"))[0] as never);
-  await waitFor(() => expect(open).toHaveBeenCalledWith("h9"));
-  expect(call).toHaveBeenCalledWith("hats.save", expect.objectContaining({ skills: [] }));
+  await press(ui.getByText(t("hatsImport")));
+  expect(bring).toHaveBeenCalled();
+  await press(ui.getByText(t("hatsReview", { name: "Roby" })));
+  expect(start).toHaveBeenCalled();
+  await press(ui.getByLabelText(t("hatsFilter")));
+  await press(ui.getAllByText("Acme").at(-1) as never);
+  await waitFor(() => expect(ui.queryByText("Printers")).toBeNull());
+  expect(ui.getByText("Prices")).toBeTruthy();
+  expect(ui.getByText("Copy")).toBeTruthy();
+});
+
+test("several ready hats are added at once, and one they have cannot be marked", async () => {
+  const call = core();
+  const back = jest.fn();
+  const Import = () => <HatsImportPage hats={useHats(call, 0)} call={call} back={back} />;
+  const ui = await mount(<Import />);
+  await waitFor(() => ui.getByText("Sales"));
+  await waitFor(() => ui.getByText(t("hatsHave")));
+  await press(ui.getByText("Prices"));
+  expect(ui.queryByText(t("hatsAddManyOne"))).toBeNull();
+  await press(ui.getByText("Sales"));
+  await press(ui.getByText("Ideas"));
+  await press(ui.getByText(t("hatsAddMany", { n: 2 })));
+  await waitFor(() => expect(back).toHaveBeenCalled());
+  expect(call).toHaveBeenCalledWith("hats.add", {
+    hats: [
+      { name: "Sales", description: "Sell", instructions: "Ask first.", skills: [], shape: "fedora" },
+      { name: "Ideas", description: "Think", instructions: "Many first.", skills: [], shape: "beret" },
+    ],
+  });
+});
+
+test("a hat is turned off from its page, and its long text opens whole", async () => {
+  const call = core("Line.\n".repeat(20));
+  const One = () => <HatPage id="h1" hats={useHats(call, 0)} call={call} back={jest.fn()} edit={jest.fn()} />;
+  const ui = await mount(<One />);
+  await waitFor(() => ui.getByText(t("hatsSeeAll")));
+  await press(ui.getByText(t("hatsSeeAll")));
+  expect(ui.getByText(t("hatsSeeLess"))).toBeTruthy();
+  await press(ui.getByLabelText(t("hatsOff")));
+  expect(call).toHaveBeenCalledWith("hats.off", { hats: ["h1"], off: true });
 });
 
 test("a hat is read whole and given to a project without taking the others from it", async () => {

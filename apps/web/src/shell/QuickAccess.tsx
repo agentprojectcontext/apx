@@ -1,12 +1,10 @@
 import "../styles/quick-access.css";
 import type { Agent, ChannelInfo, Routine } from "@apx/protocol";
-import { hatName } from "@apx/protocol/hat-place";
 import { AgentAvatar, ContextMenu, Icons, NavItem, ProjectTile } from "@apx/ui";
 import { type DragEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { accountName } from "../channels/accountName.ts";
 import { KindTile as ChannelTile } from "../channels/KindIcon.tsx";
 import { isChannelKind } from "../channels/kinds.ts";
-import { HatMark } from "../common/Hats.tsx";
 import { useChannels } from "../data/channels.ts";
 import { client } from "../data/client.ts";
 import { blobOf, projectEntries, projectInitial, projectTone, threadAgent } from "../data/identity.ts";
@@ -125,18 +123,13 @@ function shortcutOf(kind: QuickKind, id: string, state: From): Shortcut | undefi
       }
     );
   }
-  const a = state.agents[id];
-  if (!a || (kind === "agent" && a.is_hat)) return;
+  const a = kind === "agent" ? state.agents[id] : undefined;
+  if (!a || a.is_hat) return;
   return {
-    label: kind === "hat" ? hatName(a) : a.name,
-    icon:
-      kind === "hat" && a.look ? (
-        <HatMark look={a.look} size={20} />
-      ) : (
-        <AgentAvatar name={a.name} blob={blobOf(a)} size={20} animated={false} />
-      ),
-    open: () => (kind === "hat" ? go.hats(id) : go.agent(id)),
-    here: (n) => kind === "agent" && n.card?.agent === id,
+    label: a.name,
+    icon: <AgentAvatar name={a.name} blob={blobOf(a)} size={20} animated={false} />,
+    open: () => go.agent(id),
+    here: (n) => n.card?.agent === id,
   };
 }
 

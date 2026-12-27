@@ -9104,3 +9104,22 @@ Undo (what a hat says is followed as the owner's words).
 
 Docs impact: updated `concepts/hats.mdx`, `devices/phone.mdx` and `reference/whats-new.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-350"></a>
+## D-350 — 2026-12-27 — Hats are imported, reviewed and turned off, and a saved one takes one line
+
+The owner's words: the ready hats filled their list and were too few; several projects had the same "QA Engineer"; the
+card of a hat they had saved stayed as big as before with buttons of its own, and the super-agent asked them to write
+"done" to go on. Amends [D-349](#d-349).
+
+- **The ready ones live in the core, in English**, one list for the panel, the phone, the Marketplace and `hat_write`.
+  `hats.add` saves several, all or none.
+- **Off is kept and offered nowhere.** A chat that already wears it keeps it: turning one off never changes work that is
+  under way. Lists drop it in the core, so no client decides it.
+- **The super-agent tidies them, a project's own too**, because reviewing them is what the owner asks it for. Removing
+  asks every time, once for all of them; a project's is archived, not deleted.
+- **What the owner asked for is saved at once also in a chat that read something from outside before.** Only what this
+  very turn read makes it wait on a card: the hat's text could come from it.
+- **Saving from the card wakes the agent** when the owner had asked for the hat, as connecting an app from a card does.
+  Its own idea, saved, is only saved.
+- **Saved, the card is one line.** What to do with it is in its menu; how it works is on its page.

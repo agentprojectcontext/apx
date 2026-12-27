@@ -1,36 +1,47 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, RefreshControl, Text, View } from "react-native";
-import { type Call, type HatForm, type OwnerHat, saveHat } from "../hats/hats";
-import { readyHats } from "../hats/ready";
+import { RefreshControl, Text, View } from "react-native";
+import type { OwnerHat } from "../hats/hats";
 import type { HatsRead } from "../hats/useHats";
-import { lang, t } from "../i18n";
+import { t } from "../i18n";
+import { Icon } from "../ui/Icon";
 import { Button, EmptyState, HatMark, ListGroup, ListRow, Page, Screen, Spinner, TopBar, useType } from "../ui/kit";
+import { OptionSheet } from "../ui/OptionSheet";
 import { makeStyles, useTheme } from "../ui/theme";
 
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
-/** Hats: every way of working the owner has, theirs first, then a project's own, then the ones ready to add. */
+/** Which ones the list shows, besides one project's. */
+const ALL = "all";
+const MINE = "mine";
+
+/** Hats: every way of working the owner has, theirs first, then a project's own, then the ones turned off. */
 export function HatsPage({
   hats,
-  call,
   open,
   write,
+  bring,
+  review,
 }: {
   hats: HatsRead;
-  call: Call;
   open: (id: string) => void;
   write: () => void;
+  /** The ones to import. */
+  bring: () => void;
+  /** The super-agent going over them all: its name, and the chat it opens. */
+  review?: { name: string; start: () => Promise<void> } | undefined;
 }) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
   const [query, setQuery] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
-  const [adding, setAdding] = useState<string>();
+  const [scope, setScope] = useState(ALL);
+  const [choosing, setChoosing] = useState(false);
+  const [starting, setStarting] = useState(false);
   const { list, load } = hats;
   useEffect(() => void load(), [load]);
   const found = useCallback(
@@ -38,20 +49,26 @@ export function HatsPage({
       fold(`${h.name} ${h.description ?? ""}`).includes(fold(query?.trim() ?? "")),
     [query],
   );
-  const shown = useMemo(() => list?.hats.filter(found) ?? [], [list, found]);
-  const mine = shown.filter((h) => !h.project);
-  const theirs = shown.filter((h) => h.project);
-  const has = new Set((list?.hats ?? []).flatMap((h) => (h.project ? [] : [fold(h.name)])));
-  const offers = readyHats[lang].filter((h) => !has.has(fold(h.name)) && found(h));
-  const add = (form: Omit<HatForm, "skills">) => {
-    setAdding(form.name);
-    saveHat(call, { ...form, skills: [] })
-      .then(async (id) => {
-        await load();
-        open(id);
-      })
-      .catch((e) => Alert.alert(t("couldNotSave"), e instanceof Error ? e.message : String(e)))
-      .finally(() => setAdding(undefined));
+  const shown = useMemo(
+    () =>
+      list?.hats.filter(
+        (h) =>
+          found(h) &&
+          (scope === ALL ||
+            (scope === MINE ? !h.project : h.project?.id === scope || h.used_in.some((p) => p.id === scope))),
+      ) ?? [],
+    [list, found, scope],
+  );
+  const mine = shown.filter((h) => !h.project && !h.off);
+  const theirs = shown.filter((h) => h.project && !h.off);
+  const off = shown.filter((h) => h.off);
+  const places = new Map(
+    [...(list?.projects ?? []), ...(list?.hats ?? []).flatMap((h) => h.project ?? [])].map((p) => [p.id, p.name]),
+  );
+  const start = async () => {
+    if (!review || starting) return;
+    setStarting(true);
+    await review.start().finally(() => setStarting(false));
   };
   const row = (h: OwnerHat) => (
     <ListRow
@@ -67,7 +84,19 @@ export function HatsPage({
       <TopBar
         title={t("hats")}
         search={{ value: query, set: setQuery, label: t("hatsSearch") }}
-        actions={[{ icon: "Plus", label: t("hatsNew"), onPress: write }]}
+        actions={[
+          ...(places.size
+            ? [
+                {
+                  icon: "ListFilter" as const,
+                  label: t("hatsFilter"),
+                  dot: scope !== ALL,
+                  onPress: () => setChoosing(true),
+                },
+              ]
+            : []),
+          { icon: "Plus", label: t("hatsNew"), onPress: write },
+        ]}
       />
       <Screen
         refreshControl={
@@ -84,6 +113,27 @@ export function HatsPage({
         }
       >
         <Text style={type.muted}>{t("hatsLead")}</Text>
+        <ListGroup>
+          <ListRow
+            label={t("hatsImport")}
+            leading={<Icon name="Download" size={18} color={theme.fgMuted} />}
+            onPress={bring}
+          />
+          {review && list?.hats.length ? (
+            <ListRow
+              label={t("hatsReview", { name: review.name })}
+              sub={t("hatsReviewHint")}
+              leading={<Icon name="Sparkles" size={18} color={theme.fgMuted} />}
+              {...(starting ? { trailing: <Spinner size={16} />, chevron: false } : {})}
+              onPress={() => void start()}
+            />
+          ) : null}
+        </ListGroup>
+        {scope === ALL ? null : (
+          <Text accessibilityRole="header" style={type.rowTitle}>
+            {scope === MINE ? t("hatsFilterMine") : places.get(scope)}
+          </Text>
+        )}
         {!list ? (
           hats.failed ? (
             <EmptyState title={t("hatsFailed")} icon="WifiOff">
@@ -105,47 +155,41 @@ export function HatsPage({
                 <ListGroup>{theirs.map(row)}</ListGroup>
               </>
             ) : null}
-            {offers.length ? (
+            {off.length ? (
               <>
                 <Text accessibilityRole="header" style={type.meta}>
-                  {t("hatsReady")}
+                  {t("hatsOffTitle")}
                 </Text>
-                <ListGroup>
-                  {offers.map((h) => (
-                    <ListRow
-                      key={h.name}
-                      label={h.name}
-                      sub={h.description}
-                      leading={
-                        <View style={s.mark}>
-                          <HatMark look={h} size={36} />
-                        </View>
-                      }
-                      trailing={
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          label={t("hatsAdd")}
-                          accessibilityLabel={t("hatsAddNamed", { name: h.name })}
-                          busy={adding === h.name}
-                          disabled={adding !== undefined}
-                          onPress={() => add(h)}
-                        />
-                      }
-                    />
-                  ))}
-                </ListGroup>
+                <ListGroup style={s.off}>{off.map(row)}</ListGroup>
               </>
             ) : null}
-            {!shown.length && !offers.length ? <Text style={type.muted}>{t("hatsNoMatch")}</Text> : null}
+            {!shown.length ? (
+              <Text style={type.muted}>
+                {t(query?.trim() ? "hatsNoMatch" : places.has(scope) ? "hatsNoneProject" : "hatsNone")}
+              </Text>
+            ) : null}
           </>
         )}
       </Screen>
+      {choosing ? (
+        <OptionSheet
+          title={t("hatsFilter")}
+          value={scope}
+          options={[
+            { value: ALL, label: t("hatsFilterAll") },
+            { value: MINE, label: t("hatsFilterMine") },
+            ...[...places].map(([value, label]) => ({ value, label })),
+          ]}
+          onPick={setScope}
+          onClose={() => setChoosing(false)}
+        />
+      ) : null}
     </Page>
   );
 }
 
 const useStyles = makeStyles(() => ({
+  off: { opacity: 0.6 },
   mark: { width: 36, alignItems: "center" },
   loading: { padding: 40, alignItems: "center" },
 }));

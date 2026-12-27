@@ -1,24 +1,19 @@
-/* The Hats page: the list with the ones ready to add, one hat, and the form that writes it. */
+/* The Hats page: the list, one hat, the form that writes it, and the ones to import. */
 .hatlist {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   padding-bottom: 24px;
 }
-.hatlist__rows,
-.hatlist__ready {
+.hatlist__rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .hatlist .apx-pickrow {
   padding: 8px 12px;
 }
-.hatlist .apx-pickrow__lead,
-.hatlist__ready > li > .apx-hat {
+.hatlist .apx-pickrow__lead {
   flex: none;
   width: 36px;
 }
@@ -28,25 +23,6 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
   font-weight: var(--apx-weight-regular);
-}
-.hatlist__ready > li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-}
-.hatlist__what {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  font-size: var(--apx-text-sm);
-}
-.hatlist__what b {
-  font-weight: var(--apx-weight-medium);
-}
-.hatlist__what span {
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
 }
 .hatlist__none {
   margin: 0;
@@ -58,7 +34,7 @@
 .hatview {
   display: grid;
   gap: 32px;
-  max-width: 760px;
+  max-width: 1080px;
   padding: 8px 8px 48px;
 }
 .hatview__head {
@@ -100,15 +76,40 @@
   font-weight: var(--apx-weight-semibold);
 }
 .hatview__text {
-  max-width: 68ch;
+  max-width: 84ch;
   line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.hatview__pair {
+.hatview__text.is-cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+}
+.hatview__text + .apx-btn {
+  margin: 8px 0 0 -10px;
+}
+.hatview__facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 32px;
+  gap: 24px 32px;
+}
+.hatview__who .hatview__off {
+  font-size: var(--apx-text-sm);
+}
+.hats__actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .hats__actions {
+    justify-content: flex-start;
+  }
 }
 .hatview__skills {
   display: grid;
@@ -167,13 +168,6 @@
   overflow-wrap: anywhere;
   font-size: 18px;
   font-weight: var(--apx-weight-semibold);
-}
-.hatform__alert {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--apx-fill);
-  font-size: var(--apx-text-sm);
 }
 .hatform__body {
   display: grid;
@@ -359,4 +353,92 @@
   margin-right: auto;
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
+}
+
+/* The ones to add: groups of rows to mark, each opening on how it works. */
+.hatcat__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hatcat__search {
+  flex: 1 1 200px;
+}
+.hatcat__scroll {
+  height: min(56vh, 560px);
+  margin-top: 12px;
+  overflow-y: auto;
+}
+.hatcat__group {
+  container-type: inline-size;
+  margin-bottom: 20px;
+}
+.hatcat__group h3 {
+  margin: 0 0 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-regular);
+}
+.hatcat__note {
+  margin: 0 0 8px;
+  font-size: var(--apx-text-sm);
+}
+.hatcat__group ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  column-gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container (min-width: 760px) {
+  .hatcat__group ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.hatcat__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.hatcat__line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.hatcat__line .apx-checkbox {
+  align-items: center;
+}
+.hatcat__what {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.hatcat__what > .apx-hat {
+  flex: none;
+}
+.hatcat__what > span:last-child {
+  display: grid;
+  min-width: 0;
+  font-size: var(--apx-text-sm);
+}
+.hatcat__what b {
+  font-weight: var(--apx-weight-medium);
+}
+.hatcat__what b + span {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.hatcat__text {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--apx-fill);
+  font-size: var(--apx-text-sm);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }

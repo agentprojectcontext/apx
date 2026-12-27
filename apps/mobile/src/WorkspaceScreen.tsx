@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, View } from "react-native";
+import { Alert, BackHandler, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hasNativeVoice } from "../modules/apx-voice";
 import { ChatScreen } from "./ChatScreen";
@@ -36,6 +36,7 @@ import { DocumentPage } from "./pages/DocumentPage";
 import { FilesPage } from "./pages/FilesPage";
 import { HatEditPage } from "./pages/HatEditPage";
 import { HatPage } from "./pages/HatPage";
+import { HatsImportPage } from "./pages/HatsImportPage";
 import { HatsPage } from "./pages/HatsPage";
 import { InboxPage } from "./pages/InboxPage";
 import { MemoryPage } from "./pages/MemoryPage";
@@ -86,6 +87,7 @@ type Page =
   | { kind: "newTask"; as?: Task["kind"] }
   | { kind: "newProject" }
   | { kind: "hat"; id: string }
+  | { kind: "hatsImport" }
   /** Writing a hat: a new one, or a change to one as it was read. */
   | { kind: "hatEdit"; id?: string; from?: HatForm }
   /** A project with two versions of its agents: which one stays. */
@@ -303,6 +305,16 @@ export function WorkspaceScreen({
     }
   };
   const newChat = () => setPicker("new");
+  /** A chat with the super-agent that starts by itself, going over the hats. */
+  const reviewHats = async (agent: string) => {
+    try {
+      const chat = await workspace.makeChat(newChatThread({ agent }, t("hatsReviewTitle")));
+      await workspace.call("threads.send", { thread: chat.id, text: t("hatsReviewAsk"), mode: "send" });
+      showChat(chat);
+    } catch (e) {
+      Alert.alert(t("hatsReviewTitle"), e instanceof Error ? e.message : String(e));
+    }
+  };
   // Another page's "its chats": the filter narrows to that project ("all": every project).
   const toChats = (project: string) => {
     setChatFilter({ ...chatFilter, projects: project === "all" ? [] : [project] });
@@ -445,6 +457,8 @@ export function WorkspaceScreen({
             edit={(from) => push({ kind: "hatEdit", id: item.id, from })}
           />
         );
+      case "hatsImport":
+        return <HatsImportPage hats={hats} call={workspace.call} back={back} />;
       case "hatEdit":
         return (
           <HatEditPage
@@ -499,9 +513,10 @@ export function WorkspaceScreen({
         return (
           <HatsPage
             hats={hats}
-            call={workspace.call}
             open={(id) => push({ kind: "hat", id })}
             write={() => push({ kind: "hatEdit" })}
+            bring={() => push({ kind: "hatsImport" })}
+            review={lead && { name: lead.name, start: () => reviewHats(lead.id) }}
           />
         );
       case "memory":
