@@ -726,13 +726,14 @@
     background var(--apx-duration),
     color var(--apx-duration);
 }
+/* At least a line: the words are trimmed (`.apx-cap`), so larger text would no longer make the option grow. */
 .apx-segmented--md .apx-segmented__item {
-  min-height: calc(var(--apx-control-h-md) - 6px);
+  min-height: max(calc(var(--apx-control-h-md) - 6px), 1lh);
   padding: 0 12px;
   font-size: var(--apx-text-sm);
 }
 .apx-segmented--sm .apx-segmented__item {
-  min-height: calc(var(--apx-control-h-sm) - 6px);
+  min-height: max(calc(var(--apx-control-h-sm) - 6px), 1lh);
   padding: 0 10px;
   font-size: var(--apx-text-xs);
 }
