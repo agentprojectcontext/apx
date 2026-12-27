@@ -32,6 +32,7 @@ function Plan({ part, threadId, messageId }: Props) {
       </div>
     );
   if (part.state === "saved") return <Saved part={part} threadId={threadId} />;
+  const uses = (part.projects ?? (part.project ? [part.project] : [])).map((p) => p.name);
   const save = async () => {
     setBusy(true);
     setProblem("");
@@ -61,8 +62,11 @@ function Plan({ part, threadId, messageId }: Props) {
       {part.skills.length > 0 && (
         <Line icon={<Icons.BookOpen size={16} />} title={t("hatPlan.skills")} detail={part.skills.join(", ")} />
       )}
-      {part.project && (
-        <Line icon={<Icons.Folder size={16} />} title={t("hatPlan.project", { project: part.project.name })} />
+      {uses.length > 0 && (
+        <Line
+          icon={<Icons.Folder size={16} />}
+          title={t(uses.length === 1 ? "hatPlan.project" : "hatPlan.projects", { project: uses.join(", ") })}
+        />
       )}
       {problem && (
         <p className="inputcard__reason" role="alert">
@@ -91,7 +95,8 @@ function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const nameOf = (id?: string) => (id ? (agents[id]?.name ?? "") : "");
-  const places = projects.filter((p) => p.hats && agents[p.hats] && (!part.project || p.id === part.project.id));
+  const only = part.projects ?? (part.project && [part.project]);
+  const places = projects.filter((p) => p.hats && agents[p.hats] && (!only || only.some((x) => x.id === p.id)));
   const run = async (what: () => Promise<string | undefined>) => {
     setBusy(true);
     setProblem("");
@@ -126,11 +131,15 @@ function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
         <span className="chplan__text">
           <h3 className="chplan__what">{part.name}</h3>
           <span className="chplan__detail">
-            {worn ? t("hatPlan.worn", { agent: nameOf(thread?.agent_ids[0]) }) : part.description}
+            {worn
+              ? t("hatPlan.worn", { agent: nameOf(thread?.agent_ids[0]) })
+              : part.projects
+                ? part.projects.map((p) => p.name).join(", ")
+                : part.description}
           </span>
         </span>
         <Badge tone="brand" dot>
-          {t("hatPlan.saved")}
+          {t(part.base ? "hatPlan.updated" : "hatPlan.saved")}
         </Badge>
         <Menu
           align="end"

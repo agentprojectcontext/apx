@@ -32,7 +32,7 @@ export function HatsPage({
   /** The ones to import. */
   bring: () => void;
   /** The super-agent going over them all: its name, and the chat it opens. */
-  review?: { name: string; start: () => Promise<void> } | undefined;
+  review?: { name: string; start: (mine: boolean) => Promise<void> } | undefined;
 }) {
   const type = useType();
   const theme = useTheme();
@@ -42,6 +42,7 @@ export function HatsPage({
   const [scope, setScope] = useState(ALL);
   const [choosing, setChoosing] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [asking, setAsking] = useState(false);
   const { list, load } = hats;
   useEffect(() => void load(), [load]);
   const found = useCallback(
@@ -65,10 +66,10 @@ export function HatsPage({
   const places = new Map(
     [...(list?.projects ?? []), ...(list?.hats ?? []).flatMap((h) => h.project ?? [])].map((p) => [p.id, p.name]),
   );
-  const start = async () => {
+  const start = async (mine: boolean) => {
     if (!review || starting) return;
     setStarting(true);
-    await review.start().finally(() => setStarting(false));
+    await review.start(mine).finally(() => setStarting(false));
   };
   const row = (h: OwnerHat) => (
     <ListRow
@@ -125,7 +126,7 @@ export function HatsPage({
               sub={t("hatsReviewHint")}
               leading={<Icon name="Sparkles" size={18} color={theme.fgMuted} />}
               {...(starting ? { trailing: <Spinner size={16} />, chevron: false } : {})}
-              onPress={() => void start()}
+              onPress={() => !starting && setAsking(true)}
             />
           ) : null}
         </ListGroup>
@@ -182,6 +183,17 @@ export function HatsPage({
           ]}
           onPick={setScope}
           onClose={() => setChoosing(false)}
+        />
+      ) : null}
+      {asking && review ? (
+        <OptionSheet
+          title={t("hatsReview", { name: review.name })}
+          options={[
+            { value: "all", label: t("hatsReviewAll") },
+            { value: "mine", label: t("hatsReviewMine") },
+          ]}
+          onPick={(pick) => void start(pick === "mine")}
+          onClose={() => setAsking(false)}
         />
       ) : null}
     </Page>

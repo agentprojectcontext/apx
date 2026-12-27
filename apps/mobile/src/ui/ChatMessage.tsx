@@ -22,6 +22,7 @@ import { ChoicesCard, type ChoicesFor } from "./chat/ChoicesCard";
 import { ConnectCard } from "./chat/ConnectCard";
 import { chipDetails, chipFold } from "./chat/chips";
 import { EmailCard, MailContext } from "./chat/EmailCard";
+import { HatListCard } from "./chat/HatListCard";
 import { type HatChat, HatPlanCard } from "./chat/HatPlanCard";
 import { ImageGenerating } from "./chat/ImageGenerating";
 import { InputCard, type Respond } from "./chat/InputCard";
@@ -312,6 +313,8 @@ export function ChatMessage({
         return <ChannelPlanCard key={key} part={part} messageId={message.id} client={client} />;
       case "hat_plan":
         return <HatPlanCard key={key} part={part} messageId={message.id} client={client} chat={hatChat} />;
+      case "hat_list":
+        return <HatListCard key={key} part={part} />;
       case "work_offer":
         return (
           <WorkOfferCard

@@ -1,10 +1,10 @@
 // hat_write: the owner's agents read their hats and write one for them. One the owner asked for is saved at once; any
 // other waits on its card for them, since what a hat says is what agents follow (DECISIONS.md#d-349).
-import { HAT_SHAPES, HAT_WORDS_MAX, type HatPlan } from "@apx/protocol";
+import { HAT_SHAPES, HAT_WORDS_MAX, type HatList, type HatPlan } from "@apx/protocol";
 import { hatName } from "@apx/protocol/hat-place";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
-import { hatBase, hatPlans, mayUseHats, saveHatPlan, writesHats } from "../domain/hat-plans.ts";
+import { hatBase, hatPlans, mayUseHats, planProjects, saveHatPlan, writesHats } from "../domain/hat-plans.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
 import { READY_HATS } from "../domain/ready-hats.ts";
 import { newId } from "../domain/sql.ts";
@@ -12,7 +12,7 @@ import type { Store } from "../domain/store.ts";
 import { askedForHat } from "../engine/hats.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
 import { addedSkills } from "../skills/skills.ts";
-import { defineTool, type Tool } from "./types.ts";
+import { defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const fold = (s: string) => s.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase().trim();
 
@@ -41,8 +41,12 @@ export function hatWriteTool(store: Store): Tool {
     instructions: z.string().trim().min(1).max(HAT_WORDS_MAX).optional().describe("how to work with it on, whole"),
     skills: z.array(z.string().min(1).max(120)).max(50).optional(),
     shape: z.enum(HAT_SHAPES).optional().describe("its drawing"),
-    project: z.string().max(120).optional().describe("the project that will use it, by id or name"),
-    asked: z.boolean().optional().describe("the owner asked for this hat or this change: saves it now"),
+    projects: z
+      .array(z.string().max(120))
+      .max(50)
+      .optional()
+      .describe("those that will use it, by id or name: one hat for all"),
+    asked: z.boolean().optional().describe("the owner asked for this hat or change, or to tidy them all: saves it now"),
     ready: z.array(z.string().max(60)).max(50).optional().describe("ids of ready ones to add as they are"),
     off: z.array(z.string().max(120)).max(200).optional().describe("ids to turn off: kept, offered nowhere"),
     on: z.array(z.string().max(120)).max(200).optional().describe("ids to turn on again"),
@@ -62,6 +66,27 @@ export function hatWriteTool(store: Store): Tool {
   };
   const said = (hats: readonly AgentRecord[]) =>
     hats.map((h) => (place(h) ? `${hatName(h)} (${place(h)})` : hatName(h))).join(", ");
+  /** Adds what was done to the turn's one list: a hat is there once, as it was left. */
+  const note = (ctx: ToolContext, did: HatList["items"][number]["did"], hats: readonly AgentRecord[]) => {
+    if (!hats.length) return;
+    const before = store.messages
+      .ofRun(ctx.thread.id, ctx.run.id)
+      .flatMap((m) => m.parts)
+      .findLast((p) => p.type === "hat_list");
+    const ids = new Set(hats.map((h) => h.id));
+    const items = hats.map((h) => {
+      const project = place(h);
+      return {
+        id: h.id,
+        name: hatName(h),
+        did,
+        ...(project ? { project } : {}),
+        ...(h.look ? { look: { shape: h.look.shape } } : {}),
+      };
+    });
+    const kept = before?.items.filter((i) => !ids.has(i.id)) ?? [];
+    ctx.upsertPart((p) => p.type === "hat_list", { type: "hat_list", items: [...kept, ...items] });
+  };
   return defineTool({
     name: "hat_write",
     description:
@@ -100,8 +125,8 @@ export function hatWriteTool(store: Store): Tool {
         if (a.ready?.length) {
           const has = new Set(store.agents.mine().map((h) => fold(h.name)));
           const added = READY_HATS.filter((h) => a.ready?.includes(h.id) && !has.has(fold(h.name)));
-          store.tx(() => {
-            for (const { name, description, instructions, shape } of added)
+          const made = store.tx(() =>
+            added.map(({ name, description, instructions, shape }) =>
               store.myHats.save(undefined, {
                 name,
                 description,
@@ -109,8 +134,10 @@ export function hatWriteTool(store: Store): Tool {
                 skills: [],
                 model: undefined,
                 shape,
-              });
-          });
+              }),
+            ),
+          );
+          note(ctx, "added", made);
           done.push(added.length ? `added: ${added.map((h) => h.name).join(", ")}` : "the owner already had those");
         }
         const [off, on, gone] = [known(a.off ?? []), known(a.on ?? []), known(a.remove ?? [])];
@@ -120,6 +147,9 @@ export function hatWriteTool(store: Store): Tool {
           if (h.project_id) await asOwner("agents.archive", { agent: h.id });
           else store.myHats.remove(h.id);
         }
+        note(ctx, "off", off);
+        note(ctx, "on", on);
+        note(ctx, "removed", gone);
         if (off.length) done.push(`turned off: ${said(off)}`);
         if (on.length) done.push(`turned on: ${said(on)}`);
         if (gone.length) done.push(`removed: ${said(gone)}`);
@@ -138,7 +168,7 @@ export function hatWriteTool(store: Store): Tool {
             skills: addedSkills(kept.skills),
             instructions: kept.prompt,
           });
-        if (a.project)
+        if (a.projects?.length)
           throw new Error("a project's own hat stays in it: write one of the owner's own to use it elsewhere");
         if (!asOwner) return "not run: the owner did not approve it";
         const name = a.name && onlyVisible(a.name).trim();
@@ -151,9 +181,10 @@ export function hatWriteTool(store: Store): Tool {
           ...(a.skills === undefined ? {} : { skills: addedSkills(a.skills.map(onlyVisible)) }),
         });
         if (a.shape) store.myHats.setLook(kept.id, a.shape);
+        note(ctx, "changed", [store.agents.get(kept.id) ?? kept]);
         return `saved: ${name ?? hatName(kept)}, of ${place(kept)}`;
       }
-      const writes = writing(a) ?? a.project;
+      const writes = writing(a) ?? a.projects;
       if (writes === undefined) {
         const read = old && {
           ...row(old),
@@ -187,12 +218,30 @@ export function hatWriteTool(store: Store): Tool {
         );
       // Its own project, when the one agent of it writes one.
       const here = ctx.agent.project_id && !old ? store.projects.get(ctx.agent.project_id) : undefined;
-      const project = !a.project ? here : called(store.projects.list(), a.project);
-      if (a.project && !project) throw new Error(`no project "${a.project}": call hat_write with no args for them`);
-      if (project && !mayUseHats(store, project.id))
-        throw new Error(
-          `${project.name} has several agents, so it uses no hats: leave project out, and tell the owner it can switch to one agent in its Agents tab`,
-        );
+      const asked = (a.projects ?? []).map((ref) => {
+        const found = called(store.projects.list(), ref);
+        if (!found) throw new Error(`no project "${ref}": call hat_write with no args for them`);
+        if (!mayUseHats(store, found.id))
+          throw new Error(
+            `${found.name} has several agents, so it uses no hats: leave it out, and tell the owner it can switch to one agent in its Agents tab`,
+          );
+        return found;
+      });
+      const inThread = hatPlans.inThread(store, ctx.thread.id);
+      // This turn's own card of the same hat: written again, it is still one card, for every project said so far.
+      const earlier = inThread.find(
+        ({ part: p, message }) =>
+          message.run_id === ctx.run.id &&
+          p.state !== "closed" &&
+          (old ? p.hat === old.id : !p.hat && fold(p.name) === fold(name)),
+      )?.part;
+      const uses = new Map(
+        [...(earlier ? planProjects(earlier) : []), ...(asked.length || !here ? asked : [here])].map((p) => [
+          p.id,
+          { id: p.id, name: p.name },
+        ]),
+      );
+      const projects = [...uses.values()];
       const plan: HatPlan = {
         type: "hat_plan",
         plan_id: newId("plan"),
@@ -204,21 +253,25 @@ export function hatWriteTool(store: Store): Tool {
         skills: addedSkills((a.skills ?? old?.skills ?? []).map(onlyVisible)),
         ...(old?.model_choice?.model ? { model: old.model_choice.model } : {}),
         shape: a.shape ?? (old && store.settings.read("hat_looks")[old.id]) ?? "bowler",
-        ...(project ? { project: { id: project.id, name: project.name } } : {}),
+        ...(projects[0] ? { project: projects[0] } : {}),
+        ...(projects.length > 1 ? { projects } : {}),
       };
       const replaces = (p: HatPlan) =>
         p.state === "offered" && (old ? p.hat === old.id : !p.hat && fold(p.name) === fold(name));
-      for (const card of hatPlans.inThread(store, ctx.thread.id))
+      for (const card of inThread)
         if (replaces(card.part) && card.message.run_id !== ctx.run.id) hatPlans.set(store, card, { state: "closed" });
       // Words this turn read from outside, or work the owner did not ask for, never become a hat by themselves.
       const wanted = askedForHat(store, ctx.run);
       const now = a.asked === true && !ctx.readOutside() && wanted;
-      const shown: HatPlan = now ? saveHatPlan(store, plan) : { ...plan, ...(wanted ? { goes_on: true } : {}) };
-      ctx.upsertPart((p) => p.type === "hat_plan" && replaces(p), shown);
+      const { base, ...fresh } = now ? saveHatPlan(store, plan) : { ...plan, ...(wanted ? { goes_on: true } : {}) };
+      // One made in this same turn is new to the owner however many times it was touched since.
+      const isNew = now && earlier?.state === "saved" && !earlier.base;
+      const shown: HatPlan = { ...fresh, ...(base && !isNew ? { base } : {}) };
+      ctx.upsertPart((p) => p.type === "hat_plan" && (replaces(p) || p.plan_id === earlier?.plan_id), shown);
       if (!now)
         return `on a card in this chat, not saved: the owner reads it and saves it there. Say so in one line, with what you decided for them${wanted ? "; once they save it you get a turn to go on with the rest, so do not ask them to tell you" : ""}. To correct it, send it again whole with the same name.`;
       const slug = store.agents.get(shown.hat ?? "")?.slug;
-      return `saved: hat ${shown.hat} (hat:${slug})${project ? `, used by ${project.name}` : ""}. Its card is in this chat, with a button to start a session with it on. If they also asked for work with it, go on now: start_session with owner:true, that project and agent:"${slug}".`;
+      return `saved: hat ${shown.hat} (hat:${slug})${projects.length ? `, used by ${projects.map((p) => p.name).join(", ")}` : ""}. Its card is in this chat, with a button to start a session with it on. If they also asked for work with it, go on now: start_session with owner:true, that project and agent:"${slug}".`;
     },
   });
 }

@@ -29,6 +29,12 @@ test("while the agent thinks the chat shows what about, and the answer replaces 
     await expect(bubble).toHaveClass(/apx-tone--neutral/);
     const height = async (part: string) => (await bubble.locator(part).boundingBox())?.height;
     expect(await height(".apx-activity__who > *")).toBe(await height(".apx-activity__pill"));
+    // On the same line, after the seconds.
+    const middle = async (el: typeof thinking) => {
+      const b = await el.boundingBox();
+      return b ? b.y + b.height / 2 : Number.NaN;
+    };
+    expect(Math.abs((await middle(thinking)) - (await middle(bubble.locator(".apx-activity__pill"))))).toBeLessThan(4);
     await shot("pensando");
     await world.streamGate(prompt, "next");
     await expect(thinking).toHaveText("Launch is close.");

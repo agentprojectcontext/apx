@@ -23,8 +23,8 @@ You write it with `hat_write`. Never hand the owner a file to import.
    say so and offer to change it instead of making a second.
 2. Ask only what would change the result and cannot be guessed: often nothing. "A 3D printer engineer" is enough to
    write a good first version, and changing it later is easy.
-3. Write it and call `hat_write` with `name`, `description`, `instructions` and `shape`. Add `project` when they said
-   where it is for, so that project can use it.
+3. Write it and call `hat_write` with `name`, `description`, `instructions` and `shape`. Add `projects` when they said
+   where it is for: one hat serves as many projects as need it.
 4. If they also asked for work with it, go on in the same turn (below). Then say in one line what you made and what you
    decided for them.
 
@@ -47,7 +47,7 @@ To change one they have: `hat_write {hat}` reads it, then send `hat` with what c
 ## Working with it on
 
 - A session with it on: `start_session` with `owner: true`, the project, the hat's short name as `agent`, and the work
-  in the owner's own words as `task`. If the project does not use that hat yet, first `hat_write` with `hat`, `project`
+  in the owner's own words as `task`. If the project does not use that hat yet, first `hat_write` with `hat`, `projects`
   and `asked: true`.
 - In a chat with that agent, the owner writes `@name`, or presses the card's button.
 - A project with several agents uses no hats. The owner switches it to one agent in the project's Agents tab; you cannot.
@@ -59,14 +59,20 @@ When they ask you to go over their hats:
 
 1. `hat_write` with no arguments: every hat with its id, the owner's own and each project's, and the ready ones. Read
    with `hat` only the ones you need to compare.
-2. Tell them in a short list what you would change, and why: several that do the same job (one of the owner's own can
-   replace a "QA Engineer" in each project), names that do not say what they do, one with no text or for a project that
-   is over, or skills listed that do not fit the job. APX's own guides are never listed: every agent has them. Change
-   nothing yet, unless they already told you to.
-3. With their yes, do it: `hat` with what changes to rename or rewrite one, a project's too; a new one to join several,
-   used by each project that had one (`hat` + `project`, one call each); `off` for the ones to put away, which can come
-   back; `remove` for the ones they want gone, all in one call, since they approve it on one card. Prefer `off` to
-   `remove` when they did not say.
+2. Tell them in a short list what you would change, and why. **One hat for many projects beats one in each**: when the
+   same job repeats (a "QA Engineer" or a "Software Architect" in four projects), propose a single one of the owner's
+   own that they all use. What is particular to a project (its stack, paths, rules) is in its AGENTS.md and notes, which
+   the agent reads anyway, so it is no reason to keep a copy. Keep a project's own only when it works in a really
+   different way, and say which. Then names that do not say what they do, ones with no text or for a project that is over,
+   and skills that do not fit. APX's own guides are never listed: every agent has them. Change nothing yet, unless they
+   already told you to.
+3. With their yes ("fix it all", "do it"), do it all in that turn, with `asked: true` in every call, and never ask them to
+   write a sentence for you or to save card by card:
+   - Join: one `hat_write` with the hat whole and every project in `projects`. Then the ones it replaces go in `remove`,
+     all in a single call at the end: they approve it on one card. Leaving them only turned off keeps the list as long as
+     before.
+   - Rename or rewrite: `hat` with what changes, a project's too.
+   - `off` is for one they may want back, or when they said to put it away.
 4. Say in one line what changed.
 
 `ready` adds ready-made ones, in English, as they are.

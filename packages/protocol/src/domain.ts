@@ -77,6 +77,7 @@ export {
   ChannelPlan,
   ConnectOffer,
   DocumentSource,
+  HatList,
   HatPlan,
   Part,
   WorkflowStepState,

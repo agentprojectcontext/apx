@@ -153,8 +153,27 @@ function askedFor(store: Store, run: RunRecord, hat: AgentRecord | undefined): b
   return HAT_WORD.test(said) || names.some((n) => said.includes(n));
 }
 
-/** Whether the owner asked for a hat in their own words, in this turn or the message before it. */
-export const askedForHat = (store: Store, run: RunRecord): boolean => askedFor(store, run, undefined);
+/** How far back a chat is still about the hats the owner brought up: they say the word once, then "do it", "one for all". */
+const ABOUT_HATS = 6;
+
+/**
+ * Whether the owner asked for a hat in their own words, in this turn or their last messages in the chat. The turn their
+ * Save on a card starts goes on with what they had asked.
+ */
+export function askedForHat(store: Store, run: RunRecord): boolean {
+  if (askedFor(store, run, undefined)) return true;
+  const spoke = ownerSpoke(store, run.id);
+  if (!spoke.length && run.input?.origin.kind !== "connected") return false;
+  let seq = spoke[0]?.message.seq;
+  for (let i = 0; i < ABOUT_HATS; i++) {
+    const before = store.messages.ownerBefore(run.thread_id, seq);
+    if (!before) return false;
+    if (before.parts.some((p) => p.type === "text" && HAT_WORD.test(plain(p.text.replaceAll(QUOTED, " ")))))
+      return true;
+    seq = before.seq;
+  }
+  return false;
+}
 
 /**
  * Puts on the hat `ref` names, or takes off the one a chat has (null). `by`: the agent does it itself, in `run`, so the
