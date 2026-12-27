@@ -7,6 +7,8 @@ import type { ApxClient } from "../src/protocol";
 import { BrowserCard } from "../src/ui/chat/BrowserCard";
 import { InputCard } from "../src/ui/chat/InputCard";
 
+jest.mock("expo-crypto", () => ({ randomUUID: () => "key" }));
+
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const URL = "http://127.0.0.1:9000/login";
 
@@ -56,11 +58,17 @@ test("the card enters the agent's page, where touches and typing go, and Done gi
   await ui.unmount();
 });
 
-test("a page of the computer itself never opens in the phone's browser", async () => {
+test("a page of the computer itself opens only at the address the core gives for the phone", async () => {
   const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true as never);
+  const there = "https://box.tail0.ts.net:3000/";
+  const call = jest.fn(async () => ({ url: there }));
   const card = { type: "browser", tab: "t1", url: URL, title: "Acme", state: "agent" } as never;
-  const ui = await render(<BrowserCard part={card} agentName="Kai" client={fakeClient().client} />);
-  expect(ui.queryByRole("link")).toBeNull();
-  expect(open).not.toHaveBeenCalled();
+  const ui = await render(<BrowserCard part={card} agentName="Kai" client={{ call } as never} />);
+  await act(async () => void fireEvent.press(ui.getByRole("link")));
+  expect(call).toHaveBeenCalledWith("pages.open", { url: URL, here: false }, "key");
+  expect(open.mock.calls).toEqual([[there]]);
   await ui.unmount();
+  const alone = await render(<BrowserCard part={card} agentName="Kai" />);
+  expect(alone.queryByRole("link")).toBeNull();
+  await alone.unmount();
 });
