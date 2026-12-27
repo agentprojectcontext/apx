@@ -129,6 +129,11 @@ test("the owner sets up an account by chatting and turns on what the agent shows
     await only.fill("notas");
     await only.press("Enter");
     await expect(settings.getByText("“notas” no es un sitio")).toBeVisible();
+    // However many there are, the field stays inside the window.
+    const field = settings.locator(".apx-taginput").first();
+    const [inner, outer] = [await field.boundingBox(), await settings.boundingBox()];
+    expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThan((outer?.x ?? 0) + (outer?.width ?? 0));
+    expect(inner?.x ?? 0).toBeGreaterThan(outer?.x ?? 0);
     await only.scrollIntoViewIfNeeded();
     await both("7-sitios");
     await settings.getByText("Qué puede usar").scrollIntoViewIfNeeded();
