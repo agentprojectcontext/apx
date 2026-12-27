@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
 import { hatBase, hatPlans, mayUseHats, saveHatPlan, writesHats } from "../domain/hat-plans.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
+import { READY_HATS } from "../domain/ready-hats.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
 import { askedForHat } from "../engine/hats.ts";
@@ -21,9 +22,19 @@ const called = <T extends { id: string; name: string; slug?: string | undefined 
 ): T | undefined => list.find((x) => x.id === ref || x.slug === ref) ?? list.find((x) => fold(x.name) === fold(ref));
 
 export function hatWriteTool(store: Store): Tool {
-  const row = (h: AgentRecord) => ({ id: h.id, name: hatName(h), ...(h.description ? { for: h.description } : {}) });
+  const row = (h: AgentRecord) => ({
+    id: h.id,
+    name: hatName(h),
+    ...(h.description ? { for: h.description } : {}),
+    ...(store.myHats.isOff(h.id) ? { off: true } : {}),
+  });
+  /** The hats projects keep of the agents they had, each in the place that is not the owner's own list. */
+  const theirs = () => store.agents.hats(store.projects.list().map((p) => p.id));
+  const oneOfTheirs = (ref: string | undefined): AgentRecord | undefined =>
+    ref === undefined || called(store.agents.mine(), ref) ? undefined : theirs().find((h) => h.id === ref);
+  const place = (h: AgentRecord) => store.projects.get(h.project_id ?? "")?.name;
   const args = z.object({
-    hat: z.string().max(120).optional().describe("one of the owner's, by id or name: alone, reads it"),
+    hat: z.string().max(120).optional().describe("one there is, by id (or name, the owner's own): alone, reads it"),
     name: z.string().trim().min(1).max(60).optional().describe("what it does, in one or two words"),
     description: z.string().trim().max(200).optional().describe("what it is for, in a line"),
     instructions: z.string().trim().min(1).max(HAT_WORDS_MAX).optional().describe("how to work with it on, whole"),
@@ -31,25 +42,117 @@ export function hatWriteTool(store: Store): Tool {
     shape: z.enum(HAT_SHAPES).optional().describe("its drawing"),
     project: z.string().max(120).optional().describe("the project that will use it, by id or name"),
     asked: z.boolean().optional().describe("the owner asked for this hat or this change: saves it now"),
+    ready: z.array(z.string().max(60)).max(50).optional().describe("ids of ready ones to add as they are"),
+    off: z.array(z.string().max(120)).max(200).optional().describe("ids to turn off: kept, offered nowhere"),
+    on: z.array(z.string().max(120)).max(200).optional().describe("ids to turn on again"),
+    remove: z.array(z.string().max(120)).max(200).optional().describe("ids to delete, or take out of their project"),
   });
+  type Args = z.output<typeof args>;
+  const writing = (a: Args) => a.name ?? a.instructions ?? a.description ?? a.skills ?? a.shape;
+  const lists = (a: Args) => !!(a.ready?.length || a.off?.length || a.on?.length || a.remove?.length);
+  const changesTheirs = (a: Args) => writing(a) !== undefined && !!oneOfTheirs(a.hat);
+  const known = (ids: readonly string[]): AgentRecord[] => {
+    const all = [...store.agents.mine(), ...theirs()];
+    return ids.map((id) => {
+      const hat = all.find((h) => h.id === id);
+      if (!hat) throw new Error(`no hat with the id "${id}": call hat_write with no args for them`);
+      return hat;
+    });
+  };
+  const said = (hats: readonly AgentRecord[]) =>
+    hats.map((h) => (place(h) ? `${hatName(h)} (${place(h)})` : hatName(h))).join(", ");
   return defineTool({
     name: "hat_write",
     description:
-      "Hats (sombreros): ways of working the owner puts on a project's agent. Load apx-hats before writing one. No args: the owner's hats and the projects that use them. name + instructions: a new one; with hat, a change to it. asked: saved now, else a card asks the owner. It shows as a card either way.",
+      "Hats (sombreros): ways of working the owner puts on a project's agent. Load apx-hats before writing one. No args: every hat, the ready ones and the projects that use them. name + instructions: a new one; with hat, a change to it. asked: saved now, else a card asks the owner. ready, off, on, remove: several at once.",
     args,
     when: (thread) => {
       const agent = store.agents.get(thread.agent_ids[0] ?? "");
       return !!agent && writesHats(store, agent) && worksForOwner(store, thread);
     },
     effect: "local",
+    // Taking hats away is read first by the owner, all in one card; the rest of what they set up changes at their word.
+    confirm: (a) => (a.remove?.length ? "always" : lists(a) || changesTheirs(a) ? "untrusted" : "never"),
+    ownerSetting: (a) => lists(a) || changesTheirs(a),
+    explain: (a) => (a.remove?.length ? `Remove these hats: ${said(known(a.remove))}` : undefined),
     deadlineMs: 15_000,
-    title: (a) => (a.instructions || a.name ? "Wrote a hat" : "Looked at the hats"),
+    title: (a) =>
+      a.remove?.length
+        ? "Removed hats"
+        : a.off?.length || a.on?.length
+          ? "Turned hats on or off"
+          : a.instructions || a.name || a.ready?.length
+            ? "Wrote a hat"
+            : "Looked at the hats",
+    check: (a) => {
+      known([...(a.remove ?? []), ...(a.off ?? []), ...(a.on ?? [])]);
+      const missing = (a.ready ?? []).filter((id) => !READY_HATS.some((h) => h.id === id));
+      if (missing.length) throw new Error(`no ready hat ${missing.join(", ")}: call hat_write with no args for them`);
+      if (lists(a) && (a.hat || writing(a) !== undefined))
+        throw new Error("ready, off, on and remove go in a call of their own, without hat or its text");
+    },
     async run(a, ctx) {
+      const asOwner = ctx.callAsOwner;
+      if (lists(a)) {
+        if (!asOwner) return "not run: the owner did not approve it";
+        const done: string[] = [];
+        if (a.ready?.length) {
+          const has = new Set(store.agents.mine().map((h) => fold(h.name)));
+          const added = READY_HATS.filter((h) => a.ready?.includes(h.id) && !has.has(fold(h.name)));
+          store.tx(() => {
+            for (const { name, description, instructions, shape } of added)
+              store.myHats.save(undefined, {
+                name,
+                description,
+                prompt: instructions,
+                skills: [],
+                model: undefined,
+                shape,
+              });
+          });
+          done.push(added.length ? `added: ${added.map((h) => h.name).join(", ")}` : "the owner already had those");
+        }
+        const [off, on, gone] = [known(a.off ?? []), known(a.on ?? []), known(a.remove ?? [])];
+        for (const h of off) store.myHats.setOff(h.id, true);
+        for (const h of on) store.myHats.setOff(h.id, false);
+        for (const h of gone) {
+          if (h.project_id) await asOwner("agents.archive", { agent: h.id });
+          else store.myHats.remove(h.id);
+        }
+        if (off.length) done.push(`turned off: ${said(off)}`);
+        if (on.length) done.push(`turned on: ${said(on)}`);
+        if (gone.length) done.push(`removed: ${said(gone)}`);
+        return done.join("\n");
+      }
       const mine = store.agents.mine();
       const old = a.hat ? called(mine, a.hat) : undefined;
-      if (a.hat && !old)
-        throw new Error(`"${a.hat}" is not one of the owner's own hats: call hat_write with no args for them`);
-      const writes = a.name ?? a.instructions ?? a.description ?? a.skills ?? a.shape ?? a.project;
+      const kept = oneOfTheirs(a.hat);
+      if (a.hat && !old && !kept)
+        throw new Error(`"${a.hat}" is no hat of the owner's: call hat_write with no args for them and their ids`);
+      if (kept) {
+        if (writing(a) === undefined)
+          return JSON.stringify({
+            ...row(kept),
+            project: place(kept),
+            skills: kept.skills ?? [],
+            instructions: kept.prompt,
+          });
+        if (a.project)
+          throw new Error("a project's own hat stays in it: write one of the owner's own to use it elsewhere");
+        if (!asOwner) return "not run: the owner did not approve it";
+        const name = a.name && onlyVisible(a.name).trim();
+        await asOwner("agents.update", {
+          agent: kept.id,
+          // It is called after its agent's role when it had one.
+          ...(name && name !== hatName(kept) ? (hatName(kept) === kept.name ? { name } : { role: name }) : {}),
+          ...(a.description === undefined ? {} : { description: onlyVisible(a.description).trim() }),
+          ...(a.instructions === undefined ? {} : { prompt: onlyVisible(a.instructions).trim() }),
+          ...(a.skills === undefined ? {} : { skills: a.skills.map(onlyVisible) }),
+        });
+        if (a.shape) store.myHats.setLook(kept.id, a.shape);
+        return `saved: ${name ?? hatName(kept)}, of ${place(kept)}`;
+      }
+      const writes = writing(a) ?? a.project;
       if (writes === undefined) {
         const read = old && {
           ...row(old),
@@ -65,8 +168,9 @@ export function hatWriteTool(store: Store): Tool {
               id: p.id,
               name: p.name,
               uses: store.myHats.pick(p.id) === "all" ? "all of the owner's" : "the ones chosen",
-              own: store.agents.hats([p.id]).map(hatName),
+              own: store.agents.hats([p.id]).map(row),
             })),
+            ready: READY_HATS.map((h) => `${h.id}: ${h.description}`),
           },
         );
       }
@@ -105,12 +209,13 @@ export function hatWriteTool(store: Store): Tool {
         p.state === "offered" && (old ? p.hat === old.id : !p.hat && fold(p.name) === fold(name));
       for (const card of hatPlans.inThread(store, ctx.thread.id))
         if (replaces(card.part) && card.message.run_id !== ctx.run.id) hatPlans.set(store, card, { state: "closed" });
-      // Words from outside, or work the owner did not ask for, never become a hat by themselves.
-      const now = a.asked === true && !ctx.untrusted() && askedForHat(store, ctx.run);
-      const shown = now ? saveHatPlan(store, plan) : plan;
+      // Words this turn read from outside, or work the owner did not ask for, never become a hat by themselves.
+      const wanted = askedForHat(store, ctx.run);
+      const now = a.asked === true && !ctx.readOutside() && wanted;
+      const shown: HatPlan = now ? saveHatPlan(store, plan) : { ...plan, ...(wanted ? { goes_on: true } : {}) };
       ctx.upsertPart((p) => p.type === "hat_plan" && replaces(p), shown);
       if (!now)
-        return "on a card in this chat, not saved: the owner reads it and saves it there. Say so in one line, with what you decided for them. To correct it, send it again whole with the same name.";
+        return `on a card in this chat, not saved: the owner reads it and saves it there. Say so in one line, with what you decided for them${wanted ? "; once they save it you get a turn to go on with the rest, so do not ask them to tell you" : ""}. To correct it, send it again whole with the same name.`;
       const slug = store.agents.get(shown.hat ?? "")?.slug;
       return `saved: hat ${shown.hat} (hat:${slug})${project ? `, used by ${project.name}` : ""}. Its card is in this chat, with a button to start a session with it on. If they also asked for work with it, go on now: start_session with owner:true, that project and agent:"${slug}".`;
     },

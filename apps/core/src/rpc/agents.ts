@@ -112,7 +112,12 @@ export function agentHandlers(
   /** One of the owner's own hats says where it may be put on, so each chat offers its project's. */
   const withPlaces = (former: AgentRecord[]): AgentRecord[] => {
     const places = store.myHats.places();
-    return places.size ? former.map((a) => (places.has(a.id) ? { ...a, hat_in: places.get(a.id) } : a)) : former;
+    return former.map((a) => ({
+      ...a,
+      ...(places.has(a.id) ? { hat_in: places.get(a.id) } : {}),
+      // Turned off, only a chat that has it on goes on showing it.
+      ...(a.is_hat && store.myHats.isOff(a.id) ? { is_hat: undefined } : {}),
+    }));
   };
   /** One of the owner's own hats is no agent: it is written from its page alone (rpc/my-hats.ts). */
   const notMine = (id: string): void => {

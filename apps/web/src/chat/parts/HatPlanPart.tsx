@@ -3,7 +3,7 @@ import "./channel-plan.css";
 import type { HatPlan } from "@apx/protocol";
 import { secureRequestKey } from "@apx/protocol/client";
 import { offersHats } from "@apx/protocol/hat-place";
-import { Badge, Button, Icons, Menu } from "@apx/ui";
+import { Badge, Button, IconButton, Icons, Menu, type MenuEntry } from "@apx/ui";
 import { useRef, useState } from "react";
 import { HatMark } from "../../common/Hats.tsx";
 import { acceptHat, sessionWith, wearHere } from "../../data/hatPlan.ts";
@@ -31,7 +31,7 @@ function Plan({ part, threadId, messageId }: Props) {
         <span>{t("chPlan.closed")}</span>
       </div>
     );
-  const saved = part.state === "saved";
+  if (part.state === "saved") return <Saved part={part} threadId={threadId} />;
   const save = async () => {
     setBusy(true);
     setProblem("");
@@ -49,11 +49,6 @@ function Plan({ part, threadId, messageId }: Props) {
     <div ref={box} className="inputcard chplan">
       <div className="chplan__head">
         <span className="chplan__where">{t(part.base ? "hatPlan.change" : "hatPlan.new")}</span>
-        {saved && (
-          <Badge tone="brand" dot>
-            {t("hatPlan.saved")}
-          </Badge>
-        )}
       </div>
       <div className="chplan__hat">
         <HatMark look={{ shape: part.shape }} size={56} />
@@ -71,91 +66,91 @@ function Plan({ part, threadId, messageId }: Props) {
       )}
       {problem && (
         <p className="inputcard__reason" role="alert">
-          {t(saved ? "hatPlan.nextFailed" : "hatPlan.failed", { error: problem })}
+          {t("hatPlan.failed", { error: problem })}
         </p>
       )}
       <div className="chplan__actions">
-        {saved ? (
-          <HatNext hat={part.hat ?? ""} project={part.project?.id} threadId={threadId} say={setProblem} />
-        ) : (
-          <>
-            <Button size="sm" loading={busy} onClick={() => void save()}>
-              {t("hatPlan.save")}
-            </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={change}>
-              {t("chPlan.change")}
-            </Button>
-          </>
-        )}
+        <Button size="sm" loading={busy} onClick={() => void save()}>
+          {t("hatPlan.save")}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={change}>
+          {t("chPlan.change")}
+        </Button>
       </div>
     </div>
   );
 }
 
-/** What to do with it now: put it on this chat's agent, or start a session with one that can wear it. */
-function HatNext({
-  hat,
-  project,
-  threadId,
-  say,
-}: {
-  hat: string;
-  project?: string | undefined;
-  threadId: string;
-  say: (problem: string) => void;
-}) {
+/** Once saved, one line: what it is, that it is there, and what to do with it in a menu. */
+function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
   const t = useT();
+  const hat = part.hat ?? "";
   const thread = useData((s) => s.threads[threadId]);
   const projects = useData((s) => s.projects);
   const agents = useData((s) => s.agents);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
   const nameOf = (id?: string) => (id ? (agents[id]?.name ?? "") : "");
-  const places = projects.filter((p) => p.hats && agents[p.hats] && (!project || p.id === project));
+  const places = projects.filter((p) => p.hats && agents[p.hats] && (!part.project || p.id === part.project.id));
   const run = async (what: () => Promise<string | undefined>) => {
     setBusy(true);
-    say("");
+    setProblem("");
     const why = await what();
     setBusy(false);
-    if (why) say(why);
+    if (why) setProblem(why);
   };
-  const start = (place: string) => run(() => sessionWith(place, hat, secureRequestKey(), go.inboxThread));
   const here = thread?.project_id && offersHats(thread, projects) ? thread.project_id : undefined;
-  const only = places.length === 1 ? places[0] : undefined;
-  const variant = here ? "secondary" : "primary";
+  const worn = Boolean(here) && thread?.hat === hat;
+  const items: MenuEntry[] = [
+    { label: t("hatPlan.open"), icon: <Icons.Eye size={14} />, onSelect: () => go.hats(hat) },
+    ...(here && !worn
+      ? [
+          {
+            label: t("hatPlan.wear", { agent: nameOf(thread?.agent_ids[0]) }),
+            icon: <Icons.Check size={14} />,
+            onSelect: () => void run(() => wearHere(threadId, here, hat)),
+          },
+        ]
+      : []),
+    ...places.map((p) => ({
+      label: t("hatPlan.session", { agent: nameOf(p.hats) }),
+      description: p.name,
+      icon: <Icons.MessageCircle size={14} />,
+      onSelect: () => void run(() => sessionWith(p.id, hat, secureRequestKey(), go.inboxThread)),
+    })),
+  ];
   return (
-    <>
-      {here &&
-        (thread?.hat === hat ? (
-          <span className="chplan__detail">{t("hatPlan.worn", { agent: nameOf(thread.agent_ids[0]) })}</span>
-        ) : (
-          <Button size="sm" disabled={busy} onClick={() => void run(() => wearHere(threadId, here, hat))}>
-            {t("hatPlan.wear", { agent: nameOf(thread?.agent_ids[0]) })}
-          </Button>
-        ))}
-      {only ? (
-        <Button size="sm" variant={variant} disabled={busy} onClick={() => void start(only.id)}>
-          {t("hatPlan.session", { agent: nameOf(only.hats) })}
-        </Button>
-      ) : (
-        places.length > 1 && (
-          <Menu
-            align="start"
-            items={places.map((p) => ({
-              label: nameOf(p.hats),
-              description: p.name,
-              onSelect: () => void start(p.id),
-            }))}
-            trigger={
-              <Button size="sm" variant={variant} disabled={busy} trailingIcon={<Icons.ChevronDown size={14} />}>
-                {t("hatPlan.sessionWith")}
-              </Button>
-            }
-          />
-        )
+    <div className="inputcard chplan chplan--saved">
+      <div className="chplan__hat">
+        <HatMark look={{ shape: part.shape }} size={32} />
+        <span className="chplan__text">
+          <h3 className="chplan__what">{part.name}</h3>
+          <span className="chplan__detail">
+            {worn ? t("hatPlan.worn", { agent: nameOf(thread?.agent_ids[0]) }) : part.description}
+          </span>
+        </span>
+        <Badge tone="brand" dot>
+          {t("hatPlan.saved")}
+        </Badge>
+        <Menu
+          align="end"
+          items={items}
+          trigger={
+            <IconButton
+              size="sm"
+              shape="circle"
+              disabled={busy}
+              label={t("hatPlan.more", { name: part.name })}
+              icon={<Icons.Ellipsis size={14} />}
+            />
+          }
+        />
+      </div>
+      {problem && (
+        <p className="inputcard__reason" role="alert">
+          {t("hatPlan.nextFailed", { error: problem })}
+        </p>
       )}
-      <Button size="sm" variant="ghost" onClick={() => go.hats(hat)}>
-        {t("hatPlan.open")}
-      </Button>
-    </>
+    </div>
   );
 }

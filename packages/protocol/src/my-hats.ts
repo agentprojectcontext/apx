@@ -12,6 +12,8 @@ export const OwnerHat = Hat.extend({
   /** The project it is of; the owner's own have none. */
   project: Named.optional(),
   used_in: z.array(Named),
+  /** The owner turned it off: it is kept, and no chat offers it. */
+  off: z.literal(true).optional(),
   /** What works with it now. */
   now: z
     .object({
@@ -32,6 +34,35 @@ export const HatPlace = Named.extend({
 export type HatPlace = z.infer<typeof HatPlace>;
 
 export const HAT_WORDS_MAX = 30_000;
+export const HATS_AT_ONCE = 100;
+
+/** What each group of ready hats is for. */
+export const HAT_GROUPS = ["build", "design", "sell", "write", "run", "learn", "home"] as const;
+export type HatGroup = (typeof HAT_GROUPS)[number];
+
+/** A hat ready to add, as APX brings it. */
+export const ReadyHat = z
+  .object({
+    id: z.string(),
+    group: z.enum(HAT_GROUPS),
+    name: z.string(),
+    description: z.string(),
+    instructions: z.string(),
+    shape: Shape,
+  })
+  .strict();
+export type ReadyHat = z.infer<typeof ReadyHat>;
+
+const Written = {
+  name: z.string().trim().min(1).max(60),
+  /** What it is for, in a line. */
+  description: z.string().trim().max(200).default(""),
+  /** How to work with it on. */
+  instructions: z.string().trim().min(1).max(HAT_WORDS_MAX),
+  skills: z.array(z.string().min(1).max(120)).max(50).default([]),
+  model: z.string().min(1).max(200).nullish(),
+  shape: Shape.optional(),
+};
 
 export const myHatsMethods = {
   /** Every hat there is, the owner's first, and the projects one may be used in. */
@@ -47,17 +78,31 @@ export const myHatsMethods = {
       z
         .object({
           hat: z.string().min(1).optional(),
-          name: z.string().trim().min(1).max(60),
-          /** What it is for, in a line. */
-          description: z.string().trim().max(200).default(""),
-          /** How to work with it on. */
-          instructions: z.string().trim().min(1).max(HAT_WORDS_MAX),
-          skills: z.array(z.string().min(1).max(120)).max(50).default([]),
-          model: z.string().min(1).max(200).nullish(),
-          shape: Shape.optional(),
+          ...Written,
         })
         .strict(),
     result: () => z.object({ hat: OwnerHat }).strict(),
+    effect: true,
+    access: "human",
+  }),
+  /** The hats APX brings ready to add, in English. */
+  "hats.ready": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () => z.object({ hats: z.array(ReadyHat) }).strict(),
+    effect: false,
+    access: "human",
+  }),
+  /** Adds several hats of the owner's own at once: ready ones, or read from files. All of them or none. */
+  "hats.add": deferMethod({
+    params: () => z.object({ hats: z.array(z.object(Written).strict()).min(1).max(HATS_AT_ONCE) }).strict(),
+    result: () => z.object({ hats: z.array(z.string()) }).strict(),
+    effect: true,
+    access: "human",
+  }),
+  /** Turns any hat off or on again, a project's too: off, it is kept and no chat offers it. */
+  "hats.off": deferMethod({
+    params: () => z.object({ hats: z.array(z.string().min(1)).min(1).max(500), off: z.boolean() }).strict(),
+    result: () => z.object({}).strict(),
     effect: true,
     access: "human",
   }),

@@ -47,7 +47,7 @@ export function RoundButton({ icon, label, onPress, strong = false }: Omit<TopAc
   );
 }
 
-function Lead({ icon, label, onPress, brand = false }: Omit<TopAction, "dot"> & { brand?: boolean }) {
+function Lead({ icon, label, onPress }: Omit<TopAction, "dot">) {
   const theme = useTheme();
   const s = useStyles();
   return (
@@ -55,9 +55,9 @@ function Lead({ icon, label, onPress, brand = false }: Omit<TopAction, "dot"> & 
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [s.lead, brand && s.brand, pressed && s.pressed]}
+      style={({ pressed }) => [s.lead, pressed && s.pressed]}
     >
-      <Icon name={icon} size={20} color={brand ? theme.brandSoftFg : theme.fg} />
+      <Icon name={icon} size={20} color={theme.fg} />
     </Pressable>
   );
 }
@@ -87,7 +87,7 @@ function TopActions({ actions }: { actions: readonly TopAction[] }) {
 
 /**
  * The top of every page, on the app's frame and outside the page's box: a bare title between round buttons that float
- * on their own. The first one is the only fixed one: the menu, in the brand's green, or the way back where `back` says
+ * on their own. The first one is the only fixed one: the menu, or the way back where `back` says
  * there is one. The rest belongs to the page: `actions`, its `search` (which takes the title's place while open) and
  * `right`.
  */
@@ -123,7 +123,7 @@ export function TopBar({
       {back ? (
         <Lead icon="ArrowLeft" label={t("back")} onPress={back} />
       ) : menu ? (
-        <Lead icon="Menu" label={t("menu")} onPress={menu} brand />
+        <Lead icon="Menu" label={t("menu")} onPress={menu} />
       ) : (
         <View style={s.noLead} />
       )}
@@ -189,7 +189,6 @@ const useStyles = makeStyles((theme) => ({
   },
   rest: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
   noLead: { width: 4 },
-  brand: { backgroundColor: theme.brandSoft },
   round: {
     width: SIZE,
     height: SIZE,

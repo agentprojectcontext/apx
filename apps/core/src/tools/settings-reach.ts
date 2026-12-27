@@ -19,6 +19,8 @@ export const BY_TOOL: Readonly<Record<string, string>> = {
   "browser.evaluate": "browser_evaluate",
   "asana.write": "asana",
   "hats.save": "hat_write",
+  "hats.add": "hat_write",
+  "hats.off": "hat_write",
 };
 
 /**

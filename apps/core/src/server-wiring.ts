@@ -15,7 +15,7 @@ import { nativeApproval } from "./domain/approvals.ts";
 import type { Store } from "./domain/store.ts";
 import { type Added, tellAdded } from "./engine/added.ts";
 import { audienceOf } from "./engine/audience.ts";
-import { type Connected, wakeAfterConnect } from "./engine/connect-wake.ts";
+import { type Connected, wakeAfterConnect, wakeAfterHat } from "./engine/connect-wake.ts";
 import { createHooks } from "./engine/hooks.ts";
 import type { Permissions } from "./engine/permissions.ts";
 import { applyProfile, listProfiles, type ProfileRoot } from "./engine/profiles.ts";
@@ -435,7 +435,9 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...accountHandlers(d.account),
     ...agentMigrationHandlers(d.agentMigration),
     ...projectHatsHandlers(d.store, d.allHats),
-    ...myHatsHandlers(d.store, d.engines, d.upkeep.study),
+    ...myHatsHandlers(d.store, d.engines, d.upkeep.study, (message, hat) =>
+      wakeAfterHat(d.store, d.engine.admit, message, hat),
+    ),
     ...publicArtifactHandlers({ store: d.store, publications: d.publications }),
     ...environmentHandlers(d.store, d.vm, d.engine.cancel),
     ...desktopInstallHandlers(d.desktopInstaller),

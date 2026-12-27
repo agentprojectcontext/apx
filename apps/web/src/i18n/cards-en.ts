@@ -87,7 +87,7 @@ export const enCards = {
   "hatPlan.wear": "Put it on {agent}",
   "hatPlan.worn": "{agent} has it on",
   "hatPlan.session": "Start a session with {agent}",
-  "hatPlan.sessionWith": "Start a session with…",
+  "hatPlan.more": "What to do with {name}",
   "hatPlan.nextFailed": "It did not go through: {error}",
   "hatPlan.failed": "It was not saved: {error}",
   "chPlan.title": "This is how I will answer",

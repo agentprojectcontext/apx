@@ -206,6 +206,8 @@ export const HatPlan = z.object(
     shape: () => z.string(),
     /** The project that uses it from then on. */
     project: () => z.object({ id: z.string(), name: z.string() }).optional(),
+    /** The owner had asked for it: once saved, its agent goes on with the rest of what they asked. */
+    goes_on: () => z.boolean().optional(),
   }),
 );
 export type HatPlan = z.infer<typeof HatPlan>;

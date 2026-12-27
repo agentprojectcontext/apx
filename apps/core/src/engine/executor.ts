@@ -78,6 +78,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     for (const t of await o.late()) if (!byName.has(t.name)) byName.set(t.name, t);
   };
   let untrusted = o.untrusted;
+  let readOutside = false;
   let onlyOwner = Boolean(o.onlyOwner);
   let toolsRan = 0;
 
@@ -416,6 +417,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       // Only the tool's own work stops for the owner's words; their cards above still answer to the turn.
       signal: workSignal,
       untrusted: () => untrusted,
+      readOutside: () => readOutside,
       onlyOwner: ownerAlone,
       approved: () => approved,
       ...(here ? { onThisComputer: true as const } : {}),
@@ -561,7 +563,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const release = o.permissions.hold(run.id, callId, callThread);
     const out = await runTool(tool, args, { ...ctx, runCommand: (c) => runCommand(o, c, run) }).finally(release);
     const images = out.ok && seen.length ? { images: seen } : {};
-    if (out.text.includes(UNTRUSTED_MARK) && !tool.local?.(args)) untrusted = true;
+    if (out.text.includes(UNTRUSTED_MARK) && !tool.local?.(args)) untrusted = readOutside = true;
     if (bringsOthersWords(name) || !ownerText(out.text)) onlyOwner = false;
     // The model gets a capped copy; only a cut text is kept whole for read_output, as the model log holds the rest.
     const shown = cap(out.text);
@@ -746,7 +748,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
   const observe: TurnIO["observe"] = (ev) => {
     const run = o.run();
     // What an external agent fetched from the web is now in its context.
-    if (ev.kind === "fetch") untrusted = true;
+    if (ev.kind === "fetch") untrusted = readOutside = true;
     if (!seen.has(ev.callId)) {
       seen.set(ev.callId, now());
       const looks = LOOKING.has(ev.kind);

@@ -1,9 +1,10 @@
 // The owner's own hats (DECISIONS.md#d-322): listed with the ones projects keep, written, drawn, and given to projects.
 // All of it is the owner's own hand: an agent writes one they asked for, or leaves it on a card for them (DECISIONS.md#d-349).
-import type { HatPlace, OwnerHat } from "@apx/protocol";
+import type { HatPlace, HatPlan, Message, OwnerHat, Params } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { AuxAbout } from "../domain/aux-calls.ts";
 import { hatPlans, saveHatPlan } from "../domain/hat-plans.ts";
+import { READY_HATS } from "../domain/ready-hats.ts";
 import type { EngineIds } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
@@ -23,7 +24,13 @@ const DRAFT = [
 ].join("\n");
 const DRAFT_CHARS = 4_000;
 
-export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) {
+export function myHatsHandlers(
+  store: Store,
+  engines: EngineIds,
+  ask: AskLight,
+  /** The owner saved one from its card, in this message. */
+  saved: (message: Message, hat: HatPlan) => void = () => {},
+) {
   const teamOf = (project: string) => store.agents.list().filter((a) => a.project_id === project && a.kind === "agent");
   const places = (): HatPlace[] =>
     store.projects.list().flatMap((p): HatPlace[] => {
@@ -41,12 +48,29 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
     return {
       ...hatShown(store, a),
       ...(project ? { project } : {}),
+      ...(store.myHats.isOff(a.id) ? { off: true as const } : {}),
       now: store.myHats.inUse(a.id),
       used_in: project ? [project] : (store.myHats.places().get(a.id) ?? []).flatMap(named),
     };
   };
   const mine = (id: string): void => {
     if (!store.agents.isMine(id)) throw notFound(`hat ${id}`);
+  };
+  type Written = Omit<Params<"hats.save">, "hat">;
+  const written = (id: string | undefined, p: Written): AgentRecord => {
+    const why = p.model ? refProblem(p.model, engines) : undefined;
+    if (why) throw badRequest(why);
+    // An imported file's words reach every agent that may wear it: only what the owner can see.
+    const name = onlyVisible(p.name).trim();
+    if (!name) throw badRequest("a hat needs a name");
+    return store.myHats.save(id, {
+      name,
+      description: onlyVisible(p.description ?? ""),
+      prompt: onlyVisible(p.instructions),
+      skills: (p.skills ?? []).map(onlyVisible),
+      model: p.model ?? undefined,
+      shape: p.shape,
+    });
   };
 
   return {
@@ -56,23 +80,22 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
       const theirs = store.agents.hats(projects.map((p) => p.id));
       return { hats: [...store.agents.mine(), ...theirs].map(shown), projects };
     },
+    "hats.ready": () => ({ hats: [...READY_HATS] }),
+    "hats.add": ({ hats }, ctx) => {
+      owner(ctx);
+      return { hats: store.tx(() => hats.map((p) => written(undefined, p).id)) };
+    },
+    "hats.off": ({ hats, off }, ctx) => {
+      owner(ctx);
+      store.tx(() => {
+        for (const id of hats) store.myHats.setOff(id, off);
+      });
+      return {};
+    },
     "hats.save": (p, ctx) => {
       owner(ctx);
       if (p.hat) mine(p.hat);
-      const why = p.model ? refProblem(p.model, engines) : undefined;
-      if (why) throw badRequest(why);
-      // An imported file's words reach every agent that may wear it: only what the owner can see.
-      const name = onlyVisible(p.name).trim();
-      if (!name) throw badRequest("a hat needs a name");
-      const saved = store.myHats.save(p.hat, {
-        name,
-        description: onlyVisible(p.description ?? ""),
-        prompt: onlyVisible(p.instructions),
-        skills: (p.skills ?? []).map(onlyVisible),
-        model: p.model ?? undefined,
-        shape: p.shape,
-      });
-      return { hat: shown(saved) };
+      return { hat: shown(written(p.hat, p)) };
     },
     "hats.accept": ({ message, plan }, ctx) => {
       owner(ctx);
@@ -81,7 +104,9 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
       const p = at.part;
       if (p.state === "saved") return { part: p };
       if (p.state === "closed") throw conflict("a newer version took its place");
-      return { part: hatPlans.set(store, at, saveHatPlan(store, p)) };
+      const part = hatPlans.set(store, at, saveHatPlan(store, p));
+      saved(at.message, part);
+      return { part };
     },
     "hats.look": ({ hat, shape }, ctx) => {
       owner(ctx);
@@ -116,6 +141,15 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
     },
   } satisfies Pick<
     Handlers,
-    "hats.accept" | "hats.delete" | "hats.draft" | "hats.list" | "hats.look" | "hats.save" | "projects.hats_pick"
+    | "hats.accept"
+    | "hats.add"
+    | "hats.delete"
+    | "hats.draft"
+    | "hats.list"
+    | "hats.look"
+    | "hats.off"
+    | "hats.ready"
+    | "hats.save"
+    | "projects.hats_pick"
   >;
 }

@@ -55,6 +55,7 @@ export const usePlanStyles = makeStyles((theme) => ({
     borderColor: theme.border,
     backgroundColor: theme.surface,
   },
+  small: { gap: 8, paddingVertical: 10, paddingHorizontal: 12 },
   head: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   where: { flexShrink: 1, color: theme.fgMuted, fontSize: 12 },
   on: { color: theme.fg, fontSize: 12, fontWeight: "600" },

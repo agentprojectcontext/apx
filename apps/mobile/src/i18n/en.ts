@@ -1048,7 +1048,7 @@ export const en = {
   hatPlanWear: "Put it on {agent}",
   hatPlanWorn: "{agent} has it on",
   hatPlanSession: "Start a session with {agent}",
-  hatPlanSessionWith: "Start a session with…",
+  hatPlanMore: "What to do with {name}",
   hatPlanNextFailed: "It did not go through: {error}",
   hatsEditShort: "Edit",
   chPlanWhere: "With other people · {account}",

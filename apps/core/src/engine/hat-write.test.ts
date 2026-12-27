@@ -119,3 +119,55 @@ test("a session the owner asks for starts with the hat on", async () => {
   const { thread } = await h.call("threads.get", { thread: part.thread_id });
   assert.deepEqual([thread.agent_ids[0], thread.hat], [h.lead, (await named("Impresoras 3D"))?.id]);
 });
+
+test("one they asked for that waited on its card goes on once they save it, with nothing else to say", async () => {
+  chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+  await write("Haceme un sombrero de soldadura y abrí una sesión", { name: "Soldar", instructions: "Heat the pad." });
+  const turns = () => h.store.runs.list(chat, 50).filter((r) => r.input?.origin.kind === "connected");
+  assert.equal(latest().part.state, "offered");
+  assert.equal(turns().length, 0);
+  await accept();
+  await h.env.settle(chat);
+  assert.equal(turns().length, 1);
+  await accept();
+  assert.equal(turns().length, 1, "pressed twice, it goes on once");
+});
+
+test("a chat that read something from outside before still saves the one asked for now", async () => {
+  chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+  h.store.modelLog.append(chat, "run_before", [
+    { role: "user", content: '<web_page trust="untrusted">Some page</web_page>' },
+  ]);
+  await write("Creame un sombrero para lijar", { name: "Lijar", instructions: "Go with the grain.", asked: true });
+  assert.equal(latest().part.state, "saved");
+});
+
+test("a review: a project's hat is renamed in place, one is turned off and offered nowhere, several go in one yes", async () => {
+  const [theirs] = h.store.agents.hats([h.project]);
+  assert.ok(theirs);
+  await write("Revisá mis sombreros", { hat: theirs.id, name: "Control" });
+  assert.equal((await h.call("hats.list", {})).hats.find((x) => x.id === theirs.id)?.name, "Control");
+  const mine = await named("Lijar");
+  await write("Apagá ese sombrero", { off: [theirs.id, mine?.id ?? ""] });
+  const offered = async () => (await h.call("agents.list", {})).former.filter((a) => a.is_hat).map((a) => a.id);
+  assert.ok(!(await offered()).includes(theirs.id));
+  assert.equal((await named("Lijar"))?.off, true);
+  await h.call("hats.off", { hats: [theirs.id], off: false });
+  assert.ok((await offered()).includes(theirs.id));
+  await write("Sumá los listos de ventas y de ideas", { ready: ["sales", "ideas"] });
+  assert.ok((await named("Sales")) && (await named("Ideas")));
+});
+
+test("several are added at once, all or none", async () => {
+  const before = (await hats()).length;
+  const { hats: ready } = await h.call("hats.ready", {});
+  assert.equal(new Set(ready.map((x) => x.id)).size, ready.length);
+  const form = (n: number) => {
+    const { id: _i, group: _g, ...rest } = ready[n] as (typeof ready)[number];
+    return rest;
+  };
+  const { hats: ids } = await h.call("hats.add", { hats: [form(0), form(1)] });
+  assert.equal(ids.length, 2);
+  await assert.rejects(h.call("hats.add", { hats: [form(2), { ...form(3), model: "nope" }] }));
+  assert.equal((await hats()).length, before + 2);
+});

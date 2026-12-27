@@ -314,6 +314,7 @@ test("a tool that becomes destructive on reconnection cannot use its old reading
           run,
           signal: new AbortController().signal,
           untrusted: () => true,
+          readOutside: () => true,
           upsertPart: () => {},
           call: unused,
           delegate: unused,

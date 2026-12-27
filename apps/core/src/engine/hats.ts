@@ -28,14 +28,18 @@ const oneAgent = (store: Store, agent: AgentRecord): boolean =>
 export const ownWords = (store: Store, agent: AgentRecord): string =>
   oneAgent(store, agent) ? store.hatWords.text(agent.id, agent.prompt) : agent.prompt;
 
-/**
- * The hats an agent may put on, when it is the one agent of its project: the project's, then the owner's own that they
- * let it use; no other agent has any.
- */
-export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
+/** Every hat of an agent's project, the ones turned off too: what a chat has on stays on. */
+const everyHatFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
   agent.project_id && oneAgent(store, agent)
     ? [...store.agents.hats([agent.project_id]), ...store.myHats.usedIn(agent.project_id)]
     : [];
+
+/**
+ * The hats an agent may put on, when it is the one agent of its project: the project's, then the owner's own that they
+ * let it use; no other agent has any, and none is one the owner turned off.
+ */
+export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
+  everyHatFor(store, agent).filter((h) => !store.myHats.isOff(h.id));
 
 /** The hat a word names among these: its id, short name or name, or the one its agent had. */
 const called = (hats: readonly AgentRecord[], ref: string): AgentRecord | undefined => {
@@ -74,7 +78,7 @@ export function hatOn(store: Store, thread: Thread, agent = agentOf(store, threa
   const { hat: id } = store.threads.context(thread.id);
   if (!id || !agent || agent.id !== thread.agent_ids[0] || !oneAgent(store, agent) || noPlace(store, thread))
     return undefined;
-  const known = hatsFor(store, agent).find((h) => h.id === id);
+  const known = everyHatFor(store, agent).find((h) => h.id === id);
   if (known) return known;
   const hat = store.agents.get(id);
   return hat?.project_id !== agent.project_id || store.agents.purged(id) ? undefined : hat;
@@ -203,7 +207,7 @@ export function hatLine(
   const thread = store.threads.get(chat.id);
   const id = thread && hatOn(store, thread, agent)?.id;
   if (id === said || !oneAgent(store, agent)) return undefined;
-  const hat = id ? hatsFor(store, agent).find((h) => h.id === id) : undefined;
+  const hat = id ? everyHatFor(store, agent).find((h) => h.id === id) : undefined;
   // Its file is gone: it still works with it, and there is nothing to draw or name anew.
   if (id && !hat) return undefined;
   store.threads.mergeContext(chat.id, { hat_said: id });
@@ -258,7 +262,10 @@ export function workerNamed(
   const at = store.agents.get(wearerIn(store, project) ?? "");
   const hat = store.agents.wearerOf(ref)
     ? store.agents.get(ref)
-    : (called(store.agents.hats(lineage(store.projects, project)), ref) ?? called(at ? hatsFor(store, at) : [], ref));
+    : (called(
+        store.agents.hats(lineage(store.projects, project)).filter((h) => !store.myHats.isOff(h.id)),
+        ref,
+      ) ?? called(at ? hatsFor(store, at) : [], ref));
   const agent = hat && store.agents.get(workerFor(store, hat.id, project).agent);
   return hat && agent ? { agent, hat } : store.agents.resolve(ref, project);
 }

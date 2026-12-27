@@ -28,6 +28,8 @@ export interface SearchSelectProps {
   popupClassName?: string;
   /** Under the list: actions beside picking (a "New agent" button); `close` shuts the list. */
   footer?: (close: () => void) => ReactNode;
+  /** A pick opens something that takes the cursor, so it does not go back to the button. */
+  leaves?: boolean;
 }
 
 type Group = { value: string; items: SelectOption[] };
@@ -66,11 +68,13 @@ export function SearchSelect({
   width,
   popupClassName,
   footer,
+  leaves = false,
 }: SearchSelectProps) {
   const { portalRef } = useApx();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  const picked = useRef(false);
   const current = options.find((o) => o.value === value) ?? null;
   const groups = useMemo<Group[]>(() => {
     const out: Group[] = [];
@@ -98,6 +102,7 @@ export function SearchSelect({
       items={groups}
       value={current}
       onValueChange={(o: SelectOption | null) => {
+        picked.current = true;
         setOpen(false);
         setQuery("");
         onValueChange(o?.value ?? null);
@@ -110,6 +115,7 @@ export function SearchSelect({
       inputValue={query}
       onInputValueChange={setQuery}
       onOpenChange={(next) => {
+        if (next) picked.current = false;
         setOpen(next);
         if (!next) setQuery("");
       }}
@@ -140,6 +146,8 @@ export function SearchSelect({
             style={width ? { width } : undefined}
             aria-label={label}
             initialFocus={search}
+            // What a pick opens takes the cursor: left on the button, the next letters would pick again.
+            finalFocus={() => !(picked.current && leaves)}
           >
             <div className="apx-searchselect__search">
               <Icons.Search size={14} />
