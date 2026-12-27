@@ -443,7 +443,7 @@ function More({ agent, role, d, serves, open, unfolded, projectAutonomy }: Props
           </div>
         )}
         {file && <Row title={t("card.move")} onClick={() => setMoving(true)} />}
-        {one && agent.project_id && <OneAgentPast agent={agent} project={agent.project_id} />}
+        {one && agent.project_id && <OneAgentPast project={agent.project_id} />}
         {!isSuper && !one && <Row title={t("card.delete")} onClick={() => setDeleting(true)} />}
       </div>
       {moving && (

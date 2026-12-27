@@ -229,7 +229,7 @@ export const ProjectScreen = lazy(
   ),
 );
 export const MarketplaceScreen = lazy(
-  withPacks(["resources"], () =>
+  withPacks(["resources", "hats"], () =>
     import("./marketplace/MarketplaceScreen.tsx").then((m) => ({ default: m.MarketplaceScreen })),
   ),
 );

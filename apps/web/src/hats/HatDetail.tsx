@@ -6,10 +6,8 @@ import { projectInitial, projectTone } from "../data/identity.ts";
 import { choiceLabel, useModels } from "../data/models.ts";
 import { notify } from "../data/notices.ts";
 import { type MessageKey, type T, useT } from "../i18n/index.ts";
-import { HatWords } from "../project/team/HatWords.tsx";
-import { QuickMark, quickItem } from "../shell/quickItem.tsx";
 import { hatFile } from "./file.ts";
-import { deleteHat, type HatForm, hatForm, keepHat, setHatIn } from "./store.ts";
+import { deleteHat, type HatForm, hatForm, keepHat, setHatIn, turnHat } from "./store.ts";
 
 const USED = ["chats", "tasks", "routines"] as const;
 
@@ -50,7 +48,6 @@ export function HatDetail({
   const config = useModels((s) => s.config);
   const [form, setForm] = useState<HatForm>();
   const [deleting, setDeleting] = useState(false);
-  const [words, setWords] = useState(false);
   // Read again when any of it was saved.
   useEffect(() => {
     let live = true;
@@ -71,15 +68,25 @@ export function HatDetail({
       run: () => void keepHat(hat.id, true),
     });
   };
+  const turn = async () => {
+    if (!(await turnHat(hat.id, !hat.off)) || hat.off) return;
+    notify(t("hats.turnedOff", { name: hat.name }), "info", {
+      label: t("hats.undo"),
+      run: () => void turnHat(hat.id, false),
+    });
+  };
   const items: MenuEntry[] = [
-    quickItem("hat", hat.id),
+    {
+      label: t(hat.off ? "hats.on" : "hats.off"),
+      icon: <Icons.Power size={14} />,
+      onSelect: () => void turn(),
+    },
     {
       label: t("hats.export"),
       icon: <Icons.Download size={14} />,
       disabled: !form,
       onSelect: () => form && download(form),
     },
-    ...(project ? [{ label: t("hats.words"), icon: <Icons.Eraser size={14} />, onSelect: () => setWords(true) }] : []),
     { type: "separator" },
     {
       label: project ? t("hats.takeOut", { project: project.name }) : t("hats.delete"),
@@ -93,10 +100,9 @@ export function HatDetail({
       <header className="hatview__head">
         {hat.look && <HatMark look={hat.look} size={128} />}
         <div className="hatview__who">
-          <h2>
-            {hat.name} <QuickMark kind="hat" id={hat.id} />
-          </h2>
+          <h2>{hat.name}</h2>
           {hat.description && <p>{hat.description}</p>}
+          {hat.off && <p className="hatview__off">{t("hats.offNote")}</p>}
           <div className="hatview__actions">
             <Button onClick={onEdit}>{t("hats.edit")}</Button>
             <Button variant="secondary" leadingIcon={<Icons.Copy size={14} />} onClick={onDuplicate}>
@@ -116,11 +122,48 @@ export function HatDetail({
           </div>
         </div>
       </header>
-      <section>
-        <h3>{t("hats.how")}</h3>
-        {form ? <p className="hatview__text">{form.instructions}</p> : <Skeleton shape="block" height={96} />}
-      </section>
-      <div className="hatview__pair">
+      <div className="hatview__facts">
+        <section>
+          <h3>{t("hats.where")}</h3>
+          <div className="hatview__places">
+            {hat.used_in.map((p) => (
+              <span key={p.id} className="hatview__place">
+                <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />
+                {p.name}
+                {!project && (
+                  <IconButton
+                    size="sm"
+                    shape="circle"
+                    label={t("hats.stopUsing", { project: p.name })}
+                    icon={<Icons.X size={12} />}
+                    onClick={() => {
+                      const place = projects.find((x) => x.id === p.id);
+                      if (place) void setHatIn(place, hat.id, false);
+                    }}
+                  />
+                )}
+              </span>
+            ))}
+            {!project && free.length > 0 && (
+              <Menu
+                align="start"
+                items={free.map((p) => ({
+                  label: p.name,
+                  icon: <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />,
+                  onSelect: () => void setHatIn(p, hat.id, true),
+                }))}
+                trigger={
+                  <Button size="sm" variant="outline" leadingIcon={<Icons.Plus size={13} />}>
+                    {t("hats.project")}
+                  </Button>
+                }
+              />
+            )}
+          </div>
+          {!hat.used_in.length && (
+            <p className="hatview__quiet">{t(projects.length ? "hats.whereNone" : "hats.noPlaces")}</p>
+          )}
+        </section>
         <section>
           <h3>{t("hats.skills")}</h3>
           {hat.skills?.length ? (
@@ -147,47 +190,7 @@ export function HatDetail({
           </p>
         </section>
       </div>
-      <section>
-        <h3>{t("hats.where")}</h3>
-        <div className="hatview__places">
-          {hat.used_in.map((p) => (
-            <span key={p.id} className="hatview__place">
-              <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />
-              {p.name}
-              {!project && (
-                <IconButton
-                  size="sm"
-                  shape="circle"
-                  label={t("hats.stopUsing", { project: p.name })}
-                  icon={<Icons.X size={12} />}
-                  onClick={() => {
-                    const place = projects.find((x) => x.id === p.id);
-                    if (place) void setHatIn(place, hat.id, false);
-                  }}
-                />
-              )}
-            </span>
-          ))}
-          {!project && free.length > 0 && (
-            <Menu
-              align="start"
-              items={free.map((p) => ({
-                label: p.name,
-                icon: <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />,
-                onSelect: () => void setHatIn(p, hat.id, true),
-              }))}
-              trigger={
-                <Button size="sm" variant="outline" leadingIcon={<Icons.Plus size={13} />}>
-                  {t("hats.project")}
-                </Button>
-              }
-            />
-          )}
-        </div>
-        {!hat.used_in.length && (
-          <p className="hatview__quiet">{t(projects.length ? "hats.whereNone" : "hats.noPlaces")}</p>
-        )}
-      </section>
+      <HatText form={form} />
       {deleting && (
         <ConfirmDialog
           title={t("hats.deleteTitle", { name: hat.name })}
@@ -200,7 +203,29 @@ export function HatDetail({
           onClose={() => setDeleting(false)}
         />
       )}
-      {words && <HatWords id={hat.id} name={hat.name} onClose={() => setWords(false)} />}
     </article>
+  );
+}
+
+/** How it works, cut to its first lines until the owner wants all of it. */
+function HatText({ form }: { form: HatForm | undefined }) {
+  const t = useT();
+  const text = form?.instructions ?? "";
+  const long = text.length > 700 || text.split("\n").length > 10;
+  const [all, setAll] = useState(false);
+  return (
+    <section>
+      <h3>{t("hats.how")}</h3>
+      {form ? (
+        <p className={long && !all ? "hatview__text is-cut" : "hatview__text"}>{text}</p>
+      ) : (
+        <Skeleton shape="block" height={96} />
+      )}
+      {long && (
+        <Button size="sm" variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>
+          {t(all ? "hats.seeLess" : "hats.seeAll")}
+        </Button>
+      )}
+    </section>
   );
 }

@@ -29,14 +29,12 @@ const EMPTY: HatForm = { name: "", description: "", instructions: "", skills: []
 export function HatEditor({
   hat,
   from,
-  imported = false,
   onClose,
   onSaved,
 }: {
   hat?: OwnerHat | undefined;
   /** What it starts from: the one being changed, a copy, or a file. */
   from?: HatForm | undefined;
-  imported?: boolean | undefined;
   onClose(): void;
   onSaved(id: string): void;
 }) {
@@ -83,7 +81,6 @@ export function HatEditor({
           {t("common.save")}
         </Button>
       </header>
-      {imported && <p className="hatform__alert">{t("hats.importRead")}</p>}
       <div className="hatform__body">
         <div className="hatform__look">
           <div className="hatform__preview">

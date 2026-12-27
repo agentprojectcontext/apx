@@ -31,7 +31,6 @@ export const enCard = {
   "card.file": "File",
   "card.move": "Move to another project",
   "card.delete": "Delete agent",
-  "card.trimmed": "What was left out of its text",
   "card.back": "Back to {name}",
   "card.unsaved": "Unsaved changes",
   "card.none": "None",

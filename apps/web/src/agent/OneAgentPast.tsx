@@ -1,4 +1,4 @@
-import type { Agent, Result } from "@apx/protocol";
+import type { Result } from "@apx/protocol";
 import { ApxError } from "@apx/protocol/client";
 import { ConfirmDialog, Icons, PickRow } from "@apx/ui";
 import { useEffect, useState } from "react";
@@ -7,16 +7,15 @@ import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
 import { useData } from "../data/state.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
-import { HatWords } from "../project/team/HatWords.tsx";
 import { go } from "../shell/nav.ts";
 
-/** What a project had before it worked with one agent: the text left out of this one, and the way back while it lasts. */
-export function OneAgentPast({ agent, project }: { agent: Agent; project: string }) {
+/** What a project had before it worked with one agent: the way back while it lasts. */
+export function OneAgentPast({ project }: { project: string }) {
   const t = useT();
   const lang = useLanguage();
   const name = useData((s) => s.projects.find((p) => p.id === project)?.name ?? "");
   const [seen, setSeen] = useState<Result<"projects.hats">>();
-  const [open, setOpen] = useState<"words" | "undo">();
+  const [undoing, setUndoing] = useState(false);
   useEffect(() => {
     let live = true;
     client
@@ -45,26 +44,17 @@ export function OneAgentPast({ agent, project }: { agent: Agent; project: string
       notify(kept ? t("team.hats.undoKept", { names: kept }) : t("team.hats.undoError"), "error");
     }
   };
-  const close = () => setOpen(undefined);
   return (
     <>
-      {seen?.trimmed.includes(agent.id) && (
-        <PickRow
-          title={t("card.trimmed")}
-          trailing={<Icons.ChevronRight size={14} />}
-          onClick={() => setOpen("words")}
-        />
-      )}
       {canUndo && (
         <PickRow
           title={t("team.hats.undo")}
           description={until ? t("team.one.backUntil", { date: until }) : t("team.one.backHint")}
           trailing={<Icons.RotateCcw size={14} />}
-          onClick={() => setOpen("undo")}
+          onClick={() => setUndoing(true)}
         />
       )}
-      {open === "words" && <HatWords id={agent.id} name={agent.name} onClose={close} />}
-      {open === "undo" && (
+      {undoing && (
         <ConfirmDialog
           title={t("team.hats.undoTitle", { name })}
           description={t("team.hats.undoBody")}
@@ -72,7 +62,7 @@ export function OneAgentPast({ agent, project }: { agent: Agent; project: string
           cancelLabel={t("common.cancel")}
           danger={false}
           onConfirm={undo}
-          onClose={close}
+          onClose={() => setUndoing(false)}
         />
       )}
     </>

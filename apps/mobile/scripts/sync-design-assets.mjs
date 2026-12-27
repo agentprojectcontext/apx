@@ -57,6 +57,8 @@ const names = [
   "ChevronLeft",
   "ChevronRight",
   "ChevronDown",
+  "ChevronUp",
+  "Power",
   "MoreHorizontal",
   "Plus",
   "Play",
@@ -189,27 +191,11 @@ out(
     .join("\n")}\n};\n`,
 );
 
-// The hats ready to add, in both languages: the panel's own words.
-const words = {
-  en: (await import("../../web/src/i18n/hats-en.ts")).enHats,
-  es: (await import("../../web/src/i18n/hats-es.ts")).esHats,
-};
-const { READY } = await import("../../web/src/hats/ready.ts");
-const readyHats = Object.fromEntries(
-  Object.entries(words).map(([lang, dict]) => [
-    lang,
-    Object.entries(READY).map(([id, shape]) => ({
-      name: dict[`hats.ready.${id}`],
-      description: dict[`hats.ready.${id}.for`],
-      instructions: dict[`hats.ready.${id}.how`],
-      shape,
-    })),
-  ]),
-);
+// A hat kept in a file, read and written as the panel does.
 mkdirSync(resolve(mobile, "src/hats"), { recursive: true });
 out(
-  resolve(mobile, "src/hats/ready.ts"),
-  `// Generated from apps/web/src/hats/ready.ts and its words by scripts/sync-design-assets.mjs.\nexport const readyHats = ${JSON.stringify(readyHats, null, 2)} as const;\n`,
+  resolve(mobile, "src/hats/file.ts"),
+  `// Synced from apps/web/src/hats/file.ts by scripts/sync-design-assets.mjs.\n${readFileSync(resolve(mobile, "../web/src/hats/file.ts"), "utf8").replace('import type { HatForm } from "./store.ts"', 'import type { HatInFile as HatForm } from "./hats"')}`,
 );
 
 // The panel's minimal look, light and dark (dark overrides the light block), as plain native colors and numbers.

@@ -2,11 +2,13 @@ import type { CatalogEntry, Result } from "@apx/protocol";
 import { Icons, NavItem, Tooltip } from "@apx/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANNEL_KIND_IDS, CHANNEL_KINDS } from "../channels/kinds.ts";
+import { HatIcon } from "../common/Hats.tsx";
 import { loadChannels, useChannels } from "../data/channels.ts";
 import { client } from "../data/client.ts";
 import { loadMarks } from "../data/models.ts";
 import { useData } from "../data/state.ts";
 import { noteSearch } from "../data/telemetry.ts";
+import { HatMarket } from "../hats/HatCatalog.tsx";
 import { useT } from "../i18n/index.ts";
 import { useExtensionsInstalled } from "../resources/extensionInstall.ts";
 import {
@@ -38,8 +40,18 @@ import "../styles/marketplace.css";
 
 export type CatalogState = { entries: CatalogEntry[]; catalog?: Result<"extensions.catalog">["catalog"] } | undefined;
 
-const PLACE_ICON = { extensions: Icons.Puzzle, mine: Icons.CircleCheck, advanced: Icons.Wrench } as const;
-const PLACE_LABEL = { extensions: "mkt.explore", mine: "mkt.yours", advanced: "mkt.advanced" } as const;
+const PLACE_ICON = {
+  extensions: Icons.Puzzle,
+  hats: HatIcon,
+  mine: Icons.CircleCheck,
+  advanced: Icons.Wrench,
+} as const;
+const PLACE_LABEL = {
+  extensions: "mkt.explore",
+  hats: "nav.hats",
+  mine: "mkt.yours",
+  advanced: "mkt.advanced",
+} as const;
 
 export function MarketplaceScreen() {
   const t = useT();
@@ -158,6 +170,7 @@ export function MarketplaceScreen() {
       <nav className="mkt__side" aria-label={t("mkt.title")}>
         <h1 className="mkt__title">{t("mkt.title")}</h1>
         {place("extensions")}
+        {place("hats")}
         {place("mine")}
         {mine.length > 0 && (
           <div className="mkt__yours">
@@ -181,6 +194,15 @@ export function MarketplaceScreen() {
             onBack={() => go.marketplace(section)}
             onChanged={reload}
             onAdded={(id) => go.marketplace(section, `ext:${id}`)}
+          />
+        ) : section === "hats" ? (
+          <HatMarket
+            head={
+              <header className="mkt-browse__head">
+                <h2>{t("nav.hats")}</h2>
+                <p>{t("hats.marketLead")}</p>
+              </header>
+            }
           />
         ) : section === "mine" ? (
           <MineView items={items} onOpen={(i) => go.marketplace(section, i.key)} />

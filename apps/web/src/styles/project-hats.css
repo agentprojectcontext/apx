@@ -101,22 +101,3 @@
 .oneagent {
   gap: 28px;
 }
-.hatwords {
-  display: grid;
-  gap: 16px;
-  justify-items: start;
-  min-height: 80px;
-}
-.hatwords__text {
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.hatwords__text del {
-  color: var(--apx-fg-muted);
-}
-.hatwords__note {
-  margin: 0;
-  color: var(--apx-fg-muted);
-  font-size: 13px;
-}

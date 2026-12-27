@@ -4,7 +4,7 @@ import { prefs, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useT } from "../i18n/index.ts";
 
 /** What a shortcut can lead to: `engine` is an outside CLI's sessions, `account` a channel's. */
-export type QuickKind = "project" | "app" | "engine" | "account" | "chat" | "agent" | "hat" | "routine";
+export type QuickKind = "project" | "app" | "engine" | "account" | "chat" | "agent" | "routine";
 
 const keyOf = (kind: QuickKind, id: string) => `${kind}:${id}`;
 

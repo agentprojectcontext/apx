@@ -214,7 +214,7 @@ const VIEWS: readonly string[] = [
 ];
 
 /** The Marketplace's places: everything to explore, the owner's own, and the corner for whoever builds extensions. */
-export const MARKET_SECTIONS = ["extensions", "mine", "advanced"] as const;
+export const MARKET_SECTIONS = ["extensions", "hats", "mine", "advanced"] as const;
 export type MarketSection = (typeof MARKET_SECTIONS)[number];
 const marketSectionFrom = (v: string | null): MarketSection =>
   (MARKET_SECTIONS as readonly string[]).includes(v ?? "") ? (v as MarketSection) : "extensions";

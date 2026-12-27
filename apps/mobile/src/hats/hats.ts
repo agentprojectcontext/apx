@@ -11,11 +11,19 @@ export type HatForm = {
   model?: string | undefined;
   shape: string;
 };
+/** One read from a file, or a ready one: it may name no drawing. */
+export type HatInFile = Omit<HatForm, "shape"> & { shape?: string | undefined };
+export type ReadyHat = Result<"hats.ready">["hats"][number];
 export type Call = (method: string, params: Record<string, unknown>) => Promise<unknown>;
 
 export const EMPTY_HAT: HatForm = { name: "", description: "", instructions: "", skills: [], shape: "bowler" };
 
 export const listHats = async (call: Call) => (await call("hats.list", {})) as Result<"hats.list">;
+
+export const readyHats = async (call: Call) => ((await call("hats.ready", {})) as Result<"hats.ready">).hats;
+/** Adds several of the owner's own at once: all of them or none. */
+export const addHats = async (call: Call, hats: readonly HatInFile[]) =>
+  ((await call("hats.add", { hats })) as Result<"hats.add">).hats;
 
 /** A hat as it was written, to read it whole or change it. */
 export async function readHat(call: Call, hat: OwnerHat): Promise<HatForm> {
