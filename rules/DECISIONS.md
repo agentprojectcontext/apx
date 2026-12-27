@@ -9125,3 +9125,9 @@ card of a hat they had saved stayed as big as before with buttons of its own, an
 - **Saved, the card is one line.** What to do with it is in its menu; how it works is on its page.
 - **A hat lists only the skills it adds.** APX's own guides, and the ones v1 wrote into every agent, are always there: a
   hat neither shows nor keeps them, and saving one drops them from its file.
+- **One hat serves several projects.** `hat_write` takes all of them in one call, and a review joins the repeated ones by
+  default: what is particular to a project is in its own notes. The replaced ones are deleted, on one card.
+- **"Do it" is still about the hats they brought up.** Asking is read from the owner's last messages, not only the
+  newest, and the turn a saved card starts goes on with it: nobody has to write a sentence for the agent.
+- **A turn says once what it did to each hat**: one card per hat it wrote, saved or updated, and one list (`hat_list`)
+  for the ones added, updated, turned on or off and deleted.

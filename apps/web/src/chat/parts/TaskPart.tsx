@@ -7,6 +7,7 @@ import { ensureTask, useTasks } from "../../data/tasks.ts";
 import { usePack, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
 import { ChannelPlanPart } from "./ChannelPlanPart.tsx";
+import { HatListPart } from "./HatListPart.tsx";
 import { HatPlanPart } from "./HatPlanPart.tsx";
 import { ProposedTaskCard } from "./ProposedTaskCard.tsx";
 import { WorkOfferPart } from "./WorkOfferPart.tsx";
@@ -19,7 +20,7 @@ export function TaskPart({
   part,
   message,
 }: {
-  part: Extract<Part, { type: "task" | "work_offer" | "channel_plan" | "hat_plan" }>;
+  part: Extract<Part, { type: "task" | "work_offer" | "channel_plan" | "hat_plan" | "hat_list" }>;
   message: Message;
 }) {
   if (part.type === "work_offer")
@@ -27,6 +28,7 @@ export function TaskPart({
   if (part.type === "channel_plan")
     return <ChannelPlanPart part={part} threadId={message.thread_id} messageId={message.id} />;
   if (part.type === "hat_plan") return <HatPlanPart part={part} threadId={message.thread_id} messageId={message.id} />;
+  if (part.type === "hat_list") return <HatListPart part={part} />;
   return <ProposedTask part={part} />;
 }
 

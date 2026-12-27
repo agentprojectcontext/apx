@@ -70,7 +70,9 @@ test("the list shows the owner's hats, one project's when asked, and the ones of
   await press(ui.getByText(t("hatsImport")));
   expect(bring).toHaveBeenCalled();
   await press(ui.getByText(t("hatsReview", { name: "Roby" })));
-  expect(start).toHaveBeenCalled();
+  expect(start).not.toHaveBeenCalled();
+  await press(ui.getByText(t("hatsReviewMine")));
+  expect(start).toHaveBeenCalledWith(true);
   await press(ui.getByLabelText(t("hatsFilter")));
   await press(ui.getAllByText("Acme").at(-1) as never);
   await waitFor(() => expect(ui.queryByText("Printers")).toBeNull());

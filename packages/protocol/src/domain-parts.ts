@@ -206,11 +206,32 @@ export const HatPlan = z.object(
     shape: () => z.string(),
     /** The project that uses it from then on. */
     project: () => z.object({ id: z.string(), name: z.string() }).optional(),
+    /** All of them, when several do; `project` is the first. */
+    projects: () => z.array(z.object({ id: z.string(), name: z.string() })).optional(),
     /** The owner had asked for it: once saved, its agent goes on with the rest of what they asked. */
     goes_on: () => z.boolean().optional(),
   }),
 );
 export type HatPlan = z.infer<typeof HatPlan>;
+
+/** What an agent did to the owner's hats in one turn, besides the ones it wrote: each hat once, as it was left. */
+export const HatList = z.object(
+  schemaFields({
+    type: () => z.literal("hat_list"),
+    items: () =>
+      z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          did: z.enum(["added", "changed", "on", "off", "removed"]),
+          /** The project whose own hat it is. */
+          project: z.string().optional(),
+          look: z.object({ shape: z.string() }).optional(),
+        }),
+      ),
+  }),
+);
+export type HatList = z.infer<typeof HatList>;
 
 /** What the UI shows. The model's own transcript is stored separately (two projections of one log). */
 const KnownPart = z.discriminatedUnion("type", [
@@ -240,6 +261,7 @@ const KnownPart = z.discriminatedUnion("type", [
           .optional(),
     }),
   ),
+  HatList,
   z.object(
     schemaFields({
       type: () => z.literal("tool"),

@@ -30,6 +30,9 @@ export function mayUseHats(store: Store, project: string): boolean {
 export const writesHats = (store: Store, agent: AgentRecord): boolean =>
   agent.kind === "secretary" || (!!agent.project_id && store.projects.get(agent.project_id)?.hats === agent.id);
 
+/** The projects a plan is for. */
+export const planProjects = (p: HatPlan) => p.projects ?? (p.project ? [p.project] : []);
+
 /** Makes a plan one of the owner's hats and lets its project use it. */
 export function saveHatPlan(store: Store, p: HatPlan): HatPlan {
   const old = p.hat ? store.agents.mine().find((h) => h.id === p.hat) : undefined;
@@ -44,8 +47,8 @@ export function saveHatPlan(store: Store, p: HatPlan): HatPlan {
     shape: p.shape,
   });
   // One that stopped using hats since keeps the hat out of it; the hat is saved all the same.
-  if (p.project && mayUseHats(store, p.project.id)) {
-    const id = p.project.id;
+  for (const { id } of planProjects(p)) {
+    if (!mayUseHats(store, id)) continue;
     const uses = store.myHats.pick(id);
     // One with a single agent starts using hats here, as when the owner picks them (`projects.hats_pick`).
     if (uses !== "all" || !store.projects.get(id)?.hats)

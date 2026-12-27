@@ -25,7 +25,7 @@ import {
 import { normalJid } from "./whatsapp-address.ts";
 import { contextOf, mediaOf, textOf, unwrap, type WaContent, type WaKey, type WaMedia } from "./whatsapp-content.ts";
 
-import { whatsappLogger } from "./whatsapp-log.ts";
+import { hideSessionKeys, whatsappLogger } from "./whatsapp-log.ts";
 import { lookup, wallTimers } from "./whatsapp-lookup.ts";
 import { type Menu, optionNamed, readMenu, tapFor } from "./whatsapp-menus.ts";
 
@@ -102,7 +102,10 @@ type ConnectionUpdate = {
   lastDisconnect?: { error?: { message?: string; output?: { statusCode?: number } } };
 };
 
-const loadBaileys = async () => (await import("@whiskeysockets/baileys")) as unknown as WaLib;
+const loadBaileys = async () => {
+  hideSessionKeys();
+  return (await import("@whiskeysockets/baileys")) as unknown as WaLib;
+};
 
 /** Voice notes up to this size are downloaded for transcription. */
 const MAX_VOICE_BYTES = 10 * 1024 * 1024;

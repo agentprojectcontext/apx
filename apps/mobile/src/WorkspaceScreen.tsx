@@ -305,11 +305,11 @@ export function WorkspaceScreen({
     }
   };
   const newChat = () => setPicker("new");
-  /** A chat with the super-agent that starts by itself, going over the hats. */
-  const reviewHats = async (agent: string) => {
+  /** A chat with the super-agent about the hats: it goes over them all by itself, or waits for the owner's question. */
+  const reviewHats = async (agent: string, mine: boolean) => {
     try {
       const chat = await workspace.makeChat(newChatThread({ agent }, t("hatsReviewTitle")));
-      await workspace.call("threads.send", { thread: chat.id, text: t("hatsReviewAsk"), mode: "send" });
+      if (!mine) await workspace.call("threads.send", { thread: chat.id, text: t("hatsReviewAsk"), mode: "send" });
       showChat(chat);
     } catch (e) {
       Alert.alert(t("hatsReviewTitle"), e instanceof Error ? e.message : String(e));
@@ -516,7 +516,7 @@ export function WorkspaceScreen({
             open={(id) => push({ kind: "hat", id })}
             write={() => push({ kind: "hatEdit" })}
             bring={() => push({ kind: "hatsImport" })}
-            review={lead && { name: lead.name, start: () => reviewHats(lead.id) }}
+            review={lead && { name: lead.name, start: (mine) => reviewHats(lead.id, mine) }}
           />
         );
       case "memory":

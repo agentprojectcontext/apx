@@ -47,6 +47,7 @@ export function HatPlanCard({
       </View>
     );
   if (plan.state === "saved") return <SavedHat plan={plan} client={client} chat={chat} />;
+  const uses = (plan.projects ?? (plan.project ? [plan.project] : [])).map((p) => p.name);
   const save = async () => {
     if (busy || !client) return;
     setBusy(true);
@@ -76,7 +77,12 @@ export function HatPlanCard({
       </View>
       <PlanLine icon="ListChecks" title={t("hatsHow")} words={plan.instructions} />
       {plan.skills.length ? <PlanLine icon="BookOpen" title={t("hatsSkills")} detail={plan.skills.join(", ")} /> : null}
-      {plan.project ? <PlanLine icon="Folder" title={t("hatPlanProject", { project: plan.project.name })} /> : null}
+      {uses.length ? (
+        <PlanLine
+          icon="Folder"
+          title={t(uses.length === 1 ? "hatPlanProject" : "hatPlanProjects", { project: uses.join(", ") })}
+        />
+      ) : null}
       {problem ? (
         <Text accessibilityRole="alert" style={s.problem}>
           {t("hatPlanFailed", { error: problem })}
@@ -107,7 +113,8 @@ function SavedHat({
   const { thread, projects = [], agents = [] } = chat ?? {};
   const hat = plan.hat ?? "";
   const nameOf = (id?: string) => agents.find((a) => a.id === id)?.name ?? "";
-  const places = projects.filter((p) => nameOf(p.hats) && (!plan.project || p.id === plan.project.id));
+  const only = plan.projects ?? (plan.project && [plan.project]);
+  const places = projects.filter((p) => nameOf(p.hats) && (!only || only.some((x) => x.id === p.id)));
   const here = thread?.project_id && offersHats(thread, projects) ? thread.project_id : undefined;
   const worn = Boolean(here) && thread?.hat === hat;
   const wearer = nameOf(thread?.agent_ids[0]);
@@ -153,7 +160,7 @@ function SavedHat({
             </Text>
           ) : null}
         </View>
-        <Text style={s.on}>{t("hatPlanSaved")}</Text>
+        <Text style={s.on}>{t(plan.base ? "hatPlanUpdated" : "hatPlanSaved")}</Text>
       </Pressable>
       {problem ? (
         <Text accessibilityRole="alert" style={s.problem}>

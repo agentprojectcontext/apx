@@ -24,3 +24,23 @@ export function whatsappLogger(log: Log | undefined, receiveTimeout: () => void 
   self.child = () => self;
   return self;
 }
+
+type Print = Pick<Console, "log" | "info" | "warn" | "error">;
+const hidden = new WeakSet<Print>();
+/** One of the encryption library's sessions: it holds the private keys of a chat. */
+const isSession = (v: unknown) => typeof v === "object" && v !== null && "indexInfo" in v;
+
+/**
+ * The encryption library prints whole sessions to the console, keys included, and the core's console is its log file:
+ * those lines are not printed.
+ */
+export function hideSessionKeys(out: Print = console): void {
+  if (hidden.has(out)) return;
+  hidden.add(out);
+  for (const level of ["log", "info", "warn", "error"] as const) {
+    const print = out[level].bind(out);
+    out[level] = (...args: unknown[]) => {
+      if (!args.some(isSession)) print(...args);
+    };
+  }
+}

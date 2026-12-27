@@ -35,7 +35,7 @@ const accept = (card = latest()) => h.call("hats.accept", { message: card.messag
 const PRINTERS = { name: "Impresoras 3D", instructions: "Measure before you touch it.", shape: "hardhat" };
 
 test("a hat the owner asked for is saved at once, for the project it is for", async () => {
-  await write("Creame un sombrero de impresoras 3d", { ...PRINTERS, project: "Acme", asked: true });
+  await write("Creame un sombrero de impresoras 3d", { ...PRINTERS, projects: ["Acme"], asked: true });
   const { part } = latest();
   assert.equal(part.state, "saved");
   const hat = await named("Impresoras 3D");
@@ -93,7 +93,7 @@ test("a second hat with the same name is not made, and a project with several ag
   });
   const shown = cards().length;
   await write("Creame un sombrero", { ...PRINTERS, name: "impresoras 3d", asked: true });
-  await write("Creame un sombrero", { ...PRINTERS, name: "Lasers", project: team.project, asked: true });
+  await write("Creame un sombrero", { ...PRINTERS, name: "Lasers", projects: [team.project], asked: true });
   assert.equal((await hats()).length, before);
   assert.equal(cards().length, shown);
 });
@@ -170,4 +170,39 @@ test("several are added at once, all or none", async () => {
   assert.equal(ids.length, 2);
   await assert.rejects(h.call("hats.add", { hats: [form(2), { ...form(3), model: "nope" }] }));
   assert.equal((await hats()).length, before + 2);
+});
+
+test("one hat for several projects is a single card, and what a turn did to others is one list", async () => {
+  chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+  const shop = await h.register("Shop", { one: "---\nname: Solo\n---\n\nWork.\n" });
+  const args = { name: "Arquitectura", instructions: "Draw it first.", projects: ["Acme", "Shop"], asked: true };
+  await write("Uní los sombreros de arquitectura", args);
+  const { part } = latest();
+  assert.deepEqual([part.state, part.base, part.projects?.map((p) => p.name)], ["saved", undefined, ["Acme", "Shop"]]);
+  const made = await named("Arquitectura");
+  assert.deepEqual(new Set(made?.used_in.map((p) => p.id)), new Set([h.project, shop.project]));
+  // "Do it" some messages later is still about the hats they brought up.
+  await write("Dale, y que sea más corto", { hat: made?.id, instructions: "Draw it.", asked: true });
+  assert.deepEqual([latest().part.state, Boolean(latest().part.base)], ["saved", true]);
+  await write("Ahora esos", { off: [made?.id ?? ""], ready: ["qa"] });
+  const lists = h.store.messages
+    .list(chat)
+    .flatMap((m) => m.parts.flatMap((p) => (p.type === "hat_list" ? [p.items.map((i) => [i.name, i.did])] : [])));
+  assert.deepEqual(lists, [
+    [
+      ["QA", "added"],
+      ["Arquitectura", "off"],
+    ],
+  ]);
+});
+
+test("the turn that starts when they save a card goes on with what they asked, without another card", async () => {
+  chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+  await write("Haceme dos sombreros, uno de pintura y otro de vidrio", { name: "Pintura", instructions: "Two coats." });
+  assert.equal(latest().part.state, "offered");
+  const glass = { name: "Vidrio", instructions: "Score once.", asked: true };
+  h.llm.next = { name: "tool_run", args: { tool: "hat_write", args: glass } };
+  await accept();
+  await h.env.settle(chat);
+  assert.ok(await named("Vidrio"), "saved in the turn the card started");
 });

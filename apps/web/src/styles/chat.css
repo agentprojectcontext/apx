@@ -176,9 +176,8 @@
 .transcript__quotetext {
   opacity: 0.75;
 }
-/* A quote, or what the agent is thinking under its pill: three lines at most. */
-.transcript__quotetext,
-.transcript__thinking {
+/* Three lines at most. */
+.transcript__quotetext {
   white-space: pre-wrap;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -190,17 +189,39 @@
   display: flex;
   padding-top: 4px;
 }
-/* What the agent is thinking, under its pill: the newest part, quiet and short. */
+/* What the agent is thinking, after its seconds on the same line: each new part takes the last one's place. */
 .transcript__activity--thinking {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.transcript__activity--thinking > .apx-activity {
+  flex: none;
 }
 .transcript__thinking {
-  max-width: 64ch;
-  margin: 0 0 0 52px;
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-muted);
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: thinking-in 260ms ease-out;
+}
+.transcript__thinking::before {
+  content: "· ";
+  white-space: pre;
+}
+@keyframes thinking-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transcript__thinking {
+    animation: none;
+  }
 }
 .apx-msg.is-pending {
   opacity: 0.6;

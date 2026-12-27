@@ -115,3 +115,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* What was done to several hats: a line with how many, then a row each. */
+.inputcard.hatlistcard {
+  gap: 6px;
+  padding: 12px 8px 8px;
+}
+.hatlistcard > .chplan__where {
+  margin: 0;
+  padding: 0 8px;
+}
+.hatlistcard__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hatlistcard > .apx-btn {
+  justify-self: start;
+  align-self: flex-start;
+}
