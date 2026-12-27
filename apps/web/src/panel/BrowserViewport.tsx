@@ -141,12 +141,16 @@ function around(el: HTMLElement): Element[] {
   return [...nodes];
 }
 
-/** What floats over the panel: popups and a modal's backdrop in the portal, notices at the foot of the shell. See HISTORY.md#tab-under-floats */
-const PORTAL_FLOATS = "[role=menu], [role=dialog], [role=listbox], .apx-menu, .apx-dialog__backdrop";
+/**
+ * What floats over the panel: in the portal, everything placed beside something (`data-side`: menus, popovers, lists,
+ * hints), dialogs and their backdrop; at the foot of the shell, notices. See HISTORY.md#tab-under-floats
+ */
+const PORTAL_FLOATS =
+  "[data-side], [role=menu], [role=dialog], [role=listbox], .apx-menu, .apx-tooltip, .apx-suggest__list, .apx-dialog__backdrop";
 const SHELL_FLOATS = ":scope > .toasts > .toast";
 
 /**
- * Whether a menu, popover, dialog, its backdrop or a notice of the panel lies over the page area. The native page
+ * Whether a menu, popover, hint, dialog, its backdrop or a notice of the panel lies over the page area. The native page
  * paints above every HTML layer, so it steps behind while one is open instead of hiding it.
  */
 function usePopupOver(slot: RefObject<HTMLDivElement | null>): boolean {

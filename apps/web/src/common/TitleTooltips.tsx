@@ -1,5 +1,7 @@
 import "../styles/title-tips.css";
+import { useApx } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 /** Controls whose `title` is their hint: buttons, links, tabs and menu items. */
 const TARGET = [
@@ -26,6 +28,7 @@ type Tip = { text: string; x: number; y: number; above: boolean };
  * `data-apx-title` (and to the accessible name or description) the first time the control is pointed at or focused.
  */
 export function TitleTooltips() {
+  const { portalRef } = useApx();
   const [tip, setTip] = useState<Tip>();
   const box = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(0);
@@ -96,7 +99,8 @@ export function TitleTooltips() {
     if (tip) setLeft(Math.min(Math.max(EDGE, tip.x - w / 2), window.innerWidth - w - EDGE));
   }, [tip]);
   if (!tip) return null;
-  return (
+  // With the other hints, in front of everything: the browser's page only steps behind what floats there.
+  const node = (
     <div
       ref={box}
       className="apx-tooltip titletip"
@@ -106,4 +110,5 @@ export function TitleTooltips() {
       {tip.text}
     </div>
   );
+  return portalRef.current ? createPortal(node, portalRef.current) : node;
 }
