@@ -1,6 +1,16 @@
 import type { HatPlace, OwnerHat } from "@apx/protocol";
-import { Button, ConfirmDialog, IconButton, Icons, Menu, type MenuEntry, ProjectTile, Skeleton } from "@apx/ui";
-import { useEffect, useState } from "react";
+import {
+  Button,
+  ConfirmDialog,
+  IconButton,
+  Icons,
+  MarkdownView,
+  Menu,
+  type MenuEntry,
+  ProjectTile,
+  Skeleton,
+} from "@apx/ui";
+import { useEffect, useRef, useState } from "react";
 import { HatMark } from "../common/Hats.tsx";
 import { projectInitial, projectTone } from "../data/identity.ts";
 import { choiceLabel, useModels } from "../data/models.ts";
@@ -122,75 +132,79 @@ export function HatDetail({
           </div>
         </div>
       </header>
-      <div className="hatview__facts">
-        <section>
-          <h3>{t("hats.where")}</h3>
-          <div className="hatview__places">
-            {hat.used_in.map((p) => (
-              <span key={p.id} className="hatview__place">
-                <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />
-                {p.name}
-                {!project && (
-                  <IconButton
-                    size="sm"
-                    shape="circle"
-                    label={t("hats.stopUsing", { project: p.name })}
-                    icon={<Icons.X size={12} />}
-                    onClick={() => {
-                      const place = projects.find((x) => x.id === p.id);
-                      if (place) void setHatIn(place, hat.id, false);
-                    }}
-                  />
-                )}
-              </span>
-            ))}
-            {!project && free.length > 0 && (
-              <Menu
-                align="start"
-                items={free.map((p) => ({
-                  label: p.name,
-                  icon: <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />,
-                  onSelect: () => void setHatIn(p, hat.id, true),
-                }))}
-                trigger={
-                  <Button size="sm" variant="outline" leadingIcon={<Icons.Plus size={13} />}>
-                    {t("hats.project")}
-                  </Button>
-                }
-              />
-            )}
-          </div>
-          {!hat.used_in.length && (
-            <p className="hatview__quiet">{t(projects.length ? "hats.whereNone" : "hats.noPlaces")}</p>
-          )}
-        </section>
-        <section>
-          <h3>{t("hats.skills")}</h3>
-          {hat.skills?.length ? (
-            <ul className="hatview__skills">
-              {hat.skills.map((s) => (
-                <li key={s}>
-                  <Icons.FileText size={14} />
-                  {s}
-                </li>
+      <div className="hatview__body">
+        <HatText form={form} />
+        <aside className="hatview__facts">
+          <section>
+            <h3>{t("hats.where")}</h3>
+            <div className="hatview__places">
+              {hat.used_in.map((p) => (
+                <span key={p.id} className="hatview__place">
+                  <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />
+                  {p.name}
+                  {!project && (
+                    <IconButton
+                      size="sm"
+                      shape="circle"
+                      label={t("hats.stopUsing", { project: p.name })}
+                      icon={<Icons.X size={12} />}
+                      onClick={() => {
+                        const place = projects.find((x) => x.id === p.id);
+                        if (place) void setHatIn(place, hat.id, false);
+                      }}
+                    />
+                  )}
+                </span>
               ))}
-            </ul>
-          ) : (
-            <p className="hatview__quiet">{t("hats.skillsNone")}</p>
-          )}
-        </section>
-        <section>
-          <h3>{t("hats.model")}</h3>
-          <p className={hat.model ? undefined : "hatview__quiet"}>
-            {!hat.model
-              ? t("hats.modelNone")
-              : hat.model_used
-                ? choiceLabel({ model: hat.model, router: true }, catalog, config)
-                : t("team.hats.modelOut", { model: choiceLabel({ model: hat.model, router: true }, catalog, config) })}
-          </p>
-        </section>
+              {!project && free.length > 0 && (
+                <Menu
+                  align="start"
+                  items={free.map((p) => ({
+                    label: p.name,
+                    icon: <ProjectTile tone={projectTone(p.id)} initial={projectInitial(p.name)} size={18} />,
+                    onSelect: () => void setHatIn(p, hat.id, true),
+                  }))}
+                  trigger={
+                    <Button size="sm" variant="outline" leadingIcon={<Icons.Plus size={13} />}>
+                      {t("hats.project")}
+                    </Button>
+                  }
+                />
+              )}
+            </div>
+            {!hat.used_in.length && (
+              <p className="hatview__quiet">{t(projects.length ? "hats.whereNone" : "hats.noPlaces")}</p>
+            )}
+          </section>
+          <section>
+            <h3>{t("hats.skills")}</h3>
+            {hat.skills?.length ? (
+              <ul className="hatview__skills">
+                {hat.skills.map((s) => (
+                  <li key={s}>
+                    <Icons.FileText size={14} />
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="hatview__quiet">{t("hats.skillsNone")}</p>
+            )}
+          </section>
+          <section>
+            <h3>{t("hats.model")}</h3>
+            <p className={hat.model ? undefined : "hatview__quiet"}>
+              {!hat.model
+                ? t("hats.modelNone")
+                : hat.model_used
+                  ? choiceLabel({ model: hat.model, router: true }, catalog, config)
+                  : t("team.hats.modelOut", {
+                      model: choiceLabel({ model: hat.model, router: true }, catalog, config),
+                    })}
+            </p>
+          </section>
+        </aside>
       </div>
-      <HatText form={form} />
       {deleting && (
         <ConfirmDialog
           title={t("hats.deleteTitle", { name: hat.name })}
@@ -207,19 +221,30 @@ export function HatDetail({
   );
 }
 
-/** How it works, cut to its first lines until the owner wants all of it. */
+/** How it works, cut when it is tall until the owner wants all of it. */
 function HatText({ form }: { form: HatForm | undefined }) {
   const t = useT();
-  const text = form?.instructions ?? "";
-  const long = text.length > 700 || text.split("\n").length > 10;
+  const box = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
   const [all, setAll] = useState(false);
+  const text = form?.instructions;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another text is measured again
+  useEffect(() => {
+    const el = box.current;
+    if (!el || all) return;
+    const watch = new ResizeObserver(() => setLong(el.scrollHeight > el.clientHeight + 4));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [text, all]);
   return (
-    <section>
+    <section className="hatview__how">
       <h3>{t("hats.how")}</h3>
-      {form ? (
-        <p className={long && !all ? "hatview__text is-cut" : "hatview__text"}>{text}</p>
-      ) : (
+      {text === undefined ? (
         <Skeleton shape="block" height={96} />
+      ) : (
+        <div ref={box} className={`hatview__text${all ? "" : " is-cut"}${long && !all ? " is-long" : ""}`}>
+          <MarkdownView source={text} />
+        </div>
       )}
       {long && (
         <Button size="sm" variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>

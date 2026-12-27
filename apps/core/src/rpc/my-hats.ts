@@ -10,6 +10,7 @@ import type { Store } from "../domain/store.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import { refProblem } from "../models/choice.ts";
+import { addedSkills } from "../skills/skills.ts";
 import { hatShown, owner } from "./project-hats.ts";
 import type { Handlers } from "./router.ts";
 
@@ -67,7 +68,7 @@ export function myHatsHandlers(
       name,
       description: onlyVisible(p.description ?? ""),
       prompt: onlyVisible(p.instructions),
-      skills: (p.skills ?? []).map(onlyVisible),
+      skills: addedSkills((p.skills ?? []).map(onlyVisible)),
       model: p.model ?? undefined,
       shape: p.shape,
     });

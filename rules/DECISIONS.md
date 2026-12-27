@@ -9123,3 +9123,5 @@ card of a hat they had saved stayed as big as before with buttons of its own, an
 - **Saving from the card wakes the agent** when the owner had asked for the hat, as connecting an app from a card does.
   Its own idea, saved, is only saved.
 - **Saved, the card is one line.** What to do with it is in its menu; how it works is on its page.
+- **A hat lists only the skills it adds.** APX's own guides, and the ones v1 wrote into every agent, are always there: a
+  hat neither shows nor keeps them, and saving one drops them from its file.
