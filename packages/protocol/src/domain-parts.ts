@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AutoDecisionNote } from "./auto-decisions.ts";
-import { AppointmentMinutes, ChannelHours } from "./domain-accounts.ts";
+import { AppointmentMinutes, ChannelHours, ChannelResearch, ChannelSites } from "./domain-accounts.ts";
 import { ApprovalScope, DeletionCard, FileChange, InputKind, InputState } from "./domain-approvals.ts";
 import { Id } from "./domain-projects.ts";
 import { RunEndReason, RunState, WritePolicy } from "./domain-threads.ts";
@@ -179,6 +179,10 @@ export const ChannelPlan = z.object(
     /** What it will know and how it will act there, whole: they take the place of what the account has. */
     knowledge: () => z.string().max(12_000).optional(),
     rules: () => z.string().max(2000).optional(),
+    /** Looking things up on the web for people: who may ask for it, and on which sites (none: any). */
+    web: () => z.object(schemaFields({ who: () => ChannelResearch, sites: () => ChannelSites.optional() })).optional(),
+    /** In its groups and channels it answers only when called: by an @mention, a reply, or one of these names. */
+    called_by: () => z.object({ names: z.array(z.string().min(1).max(40)).max(10) }).optional(),
     cannot: () => z.array(z.object({ what: z.string().max(200), why: z.string().max(300).optional() })).max(12),
   }),
 );

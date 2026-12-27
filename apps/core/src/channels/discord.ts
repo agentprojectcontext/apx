@@ -33,15 +33,20 @@ type DcMessage = {
   author: DcUser;
   content?: string;
   mentions?: DcUser[];
+  mention_roles?: string[];
   referenced_message?: { author?: DcUser } | null;
   message_reference?: { message_id?: string; channel_id?: string };
 };
-function mentionsOf(m: DcMessage, me: string | undefined) {
-  const called = Boolean(me) && (m.mentions?.some((u) => u.id === me) || m.referenced_message?.author?.id === me);
+/** `own`: the roles that are the bot's alone, which Discord offers beside it under the same name. */
+function mentionsOf(m: DcMessage, me: string | undefined, own: ReadonlySet<string>) {
+  const called =
+    (Boolean(me) && (m.mentions?.some((u) => u.id === me) || m.referenced_message?.author?.id === me)) ||
+    m.mention_roles?.some((id) => own.has(id));
   const others = (m.mentions ?? []).filter((u) => u.id !== me && u.username);
   const handles = new Map(others.map((u) => [u.id, u.username as string]));
   const text = (m.content ?? "")
     .replace(/<@!?(\d+)>/g, (raw, id: string) => (id === me ? "" : handles.has(id) ? `@${handles.get(id)}` : raw))
+    .replace(/<@&(\d+)>/g, (raw, id: string) => (own.has(id) ? "" : raw))
     .trim();
   return { called: Boolean(called), others, text };
 }
@@ -142,6 +147,9 @@ export const discordAdapter = ((
   let loop: Promise<void> | undefined;
   /** The bot's own user id, to know when a room message calls it. */
   let me: string | undefined;
+  /** The role Discord made for the bot in each server: an @mention of it calls the bot too. */
+  const ownRoles = new Set<string>();
+  const rolesOf = new Set<string>();
   const rooms = new Set((config.rooms?.rooms ?? []).map((r) => r.id));
   /** Someone's direct channel with the bot, by their user id: a person's address is their id, never that channel's. */
   const dms = new Map<string, string>();
@@ -153,6 +161,14 @@ export const discordAdapter = ((
     const c = await api<{ id: string }>("POST", "/users/@me/channels", { recipient_id: userId }).catch(() => undefined);
     if (c?.id) dms.set(userId, c.id);
     return c?.id;
+  }
+
+  /** Learns the bot's own role in a server, once; a failure is tried again with the next mention. */
+  async function learnRole(guild: string): Promise<void> {
+    if (rolesOf.has(guild)) return;
+    const roles = await api<Array<{ id: string; tags?: { bot_id?: string } }>>("GET", `/guilds/${guild}/roles`);
+    for (const r of roles) if (me && r.tags?.bot_id === me) ownRoles.add(r.id);
+    rolesOf.add(guild);
   }
 
   async function api<T>(method: string, route: string, body?: object, timeoutMs = CALL_MS): Promise<T> {
@@ -230,6 +246,25 @@ export const discordAdapter = ((
     });
   }
 
+  /** One message from a person, handed over. */
+  function take(m: DcMessage, io: AdapterIO): void {
+    const { called, others, text } = mentionsOf(m, me, ownRoles);
+    io.receive({
+      external_id: m.id,
+      ref: m.id,
+      conversation: m.channel_id,
+      sender: {
+        id: m.author.id,
+        name: nameOf(m.author),
+        ...(m.author.username ? { handle: m.author.username } : {}),
+      },
+      text,
+      ...(others.length ? { mentions: others.map((u) => ({ id: u.id, handle: u.username as string })) } : {}),
+      private: !m.guild_id,
+      ...(m.guild_id ? { room: { called } } : {}),
+    });
+  }
+
   function dispatch(f: Frame, io: AdapterIO): void {
     if (f.t === "READY") {
       me = (f.d as { user?: DcUser })?.user?.id ?? me;
@@ -240,21 +275,13 @@ export const discordAdapter = ((
       if (!m?.author?.id || !m.channel_id || m.author.bot || (m.guild_id && !rooms.has(m.channel_id))) return;
       if (io.blocked?.({ id: m.author.id, handle: m.author.username })) return;
       if (!m.guild_id) dms.set(m.author.id, m.channel_id);
-      const { called, others, text } = mentionsOf(m, me);
-      io.receive({
-        external_id: m.id,
-        ref: m.id,
-        conversation: m.channel_id,
-        sender: {
-          id: m.author.id,
-          name: nameOf(m.author),
-          ...(m.author.username ? { handle: m.author.username } : {}),
-        },
-        text,
-        ...(others.length ? { mentions: others.map((u) => ({ id: u.id, handle: u.username as string })) } : {}),
-        private: !m.guild_id,
-        ...(m.guild_id ? { room: { called } } : {}),
-      });
+      // Which role is the bot's is asked the first time someone mentions one there.
+      if (m.guild_id && m.mention_roles?.length && !rolesOf.has(m.guild_id))
+        void learnRole(m.guild_id)
+          .catch((err) => io.log?.warn({ err: errorMessage(err, 200) }, "discord roles not read"))
+          .then(() => take(m, io))
+          .catch((err) => io.log?.warn({ event: f.t, err: errorMessage(err, 200) }, "discord event not taken in"));
+      else take(m, io);
     } else if (f.t === "INTERACTION_CREATE") {
       const i = f.d as DcInteraction;
       const user = i.user ?? i.member?.user;
@@ -366,7 +393,11 @@ export const discordAdapter = ((
         const m = await api<DcMessage>("GET", `${url}/${external_id}`);
         if (m.id !== external_id || m.channel_id !== conversation || m.author?.id !== source.sender.id || m.author.bot)
           return false;
-        const { text, called } = mentionsOf(m, me);
+        if (m.mention_roles?.length) {
+          const at = await api<{ guild_id?: string }>("GET", `/channels/${conversation}`);
+          if (at.guild_id) await learnRole(at.guild_id);
+        }
+        const { text, called } = mentionsOf(m, me, ownRoles);
         if (text !== source.text || (source.room?.called && !called)) return false;
         const later = await api<DcMessage[]>("GET", `${url}?after=${external_id}&limit=100`);
         // If the available history is incomplete, do not guess whether a reply already exists.

@@ -1,6 +1,6 @@
 // The chat where the owner sets up how an account answers people, and the button that turns on what the agent proposed
 // there. Only the owner's own session does either (DECISIONS.md#d-347).
-import type { ChannelPlan } from "@apx/protocol";
+import type { ChannelPlan, ChannelRooms } from "@apx/protocol";
 import type { AttentionOffers } from "../attention-offers.ts";
 import { accountTitle } from "../channels/accounts.ts";
 import type { Channels } from "../channels/manager.ts";
@@ -10,6 +10,13 @@ import type { Store } from "../domain/store.ts";
 import { conflict, notFound, unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
+
+/** Its groups and channels answer only when called; one that is only read goes on so. */
+const onlyCalled = (rooms: ChannelRooms, names: string[]): ChannelRooms => ({
+  ...rooms,
+  names,
+  rooms: rooms.rooms.map((r) => (r.mode === "read" ? r : { ...r, mode: "mention" })),
+});
 
 type Does = ChannelPlan["does"][number];
 
@@ -61,15 +68,19 @@ export function channelSetupHandlers(
       if (applying.has(plan)) throw conflict("it is being turned on");
       applying.add(plan);
       try {
-        const settings = p.appointments || p.knowledge !== undefined || p.rules !== undefined;
+        const settings = p.appointments || p.web || p.called_by || p.knowledge !== undefined || p.rules !== undefined;
         if (settings)
           await channels.change(p.channel, (now) => {
             if (!now) throw notFound(`channel ${p.channel}`);
             if (accountBase(store, p.channel) !== p.base)
               throw conflict("the account's settings changed since this was proposed: ask for it again");
+            // A card says all of the web it opens: the sites it does not name are not kept.
+            const { web_sites: _sites, ...rest } = now;
             const { how, minutes, hours } = p.appointments ?? {};
             return {
-              ...now,
+              ...(p.web ? rest : now),
+              ...(p.web ? { research: p.web.who, ...(p.web.sites ? { web_sites: p.web.sites } : {}) } : {}),
+              ...(p.called_by && now.rooms ? { rooms: onlyCalled(now.rooms, p.called_by.names) } : {}),
               ...(p.knowledge === undefined ? {} : { knowledge: p.knowledge }),
               ...(p.rules === undefined ? {} : { rules: p.rules }),
               ...(how

@@ -57,6 +57,20 @@ export type ChannelEmail = z.infer<typeof ChannelEmail>;
 export const ChannelResearch = z.enum(["off", "owner", "everyone"]);
 export type ChannelResearch = z.infer<typeof ChannelResearch>;
 
+const Site = z.string().min(3).max(200);
+
+/**
+ * The sites it may look at for other people (none: any public one): `only` those, and `never` these, also inside them.
+ * A domain takes its subdomains; "github.com/acme/notes" is that part of it. See DECISIONS.md#d-353
+ */
+export const ChannelSites = z.object(
+  schemaFields({
+    only: () => z.array(Site).max(20).default([]),
+    never: () => z.array(Site).max(20).default([]),
+  }),
+);
+export type ChannelSites = z.infer<typeof ChannelSites>;
+
 const HourOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 /**
@@ -114,6 +128,8 @@ export const ChannelInfo = z.object(
     reactions: () => z.boolean().optional(),
     /** Web search and reading in its sealed chats (none set: only when the owner asks). See DECISIONS.md#d-059 */
     research: () => ChannelResearch.optional(),
+    /** Which sites that search and reading reach. */
+    web_sites: () => ChannelSites.optional(),
     /** When it answers contacts; none: at any hour. The owner is always answered. */
     hours: () => ChannelHours.optional(),
     /**

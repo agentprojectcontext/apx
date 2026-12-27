@@ -14,7 +14,7 @@ import { MARKETPLACE_INDEX } from "./config.ts";
 import { nativeApproval } from "./domain/approvals.ts";
 import type { Store } from "./domain/store.ts";
 import { type Added, tellAdded } from "./engine/added.ts";
-import { audienceOf } from "./engine/audience.ts";
+import { audienceOf, sealedSites } from "./engine/audience.ts";
 import { type Connected, wakeAfterConnect, wakeAfterHat } from "./engine/connect-wake.ts";
 import { createHooks } from "./engine/hooks.ts";
 import type { Permissions } from "./engine/permissions.ts";
@@ -287,7 +287,7 @@ export function builtinTools(
     ...planTools(),
     ...planUsageTools(),
     ...videoTools(findProgram("yt-dlp")),
-    ...webTools(),
+    ...webTools((thread) => sealedSites(store, thread)),
     ...contactTools(store),
     ...requestTools(store),
     ...settingsTools(store, roots),

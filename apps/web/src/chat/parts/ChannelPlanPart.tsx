@@ -124,9 +124,19 @@ function Plan({ part, threadId, messageId }: Props) {
       }
     />
   );
+  const web = part.web && (
+    <Line
+      key="web"
+      icon={part.web.who === "off" ? <Icons.X size={16} /> : <Icons.Globe size={16} />}
+      title={t(`chPlan.web.${part.web.who}`)}
+      detail={part.web.who === "off" ? t("chPlan.web.stays") : sitesText(part.web.sites, t)}
+    />
+  );
+  const names = part.called_by?.names;
   const alone = [
     ...part.does.filter((d) => d.mode === "alone").map(row),
     ...(a?.how === "book" ? [booking] : []),
+    ...(web && part.web?.who !== "off" ? [web] : []),
     ...(part.knowledge
       ? [<Words key="knowledge" icon={<Icons.BookOpen size={16} />} title={t("chPlan.knows")} text={part.knowledge} />]
       : []),
@@ -149,12 +159,22 @@ function Plan({ part, threadId, messageId }: Props) {
       <h3 className="chplan__title">{t("chPlan.title")}</h3>
       {alone.length > 0 && <Lane title={t("chPlan.alone")}>{alone}</Lane>}
       {asks.length > 0 && <Lane title={t("chPlan.asks")}>{asks}</Lane>}
-      {part.rules && (
+      {(part.rules || names) && (
         <Lane title={t("chPlan.rules")}>
-          <Words icon={<Icons.ListChecks size={16} />} title={t("chPlan.rulesRead")} text={part.rules} />
+          {names && (
+            <Line
+              icon={<Icons.AtSign size={16} />}
+              title={t("chPlan.called")}
+              detail={names.length ? t("chPlan.called.names", { names: names.join(", ") }) : t("chPlan.called.mention")}
+            />
+          )}
+          {part.rules && (
+            <Words icon={<Icons.ListChecks size={16} />} title={t("chPlan.rulesRead")} text={part.rules} />
+          )}
         </Lane>
       )}
       <Lane title={t("chPlan.cannot")}>
+        {part.web?.who === "off" && web}
         {part.cannot.map((c) => (
           <Line key={c.what} icon={<Icons.X size={16} />} title={c.what} detail={c.why} />
         ))}
@@ -205,6 +225,15 @@ function Plan({ part, threadId, messageId }: Props) {
     </div>
   );
 }
+
+/** Where it may look, in one line. */
+const sitesText = (sites: NonNullable<ChannelPlan["web"]>["sites"], t: ReturnType<typeof useT>): string =>
+  [
+    sites?.only.length ? t("chPlan.web.only", { sites: sites.only.join(", ") }) : t("chPlan.web.any"),
+    sites?.never.length && t("chPlan.web.never", { sites: sites.never.join(", ") }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 const Lane = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="chplan__lane">

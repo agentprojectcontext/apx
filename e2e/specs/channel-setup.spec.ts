@@ -32,7 +32,14 @@ test("the owner sets up an account by chatting and turns on what the agent shows
     await h.call("channels.set", {
       id: "tg",
       token: TOKEN,
-      channel: { type: "telegram", label: "Acme ventas", agent_id: h.lead, strangers: "answer", concurrency: "queue" },
+      channel: {
+        type: "telegram",
+        label: "Acme ventas",
+        agent_id: h.lead,
+        strangers: "answer",
+        concurrency: "queue",
+        rooms: { rooms: [{ id: "-1001", name: "Clientes", mode: "useful" }], names: ["roby"] },
+      },
     });
     await until(async () => (await h.call("channels.list", {})).channels[0]?.status === "running");
     await page.addInitScript(() => {
@@ -62,6 +69,8 @@ test("the owner sets up an account by chatting and turns on what the agent shows
         appointments: { how: "book", minutes: 30, hours: { days: [1, 2, 3, 4, 5], from: "09:00", to: "18:00" } },
         knowledge: "Atendemos en Av. Siempreviva 100, de lunes a viernes.",
         rules: "No pasar descuentos.",
+        web: { who: "everyone", only: ["github.com/acme/notas", "docs.acme.test"], never: ["gist.github.com"] },
+        called_by: { names: [] },
         cannot: [{ what: "Cobrar", why: "Todavía no hay nada conectado para cobrar" }],
       }),
     );
@@ -69,6 +78,10 @@ test("the owner sets up an account by chatting and turns on what the agent shows
     const card = chat.locator(".chplan").last();
     await expect(card.getByText("Así voy a atender")).toBeVisible();
     await expect(card.getByText("Dar citas en tu calendario")).toBeVisible();
+    await expect(
+      card.getByText("Solo en github.com/acme/notas, docs.acme.test · Nunca en gist.github.com"),
+    ).toBeVisible();
+    await expect(card.getByText("En grupos y canales, contestar solo cuando me llaman")).toBeVisible();
     expect(account()?.knowledge).toBeUndefined();
     await card.scrollIntoViewIfNeeded();
     await both("3-tarjeta");
@@ -82,6 +95,11 @@ test("the owner sets up an account by chatting and turns on what the agent shows
     expect((await h.call("attention.tools", { channel: "tg" })).tools.map((g) => g.tool).sort()).toEqual([
       "store_hours",
     ]);
+    expect(account()).toMatchObject({
+      research: "everyone",
+      web_sites: { only: ["github.com/acme/notas", "docs.acme.test"], never: ["gist.github.com"] },
+      rooms: { names: [], rooms: [{ mode: "mention" }] },
+    });
     await both("4-prendida");
 
     // One whose owner the core cannot tell opens its own step.
@@ -103,6 +121,16 @@ test("the owner sets up an account by chatting and turns on what the agent shows
     await page.getByRole("button", { name: "Configuración de Acme ventas" }).click();
     await expect(settings.getByRole("button", { name: /Store hours/ })).toBeVisible();
     await expect(settings.getByRole("button", { name: "Charlar con Noche" })).toBeVisible();
+    // Where it may look is the owner's to change there too.
+    const only = settings.getByRole("textbox", { name: "Solo en estos sitios" });
+    await only.fill("https://www.acme.test/ayuda/");
+    await only.press("Enter");
+    await expect(settings.getByText("acme.test/ayuda", { exact: true })).toBeVisible();
+    await only.fill("notas");
+    await only.press("Enter");
+    await expect(settings.getByText("“notas” no es un sitio")).toBeVisible();
+    await only.scrollIntoViewIfNeeded();
+    await both("7-sitios");
     await settings.getByText("Qué puede usar").scrollIntoViewIfNeeded();
     await both("7-herramientas");
   } finally {

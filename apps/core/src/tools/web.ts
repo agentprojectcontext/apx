@@ -3,10 +3,12 @@
 // clicks. Search reads the result pages of public engines (no key), first one that answers.
 import dns from "node:dns/promises";
 import net from "node:net";
+import type { ChannelSites } from "@apx/protocol";
 import { loopbackHost } from "@apx/protocol/browser-urls";
+import { siteAllowed } from "@apx/protocol/web-sites";
 import { z } from "zod";
 import { untrusted } from "./result.ts";
-import { type Confirm, defineTool, type Tool } from "./types.ts";
+import { type Confirm, defineTool, type ScopedThread, type Tool } from "./types.ts";
 import { NotPublicError, pinnedFetch, pinnedGet } from "./web-egress.ts";
 
 /**
@@ -225,6 +227,7 @@ export async function searchPublic(
   query: string,
   limit: number,
   signal: AbortSignal,
+  keep: (hit: Hit) => boolean = () => true,
 ): Promise<{ hits: Hit[]; engine: string; failed: string[]; available: boolean }> {
   const failed: string[] = [];
   let available = false;
@@ -233,7 +236,7 @@ export async function searchPublic(
       const page = await getPublic(engine.url(query), signal, { "accept-language": "es,en;q=0.8" });
       if (page.status >= 400) throw new Error(`HTTP ${page.status}`);
       available = true;
-      const hits = engine.parse(page.body).slice(0, limit);
+      const hits = engine.parse(page.body).filter(keep).slice(0, limit);
       if (hits.length) return { hits, engine: engine.name, failed, available };
       failed.push(`${engine.name}: no results`);
     } catch (err) {
@@ -244,7 +247,26 @@ export async function searchPublic(
   return { hits: [], engine: "", failed, available };
 }
 
-export function webTools(): Tool[] {
+const reaches = (sites: ChannelSites | undefined, address: string): boolean => {
+  try {
+    return siteAllowed(sites, new URL(address));
+  } catch {
+    return false;
+  }
+};
+
+/** Engines take a few sites at once; what they give back is checked against all of them. */
+const ON_SITES = 6;
+const onSites = (query: string, only: string[]): string =>
+  only.length && only.length <= ON_SITES ? `${query} (${only.map((s) => `site:${s}`).join(" OR ")})` : query;
+
+const NOT_THERE = (sites: ChannelSites | undefined): string =>
+  sites?.only.length
+    ? `your owner lets you look only at ${sites.only.join(", ")} here: say so instead of trying others`
+    : "your owner does not let you look at that site here: say so instead of trying another way in";
+
+/** `sitesFor`: the sites the owner left open where a chat is with other people; none, any public page. */
+export function webTools(sitesFor: (thread: ScopedThread) => ChannelSites | undefined = () => undefined): Tool[] {
   return [
     defineTool({
       name: "web_search",
@@ -258,7 +280,15 @@ export function webTools(): Tool[] {
       deadlineMs: 60_000,
       title: (a) => `Searched ${String(a.query ?? "").slice(0, 80)}`,
       async run(a, ctx) {
-        const { hits, engine, failed } = await searchPublic(a.query, a.limit ?? 6, ctx.signal);
+        const sites = sitesFor(ctx.thread);
+        const { hits, engine, failed, available } = await searchPublic(
+          onSites(a.query, sites?.only ?? []),
+          a.limit ?? 6,
+          ctx.signal,
+          (hit) => reaches(sites, hit.url),
+        );
+        if (!hits.length && sites && available)
+          return `nothing found on the sites you may look at. ${NOT_THERE(sites)}`;
         if (!hits.length)
           return `no search engine answered (${failed.join("; ")}). If the desktop app is open, try the browser.`;
         const list = hits.map((h, i) => `${i + 1}. ${h.title}\n   ${h.url}${h.snippet ? `\n   ${h.snippet}` : ""}`);
@@ -285,7 +315,12 @@ export function webTools(): Tool[] {
         }
       },
       async run(a, ctx) {
-        const page = await getPublic(a.url, ctx.signal);
+        const sites = sitesFor(ctx.thread);
+        const page = await getPublic(a.url, ctx.signal, {}, (url) => siteAllowed(sites, url)).catch((err) => {
+          if (err instanceof PublicPageScopeError) return undefined;
+          throw err;
+        });
+        if (!page) return NOT_THERE(sites);
         if (page.status >= 400) return `the page answered HTTP ${page.status}`;
         if (!page.body) return `not text (${page.type || "unknown type"}): nothing to read`;
         const html = /html/i.test(page.type) || /^\s*</.test(page.body);

@@ -205,6 +205,51 @@ test("what the owner changed meanwhile is not undone by an older card", async ()
   assert.equal(account()?.knowledge, "Closed on Mondays.");
 });
 
+test("asked for, it proposes the web with its sites and answering only a real mention", async () => {
+  const save = async (change: object) => {
+    const now = account();
+    assert.ok(now);
+    const { id: _id, ...config } = now;
+    await env.client.call("channels.set", { id: "tg", channel: { ...config, ...change } });
+  };
+  assert.match(await does("channel_propose", { called_by: { names: [] } }), /no group or channel/);
+  await save({
+    research: "owner",
+    rooms: {
+      rooms: [
+        { id: "-1", name: "help", mode: "useful" },
+        { id: "-2", name: "logs", mode: "read" },
+      ],
+      names: ["roby"],
+      rules: "Be brief.",
+    },
+  });
+  assert.match(await does("channel_setup"), /"web":\{"who":"owner"\}.*"names":\["roby"\]/);
+  const web = { who: "everyone", only: ["https://www.GitHub.com/acme/notes/", "docs.acme.test"], never: [] };
+  assert.match(await does("channel_propose", { web: { ...web, never: ["not a site"] } }), /not a site/);
+  await does("channel_propose", { web, called_by: { names: [] } });
+  assert.equal(account()?.research, "owner", "nothing before the button");
+  await turnOn();
+  assert.equal(account()?.research, "everyone");
+  assert.deepEqual(account()?.web_sites, { only: ["github.com/acme/notes", "docs.acme.test"], never: [] });
+  assert.deepEqual(account()?.rooms?.names, []);
+  assert.deepEqual(
+    account()?.rooms?.rooms.map((r) => r.mode),
+    ["mention", "read"],
+    "one only read is not made to answer",
+  );
+  assert.equal(account()?.rooms?.rules, "Be brief.");
+  // What Ana's chat may read is what the owner turned on, whatever she asks for.
+  assert.match(await asked('DO web_read {"url":"https://evil.test/github.com/acme/notes"}'), /look only at/);
+
+  await does("channel_propose", { web: { who: "off" } });
+  await save({ web_sites: { only: ["acme.test"], never: [] } });
+  await assert.rejects(turnOn(), /settings changed/);
+  await does("channel_propose", { web: { who: "off" } });
+  await turnOn();
+  assert.deepEqual([account()?.research, account()?.web_sites], ["off", undefined]);
+});
+
 test("booking needs its hours, and says the calendar is missing", async () => {
   const now = account();
   assert.ok(now);

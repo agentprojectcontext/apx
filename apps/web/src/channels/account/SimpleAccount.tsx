@@ -18,6 +18,7 @@ import { NO_ROOMS, RoomList, roomName } from "./RoomList.tsx";
 import { type SimpleNote, sharedMode, simpleNotes } from "./simpleNotes.ts";
 import { ToolsRow } from "./ToolsRow.tsx";
 import type { PaneProps } from "./types.ts";
+import { WebSites } from "./WebSites.tsx";
 import { WhenRow } from "./WhenRow.tsx";
 import { WhomRow } from "./WhomRow.tsx";
 
@@ -186,18 +187,21 @@ function WebRow({ draft, set }: Pick<Props, "draft" | "set">) {
   const t = useT();
   const research = draft.research ?? CHANNEL_DEFAULTS.research;
   return (
-    <SettingRow
-      title={t("simple.web")}
-      help={<About what={t("simple.web")}>{t("simple.web.help")}</About>}
-      {...(research === "owner" ? { description: t("simple.web.owner") } : {})}
-    >
-      <Switch
-        size="sm"
-        checked={research === "everyone"}
-        onCheckedChange={(on) => set({ research: on ? "everyone" : "off" })}
-        aria-label={t("simple.web")}
-      />
-    </SettingRow>
+    <>
+      <SettingRow
+        title={t("simple.web")}
+        help={<About what={t("simple.web")}>{t("simple.web.help")}</About>}
+        {...(research === "owner" ? { description: t("simple.web.owner") } : {})}
+      >
+        <Switch
+          size="sm"
+          checked={research === "everyone"}
+          onCheckedChange={(on) => set({ research: on ? "everyone" : "off" })}
+          aria-label={t("simple.web")}
+        />
+      </SettingRow>
+      <WebSites draft={draft} set={set} />
+    </>
   );
 }
 

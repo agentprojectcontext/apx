@@ -1,6 +1,14 @@
 // The two tools of the chat that sets up how an account answers people: one looks at what there is, the other shows the
 // owner how it would go. Neither changes anything: only the owner's button does (DECISIONS.md#d-347).
-import { AppointmentMinutes, ChannelHours, type ChannelPlan } from "@apx/protocol";
+import {
+  AppointmentMinutes,
+  CHANNEL_DEFAULTS,
+  ChannelHours,
+  type ChannelPlan,
+  ChannelResearch,
+  type ChannelSites,
+} from "@apx/protocol";
+import { siteOf } from "@apx/protocol/web-sites";
 import { z } from "zod";
 import type { AttentionOffers } from "../attention-offers.ts";
 import { accountHolder, attentionGrants } from "../domain/attention-grants.ts";
@@ -30,6 +38,23 @@ const toLook = (o: Offer, mode: Does["mode"]): boolean =>
   o.params.some((p) => p.required && o.doubts.includes(p.name)) ||
   (mode === "alone" && (o.cannot_undo || o.suggested.data === "told"));
 
+const Sites = z.array(z.string().trim().min(3).max(300)).max(20).default([]);
+
+/** The sites of a proposal as they are kept; one that is not a site is said, never dropped. */
+function sitesOf(web: ChannelSites): { sites?: ChannelSites } {
+  const kept = (list: string[]) => [
+    ...new Set(
+      list.map((typed) => {
+        const site = siteOf(typed);
+        if (!site) throw new Error(`"${typed}" is not a site: write a domain, like github.com`);
+        return site;
+      }),
+    ),
+  ];
+  const sites = { only: kept(web.only), never: kept(web.never) };
+  return sites.only.length || sites.never.length ? { sites } : {};
+}
+
 export function channelSetupTools(store: Store, google: Google | undefined, offers: () => AttentionOffers): Tool[] {
   const when = (thread: { id: string }) => setupOf(store, thread.id) !== undefined;
   const accountIn = (thread: string) => {
@@ -43,7 +68,7 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
     defineTool({
       name: CHANNEL_SETUP,
       description:
-        "What the account this chat sets up has now: what it knows, its rules, hours, appointments, the tools allowed for people and the services that could give more. With `service`, that service's tools and how each can be allowed.",
+        "What the account this chat sets up has now: what it knows, its rules, hours, appointments, web search, what calls it in groups, the tools allowed for people and the services that could give more. With `service`, that service's tools and how each can be allowed.",
       args: z.object({ service: z.string().max(300).optional().describe('A service\'s id from here, or "own"') }),
       effect: "none",
       deadlineMs: 60_000,
@@ -83,6 +108,15 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
             minutes: account.appointment_minutes ?? 30,
             calendar_connected: calendar,
           },
+          web: { who: account.research ?? CHANNEL_DEFAULTS.research, ...account.web_sites },
+          ...(account.rooms
+            ? {
+                called_by: {
+                  names: account.rooms.names,
+                  groups: account.rooms.rooms.map((r) => ({ name: r.name, answers: r.mode })),
+                },
+              }
+            : {}),
           allowed: attentionGrants(store)
             .of(accountHolder(account.id))
             .map((g) => ({ service: g.service_id, tool: g.tool.name, mode: g.choice.mode })),
@@ -117,11 +151,27 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
           .optional(),
         knowledge: z.string().max(12_000).optional().describe("What it knows: prices, address, answers"),
         rules: z.string().max(2000).optional(),
+        web: z
+          .object({
+            who: ChannelResearch.describe("everyone: anyone it answers. owner: only when the owner asks. off: no one"),
+            only: Sites.describe("Only these sites; empty: any public one"),
+            never: Sites.describe("Never these"),
+          })
+          .optional()
+          .describe(
+            'Searching the web and reading public pages (GitHub issues, docs). A site is a domain, or a part of it: "github.com/acme/notes". Replaces what the account has',
+          ),
+        called_by: z
+          .object({ names: z.array(z.string().trim().min(1).max(40)).max(10) })
+          .optional()
+          .describe(
+            "In its groups and channels, answer only when called: an @mention or a reply always counts, and these names when said. Empty: only a real @mention or a reply",
+          ),
         cannot: z
           .array(z.object({ what: z.string().max(200), why: z.string().max(300).optional() }))
           .max(12)
           .default([])
-          .describe("What they asked for that cannot be done yet, and why"),
+          .describe("What they asked for that nothing here can do yet, and why. Never what they did not ask for"),
       }),
       effect: "none",
       deadlineMs: 120_000,
@@ -170,7 +220,11 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
         const clean = (text: string | undefined) => (text === undefined ? undefined : onlyVisible(text).trim());
         const knowledge = clean(a.knowledge);
         const rules = clean(a.rules);
-        if (!does.length && !booking && knowledge === undefined && rules === undefined)
+        if (a.called_by && !account.rooms?.rooms.length)
+          throw new Error("this account answers in no group or channel: called_by has nothing to change");
+        const web = a.web && { who: a.web.who, ...sitesOf(a.web) };
+        const names = a.called_by?.names.map((n) => onlyVisible(n).trim().toLowerCase()).filter(Boolean);
+        if (!does.length && !booking && !web && !names && knowledge === undefined && rules === undefined)
           throw new Error("nothing to turn on: say what it will do or know");
         const plan: ChannelPlan = {
           type: "channel_plan",
@@ -182,6 +236,8 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
           ...(booking ? { appointments: { ...booking, ...(calendar ? {} : { no_calendar: true as const }) } } : {}),
           ...(knowledge === undefined ? {} : { knowledge }),
           ...(rules === undefined ? {} : { rules }),
+          ...(web ? { web } : {}),
+          ...(names ? { called_by: { names: [...new Set(names)] } } : {}),
           cannot: a.cannot.map((c) => ({
             what: onlyVisible(c.what),
             ...(c.why ? { why: onlyVisible(c.why) } : {}),

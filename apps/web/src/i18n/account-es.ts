@@ -113,7 +113,9 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   "rooms.idHint":
     "En Discord, activá Modo desarrollador (Ajustes › Avanzado) y hacé clic derecho en el canal › Copiar ID del canal.",
   "rooms.names": "Cómo lo llaman",
-  "rooms.namesHint": "Palabras que cuentan como llamarlo, además de @mencionarlo o responderle. Separadas por coma.",
+  "rooms.namesHint":
+    "Palabras que cuentan como llamarlo, además de @mencionarlo o responderle. Separadas por coma. Vacío: solo esas dos.",
+  "rooms.namesNone": "Solo si lo @mencionan o le responden",
   "rooms.on.rooms": "Usar canales",
   "rooms.on.groups": "Usar grupos",
   "rooms.on.spaces": "Usar espacios",
@@ -361,6 +363,14 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   "ch.phoneNone": "Todavía no está vinculado: hasta entonces, lo que le escribas a la línea es de un desconocido.",
   "ch.phoneRemove": "Quitar",
   "ch.research": "Buscar en la web",
+  "ch.sites.only": "Solo en estos sitios",
+  "ch.sites.only.none": "Cualquier sitio",
+  "ch.sites.never": "Nunca en estos",
+  "ch.sites.never.none": "Ninguno",
+  "ch.sites.help":
+    "Escribí un sitio, como github.com, o una parte, como github.com/acme/notas. Vale para la gente a la que le contesta; con vos solo busca en cualquiera.",
+  "ch.sites.wrong": "“{typed}” no es un sitio. Escribilo como github.com.",
+  "ch.sites.remove": "Quitar {tag}",
   "ch.research.off": "No",
   "ch.research.owner": "Solo vos",
   "ch.research.everyone": "Todos",

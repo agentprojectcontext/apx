@@ -164,6 +164,15 @@ test("a mention room keeps everything and answers only when called: by name, @me
   cooldown();
   await settled(() => dc.message(BEN, "thanks!", { room: ROOMS.general, replyToBot: true }));
   await waitFor(() => posts(ROOMS.general).length === 3, "answered as a reply to it");
+  cooldown();
+  // Discord offers the bot's role beside the bot, under the same name; another role calls nobody here.
+  await settled(() => dc.message(ANA, "is there a dark mode?", { room: ROOMS.general, role: "7001" }));
+  await waitFor(() => posts(ROOMS.general).length === 4, "answered by its role");
+  assert.ok(kept(ROOMS.general).includes("is there a dark mode?"));
+  cooldown();
+  dc.message(BEN, "meeting at five", { room: ROOMS.general, role: "7002" });
+  await waitFor(() => kept(ROOMS.general).includes("<@&7002> meeting at five"), "kept");
+  assert.equal(posts(ROOMS.general).length, 4, "another role is not the bot");
 });
 
 test("a room's turn is sealed and public: the owner's notes, the rules last, the room's talk as data, no tools", async () => {

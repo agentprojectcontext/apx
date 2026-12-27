@@ -76,6 +76,8 @@ export type ChannelDraft = {
   reactions?: ChannelInfo["reactions"];
   /** Who may have its rooms and contacts' chats search the web (kept on every save). */
   research?: ChannelInfo["research"];
+  /** The sites that search reaches (kept on every save). */
+  web_sites?: ChannelInfo["web_sites"] | undefined;
   /** When it answers contacts; none: at any hour (kept on every save). */
   hours?: ChannelInfo["hours"] | undefined;
   /** Its notices silenced (kept on every save). */
@@ -110,6 +112,7 @@ export const draftOf = (c: ChannelInfo): ChannelDraft => ({
   ...(c.rooms ? { rooms: c.rooms } : {}),
   reactions: c.reactions,
   research: c.research,
+  ...(c.web_sites ? { web_sites: c.web_sites } : {}),
   hours: c.hours,
   ...(c.quiet ? { quiet: true } : {}),
   ...(c.email ? { email: c.email } : {}),

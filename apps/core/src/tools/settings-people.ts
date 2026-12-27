@@ -275,7 +275,7 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
         .join("\n") || "no channels set up.",
   },
   "channels.set": {
-    does: "change a channel already set up (id, and under channel only what changes: label, owner_thread home|own (home only when the super-agent answers it; email is always own), agent_id (who answers the owner), contacts_agent_id (who answers its contacts and rooms), strangers, rooms, hours when it answers contacts {days 0 = Sunday, from, to HH:MM in the owner's time zone} or null for any hour, contacts {appointments off|note|book (book: on your Google Calendar, inside hours), requests, notes, any_hour} what every contact may do unless set for one, appointment_minutes 15|30|45|60 how long a booked one lasts, knowledge and rules the owner's notes and rules for everyone on it, owner_only true answers only the owner (turning it off is the owner's), limits {per_contact_hour, per_account_hour 0 = no cap}, quiet true to silence its notices…); its sign-in, mail account and research stay the owner's",
+    does: "change a channel already set up (id, and under channel only what changes: label, owner_thread home|own (home only when the super-agent answers it; email is always own), agent_id (who answers the owner), contacts_agent_id (who answers its contacts and rooms), strangers, rooms, hours when it answers contacts {days 0 = Sunday, from, to HH:MM in the owner's time zone} or null for any hour, contacts {appointments off|note|book (book: on your Google Calendar, inside hours), requests, notes, any_hour} what every contact may do unless set for one, appointment_minutes 15|30|45|60 how long a booked one lasts, knowledge and rules the owner's notes and rules for everyone on it, owner_only true answers only the owner (turning it off is the owner's), limits {per_contact_hour, per_account_hour 0 = no cap}, quiet true to silence its notices…); its sign-in, mail account, research and web_sites stay the owner's",
     asks: "card",
     says: (p, { store }) => {
       const now = channelNow(store, p.id);
@@ -303,6 +303,7 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
       return (
         ownersField(ch, now, "type", "a channel is one app; another one is a new channel") ??
         ownersField(ch, now, "email", SIGN_IN) ??
+        ownersField(ch, now, "web_sites", "which sites it may look at for other people is theirs, in Channels") ??
         ownersField(ch, now, "research", "what a channel's sealed chats may do stays the owner's (DECISIONS.md#d-059)")
       );
     },

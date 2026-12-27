@@ -13,6 +13,8 @@ export interface TagInputProps {
   /** Text of the button that shows while something is typed, so adding does not depend on knowing Enter. */
   addLabel?: string;
   max?: number;
+  /** The longest a tag may be. */
+  maxLength?: number;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ export function TagInput({
   removeLabel = "Remove {tag}",
   addLabel,
   max = 12,
+  maxLength = 32,
   className,
 }: TagInputProps) {
   const [draft, setDraft] = useState("");
@@ -32,7 +35,7 @@ export function TagInput({
   const add = (raw: string) => {
     const next = [...value];
     for (const part of raw.split(",")) {
-      const tag = part.trim().slice(0, 32);
+      const tag = part.trim().slice(0, maxLength);
       if (tag && !next.some((t) => t.toLowerCase() === tag.toLowerCase()) && next.length < max) next.push(tag);
     }
     if (next.length !== value.length) onValueChange(next);

@@ -9161,3 +9161,22 @@ led to a routine that had nothing to do with it. Amends [D-332](#d-332) and [D-3
   anything done together (a sign-in, a browser, a file) is in the chat itself, whole, with "See task" in its header.
 - **A wait left from another chat leads to the chat of who works the task.** The chat it was left from is offered only
   when nobody works the task yet.
+
+<a id="d-353"></a>
+## D-353 — 2026-12-27 — The web an account opens to others can be a few sites, and its agent proposes it
+
+The owner's words: asked to let the members look at the issues, only on GitHub and the docs, the agent answered that it
+could not; the same for answering only a real @mention. Amends [D-059](#d-059) and [D-347](#d-347).
+
+- **A list of sites per account** (`web_sites`): `only` these, and `never` those. A site is a domain with its subdomains,
+  or a part of it by path. It is checked in the search's results and at every hop of a read, not left to the model.
+- **It holds in the chats with other people**, whoever wrote in them. The owner's own chats and tools are not limited.
+- **What cannot be told apart is closed**: a path that hides where it goes, or a site that cannot be read, never opens.
+- **The card carries both**: who may search and where, and answering in groups only when called, by which names. No names
+  is only a real @mention or a reply. They apply with the owner's button, as everything on it, and a card made before the
+  owner changed any of them is refused. A super-agent still cannot open the web of an account by itself.
+- **On Discord the bot's own role is the bot.** Discord offers both under one name, so without names a member who picked the
+  role got no answer.
+
+Docs impact: updated `channels/overview.mdx` and `channels/discord-slack.mdx` under `apps/docs/src/content/docs/` in
+English and Spanish.
