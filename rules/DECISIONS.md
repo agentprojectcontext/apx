@@ -9150,3 +9150,14 @@ beside the chat, and from the phone at a remote link, without the agent having t
   was and with the time it had left. Only one plain command: several in one line would repeat the others, and what opens
   the computer to the internet is for an agent to start, asked.
 - **One that is not running says so** instead of an error page.
+
+<a id="d-352"></a>
+## D-352 — 2026-12-27 — From a task, the whole chat of who works it
+
+The owner's words: the box in a task shows the answer but not the browser its agent asks them into; "see where it asked"
+led to a routine that had nothing to do with it. Amends [D-332](#d-332) and [D-348](#d-348).
+
+- **The box says who it is for, the last thing said and "Open chat"**, on one tab over it. Quick words are written there;
+  anything done together (a sign-in, a browser, a file) is in the chat itself, whole, with "See task" in its header.
+- **A wait left from another chat leads to the chat of who works the task.** The chat it was left from is offered only
+  when nobody works the task yet.

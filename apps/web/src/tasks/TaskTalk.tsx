@@ -12,6 +12,7 @@ import { isWorking } from "../data/identity.ts";
 import { newChatId, useNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
+import { openTaskChat } from "../shell/nav.ts";
 
 /** A task whose box was asked for ("Answer Roby"), until it takes the focus. */
 const asked = createStore<{ task?: string | undefined }>({});
@@ -72,45 +73,68 @@ export function TaskTalk({ task, session }: { task: Task; session: Thread | unde
   if (!agent || !draft || !thread) return null;
   return (
     <div className="tasktalk" ref={box}>
-      {both && boss && worker && (
-        <SegmentedControl
-          size="sm"
-          label={t("taskPanel.talk.to")}
-          value={toWork ? "work" : "boss"}
-          options={[
-            { value: "work", label: worker.name },
-            { value: "boss", label: boss.name },
-          ]}
-          onValueChange={(to) => {
-            setOpen(false);
-            setPicked(to === "work" ? "work" : "boss");
-          }}
-        />
-      )}
-      {chat && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="tasktalk__head"
-          aria-expanded={open}
-          leadingIcon={<Icons.MessageCircle size={14} />}
-          trailingIcon={open ? <Icons.ChevronDown size={14} /> : <Icons.ChevronUp size={14} />}
-          onClick={() => setOpen(!open)}
-        >
-          <b>{t("taskPanel.talk", { name: agent.name })}</b>
-          {!open && <span>{chat.preview}</span>}
-        </Button>
-      )}
-      {chat && open && (
-        <div className="tasktalk__chat">
-          {load === "ready" ? (
-            <Transcript thread={chat} />
-          ) : load === "error" ? (
-            <Button variant="ghost" size="sm" onClick={() => void loadThread(chat.id)}>
-              {t("common.retry")}
-            </Button>
-          ) : (
-            <Skeleton height={80} />
+      {(both || chat) && (
+        <div className="tasktalk__tray">
+          <div className="tasktalk__bar">
+            {both && boss && worker && (
+              <SegmentedControl
+                size="sm"
+                label={t("taskPanel.talk.to")}
+                value={toWork ? "work" : "boss"}
+                options={[
+                  { value: "work", label: worker.name },
+                  { value: "boss", label: boss.name },
+                ]}
+                onValueChange={(to) => {
+                  setOpen(false);
+                  setPicked(to === "work" ? "work" : "boss");
+                }}
+              />
+            )}
+            {chat && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="tasktalk__head"
+                aria-expanded={open}
+                aria-label={[t("taskPanel.talk", { name: agent.name }), !open && chat.preview]
+                  .filter(Boolean)
+                  .join(": ")}
+                leadingIcon={both ? undefined : <Icons.MessageCircle size={14} />}
+                trailingIcon={open ? <Icons.ChevronDown size={14} /> : <Icons.ChevronUp size={14} />}
+                onClick={() => setOpen(!open)}
+              >
+                {/* Beside the choice of who, their name is already said. */}
+                {!both && <b>{t("taskPanel.talk", { name: agent.name })}</b>}
+                {!open && <span>{chat.preview}</span>}
+              </Button>
+            )}
+            {/* What the box cannot show, as the browser its agent asks them into, is in the whole chat. */}
+            {chat && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="tasktalk__open"
+                aria-label={t("taskPanel.talk.openWith", { name: agent.name })}
+                leadingIcon={<Icons.Maximize2 size={13} />}
+                onClick={() => openTaskChat(chat.id)}
+              >
+                {t("taskPanel.talk.open")}
+              </Button>
+            )}
+          </div>
+          {chat && open && (
+            <div className="tasktalk__chat">
+              {load === "ready" ? (
+                <Transcript thread={chat} />
+              ) : load === "error" ? (
+                <Button variant="ghost" size="sm" onClick={() => void loadThread(chat.id)}>
+                  {t("common.retry")}
+                </Button>
+              ) : (
+                <Skeleton height={80} />
+              )}
+            </div>
           )}
         </div>
       )}

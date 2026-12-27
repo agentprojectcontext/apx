@@ -574,6 +574,11 @@
   border-radius: var(--apx-radius-pill);
   font-size: 12px;
 }
+.chat__taskbtn .apx-btn__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .chat__taskbtn.is-on {
   background: var(--apx-fill-strong);
 }

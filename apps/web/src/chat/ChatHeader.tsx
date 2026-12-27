@@ -196,7 +196,7 @@ export function ChatHeader({
         </Suspense>
         {thread.task_id && (
           <Suspense fallback={null}>
-            <TaskStateButton taskId={thread.task_id} />
+            <TaskStateButton taskId={thread.task_id} named={wide && !compact} />
           </Suspense>
         )}
         {(room || group) && (

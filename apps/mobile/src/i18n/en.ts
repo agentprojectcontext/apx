@@ -823,6 +823,7 @@ export const en = {
   tkAskedBy: "Asked by {name}",
   tkNotWaiting: "Not waiting for me",
   tkStillAsks: "It still has an open question: answer it in its chat.",
+  tkOpenChatWith: "Open the chat with {name}",
   tkSeeWhere: "See where it asked",
   tkConvert: "Turn into a task",
   tkCreatedOn: "Created: {when}",

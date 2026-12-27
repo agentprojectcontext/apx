@@ -830,6 +830,7 @@ export const es: Record<Key, string> = {
   tkAskedBy: "Lo pidió {name}",
   tkNotWaiting: "Ya no me espera",
   tkStillAsks: "Todavía tiene una pregunta abierta: respondela en su chat.",
+  tkOpenChatWith: "Abrir el chat con {name}",
   tkSeeWhere: "Ver dónde lo pidió",
   tkConvert: "Convertir en tarea",
   tkCreatedOn: "Creada: {when}",

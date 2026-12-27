@@ -64,6 +64,9 @@ export function KeptTask({
   // The agent at work waits: what the owner writes here goes to its chat, without leaving the task.
   const waits = toCard || !takesWords(task) ? undefined : detail?.waiting?.find((w) => w.agent && w.thread);
   const waiter = waits && (data.agents.find((agent) => agent.id === waits.agent)?.name ?? t("theAgent"));
+  // Left from another chat, as a routine's: what helps the owner is the chat of who works the task.
+  const work = detail?.primary_session;
+  const worker = work && data.agents.find((agent) => agent.id === work.agent_ids[0])?.name;
   const releases = Boolean(detail) && !detail?.waiting?.some((w) => w.kind === "question");
   const roby = data.agents.find((agent) => agent.kind === "secretary")?.name ?? "APX";
   const run = (work: () => Promise<unknown>) => {
@@ -145,7 +148,12 @@ export function KeptTask({
                 />
               )}
               {from && !toCard && !waits ? (
-                <Button label={t("tkSeeWhere")} size="sm" variant="secondary" onPress={() => openThread(from)} />
+                <Button
+                  label={work && worker ? t("tkOpenChatWith", { name: worker }) : t("tkSeeWhere")}
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => openThread(work && worker ? work.id : from)}
+                />
               ) : null}
               {releases ? (
                 <Button

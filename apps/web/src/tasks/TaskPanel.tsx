@@ -112,7 +112,7 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
       }
     >
       <div className="taskpanel__body">
-        <TaskNotice task={task} waiting={detail?.waiting} />
+        <TaskNotice task={task} waiting={detail?.waiting} session={detail?.primary_session} />
         <TaskDates quiet task={task} events={events} sessions={detail?.sessions} />
         <TaskRequest task={task} detail={detail} setRead={setRead} />
         {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
