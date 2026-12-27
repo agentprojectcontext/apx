@@ -94,7 +94,7 @@ test("an account's settings: parts on the left, edits wait for Save, Discard put
 test("leaving with unsaved edits asks first; contacts and what went out are listed per account", async ({ page }) => {
   await open(page, "#view=channels");
   await page.getByRole("button", { name: `Configuración de ${ACCOUNT_NAME.whatsapp}` }).click();
-  const dialog = page.getByRole("dialog", { name: "WhatsApp" });
+  const dialog = page.getByRole("dialog", { name: ACCOUNT_NAME.whatsapp });
   await dialog.getByRole("button", { name: "Comportamiento" }).click();
   await dialog.getByRole("combobox", { name: "¿Cuándo contesta?" }).click();
   await page.getByRole("option", { name: "En un horario" }).click();

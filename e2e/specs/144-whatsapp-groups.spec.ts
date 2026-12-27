@@ -40,8 +40,8 @@ async function lineAs(selfOwner: boolean): Promise<void> {
 async function openRooms(page: Page) {
   await open(page, "#view=channels");
   await page.getByRole("button", { name: `Configuración de ${ACCOUNT_NAME.whatsapp}` }).click();
-  // The part of the account's own dialog, named as WhatsApp names them.
-  const dialog = page.getByRole("dialog", { name: "WhatsApp" });
+  // The dialog goes by the account's name, as in the lists; the part, by what WhatsApp calls them.
+  const dialog = page.getByRole("dialog", { name: ACCOUNT_NAME.whatsapp });
   await dialog.getByRole("button", { name: /^Grupos/ }).click();
   await expect(dialog.getByRole("heading", { name: "Grupos" })).toBeVisible();
 }

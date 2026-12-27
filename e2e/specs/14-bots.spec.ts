@@ -217,7 +217,10 @@ test("a second Discord bot is an account of its own: its own row, its own settin
     await page.keyboard.press("Escape");
     await pickAccount(page, ACCOUNT_NAME.discord);
     await page.getByRole("button", { name: "Editar cuenta" }).click();
-    await expect(page.getByRole("textbox", { name: "Nombre", exact: true })).toHaveValue("Discord");
+    // Nobody named this one: the field is empty and shows the name it goes by.
+    const first = page.getByRole("textbox", { name: "Nombre", exact: true });
+    await expect(first).toHaveValue("");
+    await expect(first).toHaveAttribute("placeholder", ACCOUNT_NAME.discord);
   } finally {
     const { channels } = await rpc<{ channels: Array<{ id: string; type: string }> }>("channels.list");
     for (const c of channels)
