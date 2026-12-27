@@ -94,6 +94,7 @@ export function FolderChip({ thread, made }: { thread: Thread; made: string | un
             size="sm"
             className="folderchip"
             aria-label={t("folder.of", { name })}
+            title={name}
             leadingIcon={<Icons.Folder size={13} />}
             disabled={offline}
           >

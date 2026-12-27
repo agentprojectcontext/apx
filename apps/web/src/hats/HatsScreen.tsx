@@ -1,5 +1,5 @@
 import type { OwnerHat } from "@apx/protocol";
-import { Button, EmptyState, Icons, MasterDetail, PickRow, SearchField } from "@apx/ui";
+import { Button, EmptyState, Icons, MasterDetail, Menu, PickRow, SearchField } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { HatIcon, HatMark } from "../common/Hats.tsx";
 import { SectionPage } from "../common/SectionPage.tsx";
@@ -73,9 +73,9 @@ export function HatsScreen() {
     const from = await hatForm(hat);
     if (from) setWriting(copy ? { from: { ...from, name: t("hats.copyOf", { name: hat.name }) } } : { hat, from });
   };
-  const startOver = async () => {
+  const startOver = async (mine: boolean) => {
     setStarting(true);
-    const id = await startReview();
+    const id = await startReview(mine);
     setStarting(false);
     if (id) setReview(id);
   };
@@ -142,16 +142,28 @@ export function HatsScreen() {
       action={
         <div className="hats__actions">
           {roby && hats.length > 0 && (
-            <Button
-              variant="secondary"
-              title={t("hats.reviewHint", { name: roby })}
-              loading={starting}
-              disabled={Boolean(review)}
-              leadingIcon={<Icons.Sparkles size={14} />}
-              onClick={() => void startOver()}
-            >
-              {t("hats.reviewWith", { name: roby })}
-            </Button>
+            <Menu
+              align="end"
+              items={[
+                {
+                  label: t("hats.reviewAll"),
+                  icon: <Icons.Sparkles size={14} />,
+                  onSelect: () => void startOver(false),
+                },
+                { label: t("hats.reviewMine"), icon: <Icons.Pencil size={14} />, onSelect: () => void startOver(true) },
+              ]}
+              trigger={
+                <Button
+                  variant="secondary"
+                  title={t("hats.reviewHint", { name: roby })}
+                  loading={starting}
+                  disabled={Boolean(review)}
+                  leadingIcon={<Icons.Sparkles size={14} />}
+                >
+                  {t("hats.reviewWith", { name: roby })}
+                </Button>
+              }
+            />
           )}
           <Button variant="secondary" leadingIcon={<Icons.Download size={14} />} onClick={() => setImporting(true)}>
             {t("hats.import")}
