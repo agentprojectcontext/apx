@@ -57,6 +57,12 @@ export function loginRequest(r: InputRecord): { origin: string; kind: "username"
   return typeof origin === "string" && (kind === "username" || kind === "password") ? { origin, kind } : undefined;
 }
 
+/** The tab an agent waits for the owner in (DECISIONS.md#d-348), or undefined for any other input. */
+export function tabRequest(r: InputRecord): Extract<Part, { type: "input" }>["tab"] {
+  const tab = r.tool === "browser_handoff" && r.kind === "question" ? r.args?.tab : undefined;
+  return tab && typeof tab === "object" ? (tab as NonNullable<Extract<Part, { type: "input" }>["tab"]>) : undefined;
+}
+
 /** A stored question or confirmation as the chat shows it. */
 export const inputPartOf = (r: InputRecord): Extract<Part, { type: "input" }> => {
   const artifact = publicInput(r).artifact_draft;
@@ -69,6 +75,7 @@ export const inputPartOf = (r: InputRecord): Extract<Part, { type: "input" }> =>
     ...(r.detail ? { detail: r.detail } : {}),
     ...(artifact ? { artifact_draft: artifact } : {}),
     ...(loginRequest(r) ? { login: loginRequest(r) } : {}),
+    ...(tabRequest(r) ? { tab: tabRequest(r) } : {}),
     ...(r.approval?.browser && typeof r.args?.document === "string"
       ? {
           browser: {

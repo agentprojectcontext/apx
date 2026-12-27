@@ -264,7 +264,7 @@ export function ChatMessage({
           />
         );
       case "browser":
-        return <BrowserCard key={key} part={part} agentName={agent?.name ?? t("theAgent")} />;
+        return <BrowserCard key={key} client={client} part={part} agentName={agent?.name ?? t("theAgent")} />;
       case "choices":
         return last && client && send && author.kind === "agent" ? (
           <ChoicesCard key={key} part={part} pick={(value, said) => pick(part.for, value, said)} />

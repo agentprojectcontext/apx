@@ -30,6 +30,7 @@ const actions = () => ({
   remove: jest.fn(async () => {}),
   pause: jest.fn(async () => task),
   work: jest.fn(async () => ({ entries: [] })),
+  tell: jest.fn(async () => {}),
   toChat: jest.fn(),
   start: jest.fn(async () => task),
 });

@@ -31,6 +31,7 @@ import { CONTACT_BOOKING_NEWS } from "./contact-booking.ts";
 import { CONTACT_CONSULT_REFERENCE_NEWS } from "./contact-consult-reference.ts";
 import { CONTACT_NOTES_NEWS, CONTACT_PROJECT_READING_NEWS } from "./contact-notes.ts";
 import { CONTEXTUAL_RESEARCH_NEWS } from "./contextual-research.ts";
+import { ENTER_AGENT_PAGE_NEWS } from "./enter-agent-page.ts";
 import { ERRANDS_ON_THE_WAY_NEWS } from "./errands-on-the-way.ts";
 import { EVENT_MUTE_NEWS } from "./event-mute.ts";
 import { EXTENSION_EVENTS_NEWS } from "./extension-events.ts";
@@ -845,6 +846,7 @@ export const NEWS: readonly NewsEntry[] = [
     ],
   },
   PROJECT_HATS_NEWS,
+  ENTER_AGENT_PAGE_NEWS,
   ...OLDER_NEWS,
 ];
 

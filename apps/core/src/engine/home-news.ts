@@ -7,7 +7,7 @@ import type { Presentation } from "../domain/channels.ts";
 import { ownerIdentity } from "../domain/owner.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { taskWaiting } from "../domain/task-input-wait.ts";
+import { answerChat, taskWaiting } from "../domain/task-input-wait.ts";
 import { settleTaskOffers } from "../domain/work-offers.ts";
 import { fromTeam, inlineName } from "../tools/result.ts";
 import { excerpt, nameTasks, oneLine } from "./session-report.ts";
@@ -249,6 +249,12 @@ function found(store: Store, at: Date, room: number): Line[] {
 
 /** A line's sentence with what the task waits with, for the owner to read. */
 const sentence = (line: Line, name: string) => line.say(name, line.asks ? ` ${line.asks}` : "");
+/** After what a task waits for, the way into the chat of who waits. */
+const answerLink = (store: Store, line: Line, link: boolean): string => {
+  const chat = link && line.why === "waiting for the owner" ? answerChat(store, line.task) : undefined;
+  const who = chat && store.agents.get(chat.agent_ids[0] ?? "")?.name.replace(/[[\]]/g, "");
+  return who ? ` [${english(store) ? "Answer" : "Responderle a"} ${who}](apx:chat/${chat.id})` : "";
+};
 
 function post(
   store: Store,
@@ -280,13 +286,13 @@ function compose(store: Store, lines: Line[], link: boolean): string {
   if (!first) return "";
   if (lines.length === 1) {
     const detail = first.detail?.trim();
-    return `${sentence(first, name(first.task))}${detail ? `\n\n${nameTasks(store, first.whole ? detail : excerpt(detail), link)}` : ""}`;
+    return `${sentence(first, name(first.task))}${answerLink(store, first, link)}${detail ? `\n\n${nameTasks(store, first.whole ? detail : excerpt(detail), link)}` : ""}`;
   }
   const en = english(store);
   const shown = lines.slice(0, LINES).map((l) => {
     const said = l.detail?.trim() ?? "";
     const detail = l.whole ? oneLine(said, said.length) : oneLine(said.split("\n")[0] ?? "", 160);
-    return `- ${sentence(l, name(l.task))}${detail ? ` ${nameTasks(store, detail, link)}` : ""}`;
+    return `- ${sentence(l, name(l.task))}${answerLink(store, l, link)}${detail ? ` ${nameTasks(store, detail, link)}` : ""}`;
   });
   return [en ? "News from your tasks:" : "Novedades de tus tareas:", ...shown, ...rest(store, lines.length)].join("\n");
 }

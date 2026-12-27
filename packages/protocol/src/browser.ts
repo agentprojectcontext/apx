@@ -375,7 +375,7 @@ export const browserMethods = {
     effect: false,
   }),
   /**
-   * The live picture of a tab in the core's own browser, for the owner watching it: the next frame after `after`, or
+   * The live picture of a tab in APX's browser, for the owner watching it: the next frame after `after`, or
    * the same one again once `wait_ms` passes with nothing new (then without `data`). Frames come only while asked for.
    */
   "browser.frame": deferMethod({
@@ -386,6 +386,11 @@ export const browserMethods = {
           after: z.number().int().min(0).default(0),
           max_width: z.number().int().min(320).max(LIVE_MAX_WIDTH).default(1280),
           wait_ms: z.number().int().min(0).max(LIVE_WAIT_MS).default(LIVE_WAIT_MS),
+          /** The page takes this size (CSS pixels) while the owner holds the tab from a small screen. */
+          fit: z
+            .object({ width: z.number().int().min(280).max(1600), height: z.number().int().min(280).max(2400) })
+            .strict()
+            .optional(),
         })
         .strict(),
     result: () =>
@@ -401,7 +406,7 @@ export const browserMethods = {
     access: "human",
   }),
   /**
-   * The owner's own hand on a tab of the core's browser while they hold it (`browser.control` user): pointer, wheel and
+   * The owner's own hand on a tab of APX's browser while they hold it (`browser.control` user): pointer, wheel and
    * keys at fractions 0–1 of the visible page, and text as typed. Never logged, never shown to an agent.
    */
   "browser.input": deferMethod({

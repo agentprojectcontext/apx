@@ -36,6 +36,7 @@ const api = (more: object = {}) => ({
   pause: jest.fn(async () => task("one")),
   work: jest.fn(),
   toChat: jest.fn(),
+  tell: jest.fn(async () => {}),
   start: jest.fn(async () => task("one")),
   ...more,
 });
@@ -362,27 +363,59 @@ test("the work is a log to read: the newest first, older on request, nothing to 
   await ui.unmount();
 });
 
-test("a question is answered in the chat about its task", async () => {
+test("a question is answered on its card, in the chat that asked it", async () => {
   const openThread = jest.fn();
   const waiting = [
-    { kind: "question", text: "Table or workshop?", at: AT, input: "inp_1", options: ["Table", "Workshop"] },
+    {
+      kind: "question",
+      text: "Table or workshop?",
+      at: AT,
+      input: "inp_1",
+      thread: "th_work",
+      options: ["Table", "Workshop"],
+    },
   ];
   const actions = api({
     detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting })),
   });
   const asking = task("Catalog", { view: "waiting", awaits_owner: true, assignee: "agt_1" });
-  const talk = jest.fn();
-  const ui = await render(page(asking, actions, openThread, jest.fn(), { talk }));
+  const ui = await render(page(asking, actions, openThread));
   expect(await ui.findByText("Table or workshop?")).toBeVisible();
   expect(ui.getByText("Table · Workshop")).toBeVisible();
-  expect(ui.queryByRole("button", { name: t("tkOpenItsChat") })).toBeNull();
-  await fireEvent.press(ui.getByRole("button", { name: t("tkAnswer", { name: "Nova" }) }));
-  expect(talk).toHaveBeenLastCalledWith(expect.objectContaining({ about_task: "Catalog" }));
-  // In review it is not to go on: from there the words would only be kept, so its chat is the one way.
-  await ui.rerender(page({ ...asking, status: "review" }, actions, openThread));
   expect(ui.queryByRole("button", { name: t("tkAnswer", { name: "Nova" }) })).toBeNull();
   await fireEvent.press(ui.getByRole("button", { name: t("tkOpenItsChat") }));
-  expect(openThread).toHaveBeenLastCalledWith("thr_Catalog");
+  expect(openThread).toHaveBeenLastCalledWith("th_work");
+  await ui.unmount();
+});
+
+test("an agent that waits is answered from the task, and its foot writes to who works it", async () => {
+  const openThread = jest.fn();
+  const waiting = [{ kind: "hold", text: "Say when you are there", at: AT, thread: "th_work", agent: "agt_kai" }];
+  const primary_session = { id: "th_work", agent_ids: ["agt_kai"] };
+  const actions = api({
+    detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting, primary_session })),
+  });
+  const kai = { id: "agt_kai", name: "Kai" } as Workspace["agents"][number];
+  const item = task("Publish", { view: "waiting", awaits_owner: true, assignee: "agt_kai" });
+  const ui = await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <TaskDetailPage
+        task={item}
+        data={{ ...emptyWorkspace, agents: [agent, kai] }}
+        actions={actions as never}
+        back={jest.fn()}
+        openThread={openThread}
+        talk={jest.fn()}
+        openWork={jest.fn()}
+      />
+    </SafeAreaProvider>,
+  );
+  await fireEvent.changeText(await ui.findByPlaceholderText(t("tkWriteTo", { name: "Kai" })), "I am here");
+  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
+  expect(actions.tell).toHaveBeenCalledWith("th_work", "I am here");
+  await fireEvent.press(ui.getByRole("button", { name: t("tkWriteTo", { name: "Kai" }) }));
+  expect(openThread).toHaveBeenLastCalledWith("th_work");
+  expect(ui.getByRole("button", { name: t("tkReply", { name: "Nova" }) })).toBeVisible();
   await ui.unmount();
 });
 

@@ -592,6 +592,18 @@ export async function liveFrame(
   };
 }
 
+/** The owner goes into the tab an agent waits for them in; the tab, once it is theirs. */
+export async function enterTab(input: string): Promise<string | undefined> {
+  try {
+    const { tab } = await client.call("browser.enter", { input });
+    await loadTabs();
+    return tab;
+  } catch (e) {
+    notify(t("error.browserControl", { error: errText(e) }));
+    return undefined;
+  }
+}
+
 /** Brings a tab of the owner's Chrome to the front, in its window. */
 export async function browserShow(tab: string): Promise<void> {
   try {

@@ -201,7 +201,7 @@ function EntryPage({ task, data, back, actions, openThread, talk }: DetailProps)
         </ListGroup>
         <TaskHistory key={task.id} detail={detail} data={data} />
       </Screen>
-      <TaskTalk task={task} data={data} talk={talk} />
+      <TaskTalk task={task} data={data} talk={talk} session={detail?.primary_session} openThread={openThread} />
       {work ? (
         <WorkSheet
           task={task}

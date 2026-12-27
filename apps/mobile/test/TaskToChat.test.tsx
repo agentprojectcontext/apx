@@ -143,8 +143,14 @@ test("once in a chat, the task and its work lead to the latest one, until the ta
   await page.unmount();
 });
 
-test("a task's work opened as a chat has the button and no box; the owner's chat has the box and the way back", async () => {
-  const item = task();
+test("while a task goes on, the chat where it is worked has the box", async () => {
+  const ui = await openChat(chat("th_work", { task_id: "task_1", owner_writes: false }), data([task()]));
+  expect(ui.getByText("composer")).toBeVisible();
+  await ui.unmount();
+});
+
+test("a delivered task's work opened as a chat has the button and no box; the owner's chat has the box and the way back", async () => {
+  const item = task({ status: "review" });
   const ui = await openChat(chat("th_work", { task_id: "task_1", owner_writes: false }), data([item]));
   expect(ui.getByRole("button", { name: t("tkTake") })).toBeVisible();
   expect(ui.queryByText("composer")).toBeNull();

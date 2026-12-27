@@ -106,7 +106,7 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
       bar={<TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />}
       footer={
         <>
-          <TaskTalk key={task.id} task={task} />
+          <TaskTalk key={task.id} task={task} session={detail?.primary_session} />
           <TaskFooter task={task} />
         </>
       }

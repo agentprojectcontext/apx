@@ -42,8 +42,23 @@ async function worked(title = "Check the photos") {
 const textOf = (messages: Array<{ parts: Array<{ type: string; text?: string }> }>) =>
   messages.flatMap((m) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : []))).join("\n");
 
-test("the owner reads a task's work and does not write in it", async () => {
+test("while a task goes on the owner writes to who works it, and the task keeps their words", async () => {
   const { id, work } = await worked();
+  const { run } = await env.client.call("threads.send", { thread: work, text: "leave the third one out" });
+  await env.settle(work);
+  assert.equal(env.core.store.runs.get(run.id)?.agent_id, "vera");
+  assert.ok(inputs.some((text) => text.includes("leave the third one out")));
+  const { task } = await env.client.call("tasks.get", { task: id });
+  assert.equal(task.asked?.at(-1)?.text, "leave the third one out");
+  const old = env.core.store.tasks.get(id)?.thread_id ?? "";
+  await assert.rejects(env.client.call("threads.send", { thread: old, text: "hello" }), /to look at/);
+  await env.client.call("tasks.pause", { task: id, paused: true });
+  await assert.rejects(env.client.call("threads.send", { thread: work, text: "hello" }), /to look at/);
+});
+
+test("a delivered task's work is read, not written in", async () => {
+  const { id, work } = await worked();
+  await env.client.call("tasks.update", { task: id, status: "review" });
   const { thread } = await env.client.call("threads.get", { thread: work });
   assert.equal(thread.owner_writes, false);
   const before = env.core.store.runs.list(work).length;

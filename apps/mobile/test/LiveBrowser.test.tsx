@@ -1,0 +1,66 @@
+// An agent needs the owner in a page of the computer's browser: the phone enters it, never its own browser.
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { Linking } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { t } from "../src/i18n";
+import type { ApxClient } from "../src/protocol";
+import { BrowserCard } from "../src/ui/chat/BrowserCard";
+import { InputCard } from "../src/ui/chat/InputCard";
+
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
+const URL = "http://127.0.0.1:9000/login";
+
+function fakeClient() {
+  let frames = 0;
+  const call = jest.fn(async (method: string) => {
+    if (method === "browser.enter") return { tab: "t7" };
+    if (method === "browser.frame")
+      return frames++ ? new Promise(() => {}) : { seq: 1, mime: "image/jpeg", data: "AAAA", width: 390, height: 700 };
+    return {};
+  });
+  return { call, client: { call } as unknown as ApxClient };
+}
+const part = {
+  type: "input",
+  input_id: "inp_1",
+  kind: "question",
+  state: "pending",
+  prompt: "Pick your Acme account",
+  tab: { tab: "t1", url: URL, title: "Acme" },
+} as never;
+
+test("the card enters the agent's page, where touches and typing go, and Done gives it back", async () => {
+  const { call, client } = fakeClient();
+  const ui = await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <InputCard part={part} client={client} respond={jest.fn()} />
+    </SafeAreaProvider>,
+  );
+  await fireEvent.press(ui.getByRole("button", { name: t("liveEnter") }));
+  const page = await ui.findByLabelText(t("livePage", { title: "Acme" }));
+  expect(call).toHaveBeenCalledWith("browser.enter", { input: "inp_1" });
+  await fireEvent(page, "layout", { nativeEvent: { layout: { width: 390, height: 700 } } });
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith(
+      "browser.frame",
+      expect.objectContaining({ tab: "t7", fit: { width: 390, height: 700 } }),
+    ),
+  );
+  await fireEvent.changeText(ui.getByTestId("live-keys", { includeHiddenElements: true }), "ada");
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith("browser.input", { tab: "t7", events: [{ type: "text", text: "ada" }] }),
+  );
+  await fireEvent.press(ui.getAllByRole("button", { name: t("done") }).at(-1) as never);
+  await waitFor(() => expect(call).toHaveBeenCalledWith("browser.control", { tab: "t7", mode: "done" }));
+  await act(async () => {});
+  await ui.unmount();
+});
+
+test("a page of the computer itself never opens in the phone's browser", async () => {
+  const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true as never);
+  const card = { type: "browser", tab: "t1", url: URL, title: "Acme", state: "agent" } as never;
+  const ui = await render(<BrowserCard part={card} agentName="Kai" client={fakeClient().client} />);
+  expect(ui.queryByRole("link")).toBeNull();
+  expect(open).not.toHaveBeenCalled();
+  await ui.unmount();
+});

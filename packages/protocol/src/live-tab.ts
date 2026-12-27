@@ -1,6 +1,6 @@
-// The owner watching and driving a tab of the core's own browser: a screencast the panel pulls one frame at a time,
-// and their pointer, wheel and keys dispatched to the page as input. Frames run only while someone asks for them.
-import type { LiveInput } from "@apx/protocol";
+// The owner watching and driving a tab of APX's browser, the core's or the desktop app's: pictures pulled one frame at a
+// time, and their pointer, wheel and keys dispatched to the page as input. Frames run only while someone asks for them.
+import type { LiveInput } from "./browser.ts";
 
 type Send = <T>(method: string, params?: object) => Promise<T>;
 
@@ -11,7 +11,10 @@ const MIN_FRAME_MS = 80;
 /** The first picture, taken as the screencast starts; a page that paints nothing gives up after this. */
 const STILL_MS = 3_000;
 const QUALITY = 60;
+/** Between pictures where there is no screencast (`picture`). */
+const POLL_MS = 200;
 
+type Size = { width: number; height: number };
 export type LiveFrame = { seq: number; data?: string; width: number; height: number };
 type Frame = Required<LiveFrame>;
 type Timers = {
@@ -23,7 +26,13 @@ const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => 
 
 export function createLiveTab(
   send: Send,
-  opts: { commandModifier: number; timers?: Timers; activate?: () => Promise<unknown> },
+  opts: {
+    commandModifier: number;
+    timers?: Timers;
+    activate?: () => Promise<unknown>;
+    /** Takes the picture itself instead of a screencast: an app's own page, which paints nothing while hidden. */
+    picture?: () => Promise<string>;
+  },
 ) {
   const timers = opts.timers ?? realTimers;
   let latest: Frame | undefined;
@@ -34,6 +43,7 @@ export function createLiveTab(
   let lastAck = Number.NEGATIVE_INFINITY;
   let pressed = 0;
   const waiters = new Set<() => void>();
+  let fitted: Size | undefined;
 
   const publish = (frame: Omit<Frame, "seq">) => {
     latest = { ...frame, seq: ++seq };
@@ -42,17 +52,41 @@ export function createLiveTab(
   const stopCast = () => {
     if (idle) timers.clear(idle);
     idle = undefined;
+    void unfit();
     if (!casting) return;
     casting = undefined;
     void send("Page.stopScreencast").catch(() => {});
   };
   /** The page's visible size in CSS pixels: what fractions of the frame map onto. */
   const viewport = async (): Promise<{ width: number; height: number }> => {
-    if (latest) return latest;
+    if (latest && !opts.picture) return latest;
     const m = await send<{ cssVisualViewport?: { clientWidth: number; clientHeight: number } }>(
       "Page.getLayoutMetrics",
     );
     return { width: m.cssVisualViewport?.clientWidth ?? 1280, height: m.cssVisualViewport?.clientHeight ?? 900 };
+  };
+  /** The page takes the size of the screen it is seen on, a phone's, until `unfit`. */
+  const fit = async (size: Size) => {
+    if (fitted?.width === size.width && fitted.height === size.height) return;
+    fitted = size;
+    latest = undefined;
+    await send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 2, mobile: true });
+  };
+  const unfit = async () => {
+    if (!fitted) return;
+    fitted = undefined;
+    latest = undefined;
+    await send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+  };
+  /** Pictures one after another until one differs from the last, or the wait ends. */
+  const poll = async (take: () => Promise<string>, after: number, waitMs: number) => {
+    const until = timers.now() + waitMs;
+    for (;;) {
+      const data = await take().catch(() => undefined);
+      if (data && data !== latest?.data) publish({ data, ...(await viewport()) });
+      if ((latest && latest.seq > after) || timers.now() >= until) return;
+      await new Promise<void>((resolve) => timers.set(resolve, POLL_MS));
+    }
   };
   const still = async () => {
     const size = await viewport();
@@ -120,9 +154,15 @@ export function createLiveTab(
       else ack();
     },
     /** The next frame after `after` (or, once `waitMs` passes, the same seq again without its picture). */
-    async frame(after: number, maxWidth: number, waitMs: number): Promise<LiveFrame> {
+    async frame(after: number, maxWidth: number, waitMs: number, size?: Size): Promise<LiveFrame> {
       if (idle) timers.clear(idle);
       idle = timers.set(stopCast, IDLE_MS);
+      if (size) await fit(size);
+      if (opts.picture) {
+        await poll(opts.picture, after, waitMs);
+        if (!latest) return { seq: 0, ...(await viewport()) };
+        return latest.seq > after ? latest : { seq: latest.seq, width: latest.width, height: latest.height };
+      }
       await start(maxWidth);
       await wait(waitMs, after);
       // Still nothing painted (a busy machine): the picture is tried again, which also gets the frames going.
@@ -166,6 +206,8 @@ export function createLiveTab(
         });
       }
     },
+    /** The owner gave the tab back: the page has its own size again. */
+    unfit,
     stop(): void {
       stopCast();
       for (const w of [...waiters]) w();

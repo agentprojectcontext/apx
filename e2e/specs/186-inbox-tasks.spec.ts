@@ -32,7 +32,7 @@ for (const width of [1280, 390]) {
       await expect(page).toHaveURL(new RegExp(`inbox_task=${task.id}`));
       const opened = page.getByRole("complementary", { name: "Renew the Acme catalog" });
       await expect(opened.getByRole("region", { name: "Progreso" })).toBeVisible();
-      await expect(opened.getByRole("textbox", { name: /sobre esta tarea$/ })).toBeVisible();
+      await expect(opened.getByRole("textbox", { name: /^Escribile a Vera/ })).toBeVisible();
       // Read again from its address.
       await page.reload();
       await expect(opened).toBeVisible();

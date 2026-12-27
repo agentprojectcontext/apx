@@ -4,11 +4,14 @@ import { createInputDelivery } from "../engine/input-delivery.ts";
 import { createInputs } from "../engine/inputs.ts";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import {
+  answerChat,
+  answeredInChat,
   bindTaskInput,
   commentTaskWait,
   manualTaskWait,
   settleTaskInput,
   taskInputIsCurrent,
+  taskWaitingShown,
 } from "./task-input-wait.ts";
 
 async function fixture(t: TestContext) {
@@ -305,4 +308,28 @@ test("failed wake admission rolls back both the answer and the task transition, 
   } finally {
     await f.close();
   }
+});
+
+test("a wait an agent left from the task's own chat is answered by writing in that chat", async (t) => {
+  const f = await fixture(t);
+  const { store } = f;
+  store.tasks.change(f.task.id, { status: "doing" }, "owner");
+  const hold = (from_thread: string) => {
+    store.tasks.change(f.task.id, { awaits_owner: true }, "superagent", "Say when you are at the computer.", {
+      thread: from_thread,
+      run: "run_1",
+    });
+    return store.tasks.get(f.task.id) as Parameters<typeof answerChat>[1];
+  };
+  const waiting = hold(f.thread.id);
+  assert.equal(answerChat(store, waiting)?.id, f.thread.id);
+  const shown = taskWaitingShown(store, waiting, [{ id: f.thread.id }], true);
+  assert.deepEqual([shown[0]?.thread, shown[0]?.agent], [f.thread.id, "superagent"]);
+  assert.equal(answeredInChat(store, "home"), undefined);
+  assert.equal(store.tasks.get(f.task.id)?.awaits_owner, true, "words elsewhere are not its answer");
+  await f.client.call("threads.send", { thread: f.thread.id, text: "I am here" });
+  assert.equal(store.tasks.get(f.task.id)?.awaits_owner, false);
+
+  // Set from another place, nobody at work waits there.
+  assert.equal(answerChat(store, hold("home")), undefined);
 });

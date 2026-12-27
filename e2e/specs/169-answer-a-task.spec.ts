@@ -40,14 +40,15 @@ for (const width of [1280, 390]) {
       await page.goto(`${env.core.url}/?lang=es#view=tasks&task=${task}`);
       const notice = page.getByRole("region", { name: "Necesita tu respuesta para seguir" });
       await expect(notice).toContainText(QUESTION);
-      // Nobody writes in its work: the answer goes in the chat about it.
-      await expect(notice.getByRole("button", { name: "Abrir su chat" })).toHaveCount(0);
+      // Its card is right there, with the way into the chat that holds it.
+      await expect(page.getByRole("button", { name: "Abrir su chat" })).toBeVisible();
       await page.screenshot({ path: info.outputPath(`pregunta-${width}.png`) });
-      await notice.getByRole("button", { name: /^Responderle a / }).click();
 
+      // The box writes to who works it; the super-agent, who may pass the words on, is one press away.
       const talk = page.locator(".tasktalk");
+      await expect(talk.getByRole("textbox", { name: "Escribile a Vera" })).toBeVisible();
+      await talk.getByRole("radio", { name: "Roby" }).click();
       const field = talk.getByRole("textbox", { name: /sobre esta tarea$/ });
-      await expect(field).toBeFocused();
       await expect(talk.getByRole("button", { name: "Enviar" })).toBeDisabled();
       // The same box as any chat: files, dictation and a model of its own.
       await expect(talk.getByRole("button", { name: "Modelo de este chat" })).toBeVisible();
@@ -109,12 +110,9 @@ test("a task that only stopped: writing about it takes its notice and its state 
     await page.goto(`${env.core.url}/?lang=es#view=tasks&task=${id}`);
     const notice = page.getByRole("region", { name: "Necesita tu respuesta para seguir" });
     await expect(notice).toContainText(NOTICE);
-    await notice.getByRole("button", { name: /^Responderle a / }).click();
-    const talk = page.locator(".tasktalk");
-    const field = talk.getByRole("textbox", { name: /sobre esta tarea$/ });
+    const field = notice.getByRole("textbox", { name: "Respondele a Vera" });
     await field.fill("¿Cómo te ayudo?");
     await field.press("Enter");
-    await expect(talk.getByText("Por ahora no hace falta nada tuyo.")).toBeVisible();
     await expect(notice).toHaveCount(0);
     await expect(page.getByText("Te espera", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("frenada.png") });
@@ -124,3 +122,43 @@ test("a task that only stopped: writing about it takes its notice and its state 
     await env.cleanup();
   }
 });
+
+for (const width of [1280, 390])
+  test(`an agent that waits is answered on the task itself, and the notice goes (${width}px)`, async ({
+    page,
+  }, info) => {
+    const ASKS = "Avisame cuando estés frente a la compu para elegir la cuenta de Acme.";
+    const env = await startCore({ port: 0, llm: scriptedLlm(() => say("Bien, sigo.")) });
+    try {
+      await env.client.call("setup.finish", {});
+      const { store } = env.core;
+      const { id } = await env.client.call("tasks.create", {
+        title: "Publicar la app de Acme",
+        description: "Dejarla publicada.",
+        status: "doing",
+        assignee: "vera",
+      });
+      const session = store.threads.byTask(id)[0]?.id ?? "";
+      await env.settle(session);
+      const run = store.runs.list(session, 1)[0]?.id ?? "";
+      store.tasks.change(id, { awaits_owner: true }, "vera", ASKS, { thread: session, run });
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${env.core.url}/?lang=es#view=tasks&task=${id}`);
+      const notice = page.getByRole("region", { name: "Necesita tu respuesta para seguir" });
+      await expect(notice).toContainText(ASKS);
+      await expect(notice.getByRole("button", { name: /^Responderle a / })).toHaveCount(0);
+      await expect(notice.getByRole("button", { name: "Abrir su chat" })).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`te-espera-${width}.png`) });
+      await notice.getByRole("textbox", { name: "Respondele a Vera" }).fill("Ya estoy");
+      await notice.getByRole("button", { name: "Enviar" }).click();
+      await expect(notice).toHaveCount(0);
+      expect(store.tasks.get(id)?.awaits_owner).toBe(false);
+      const said = store.messages.list(session, 20).filter((m) => m.author.kind === "user");
+      expect(JSON.stringify(said.at(-1)?.parts)).toContain("Ya estoy");
+      await page.screenshot({ path: info.outputPath(`contestada-${width}.png`) });
+    } finally {
+      await page.goto("about:blank");
+      await env.core.close();
+      await env.cleanup();
+    }
+  });

@@ -574,6 +574,16 @@ export const appWorkspaceMethods = {
     effect: true,
     access: "human",
   }),
+  /**
+   * The owner enters the tab an agent waits for them in (an input with `tab`): it is theirs, opened again if it had
+   * closed. They give it back with `browser.control` done, or by answering the input.
+   */
+  "browser.enter": deferMethod({
+    params: () => z.object({ input: Id }).strict(),
+    result: () => z.object({ tab: z.string() }),
+    effect: true,
+    access: "human",
+  }),
   /** A waiting message of the owner's, changed before its turn starts; a turn that started refuses it. */
   "runs.update_queued": deferMethod({
     params: () =>

@@ -11,6 +11,7 @@ import { engineOf } from "../domain/refs.ts";
 import { type Attachment, type Origin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerSaid } from "../domain/task-asked.ts";
+import { ownerTalksTo } from "../domain/task-input-wait.ts";
 import { boardScope, visibleTask } from "../domain/tasks.ts";
 import { trimMessage } from "../domain/trim-parts.ts";
 import type { Aside } from "../engine/aside.ts";
@@ -21,6 +22,7 @@ import { createGroup, type Groups } from "../engine/group.ts";
 import { checkWorker, HAT_RECORD, isHatRecord, wearNamed, workerFor } from "../engine/hats.ts";
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
+import { answersOwner } from "../engine/task-inbox.ts";
 import { startHeld } from "../engine/task-work.ts";
 import type { Upkeep } from "../engine/upkeep.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
@@ -33,7 +35,7 @@ import { attachedFiles, postWords } from "./post-words.ts";
 
 /** Said to the owner who writes where a task is worked (DECISIONS.md#d-331). */
 const TASK_WORK =
-  "This is the work of a task: it is here to look at. Write about the task from your main chat, or go on with it in a chat of yours.";
+  "This is the work of a task, and it is not going on now: it is here to look at. Write about the task from your main chat, or go on with it in a chat of yours.";
 
 type SendMode = "queue" | "interrupt" | "steer" | "send";
 type ChannelSender = NonNullable<CallContext["channel"]>;
@@ -509,7 +511,9 @@ export function threadHandlers(
         });
       }
       // Who may write is the core's call, not each app's (DECISIONS.md#d-311).
-      if (ctx.actor === "human" && !ctx.agent && !ctx.channel && !ctx.client && target.owner_writes === false)
+      const owner = ctx.actor === "human" && !ctx.agent && !ctx.channel && !ctx.client;
+      const work = owner && target.owner_writes === false ? ownerTalksTo(store, target) : undefined;
+      if (owner && target.owner_writes === false && !work)
         throw conflict(
           target.task_id || target.kind === "task"
             ? TASK_WORK
@@ -617,6 +621,14 @@ export function threadHandlers(
           ...(attachments?.length ? { attachments: attachedFiles(store, thread, attachments) } : {}),
         });
       });
+      // The task keeps what they said to who works it, as it keeps what they say about it: no agent misses it.
+      if (work) {
+        if (text.trim())
+          store.tasks.heard(work.id, [
+            { text, at: sent.message.created_at, by: agent.id, message_id: sent.message.id, thread_id: thread },
+          ]);
+        if (!sent.steered) answersOwner(store, work, sent.run);
+      }
       // Enter behind a turn of an outside engine that cannot take words mid-turn (Codex, ACP) runs the message at once.
       if (mode === "steer" && !contact && !about_task && !sent.steered) engine.enterNow(sent.message.id);
       // The owner writing lets a paused chain go on: tasks agents gave meanwhile start (DECISIONS.md#d-082).

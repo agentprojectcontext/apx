@@ -195,8 +195,10 @@ export const TaskWaiting = z.object(
     text: () => z.string(),
     at: () => z.string(),
     input: () => Id.optional(),
-    /** The chat that holds its card; for a hold, the one it was set from when that is not the task's. */
+    /** The chat that holds its card; for a hold, the one it was set from. */
     thread: () => Id.optional(),
+    /** Who waits there and reads what the owner writes in that chat: an agent at work on the task. */
+    agent: () => Id.optional(),
     options: () => z.array(z.string()).optional(),
   }),
 );

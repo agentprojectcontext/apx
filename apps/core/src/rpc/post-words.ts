@@ -2,7 +2,7 @@
 import { type Author, CHROME_VIA } from "@apx/protocol";
 import { type Attachment, ownerOrigin, publicRun } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
-import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
+import { acknowledgeTaskComment, answeredInChat } from "../domain/task-input-wait.ts";
 import { previewOf } from "../domain/threads.ts";
 import type { Admit, Engine } from "../engine/engine.ts";
 import { hatInWords, noHatsHere } from "../engine/hats.ts";
@@ -61,7 +61,7 @@ export function postWords(
       ],
     });
     if (author.kind === "user" && admit.origin.kind === "user") {
-      const released = acknowledgeTaskComment(store, threadId);
+      const released = acknowledgeTaskComment(store, threadId) ?? answeredInChat(store, threadId);
       if (released) engine.releaseTaskInputs(released);
     }
     store.threads.patch(threadId, { preview: previewOf(text), preview_by_owner: author.kind === "user" });

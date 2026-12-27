@@ -8,7 +8,7 @@ import { ApprovalText } from "../../common/ApprovalText.tsx";
 import { useMarkdownLabels } from "../../common/useMarkdownLabels.ts";
 import { respond } from "../../data/actions.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
-import { PublicCopyInput, SignInCard } from "../../lazy.ts";
+import { EnterTabCard, PublicCopyInput, SignInCard } from "../../lazy.ts";
 import { DiffView } from "../../panel/DiffView.tsx";
 import { BrowserHelp, BrowserReview } from "./BrowserReview.tsx";
 import { cardLine, SAYS_ITSELF, siteHost } from "./input-words.ts";
@@ -52,6 +52,12 @@ function InputBody({ part }: { part: InputPartData }) {
         <SignInCard part={{ ...part, login: part.login }} />
       </Suspense>
     );
+  if (part.tab)
+    return (
+      <Suspense fallback={null}>
+        <EnterTabCard part={{ ...part, tab: part.tab }} />
+      </Suspense>
+    );
   return part.artifact_draft ? (
     <Suspense fallback={null}>
       <PublicCopyInput part={part} />
@@ -71,15 +77,17 @@ function SettledInput({ part, state }: { part: InputPartData; state: Exclude<Inp
       ? t("input.browserTitle")
       : part.login
         ? t("input.askedSignIn", { site: siteHost(part.login.origin) })
-        : part.folders
-          ? t("input.askedFolder")
-          : action
-            ? t("input.askedAction")
-            : part.kind === "confirm" && part.tool && SAYS_ITSELF.has(part.tool) && part.detail
-              ? t("input.askedOk", { what: cardLine(part.detail) })
-              : part.kind === "confirm"
-                ? t("input.asked", { tool: part.tool ?? t("input.anAction") })
-                : t("input.askedQuestion");
+        : part.tab
+          ? t("input.askedTab")
+          : part.folders
+            ? t("input.askedFolder")
+            : action
+              ? t("input.askedAction")
+              : part.kind === "confirm" && part.tool && SAYS_ITSELF.has(part.tool) && part.detail
+                ? t("input.askedOk", { what: cardLine(part.detail) })
+                : part.kind === "confirm"
+                  ? t("input.asked", { tool: part.tool ?? t("input.anAction") })
+                  : t("input.askedQuestion");
   return (
     <ActionGroup
       className={`turn__tools inputline is-${state}`}

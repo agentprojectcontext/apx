@@ -1,7 +1,7 @@
 // The core's own browser for when no desktop app lends one (a server, a Mac with the app closed): Chrome without a
 // window, driven over a pipe (no debugging port anyone else on the machine could use), started on the first browser
 // call and stopped when unused. It serves the same browser.* methods as the desktop node; the owner watches a tab live
-// from any panel and takes it over there (headless-live.ts). Their own logins from another computer are refused.
+// from any panel and takes it over there (@apx/protocol/live-tab). Their own logins from another computer are refused.
 import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,8 +19,8 @@ import {
 import { assertNavigable } from "@apx/protocol/browser-urls";
 import type { CdpPage } from "@apx/protocol/cdp";
 import { ApxError } from "@apx/protocol/client";
+import { createLiveTab, type LiveTab } from "@apx/protocol/live-tab";
 import { findProgram } from "../programs.ts";
-import { createLiveTab, type LiveTab } from "./headless-live.ts";
 import { type PageCall, type PageCdp, type PageCheck, runPageCheck } from "./page-check.ts";
 
 const MAX_TABS = 6;
@@ -511,6 +511,7 @@ export function createHeadlessBrowser(deps: {
 
   /** The owner takes the tab, or gives it back; `done` finishes an agent's handoff (it resumes). */
   function setControl(t: Tab, mode: "user" | "idle" | "done"): void {
+    if (mode !== "user") void t.live?.unfit();
     if (mode === "user") t.control = { kind: "user", since: new Date().toISOString() };
     else {
       const waiter = handoffs.get(t.id);
@@ -652,7 +653,12 @@ export function createHeadlessBrowser(deps: {
       }
       case "browser.frame": {
         const p = browserMethods["browser.frame"].params.parse(raw);
-        const frame = await (await liveOf(get(p.tab))).frame(p.after, p.max_width, p.wait_ms);
+        const frame = await (await liveOf(get(p.tab))).frame(
+          p.after,
+          p.max_width,
+          p.wait_ms,
+          human(get(p.tab)) ? p.fit : undefined,
+        );
         return { mime: "image/jpeg", ...frame };
       }
       case "browser.input": {

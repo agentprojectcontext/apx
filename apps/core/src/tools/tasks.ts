@@ -19,6 +19,7 @@ import {
   visibleTask,
 } from "../domain/tasks.ts";
 import { workedBy, workerNamed } from "../engine/hats.ts";
+import { answerHere } from "../engine/office.ts";
 import { goOnCard } from "../engine/owner-words.ts";
 import { badRequest, CallError } from "../errors.ts";
 import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
@@ -402,7 +403,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           agent_ids: t.agent_ids,
           state: t.state,
         });
-        return untrusted(
+        const detail = untrusted(
           "task_detail",
           {},
           [
@@ -436,6 +437,8 @@ export function taskTools(store: Store, home: string): Tool[] {
             ),
           ].join("\n\n"),
         );
+        const task = store.tasks.get(a.task);
+        return [detail, ...(task?.awaits_owner ? answerHere(store, task) : [])].join("\n");
       },
     }),
     defineTool({

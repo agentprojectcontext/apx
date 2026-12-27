@@ -649,6 +649,12 @@ export function useWorkspace(creds: Creds) {
     [client],
   );
   const taskToChat = useCallback((taskId: string) => takeToChat(client, taskId), [client]);
+  const tellAgent = useCallback(
+    async (thread: string, text: string) => {
+      await client.call("threads.send", { thread, text, mode: "send" });
+    },
+    [client],
+  );
   /** Accepts a proposal as it was read, or turns an idea into a task. */
   const startTask = useCallback(
     async (task: Task, choice: StartChoice) =>
@@ -899,6 +905,7 @@ export function useWorkspace(creds: Creds) {
     pauseTask,
     taskWork,
     taskToChat,
+    tellAgent,
     startTask,
     deleteTask,
     deletedTasks,

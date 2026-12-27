@@ -180,6 +180,13 @@ export function inputsRepo({ one, all, run }: Sql, clock = Date.now) {
     status(r: Pick<InputRecord, "state" | "expires_at">): InputState {
       return expired(r) ? "expired" : r.state;
     },
+    /** The tab a card asks the owner into was opened again: the card, and who asked, now mean this one. */
+    moveTab(id: string, tab: string): void {
+      const args = repo.get(id)?.args;
+      if (!args?.tab) return;
+      const moved = JSON.stringify({ ...args, tab: { ...args.tab, tab } });
+      run(qb.updateTable("pending_inputs").set({ args: moved }).where("id", "=", id));
+    },
     /** Still answerable: pending and not past its deadline. */
     pending(threadId?: string): InputRecord[] {
       let q = qb.selectFrom("pending_inputs").selectAll().where("state", "=", "pending").where("expires_at", ">", at());

@@ -504,6 +504,21 @@ export function createExecutor(o: ExecutorOptions): Executor {
           stays: false,
           signal,
         }),
+      askInTab: (prompt, tab) =>
+        o.inputs.ask({
+          run,
+          agent,
+          display,
+          callId,
+          kind: "question",
+          prompt,
+          tool: "browser_handoff",
+          args: { tab },
+          external: o.external(),
+          stays: true,
+          signal: workSignal,
+          turnSignal: signal,
+        }),
       // No tool on the card: the owner accepts the action itself, and the calls it takes still pass their own checks.
       proposeAction: (action, canContinue) =>
         o.inputs.ask({

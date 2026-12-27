@@ -1,9 +1,10 @@
 import type { Task, TaskWaiting, Thread } from "@apx/protocol";
-import { Badge, Button, Icons, Skeleton } from "@apx/ui";
+import { takesWords } from "@apx/protocol/task-talk";
+import { Badge, Button, Icons, Skeleton, Textarea } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { InputPart } from "../chat/parts/InputPart.tsx";
 import { shortWhen } from "../common/format.ts";
-import { loadThread } from "../data/actions.ts";
+import { loadThread, send } from "../data/actions.ts";
 import { useData } from "../data/state.ts";
 import { closeTask, settleTask, stopWaiting, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
@@ -157,17 +158,13 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
     );
   if (askedByPerson(task)) return <RequestNotice task={task} />;
   if (!task.awaits_owner) return null;
-  // A question goes to who keeps the task, in the box below. A card (an approval, a sign-in, one with choices), or one
-  // of several waits, is settled right here. So is a question of a task that is not to go on now: told below, the words
-  // would only be kept.
-  const later = Boolean(task.start_at && Date.parse(task.start_at) > Date.now());
-  const held = !task.assignee || Boolean(task.paused_at) || task.status === "review" || later;
-  const inCard = (w: TaskWaiting) =>
-    Boolean(w.input && w.thread) && (w.kind === "card" || held || Boolean(w.options) || (waiting?.length ?? 0) > 1);
+  // Who waits is answered right here: on its card, or with words that go to its chat (DECISIONS.md#d-348).
+  const inCard = (w: TaskWaiting) => Boolean(w.input && w.thread);
   const cards = waiting?.filter(inCard) ?? [];
   const asks = waiting?.filter((w) => !inCard(w)) ?? [];
   // Asked from a chat that is not the task's, as a routine's: the owner can go and see it there.
   const from = asks.find((w) => w.kind === "hold")?.thread;
+  const waits = takesWords(task) ? asks.find((w) => w.agent && w.thread) : undefined;
   if (!waiting) return null;
   return (
     <>
@@ -192,6 +189,7 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
           ) : (
             <p className="taskpanel__noticetext">{t("taskPanel.wait.unknown")}</p>
           )}
+          {waits?.thread && <AnswerBox thread={waits.thread} agent={waits.agent} />}
           <div className="taskpanel__noticefoot">
             <span>{asks[0] && shortWhen(asks[0].at)}</span>
             <span className="taskpanel__noticeacts">
@@ -202,17 +200,62 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
               )}
               {from && (
                 <Button size="sm" variant="secondary" onClick={() => go.thread(from)}>
-                  {t("taskPanel.wait.where")}
+                  {t(waits ? "taskPanel.wait.chat" : "taskPanel.wait.where")}
                 </Button>
               )}
-              <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => talkAbout(task.id)}>
-                {t("taskPanel.wait.answer", { name })}
-              </Button>
+              {!waits && (
+                <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => talkAbout(task.id)}>
+                  {t("taskPanel.wait.answer", { name })}
+                </Button>
+              )}
             </span>
           </div>
         </section>
       )}
     </>
+  );
+}
+
+/** Words for the agent that waits: they go to its chat, without leaving the task. */
+function AnswerBox({ thread, agent }: { thread: string; agent: string | undefined }) {
+  const t = useT();
+  const name = useData((s) => (agent ? s.agents[agent]?.name : undefined)) ?? t("chat.theAgent");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const label = t("taskPanel.wait.write", { name });
+  const give = async () => {
+    const words = text.trim();
+    if (!words || busy) return;
+    setBusy(true);
+    await send(thread, words);
+    setText("");
+    setBusy(false);
+  };
+  return (
+    <form
+      className="taskpanel__answer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void give();
+      }}
+    >
+      <Textarea
+        rows={2}
+        value={text}
+        aria-label={label}
+        placeholder={label}
+        disabled={busy}
+        onChange={(e) => setText(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          void give();
+        }}
+      />
+      <Button size="sm" type="submit" disabled={!text.trim()} loading={busy}>
+        {t("taskPanel.wait.send")}
+      </Button>
+    </form>
   );
 }
 
@@ -266,9 +309,14 @@ function WaitingCard({ wait }: { wait: TaskWaiting }) {
     if (load == null) void loadThread(thread);
   }, [load, thread]);
   return (
-    <section className="taskpanel__card" aria-label={t("taskPanel.wait.head")}>
+    <section className="taskpanel__ask" aria-label={t("taskPanel.wait.head")}>
       {part ? (
-        <InputPart part={part} />
+        <>
+          <InputPart part={part} />
+          <Button size="sm" variant="ghost" onClick={() => go.thread(thread)}>
+            {t("taskPanel.wait.chat")}
+          </Button>
+        </>
       ) : load === "error" || load === "ready" ? (
         <div className="taskpanel__notice apx-tone--warning">
           <p className="taskpanel__noticeask">{wait.text}</p>

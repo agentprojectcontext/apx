@@ -105,8 +105,8 @@ test("the original chat request survives a summary edit; one responsible session
       location.hash = `thread=${id}`;
     }, primary.id);
     await expect(page.locator(".transcript")).toContainText("Ready in this session.");
-    // The owner looks at the work and may take it to a chat; what they want of the task they ask for elsewhere.
-    await expect(page.getByRole("textbox", { name: /^Escribile a Builder/ })).toHaveCount(0);
+    // While it goes on the owner writes to who works it there, or takes it to a chat of theirs.
+    await expect(page.getByRole("textbox", { name: /^Escribile a Builder/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Seguir en Chats", exact: true })).toBeVisible();
     await taskWords(env, { thread: primary.id, text: revision });
     await expect(page.locator(".transcript")).toContainText(delivery);

@@ -164,6 +164,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "environments.configure": MACHINE,
   "environments.stop": MACHINE,
   "browser.control": MACHINE,
+  "browser.enter": "the owner enters the tab an agent waits for them in, from its card",
   "browser.show": "the owner brings their Chrome tab to the front from its chat card",
   "browser.input": "the owner's own hand on a tab they hold; agents use browser_click and browser_type instead",
   "browser.preview_edits": "the owner's own preview of a page's edits; agents change the page's code instead",

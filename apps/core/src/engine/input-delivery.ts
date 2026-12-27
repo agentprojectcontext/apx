@@ -19,6 +19,9 @@ export function createInputDelivery(o: {
   function answerText(r: InputRecord): string {
     settleCard(r);
     const note = r.answer ? ` Their note: ${r.answer}` : "";
+    const tab = r.tool === "browser_handoff" ? (r.args?.tab as { tab?: string } | undefined)?.tab : undefined;
+    if (tab)
+      return `You asked the owner to do something in tab ${tab}: "${r.prompt}". They answered: ${r.answer ?? "Done"}. The tab is yours again: take a new browser_snapshot of it and go on.`;
     if (r.kind === "question") return `You asked the owner: "${r.prompt}". Their answer: ${r.answer ?? "(empty)"}`;
     if (!r.tool && !r.folders)
       return r.state === "approved"

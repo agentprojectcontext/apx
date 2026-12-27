@@ -7,7 +7,9 @@ import { BROWSER_CAP, BROWSER_REF, type BrowserDialog, chromeTabId, type Part, t
 import { servedHere } from "@apx/protocol/browser-urls";
 import { z } from "zod";
 import { markOwnerSessions, profileOf } from "../domain/browser-sessions.ts";
+import { HELD_ANSWER } from "../domain/inputs.ts";
 import type { Store } from "../domain/store.ts";
+import { tabRequest } from "../engine/inputs.ts";
 import { expandHome } from "../paths.ts";
 import { pruneUploads, saveUpload } from "../services/uploads.ts";
 import type { SignIn } from "../sign-in.ts";
@@ -19,7 +21,8 @@ import { cap, untrusted } from "./result.ts";
 import { defineTool, type ScopedThread, type Tool, type ToolContext } from "./types.ts";
 import { urlConfirm } from "./web.ts";
 
-const HANDOFF_S = 300;
+/** The longest the browser itself keeps a tab for the owner; its card outlives it. */
+const HANDOFF_S = 900;
 const SNAPSHOT_NAME = "browser-snapshot.jpg";
 /** Tab pictures a chat keeps: a model call carries the newest 4 images (providers/llm.ts), older ones are dropped. */
 const SNAPSHOTS_KEPT = 4;
@@ -353,21 +356,40 @@ export function browserTools(
       needsCap: BROWSER_CAP,
       name: "browser_handoff",
       description:
-        "Hand the tab to the owner and wait until they press Done (up to 5 min), then go on in it yourself: a login browser_sign_in could not fill, 2FA by SMS, a captcha or a site that blocks you is a handoff, not a reason to give up or go another way. Just before it, tell the owner in one line what they must do and that you take the tab back after. Never ask for passwords in chat.",
-      args: z.object({ tab: tabArg, reason: z.string().max(300).describe("what the owner must do, short") }),
+        "Ask the owner into a tab for what only they can do there: a login browser_sign_in could not fill, 2FA by SMS, a captcha, a site that blocks you. They get a card in this chat, its task, the Inbox and their phone with a button into this very tab, also when it is on localhost: never send them a link to open, nor ask them to reach your browser some other way. It waits; a late answer reaches you in a new turn, so keep what the page needs (your local server) running. Then go on in it yourself. Never ask for passwords in chat.",
+      args: z.object({ tab: tabArg, reason: z.string().max(300).describe("what the owner must do, short, to them") }),
       effect: "none",
-      deadlineMs: (HANDOFF_S + 20) * 1000,
+      deadlineMs: 20 * 60_000,
       title: (a) => `Asked you to: ${String(a.reason).slice(0, 60)}`,
       async run(a, ctx) {
         const tab = await own(ctx, a.tab);
+        const open = (await ctx.call("browser.tabs", {})).tabs.find((t) => t.tab === tab);
+        if (open?.control.kind === "handoff" || open?.control.kind === "user")
+          return "not done: the owner already has this tab, or a card asking them into it; their answer reaches you. End your turn.";
         // The owner may log in while they have the tab (DECISIONS.md#d-283).
         markOwnerSessions(store, profileFor(ctx.agent));
         await card(ctx, tab, "handoff", a.reason);
-        const r = await ctx.call("browser.handoff", { tab, reason: a.reason, by: ctx.agent.id, timeout_s: HANDOFF_S });
-        await card(ctx, tab, r.resolved ? "agent" : "handoff", r.resolved ? undefined : "no answer");
-        return r.resolved
-          ? `the owner finished; tab now at ${r.url}. Take a new snapshot.`
-          : "the owner did not finish in time; tell them and stop.";
+        // The browser marks the tab as theirs meanwhile. Its own wait does not matter: the card is what is answered.
+        void ctx
+          .call("browser.handoff", { tab, reason: a.reason, by: ctx.agent.id, timeout_s: HANDOFF_S })
+          .catch(() => undefined);
+        const environment = vm?.hasThread(ctx.thread.id) ? "vm" : chromeTabId(tab) !== undefined ? "chrome" : undefined;
+        const r = await ctx.askInTab(a.reason, {
+          tab,
+          url: open?.url ?? "",
+          title: (open?.title ?? "").slice(0, 200),
+          ...(environment ? { environment } : {}),
+        });
+        if (r.state === "answered") {
+          const now = tabRequest(r)?.tab ?? tab;
+          await card(ctx, now, "agent");
+          return `the owner answered: ${r.answer ?? "done"}. Tab ${now} is yours again: take a new snapshot.`;
+        }
+        return r.state === "pending"
+          ? r.held
+            ? HELD_ANSWER
+            : "the owner has not come yet. The card stays open, and their answer reaches you in a new turn: leave the page working, and end your turn without asking again."
+          : "the owner did not do it; tell them what stays undone and stop.";
       },
     }),
   ];

@@ -15,6 +15,8 @@ import { failAlert, stopWaiting, type TaskActions } from "./TaskMenu";
 import { TaskProgress } from "./TaskProgress";
 import { TaskTalk, talkOf } from "./TaskTalk";
 import { TaskTile } from "./TaskTile";
+import { TellAgent } from "./TellAgent";
+import { takesWords } from "./takesWords";
 import { activeNow, standing, viewWord, waitingAsk } from "./taskWords";
 
 /**
@@ -56,9 +58,12 @@ export function KeptTask({
   // So is the question of a task that is not to go on now: from Home the words would only be kept.
   const later = Boolean(task.start_at && Date.parse(task.start_at) > Date.now());
   const held = !task.assignee || Boolean(task.paused_at) || task.status === "review" || later;
-  const toCard = !detail?.waiting || others.length > 0 || ask?.kind === "card" || (ask?.kind === "question" && held);
+  const toCard = !detail?.waiting || others.length > 0 || Boolean(ask?.input) || (ask?.kind === "question" && held);
   // Asked from a chat that is not the task's, as a routine's: its cards are answered there.
   const from = detail?.waiting?.find((w) => w.thread)?.thread;
+  // The agent at work waits: what the owner writes here goes to its chat, without leaving the task.
+  const waits = toCard || !takesWords(task) ? undefined : detail?.waiting?.find((w) => w.agent && w.thread);
+  const waiter = waits && (data.agents.find((agent) => agent.id === waits.agent)?.name ?? t("theAgent"));
   const releases = Boolean(detail) && !detail?.waiting?.some((w) => w.kind === "question");
   const roby = data.agents.find((agent) => agent.kind === "secretary")?.name ?? "APX";
   const run = (work: () => Promise<unknown>) => {
@@ -117,11 +122,15 @@ export function KeptTask({
               </Text>
             ) : null}
             {!others.length && ask?.options ? <Text style={type.meta}>{ask.options.join(" · ")}</Text> : null}
+            {waits?.thread && waiter ? (
+              <TellAgent name={waiter} tell={(text) => actions.tell(waits.thread ?? "", text).then(reload)} />
+            ) : null}
             <View style={s.acts}>
-              {toCard ? (
+              {toCard || waits ? (
                 <Button
                   label={t("tkOpenItsChat")}
                   size="sm"
+                  variant={waits ? "secondary" : "primary"}
                   onPress={() => openThread(from ?? detail?.primary_session?.id ?? task.thread_id)}
                 />
               ) : (
@@ -135,7 +144,7 @@ export function KeptTask({
                   }}
                 />
               )}
-              {from && !toCard ? (
+              {from && !toCard && !waits ? (
                 <Button label={t("tkSeeWhere")} size="sm" variant="secondary" onPress={() => openThread(from)} />
               ) : null}
               {releases ? (
@@ -181,7 +190,7 @@ export function KeptTask({
           agentName={(id) => data.agents.find((agent) => agent.id === id)?.name ?? ""}
         />
       </Screen>
-      <TaskTalk task={task} data={data} talk={talk} />
+      <TaskTalk task={task} data={data} talk={talk} session={detail?.primary_session} openThread={openThread} />
       {menu ? (
         <KeptMenu
           task={task}

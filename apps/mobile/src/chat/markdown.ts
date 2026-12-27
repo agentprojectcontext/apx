@@ -6,7 +6,8 @@ export type Inline =
   | { kind: "code"; text: string }
   | { kind: "link"; text: string; url: string }
   /** A task the agent names: its label, and the task it opens. */
-  | { kind: "task"; text: string; task: string };
+  | { kind: "task"; text: string; task: string }
+  | { kind: "chat"; text: string; chat: string };
 
 /** The blocks an agent's answer is made of. */
 export type Block =
@@ -150,7 +151,7 @@ function parseBlocks(source: string, budget: MarkdownBudget, depth = 0): Block[]
 }
 
 const INLINE =
-  /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+|apx:tasks\/task_\w+)\)|\*([^*\s][^*]*?)\*)/;
+  /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+|apx:tasks\/task_\w+|apx:chat\/th_\w+)\)|\*([^*\s][^*]*?)\*)/;
 
 /** Bold, *italic*, inline code and links inside one block; unmatched marks (and snake_case) stay as they are. */
 export function parseInline(text: string): Inline[] {
@@ -178,6 +179,8 @@ function inline(text: string, budget: MarkdownBudget, depth = 0): Inline[] {
     const [whole, , bold, bold2, code, linkText, url, italic] = m;
     if (bold ?? bold2) out.push({ kind: "bold", children: inline(bold ?? bold2 ?? "", budget, depth + 1) });
     else if (code !== undefined) out.push({ kind: "code", text: code });
+    else if (linkText && url?.startsWith("apx:chat/"))
+      out.push({ kind: "chat", text: linkText, chat: url.slice("apx:chat/".length) });
     else if (linkText && url?.startsWith("apx:"))
       out.push({ kind: "task", text: linkText, task: url.slice("apx:tasks/".length) });
     else if (linkText && url) out.push({ kind: "link", text: linkText, url });

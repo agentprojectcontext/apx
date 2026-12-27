@@ -1,4 +1,5 @@
-import type { Task, TaskWaiting } from "@apx/protocol";
+import type { Task, TaskWaiting, Thread } from "@apx/protocol";
+import { takesWords } from "@apx/protocol/task-talk";
 import type { InputRecord } from "./inputs.ts";
 import { runsOnComputer } from "./runs.ts";
 import type { Store } from "./store.ts";
@@ -122,6 +123,7 @@ export function taskWaiting(store: Store, task: Task): TaskWaiting[] {
       at: c.created_at,
       input: c.id,
       thread: c.thread_id,
+      agent: c.agent_id,
       ...(c.options?.length ? { options: c.options } : {}),
     }));
   // A hold set by hand is a wait of its own: answering the card does not end it.
@@ -144,12 +146,53 @@ export function taskWaitingShown(store: Store, task: Task, sessions: { id: strin
   const { from_thread, from_run } = hold?.data ?? {};
   const from = typeof from_thread === "string" ? store.threads.get(from_thread) : undefined;
   // A contact's chat asked for the task: there the owner would answer that person, not the agent.
+  // One of the task's own chats is what waits: the owner answers its agent there (DECISIONS.md#d-348).
+  const chat = holdChat(store, task);
+  if (chat && sessions.some((s) => s.id === chat.id))
+    return own.map((w) => (w.kind === "hold" ? { ...w, thread: chat.id, agent: chat.agent_ids[0] } : w));
   if (!from || from.task_id || from.channel || from.id === task.thread_id) return own;
   const cards = store.inputs
     .pending(from.id)
     .filter((c) => c.run_id === from_run)
     .map((c) => ({ kind: "card" as const, text: c.prompt, at: c.created_at, input: c.id, thread: c.thread_id }));
   return [...cards, ...own.map((w) => (w.kind === "hold" ? { ...w, thread: from.id } : w))];
+}
+
+/** The task's own chat a hold set by hand was left from, or whose work stopped by itself; none when set elsewhere. */
+function holdChat(store: Store, task: Task) {
+  const hold = store.tasks.events(task.id).findLast((e) => e.data.awaits_owner !== undefined);
+  if (hold?.data.awaits_owner !== true) return undefined;
+  const from = typeof hold.data.from_thread === "string" ? store.threads.get(hold.data.from_thread) : undefined;
+  if (from) return from.task_id === task.id && !from.channel && !from.engine ? from : undefined;
+  return hold.by === "system" ? primaryTaskSession(store, task) : undefined;
+}
+
+/** The chat where the owner answers what the task waits on them for, when an agent at work on it is who waits. */
+export function answerChat(store: Store, task: Task) {
+  const [first] = taskWaiting(store, task);
+  if (!first) return undefined;
+  return first.thread ? store.threads.get(first.thread) : holdChat(store, task);
+}
+
+/**
+ * The owner writes to who works a task in its own chat while the work goes on, or where it waits for them; stopped,
+ * delivered, for later or ended it is to look at (DECISIONS.md#d-348). The task whose work it is, else undefined.
+ */
+export function ownerTalksTo(store: Store, thread: Thread, now = new Date()): Task | undefined {
+  const task = thread.task_id ? store.tasks.get(thread.task_id) : undefined;
+  if (!task || !takesWords(task, now)) return undefined;
+  const there = [primaryTaskSession(store, task)?.id, answerChat(store, task)?.id].includes(thread.id);
+  return there && !thread.engine && !thread.parent_id && !thread.archived ? task : undefined;
+}
+
+/** The owner wrote in the chat a hold was left from: that is its answer. A card is still answered on the card. */
+export function answeredInChat(store: Store, threadId: string): string | undefined {
+  const id = store.threads.get(threadId)?.task_id;
+  const task = id ? store.tasks.get(id) : undefined;
+  if (task?.state !== "open" || !task.awaits_owner || holdChat(store, task)?.id !== threadId) return undefined;
+  if (manualTaskWait(store, task, false)) return undefined;
+  store.tasks.change(task.id, { awaits_owner: false }, "owner");
+  return task.id;
 }
 
 /** Manual task edits cannot accidentally erase another outstanding native question. */

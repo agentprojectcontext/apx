@@ -9048,3 +9048,33 @@ moving the tools agents already had to their accounts (one may answer several).
 
 Docs impact: updated `channels/overview.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
 and Spanish.
+
+<a id="d-348"></a>
+## D-348 — 2026-12-26 — Who waits for the owner is answered where it waits, page included
+
+The owner's words: an agent asked them into a browser tab and there was no way in, only a link to `127.0.0.1` that their
+phone cannot open; a task said "answer Roby" when the one waiting was another agent; the notice stayed after they had
+answered. Amends [D-331](#d-331) (nobody writes in a task's work), [D-326](#d-326) and [D-332](#d-332) (the box in a task
+is the super-agent's) and [D-345](#d-345).
+
+- **The owner writes to who works a task, in its own chat, while the work goes on.** The core decides it
+  (`ownerTalksTo`); the task keeps their words under what they asked, so neither it nor the super-agent misses them,
+  which is what D-331 guarded against. Stopped, delivered, for later or ended, the work is only to look at, as before.
+- **The task's notice has a box for the agent that waits**, sent to its chat without opening it, and a way into that
+  chat. The box at the foot is for who works the task, with the super-agent one press away. Where nobody at work waits
+  (set by hand, asked from another place) it is still the super-agent's.
+- **Words in the chat a hold was left from end that hold**, from any screen. A card is still answered on the card.
+- **`browser_handoff` leaves a durable card with its tab**, like a question: it outlives a restart, waits 20 minutes and
+  shows in the chat, the task, the Inbox and the phone. `browser.enter` takes the owner to the tab, and opens it again in
+  the agent's own profile when it was closed. Done over the page, Done on the card and an answer in words are one answer,
+  and each gives the tab back.
+- **The phone shows the agent's own browser**, picture by picture through `browser.frame`, with the owner's touches and
+  typing through `browser.input`; the page takes the phone's size meanwhile. An address of the computer itself is never
+  opened in the phone's browser. Their own Chrome and an agent's whole computer are only shown on the computer.
+- **The super-agent gives a link to that chat** (`apx:chat/<id>`), never "look for its session".
+
+Rejected: a tunnel from the phone to the computer's ports (it would open every local service, and the agent's sign-ins
+are in its browser, not in the phone's), and a copy of the page's address in the phone (another session, another tab).
+
+Docs impact: updated `office/browser.mdx`, `office/tasks.mdx`, `devices/phone.mdx` and `reference/whats-new.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.

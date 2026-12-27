@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createLiveTab, keyEvent, virtualKey } from "./headless-live.ts";
+import { createLiveTab, keyEvent, virtualKey } from "./live-tab.ts";
 
 /** Timers a test runs by hand: nothing here waits on the clock. */
 function manualTimers() {

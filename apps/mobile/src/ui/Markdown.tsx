@@ -15,10 +15,13 @@ const Selectable = createContext(true);
 const RichBlocks = createContext(true);
 /** Opens a task named in the text; with none, its name is plain text. */
 const OpenTask = createContext<((task: string) => void) | undefined>(undefined);
+/** Opens the chat a message links to; none where there is nowhere to go. */
+export const OpenChat = createContext<((chat: string) => void) | undefined>(undefined);
 
 function Runs({ runs }: { runs: Inline[] }) {
   const s = useStyles();
   const openTask = useContext(OpenTask);
+  const openChat = useContext(OpenChat);
   return runs.map((run, i) => {
     // Runs are positions in one line; they never reorder.
     const key = `${run.kind}:${i}`;
@@ -50,6 +53,14 @@ function Runs({ runs }: { runs: Inline[] }) {
       case "task":
         return openTask ? (
           <Text key={key} style={s.link} accessibilityRole="link" onPress={() => openTask(run.task)}>
+            {run.text}
+          </Text>
+        ) : (
+          run.text
+        );
+      case "chat":
+        return openChat ? (
+          <Text key={key} style={s.link} accessibilityRole="link" onPress={() => openChat(run.chat)}>
             {run.text}
           </Text>
         ) : (

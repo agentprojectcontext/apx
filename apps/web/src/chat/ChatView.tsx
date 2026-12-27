@@ -165,7 +165,7 @@ export function ChatView({
           </div>
         ) : readOnly && (thread.task_id || task) ? (
           <Suspense fallback={null}>
-            <TaskWorkFoot taskId={thread.task_id ?? task?.id ?? ""} />
+            <TaskWorkFoot taskId={thread.task_id ?? task?.id ?? ""} thread={thread} agent={agent} />
           </Suspense>
         ) : readOnly ? (
           <div className="chat__readonly">

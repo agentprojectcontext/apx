@@ -8,7 +8,9 @@ import { BrowserHelp, BrowserReview } from "../BrowserReview";
 import { Icon, type IconName } from "../Icon";
 import { Button, Tag } from "../kit";
 import { makeStyles, useTheme } from "../theme";
+import { hostPath } from "./blocks";
 import { CompactRow } from "./CompactRow";
+import { LiveBrowser } from "./LiveBrowser";
 
 type InputPart = Extract<Message["parts"][number], { type: "input" }>;
 type Settled = Exclude<InputPart["state"], "pending">;
@@ -37,6 +39,8 @@ const DIFF_LINES = 40;
 export function InputCard({ part, respond, client }: { part: InputPart; respond: Respond; client?: ApxClient }) {
   if (part.state === "pending" && part.login)
     return <LoginCard key={part.input_id} part={{ ...part, login: part.login }} client={client} respond={respond} />;
+  if (part.state === "pending" && part.tab)
+    return <TabCard key={part.input_id} part={{ ...part, tab: part.tab }} client={client} respond={respond} />;
   return part.state === "pending" ? (
     <PendingInput part={part} respond={respond} />
   ) : (
@@ -50,13 +54,15 @@ function SettledInput({ part, state }: { part: InputPart; state: Settled }) {
   const what =
     part.tool === "browser_evaluate"
       ? t("browserTitle")
-      : part.folders
-        ? t("inputAskedFolder")
-        : action
-          ? t("inputAskedAction")
-          : part.kind === "confirm"
-            ? t("inputAsked", { tool: part.tool ?? t("inputAnAction") })
-            : t("inputAskedQuestion");
+      : part.tab
+        ? t("inputAskedTab")
+        : part.folders
+          ? t("inputAskedFolder")
+          : action
+            ? t("inputAskedAction")
+            : part.kind === "confirm"
+              ? t("inputAsked", { tool: part.tool ?? t("inputAnAction") })
+              : t("inputAskedQuestion");
   const scope = part.approval_scope ? SCOPE[part.approval_scope] : undefined;
   const outcome = [t(action && state === "approved" ? "inputAccepted" : DONE[state].label), scope ? t(scope) : ""]
     .filter(Boolean)
@@ -244,6 +250,87 @@ function LoginCard({
         <Text style={s.help}>{t("loginDesktop")}</Text>
       )}
       <Button size="md" variant="secondary" label={t("inputSkip")} disabled={busy} onPress={() => void submit(null)} />
+    </View>
+  );
+}
+
+/** An agent needs the owner in a page of the computer's browser: they enter that very tab from the phone. */
+function TabCard({
+  part,
+  respond,
+  client,
+}: {
+  part: InputPart & { tab: NonNullable<InputPart["tab"]> };
+  respond: Respond;
+  client?: ApxClient | undefined;
+}) {
+  const s = useStyles();
+  const [busy, setBusy] = useState<"enter" | "done" | "no">();
+  const [inside, setInside] = useState<string>();
+  const title = part.tab.title || hostPath(part.tab.url);
+  // Their own Chrome and an agent's whole computer are shown by the computer itself.
+  const here = client && !part.tab.environment;
+  const run = async (what: "enter" | "done" | "no", work: () => Promise<unknown>) => {
+    setBusy(what);
+    try {
+      await work();
+    } catch {
+      Alert.alert(t(what === "enter" ? "liveLost" : "couldNotAnswer"));
+    }
+    setBusy(undefined);
+  };
+  return (
+    <View style={s.card}>
+      <View style={s.top}>
+        <Tag tone="info">{t("inputTabTitle")}</Tag>
+        <Text style={s.state}>{t("waitsForYou")}</Text>
+      </View>
+      <Text style={s.prompt}>{part.prompt}</Text>
+      <Text numberOfLines={1} style={s.help}>
+        {title}
+      </Text>
+      {here ? (
+        <Button
+          size="md"
+          label={t("liveEnter")}
+          busy={busy === "enter"}
+          disabled={Boolean(busy)}
+          onPress={() =>
+            void run("enter", async () => {
+              setInside((await client.call("browser.enter", { input: part.input_id })).tab);
+            })
+          }
+        />
+      ) : (
+        <Text style={s.help}>{t("liveOnComputer")}</Text>
+      )}
+      <View style={s.actions}>
+        <Button
+          size="md"
+          variant="secondary"
+          label={t("done")}
+          busy={busy === "done"}
+          disabled={Boolean(busy)}
+          onPress={() => void run("done", () => respond(part.input_id, { text: t("done") }))}
+        />
+        <Button
+          size="md"
+          variant="ghost"
+          label={t("liveNotNow")}
+          busy={busy === "no"}
+          disabled={Boolean(busy)}
+          onPress={() => void run("no", () => respond(part.input_id, { text: t("liveNotNow") }))}
+        />
+      </View>
+      {inside && client ? (
+        <LiveBrowser
+          client={client}
+          tab={inside}
+          title={title}
+          reason={part.prompt}
+          onClose={() => setInside(undefined)}
+        />
+      ) : null}
     </View>
   );
 }

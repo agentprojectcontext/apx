@@ -113,7 +113,7 @@ export class CdpTab {
   }
 
   /** A viewport still without changing the owner's page layout; secrets remain masked. */
-  still(): Promise<string> {
-    return this.#page.still(85);
+  still(quality = 85): Promise<string> {
+    return this.#page.still(quality);
   }
 }

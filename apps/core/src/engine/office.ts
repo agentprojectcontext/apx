@@ -10,7 +10,7 @@ import { worksIn } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { linkedOwnerWords } from "../domain/task-asked.ts";
 import { noticeTaskWaiting } from "../domain/task-attention.ts";
-import { commentTaskWait, taskWaiting } from "../domain/task-input-wait.ts";
+import { answerChat, commentTaskWait, taskWaiting } from "../domain/task-input-wait.ts";
 import { asWritten } from "../domain/task-provenance.ts";
 import { previewOf } from "../domain/threads.ts";
 import { inlineName, untrusted } from "../tools/result.ts";
@@ -140,6 +140,7 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
     untrusted("task", {}, [briefOf(t), ...stands, ...asks, stuck ?? ""].filter(Boolean).join("\n")),
     ...(waiting.length
       ? [
+          ...answerHere(store, t),
           "If their message answers what it waits for, task_update awaits_owner:false hands it their own words: do not retell them. A question of theirs is not an answer.",
         ]
       : stuck
@@ -157,6 +158,17 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
             ]),
     "Answer from this and task_get; what they ask to change, change with task_update. The work itself goes on in the task, not here.",
   ].join("\n");
+}
+
+/** Where the owner answers who waits for them: a link into that chat, never "look for its session". */
+export function answerHere(store: Store, task: Task): string[] {
+  const chat = answerChat(store, task);
+  const name = chat && store.agents.get(chat.agent_ids[0] ?? "")?.name;
+  return name
+    ? [
+        `The owner answers ${inlineName(name)} (and enters any page it needs them in) in its own chat: when it waits for them, give them this link and say in one line what to do there, never to look for a session: [${inlineName(name)}](apx:chat/${chat.id})`,
+      ]
+    : [];
 }
 
 /** How its agent works a task that follows something for days (DECISIONS.md#d-335). */

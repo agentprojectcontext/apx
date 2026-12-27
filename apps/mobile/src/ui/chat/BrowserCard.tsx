@@ -1,18 +1,29 @@
+import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { t } from "../../i18n";
-import type { Message } from "../../protocol";
+import type { ApxClient, Message } from "../../protocol";
 import { Icon } from "../Icon";
 import { Dot } from "../kit";
 import { makeStyles, useTheme } from "../theme";
 import { hostPath, opensOnPhone } from "./blocks";
+import { LiveBrowser } from "./LiveBrowser";
 
 type BrowserPart = Extract<Message["parts"][number], { type: "browser" }>;
 
 /**
- * A page the agent works on in the computer's browser (or the virtual machine's screen). The live tab stays on the
- * computer; a plain web page opens here in the phone's browser.
+ * A page the agent works on in the computer's browser (or the virtual machine's screen). While the agent
+ * waits for the owner in it, that very tab opens here; otherwise a plain web page opens in the phone's browser.
  */
-export function BrowserCard({ part, agentName }: { part: BrowserPart; agentName: string }) {
+export function BrowserCard({
+  part,
+  agentName,
+  client,
+}: {
+  part: BrowserPart;
+  agentName: string;
+  client?: ApxClient | undefined;
+}) {
+  const [inside, setInside] = useState(false);
   const theme = useTheme();
   const s = useStyles();
   const vm = part.environment === "vm";
@@ -33,14 +44,15 @@ export function BrowserCard({ part, agentName }: { part: BrowserPart; agentName:
             ? t("browserAgentBrowsing", { name: agentName, host })
             : t("browserFinished", { host });
   const live = !vm && part.state !== "done";
-  const opens = !vm && opensOnPhone(part.url);
-  return (
+  const enters = client && !part.environment && part.state === "handoff";
+  const opens = enters || (!vm && opensOnPhone(part.url));
+  const card = (
     <Pressable
       accessibilityRole={opens ? "link" : undefined}
       accessibilityLabel={`${title}. ${status}`}
-      accessibilityHint={opens ? t("browserOpenHint") : undefined}
+      accessibilityHint={opens ? t(enters ? "liveEnter" : "browserOpenHint") : undefined}
       disabled={!opens}
-      onPress={() => void Linking.openURL(part.url).catch(() => undefined)}
+      onPress={() => (enters ? setInside(true) : void Linking.openURL(part.url).catch(() => undefined))}
       style={({ pressed }) => [s.card, pressed && { backgroundColor: theme.fill }]}
     >
       <View style={s.tile}>
@@ -62,8 +74,22 @@ export function BrowserCard({ part, agentName }: { part: BrowserPart; agentName:
           </Text>
         </View>
       </View>
-      {opens ? <Icon name="ExternalLink" size={15} color={theme.fgSubtle} /> : null}
+      {opens ? <Icon name={enters ? "ChevronRight" : "ExternalLink"} size={15} color={theme.fgSubtle} /> : null}
     </Pressable>
+  );
+  return (
+    <>
+      {card}
+      {inside && client ? (
+        <LiveBrowser
+          client={client}
+          tab={part.tab}
+          title={title}
+          reason={part.reason}
+          onClose={() => setInside(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

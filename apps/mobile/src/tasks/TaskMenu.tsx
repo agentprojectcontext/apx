@@ -21,6 +21,8 @@ export type TaskActions = {
   remove: (taskId: string) => Promise<void>;
   pause: (taskId: string, paused: boolean) => Promise<Task>;
   work: (taskId: string, before?: string) => Promise<TaskWorkPage>;
+  /** The owner's words into the chat of the agent at work on it. */
+  tell: (thread: string, text: string) => Promise<void>;
   /** The chat where the owner goes on with it themselves; an open task stops. */
   toChat: (taskId: string) => Promise<TakeResult>;
   /** Takes it up: accepts a proposal, or gives an idea to an agent, now or from a day on. */

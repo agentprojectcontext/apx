@@ -320,6 +320,7 @@ test("a tool that becomes destructive on reconnection cannot use its old reading
           askOwner: unused,
           requestGrant: unused,
           askSignIn: unused,
+          askInTab: unused,
           proposeAction: unused,
           withdrawQuestion: () => {
             throw new Error("unused");

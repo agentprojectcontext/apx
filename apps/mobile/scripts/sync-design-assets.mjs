@@ -132,6 +132,7 @@ const names = [
   "Store",
   "Layers",
   "BookOpen",
+  "Keyboard",
 ];
 const icons = {};
 for (const name of names) {

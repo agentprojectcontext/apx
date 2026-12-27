@@ -14,6 +14,7 @@ import {
 } from "@apx/protocol";
 import { assertNavigable as checkNavigable, scrubDeep } from "@apx/protocol/cdp";
 import { ApxError } from "@apx/protocol/client";
+import { createLiveTab, type LiveTab } from "@apx/protocol/live-tab";
 import { type Session, session, type WebContents, WebContentsView } from "electron";
 import type { ProcessOwner } from "../memory.ts";
 import { CdpTab } from "./cdp.ts";
@@ -29,11 +30,15 @@ type Tab = {
   cleanup?: Promise<void>;
   cdp: CdpTab;
   control: TabControl;
+  /** The owner watching and driving it from another screen, made the first time they do. */
+  live?: LiveTab;
   /** Last time an agent or the owner did something with it (idle tabs close: see idle.ts). */
   used: number;
 };
 
 const MAX_TABS = 8;
+/** JPEG quality of the pictures another screen watches a tab by. */
+const LIVE_QUALITY = 60;
 const NAV_TIMEOUT_MS = 8_000;
 
 function partitionFor(profile: BrowserProfile, seq: number): string {
@@ -99,6 +104,8 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
       profile: tab.profile,
       control: tab.control,
       consent_epoch: tab.cdp.consentEpoch,
+      // Live only in the owner's hand: a picture taken meanwhile would get in the way of the agent's own.
+      ...(this.#human(tab) ? { live: true as const } : {}),
     };
   }
 
@@ -121,7 +128,9 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
     try {
       const out = await this.#run(method, raw);
       const tab = this.#tabs.get(id);
-      return tab && method !== "browser.screenshot" ? scrubDeep(out, (t) => tab.cdp.scrub(t)) : out;
+      return tab && method !== "browser.screenshot" && method !== "browser.frame"
+        ? scrubDeep(out, (t) => tab.cdp.scrub(t))
+        : out;
     } finally {
       const left = (this.#busy.get(id) ?? 1) - 1;
       if (left > 0) this.#busy.set(id, left);
@@ -210,6 +219,22 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
         const p = browserMethods["browser.screenshot"].params.parse(raw);
         const jpeg = await this.#get(p.tab).cdp.screenshot();
         return { mime: "image/jpeg", data: jpeg.toString("base64"), bytes: jpeg.length };
+      }
+      case "browser.frame": {
+        const p = browserMethods["browser.frame"].params.parse(raw);
+        const tab = this.#get(p.tab);
+        const fit = this.#human(tab) ? p.fit : undefined;
+        // Only the active tab is laid out, so only it paints.
+        if (this.#human(tab) && this.#active !== tab.id) this.select(tab.id);
+        return { mime: "image/jpeg", ...(await this.#live(tab).frame(p.after, p.max_width, p.wait_ms, fit)) };
+      }
+      case "browser.input": {
+        const p = browserMethods["browser.input"].params.parse(raw);
+        const tab = this.#get(p.tab);
+        if (!this.#human(tab))
+          throw new ApxError({ code: "conflict", message: "take control of the tab first, then click and type" });
+        await this.#live(tab).input(p.events);
+        return { ok: true };
       }
       case "browser.inspect": {
         const p = browserMethods["browser.inspect"].params.parse(raw);
@@ -384,6 +409,7 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
   #remove(tab: Tab): void {
     if (this.#tabs.get(tab.id) !== tab) return;
     this.#tabs.delete(tab.id);
+    tab.live?.stop();
     if (tab.profile === "incognito") {
       // In-memory partitions outlive destroyed contents; all retirement paths share one cleanup.
       tab.cleanup = Promise.resolve().then(async () => {
@@ -398,6 +424,23 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
     this.emit("changed");
   }
 
+  #human(tab: Tab): boolean {
+    return tab.control.kind === "user" || tab.control.kind === "handoff" || this.#handoffs.has(tab.id);
+  }
+
+  #live(tab: Tab): LiveTab {
+    if (!tab.live) {
+      const { cdp } = tab;
+      // A page that is not the focused window's drops what is typed into it otherwise.
+      void cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
+      tab.live = createLiveTab((method, params) => cdp.send(method, params), {
+        commandModifier: process.platform === "darwin" ? 4 : 2,
+        picture: () => cdp.still(LIVE_QUALITY),
+      });
+    }
+    return tab.live;
+  }
+
   /** The human takes the wheel: every agent call on this tab now fails with paused_by_user. */
   takeControl(id: string): void {
     this.#get(id).control = { kind: "user", since: new Date().toISOString() };
@@ -407,6 +450,7 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
   /** `done` finishes a pending handoff (the agent resumes); `idle` ends it as not done. */
   giveBack(id: string, done = false): void {
     const tab = this.#get(id);
+    void tab.live?.unfit();
     const waiter = this.#handoffs.get(id);
     if (waiter) {
       waiter(done);

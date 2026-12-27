@@ -32,6 +32,7 @@ export type {
   CoreEvent,
   HatsPreview,
   HatsSwitch,
+  LiveInput,
   Message,
   NoticePrefs,
   RoutineRun,

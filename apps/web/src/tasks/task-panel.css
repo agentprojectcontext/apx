@@ -93,6 +93,17 @@
   font-size: var(--apx-text-xs);
 }
 
+.taskpanel__answer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.taskpanel__answer > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 .taskpanel__noticeacts {
   display: flex;
   flex-wrap: wrap;
@@ -172,6 +183,16 @@
   border: 1px solid var(--apx-border);
   border-radius: var(--apx-radius-md);
   background: var(--apx-surface);
+  min-width: 0;
+}
+.taskpanel__ask {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+  min-width: 0;
+}
+.taskpanel__ask > :first-child {
+  justify-self: stretch;
   min-width: 0;
 }
 .taskpanel__error {

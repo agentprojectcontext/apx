@@ -121,6 +121,11 @@ export type ToolContext = {
     login: { origin: string; kind: "username" | "password" } | undefined,
     options?: string[],
   ): Promise<Asked>;
+  /**
+   * Asks the owner into a tab, on a card they enter it from (DECISIONS.md#d-348). It stays open after the turn stops
+   * waiting, as a question does: their answer then wakes the agent.
+   */
+  askInTab(prompt: string, tab: NonNullable<Extract<Part, { type: "input" }>["tab"]>): Promise<Asked>;
   /** Puts one concrete action to the owner as a card to accept or decline, and waits as askOwner does. */
   proposeAction(action: string, canContinue?: boolean): Promise<Asked>;
   /** Takes back this agent's own open question: it ends `withdrawn` and the owner is not told anything new. */

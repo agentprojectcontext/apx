@@ -31,6 +31,7 @@ import {
   withOthers,
 } from "./protocol";
 import { FromTask, TaskToChat } from "./tasks/TaskToChat";
+import { takesWords } from "./tasks/takesWords";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
@@ -58,6 +59,7 @@ import {
   type TopAction,
   TopBar,
 } from "./ui/kit";
+import { OpenChat } from "./ui/Markdown";
 import { ModelSheet } from "./ui/ModelSheet";
 import { MediaClient } from "./ui/media/context";
 import { PersonAvatar } from "./ui/PersonAvatar";
@@ -116,6 +118,9 @@ export function ChatScreen({
   const thread = (live.thread as Thread | undefined) ?? base;
   // A task's work, or its old conversation: to look at, or to go on with (DECISIONS.md#d-331).
   const work = data.tasks.find((item) => item.id === thread.task_id || item.thread_id === thread.id);
+  // While it goes on the owner writes to who works it, right there (DECISIONS.md#d-348).
+  const talks =
+    work && thread.task_id === work.id && !thread.engine && !thread.parent_id && takesWords(work) ? work : undefined;
   const from = data.tasks.find((item) => item.id === (thread.from_task ?? thread.about_task));
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   // Kept to read: it still shows who answered there, a hat now, and goes on with its project's one agent.
@@ -342,10 +347,13 @@ export function ChatScreen({
             </Text>
             <View style={s.status}>
               {working ? <Spinner size={11} /> : null}
-              <Text numberOfLines={1} style={s.statusText} accessibilityLiveRegion="polite">
+              <Text
+                numberOfLines={1}
+                style={[s.statusText, routineId && !working && s.whole]}
+                accessibilityLiveRegion="polite"
+              >
                 {status}
               </Text>
-              {routineId ? <Icon name="ChevronDown" size={12} color={theme.fgSubtle} /> : null}
               {startedBy && !working ? (
                 <Pressable
                   accessibilityRole="link"
@@ -384,104 +392,106 @@ export function ChatScreen({
           {follows}
         </View>
       ) : (
-        <MediaClient.Provider value={live.client}>
-          <AnswerVisibility.Provider value={answers.focus}>
-            <View ref={answers.viewport} style={s.messages} onLayout={answers.reveal} collapsable={false}>
-              <FlatList
-                ref={list}
-                inverted
-                maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 1 }}
-                data={rows}
-                keyExtractor={(row) => (row.kind === "day" ? row.key : row.message.id)}
-                // Rows not drawn yet have no size: jump near by the average, then aim again.
-                onScrollToIndexFailed={({ index, averageItemLength }) => {
-                  list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
-                  setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5 }), 120);
-                }}
-                onScroll={answers.onScroll}
-                onScrollBeginDrag={answers.onScrollBeginDrag}
-                scrollEventThrottle={16}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                contentContainerStyle={s.transcript}
-                // The list is inverted: its header sits below the newest message, where the panel shows activity.
-                ListHeaderComponent={
-                  working ? (
-                    <ActivityPill label={doing} from={avatar} />
-                  ) : live.state === "input-required" ? (
-                    <ActivityPill tone="danger" label={t("isWaitingForYou", { name })} />
-                  ) : failed && live.client ? (
-                    <FailedAnswer
-                      key={failed.message_id}
-                      client={live.client}
-                      thread={thread.id}
-                      agent={name}
-                      name={contact?.name ?? thread.title}
-                      alone={Boolean(failedRun && live.alone[failedRun])}
-                      model={choiceLabel(effective, [], t, t("router"))}
-                      onModel={() => setSheet("model")}
-                    />
-                  ) : null
-                }
-                ListHeaderComponentStyle={s.activity}
-                ListFooterComponent={follows}
-                renderItem={({ item }) =>
-                  item.kind === "day" ? (
-                    <Text style={s.day}>{dayLabel(item.at)}</Text>
-                  ) : thread.kind === "routine" &&
-                    item.message.author.kind === "user" &&
-                    item.message.id === live.messages[0]?.id ? (
-                    <RoutinePrompt name={routineName(thread)} message={item.message} />
-                  ) : (
-                    <View style={item.message.id === flash ? s.flash : undefined}>
-                      <ChatMessage
-                        message={item.message}
-                        agents={agents}
-                        waiting={live.state === "input-required"}
-                        runState={live.state}
-                        runStates={live.runStates}
-                        thread={thread}
-                        projects={data.projects}
-                        last={item.message.id === live.messages.at(-1)?.id}
+        <OpenChat.Provider value={onOpenThread}>
+          <MediaClient.Provider value={live.client}>
+            <AnswerVisibility.Provider value={answers.focus}>
+              <View ref={answers.viewport} style={s.messages} onLayout={answers.reveal} collapsable={false}>
+                <FlatList
+                  ref={list}
+                  inverted
+                  maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 1 }}
+                  data={rows}
+                  keyExtractor={(row) => (row.kind === "day" ? row.key : row.message.id)}
+                  // Rows not drawn yet have no size: jump near by the average, then aim again.
+                  onScrollToIndexFailed={({ index, averageItemLength }) => {
+                    list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+                    setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5 }), 120);
+                  }}
+                  onScroll={answers.onScroll}
+                  onScrollBeginDrag={answers.onScrollBeginDrag}
+                  scrollEventThrottle={16}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  contentContainerStyle={s.transcript}
+                  // The list is inverted: its header sits below the newest message, where the panel shows activity.
+                  ListHeaderComponent={
+                    working ? (
+                      <ActivityPill label={doing} from={avatar} />
+                    ) : live.state === "input-required" ? (
+                      <ActivityPill tone="danger" label={t("isWaitingForYou", { name })} />
+                    ) : failed && live.client ? (
+                      <FailedAnswer
+                        key={failed.message_id}
                         client={live.client}
-                        // A card in a chat the owner only looks at has no buttons to write with.
-                        {...(thread.owner_writes !== false && { send: (words: string) => live.send(words) })}
-                        respond={live.respond}
-                        goOn={(thread, mode) => live.client.call("threads.go_on", { thread, mode })}
-                        continueSession={(session) => continueSession(live.client, session)}
-                        sessionState={(session) => sessionState(live.client, session)}
-                        {...(onOpenThread ? { openThread: onOpenThread } : {})}
-                        {...(onOpenTask ? { tasks: data.tasks, openTask: onOpenTask } : {})}
-                        movedTo={movedTo}
-                        mailChannels={mailChannels}
-                        channels={data.channels}
-                        queue={queue}
-                        showPlan={item.message.id === planAt}
-                        restartSuperseded={restarted.has(item.message.id)}
+                        thread={thread.id}
+                        agent={name}
+                        name={contact?.name ?? thread.title}
+                        alone={Boolean(failedRun && live.alone[failedRun])}
+                        model={choiceLabel(effective, [], t, t("router"))}
+                        onModel={() => setSheet("model")}
                       />
-                    </View>
-                  )
-                }
-              />
-              <Fade edge="bottom" />
-              {answers.showLatest ? (
-                <IconButton icon="ArrowDown" label={t("goToLatest")} onPress={answers.goToLatest} style={s.latest} />
-              ) : null}
-            </View>
-          </AnswerVisibility.Provider>
-        </MediaClient.Provider>
+                    ) : null
+                  }
+                  ListHeaderComponentStyle={s.activity}
+                  ListFooterComponent={follows}
+                  renderItem={({ item }) =>
+                    item.kind === "day" ? (
+                      <Text style={s.day}>{dayLabel(item.at)}</Text>
+                    ) : thread.kind === "routine" &&
+                      item.message.author.kind === "user" &&
+                      item.message.id === live.messages[0]?.id ? (
+                      <RoutinePrompt name={routineName(thread)} message={item.message} />
+                    ) : (
+                      <View style={item.message.id === flash ? s.flash : undefined}>
+                        <ChatMessage
+                          message={item.message}
+                          agents={agents}
+                          waiting={live.state === "input-required"}
+                          runState={live.state}
+                          runStates={live.runStates}
+                          thread={thread}
+                          projects={data.projects}
+                          last={item.message.id === live.messages.at(-1)?.id}
+                          client={live.client}
+                          // A card in a chat the owner only looks at has no buttons to write with.
+                          {...(thread.owner_writes !== false && { send: (words: string) => live.send(words) })}
+                          respond={live.respond}
+                          goOn={(thread, mode) => live.client.call("threads.go_on", { thread, mode })}
+                          continueSession={(session) => continueSession(live.client, session)}
+                          sessionState={(session) => sessionState(live.client, session)}
+                          {...(onOpenThread ? { openThread: onOpenThread } : {})}
+                          {...(onOpenTask ? { tasks: data.tasks, openTask: onOpenTask } : {})}
+                          movedTo={movedTo}
+                          mailChannels={mailChannels}
+                          channels={data.channels}
+                          queue={queue}
+                          showPlan={item.message.id === planAt}
+                          restartSuperseded={restarted.has(item.message.id)}
+                        />
+                      </View>
+                    )
+                  }
+                />
+                <Fade edge="bottom" />
+                {answers.showLatest ? (
+                  <IconButton icon="ArrowDown" label={t("goToLatest")} onPress={answers.goToLatest} style={s.latest} />
+                ) : null}
+              </View>
+            </AnswerVisibility.Provider>
+          </MediaClient.Provider>
+        </OpenChat.Provider>
       )}
       {live.computer ? <ComputerProgress stage={live.computer} /> : null}
       {live.error ? <Text style={s.error}>{live.error}</Text> : null}
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
-      {thread.owner_writes === false && work ? (
+      {thread.owner_writes === false && work && !talks ? (
         <TaskToChat
           task={work}
           data={data}
           take={client && ((id) => takeToChat(client, id))}
           openThread={(id) => onOpenThread?.(id)}
         />
-      ) : thread.owner_writes === false ? (
+      ) : thread.owner_writes === false && !talks ? (
         // The core decides where the owner writes (DECISIONS.md#d-311).
         <View style={s.readOnly}>
           <View style={s.readOnlyLine}>
@@ -682,6 +692,8 @@ const useStyles = makeStyles((theme) => ({
   title: { color: theme.fg, fontSize: 16, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 4 },
   statusText: { color: theme.fgMuted, fontSize: 12, flexShrink: 1 },
+  // The day of the run stays whole; a long hat beside it is what gets cut.
+  whole: { flexShrink: 0 },
   follows: { alignItems: "center", paddingVertical: 10 },
   startedBy: {
     flexDirection: "row",

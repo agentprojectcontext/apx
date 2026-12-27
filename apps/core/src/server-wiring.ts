@@ -50,6 +50,7 @@ import { attentionHandlers } from "./rpc/attention.ts";
 import { autoDecisionHandlers } from "./rpc/auto-decisions.ts";
 import { bookingHandlers } from "./rpc/bookings.ts";
 import { browserHandlers, type OwnersChrome } from "./rpc/browser.ts";
+import { browserEnterHandlers } from "./rpc/browser-enter.ts";
 import { callHandlers } from "./rpc/calls.ts";
 import { carHandlers } from "./rpc/car.ts";
 import { channelSetupHandlers } from "./rpc/channel-setup.ts";
@@ -419,6 +420,16 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...(d.integrationFetch ? { fetch: d.integrationFetch } : {}),
   });
   const channelsH = channelHandlers(d.store, d.channels, d.nudges, d.engine.admit, d.clock);
+  const browser = browserHandlers(
+    d.broker,
+    d.headless,
+    d.bus,
+    d.vm,
+    d.store,
+    d.signIn && { secrets: d.secrets, signIn: d.signIn },
+    d.ownersChrome,
+  );
+  const runs = runHandlers(d.store, d.engine, d.publications);
   return {
     ...phoneLinkHandlers(d.phoneLinks),
     ...accountHandlers(d.account),
@@ -446,18 +457,11 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
           : { status: "off", detail: "no desktop node connected" },
       agent: { status: "ok", detail: d.llmLabel() },
     })),
-    ...browserHandlers(
-      d.broker,
-      d.headless,
-      d.bus,
-      d.vm,
-      d.store,
-      d.signIn && { secrets: d.secrets, signIn: d.signIn },
-      d.ownersChrome,
-    ),
+    ...browser,
     ...threadHandlers(d.store, d.engine, d.upkeep, d.aside, d.groups, (ref) => refProblem(ref, d.engines, undefined)),
     ...threadAdminHandlers(d.store, d.app.home, d.vm?.beforeDelete),
-    ...runHandlers(d.store, d.engine, d.publications),
+    ...runs,
+    ...browserEnterHandlers({ store: d.store, browser, respond: runs["runs.respond"], engine: d.engine }),
     ...signInCardHandlers({ store: d.store, secrets: d.secrets, signIn: d.signIn, respond: d.engine.respond }),
     ...jobHandlers(d.store, d.engine),
     ...workflowHandlers(d.store, d.engine),

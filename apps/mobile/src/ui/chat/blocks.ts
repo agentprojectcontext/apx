@@ -110,8 +110,10 @@ export function hostPath(url: string): string {
   return host + path;
 }
 
-/** Only web pages open from the chat; anything else stays on the computer. */
-export const opensOnPhone = (url: string): boolean => /^https?:\/\//i.test(url);
+const OF_THE_COMPUTER =
+  /^https?:\/\/(localhost|[^/:]+\.(localhost|local)|127\.[\d.]+|0\.0\.0\.0|\[::1\])(:|\/|\?|#|$)/i;
+/** Only web pages open from the chat; anything else, and a page the computer serves to itself, stays there. */
+export const opensOnPhone = (url: string): boolean => /^https?:\/\//i.test(url) && !OF_THE_COMPUTER.test(url);
 
 /** How long a run took, short and the same in every language: 45s, 3m 20s, 1h 5m. */
 export function took(ms: number): string {

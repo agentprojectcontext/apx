@@ -374,6 +374,19 @@ const KnownPart = z.discriminatedUnion("type", [
             }),
           )
           .optional(),
+      /** The tab the agent needs the owner in; they enter it from this card (`browser.enter`, DECISIONS.md#d-348). */
+      tab: () =>
+        z
+          .object(
+            schemaFields({
+              tab: () => z.string(),
+              url: () => z.string(),
+              title: () => z.string(),
+              /** Where it is when not APX's browser: only the computer shows it. */
+              environment: () => z.enum(["vm", "chrome"]).optional(),
+            }),
+          )
+          .optional(),
       browser: () =>
         z
           .object(

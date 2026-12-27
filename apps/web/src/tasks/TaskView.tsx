@@ -119,7 +119,7 @@ export function TaskView({
           </span>
         </>
       }
-      footer={<TaskTalk key={task.id} task={task} />}
+      footer={<TaskTalk key={task.id} task={task} session={detail?.primary_session} />}
     >
       <div className="taskpanel__body">
         {task.paused_at && open && (
