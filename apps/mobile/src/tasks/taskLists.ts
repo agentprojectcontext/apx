@@ -55,27 +55,6 @@ export function standOf(t: Entry): TaskStand {
   return (t.view ? t.view === "waiting" : t.awaits_owner || t.proposed) ? "pending" : "working";
 }
 
-/** Where one task stands, for its chip in a chat. */
-export type TaskMark =
-  | "waiting"
-  | "paused"
-  | "scheduled"
-  | "queued"
-  | "working"
-  | "pending"
-  | "done"
-  | "dropped"
-  | "expired";
-
-export function markOf(t: Entry): TaskMark {
-  if (t.state !== "open") return t.state === "done" ? "done" : t.outcome === "expired" ? "expired" : "dropped";
-  const stand = standOf(t);
-  if (stand === "pending") return listOf(t) === "tasks" ? "waiting" : "pending";
-  if (stand === "working") return "working";
-  // Begun and left, it is as stopped as one the owner stopped.
-  return t.view === "scheduled" || (t.view === "queued" && !t.chats) ? t.view : "paused";
-}
-
 /** The tasks an answer's steps read or changed, each once, in order. */
 export const stepTasks = (parts: ReadonlyArray<{ type: string; task?: string | undefined }>): string[] => [
   ...new Set(parts.flatMap((p) => (p.type === "tool" && p.task ? [p.task] : []))),

@@ -1,5 +1,5 @@
-// The owner's words inside a task's work. No app writes there any more (DECISIONS.md#d-331): they come through the
-// owner's agent, a card's answer or a line written before. Tests of what a session does with them use this door.
+// The owner's words inside any of a task's sessions, an earlier one too, where the core takes none from an app
+// (DECISIONS.md#d-355). Tests of what a session does with them use this door.
 import type { Params } from "@apx/protocol";
 import type { ApxClient } from "@apx/protocol/client";
 import { tree } from "../engine/breaker.ts";

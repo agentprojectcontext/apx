@@ -39,7 +39,7 @@ test("an answer shows the tasks it worked with, once each, with where they stand
     />,
   );
   expect(ui.getAllByText("Renew the catalog")).toHaveLength(1);
-  expect(ui.getByRole("button", { name: `Plan the fair, ${t("tkAtWaiting")}` })).toBeVisible();
+  expect(ui.getByRole("button", { name: `Plan the fair, ${t("tkAwaitsYou")}` })).toBeVisible();
   await fireEvent.press(ui.getByRole("button", { name: `Renew the catalog, ${t("tkAtWorking")}` }));
   expect(openTask).toHaveBeenCalledWith("t1");
   await ui.unmount();

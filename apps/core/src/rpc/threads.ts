@@ -35,7 +35,7 @@ import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
 import { attachedFiles, postWords } from "./post-words.ts";
 
-/** Said to the owner who writes where a task is worked (DECISIONS.md#d-331). */
+/** Said to the owner who writes in a task's chat that no longer goes on (DECISIONS.md#d-355). */
 const TASK_WORK =
   "This is an earlier part of a task's work: it is here to look at. Write in the chat of who works the task now.";
 
