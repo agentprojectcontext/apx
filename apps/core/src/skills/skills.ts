@@ -250,7 +250,7 @@ export function agentSkills(agent: AgentRecord, all: Skill[]): Skill[] {
 export function skillCatalog(skills: Skill[]): string {
   const apx = skills.filter(isApx).map((s) => s.name);
   const guides = apx.length
-    ? `APX guides (${apx.join(", ")}): load_skill the right one first. Change APX via its tools or \`apx\`, never by editing files.`
+    ? `APX guides (${apx.join(", ")}): load_skill the right one first. Change APX via tools or \`apx\`, never its files.`
     : "";
   const own = skills
     .filter((s) => !isApx(s))
