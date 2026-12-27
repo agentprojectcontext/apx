@@ -47,6 +47,13 @@ for (const width of [1280, 390]) {
       // The box writes to who works it; the super-agent, who may pass the words on, is one press away.
       const talk = page.locator(".tasktalk");
       await expect(talk.getByRole("textbox", { name: "Escribile a Vera" })).toBeVisible();
+      // One tab over the box says who it is for and the last thing said, their name once.
+      const tab = await talk.locator(".tasktalk__tray").boundingBox();
+      const field0 = await talk.locator(".composer--slim").boundingBox();
+      expect(tab?.height).toBeLessThan(62);
+      expect(tab?.width ?? 0).toBeLessThan(field0?.width ?? 0);
+      await expect(talk.locator(".tasktalk__tray").getByText("Vera")).toHaveCount(1);
+      await page.screenshot({ path: info.outputPath(`trabaja-${width}.png`) });
       await talk.getByRole("radio", { name: "Roby" }).click();
       const field = talk.getByRole("textbox", { name: /sobre esta tarea$/ });
       await expect(talk.getByRole("button", { name: "Enviar" })).toBeDisabled();
@@ -73,6 +80,7 @@ for (const width of [1280, 390]) {
       // Folded, it says the last thing said; written in again, it goes on in the same chat. No chat list holds it.
       await talk.getByRole("button", { name: /^Con / }).click();
       await expect(passed).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath(`plegada-${width}.png`) });
       await field.fill("Gracias");
       await field.press("Enter");
       await expect
@@ -162,3 +170,63 @@ for (const width of [1280, 390])
       await env.cleanup();
     }
   });
+
+for (const width of [1280, 390]) {
+  test(`the whole chat of who works a task opens from it, also when a routine left it waiting (${width}px)`, async ({
+    page,
+  }, info) => {
+    const WHY = "Hace falta que entres con tu cuenta de Acme.";
+    let task = "";
+    const llm = scriptedLlm((req, { afterTool }) => {
+      const turn = String(req.messages.findLast((m) => m.role === "user")?.content ?? "");
+      if (!afterTool && turn.includes("Control semanal"))
+        return callTool("wait", "task_update", { task, awaits_owner: true, why: WHY });
+      return say("Entrá con tu cuenta en mi navegador y avisame.");
+    });
+    const env = await startCore({ port: 0, llm });
+    try {
+      await env.client.call("setup.finish", {});
+      const { store } = env.core;
+      task = (
+        await env.client.call("tasks.create", {
+          title: "Leer las visitas de Acme",
+          description: "Leer las visitas de la semana.",
+          status: "doing",
+          assignee: "vera",
+        })
+      ).id;
+      const work = store.threads.byTask(task)[0]?.id ?? "";
+      await env.settle(work);
+      const other = store.threads.create({ kind: "loose", title: "Control semanal", agent_ids: ["superagent"] });
+      await env.client.call("threads.send", { thread: other.id, text: "Control semanal" });
+      await expect.poll(() => store.tasks.get(task)?.awaits_owner).toBe(true);
+
+      await page.setViewportSize({ width, height: 844 });
+      const there = `${env.core.url}/?lang=es#view=tasks&task=${task}`;
+      await page.goto(there);
+      const notice = page.getByRole("region", { name: "Necesita tu respuesta para seguir" });
+      await expect(notice).toContainText(WHY);
+      await expect(notice.getByRole("button", { name: "Ver dónde lo pidió" })).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath(`espera-${width}.png`) });
+      await notice.getByRole("button", { name: "Abrir el chat con Vera" }).click();
+      await expect(page).toHaveURL(new RegExp(`thread=${work}`));
+
+      // From the box too: the same chat, whole, to write in and with the task one press away.
+      await page.goto(there);
+      const open = page.locator(".tasktalk").getByRole("button", { name: "Abrir el chat con Vera" });
+      await expect(open).toBeInViewport();
+      await open.click();
+      await expect(page).toHaveURL(new RegExp(`thread=${work}`));
+      await expect(page.locator(".chat").getByText("Entrá con tu cuenta en mi navegador y avisame.")).toBeVisible();
+      await expect(page.getByRole("textbox", { name: /^Escribile a Vera/ })).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`chat-${width}.png`) });
+      await page.locator(".chat__taskbtn").click();
+      await expect(page.locator(".taskview")).toContainText("Leer las visitas de Acme");
+      await page.screenshot({ path: info.outputPath(`chat-y-tarea-${width}.png`) });
+    } finally {
+      await page.goto("about:blank");
+      await env.core.close();
+      await env.cleanup();
+    }
+  });
+}

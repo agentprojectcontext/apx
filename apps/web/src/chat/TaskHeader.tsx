@@ -25,8 +25,8 @@ function useTaskChats(taskId: string): Thread[] {
   );
 }
 
-/** Beside a task chat's title: the task's state; a click shows the task beside the chat, a second one hides it. */
-export function TaskStateButton({ taskId }: { taskId: string }) {
+/** Beside a task chat's title: the task's state, and what it does where there is room (`named`); a click shows the task beside the chat, a second one hides it. */
+export function TaskStateButton({ taskId, named = false }: { taskId: string; named?: boolean }) {
   const t = useT();
   const task = useTasks((s) => s.tasks[taskId]);
   const chats = useTaskChats(taskId);
@@ -47,6 +47,7 @@ export function TaskStateButton({ taskId }: { taskId: string }) {
       leadingIcon={<Icons.ListChecks size={14} />}
       onClick={() => (open ? nav.set({ peekTaskId: undefined }) : go.task(taskId))}
     >
+      {named && t(open ? "tasks.header.hide" : "tasks.header.show")}
       <span className={`routinerow__state is-${state.tone}`}>
         <span className="routinerow__dot" />
         {state.label}

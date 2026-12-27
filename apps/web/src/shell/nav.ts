@@ -813,3 +813,9 @@ export const go = {
     go.setMode(nav.get().mode === "dark" ? "light" : "dark");
   },
 };
+
+/** The whole chat of a task, with its panels: the task shown over the screen gives it its place. */
+export const openTaskChat = (thread: string): void => {
+  nav.set({ peekTaskId: undefined });
+  go.thread(thread);
+};

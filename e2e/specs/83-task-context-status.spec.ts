@@ -33,7 +33,7 @@ test("a task's chat keeps the task's status live, and archived it remains readab
   const session = (await rpc<{ sessions: Thread[] }>("tasks.get", { task: task.id })).sessions[0]?.id ?? "";
   await open(page, `#thread=${session}`);
   const header = page.locator(".chat__header");
-  const status = header.locator(".chat__taskbtn");
+  const status = header.locator(".chat__taskbtn .routinerow__state");
   await expect(status).toHaveText("En curso");
   await rpc("tasks.update", { task: task.id, awaits_owner: true });
   await expect(status).toHaveText("Te espera");

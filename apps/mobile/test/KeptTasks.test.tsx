@@ -531,3 +531,23 @@ test("a task that no longer waits is let go on; what asked for it opens where it
   expect(actions.update).toHaveBeenCalledWith("Visits", { awaits_owner: false });
   await ui.unmount();
 });
+
+test("a wait a routine left opens the chat of who works the task, not the routine's", async () => {
+  const item = task("Visits", { view: "waiting", awaits_owner: true, assignee: "agt_nova" });
+  const actions = api({
+    detail: jest.fn(async () => ({
+      events: [],
+      comments: [],
+      sessions: [],
+      stages: [],
+      primary_session: { id: "th_work", kind: "loose", agent_ids: ["agt_nova"] } as never,
+      waiting: [{ kind: "hold", text: "I need your session on Acme.", at: AT, thread: "th_routine" }],
+    })),
+  });
+  const openThread = jest.fn();
+  const ui = await render(page(item, actions, openThread));
+  await fireEvent.press(await ui.findByRole("button", { name: t("tkOpenChatWith", { name: "Nova" }) }));
+  expect(openThread).toHaveBeenCalledWith("th_work");
+  expect(ui.queryByRole("button", { name: t("tkSeeWhere") })).toBeNull();
+  await ui.unmount();
+});

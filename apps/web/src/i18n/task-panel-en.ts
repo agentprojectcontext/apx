@@ -168,6 +168,8 @@ export const enTaskPanel = {
   "taskPanel.talk.to": "Who you write to",
   "taskPanel.talk.agent": "Write to {name}",
   "taskPanel.reply": "Write to {name} about this task",
+  "taskPanel.talk.open": "Open chat",
+  "taskPanel.talk.openWith": "Open the chat with {name}",
   "taskPanel.talk": "With {name}",
   "taskPanel.talk.about": "See the task",
   "taskPanel.list.ideas": "Ideas",

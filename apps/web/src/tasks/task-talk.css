@@ -5,9 +5,36 @@
   flex-direction: column;
   min-width: 0;
 }
+/* One tab tucked behind the box, as the messages in line are (queue.css): who it is for and the last thing said. */
+.tasktalk__tray {
+  min-width: 0;
+  margin: 0 14px -14px;
+  padding: 4px 4px 18px;
+  border: 1px solid var(--apx-border);
+  border-radius: 14px 14px 0 0;
+  background: var(--apx-fill);
+}
+.tasktalk__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.tasktalk__bar > .apx-segmented {
+  flex: none;
+  max-width: 60%;
+  padding: 0;
+  background: none;
+}
 .tasktalk__head.apx-btn {
+  flex: 1;
   justify-content: flex-start;
-  width: 100%;
+  min-width: 0;
+  color: var(--apx-fg-muted);
+}
+.tasktalk__open.apx-btn {
+  flex: none;
+  margin-left: auto;
   color: var(--apx-fg-muted);
 }
 .tasktalk__head .apx-btn__label {
@@ -41,10 +68,12 @@
   display: none;
 }
 .tasktalk .chat__composer {
+  position: relative;
+  z-index: 1;
   max-width: none;
   padding: 0;
 }
-/* Over the raised panel the usual ground does not show in dark. */
+/* Over the raised panel the usual ground does not show in dark. Solid: the tab ends behind it. */
 .tasktalk .composer--slim.apx-composer--box {
-  background: var(--apx-fill-strong);
+  background: linear-gradient(var(--apx-fill-strong) 0 0), var(--apx-surface-raised);
 }

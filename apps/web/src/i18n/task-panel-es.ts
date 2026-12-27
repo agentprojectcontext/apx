@@ -170,6 +170,8 @@ export const esTaskPanel: Record<keyof typeof enTaskPanel, string> = {
   "taskPanel.talk.to": "A quién le escribís",
   "taskPanel.talk.agent": "Escribile a {name}",
   "taskPanel.reply": "Escribile a {name} sobre esta tarea",
+  "taskPanel.talk.open": "Abrir chat",
+  "taskPanel.talk.openWith": "Abrir el chat con {name}",
   "taskPanel.talk": "Con {name}",
   "taskPanel.talk.about": "Ver la tarea",
   "taskPanel.list.ideas": "Ideas",

@@ -8,7 +8,7 @@ import { loadThread, send } from "../data/actions.ts";
 import { useData } from "../data/state.ts";
 import { closeTask, settleTask, stopWaiting, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { go } from "../shell/nav.ts";
+import { go, openTaskChat } from "../shell/nav.ts";
 import { AcceptProposals } from "./AcceptProposals.tsx";
 import { DueField } from "./TaskFields.tsx";
 import { talkAbout } from "./TaskTalk.tsx";
@@ -133,9 +133,19 @@ function AcceptProposalButton({ task }: { task: Task }) {
  * Only when it is the owner's turn: what the work waits on them for, with its card or the way to answer it; or, for a
  * proposal, that nothing starts until they accept it.
  */
-export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting[] | undefined }) {
+export function TaskNotice({
+  task,
+  waiting,
+  session,
+}: {
+  task: Task;
+  waiting: TaskWaiting[] | undefined;
+  /** The chat of who works it. */
+  session: Thread | undefined;
+}) {
   const t = useT();
   const name = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary")?.name ?? "APX");
+  const worker = useData((s) => s.agents[session?.agent_ids[0] ?? ""]?.name);
   const parent = useTasks((s) => (task.parent_id ? s.tasks[task.parent_id] : undefined));
   if (task.state !== "open") return null;
   if (task.proposed)
@@ -162,7 +172,8 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
   const inCard = (w: TaskWaiting) => Boolean(w.input && w.thread);
   const cards = waiting?.filter(inCard) ?? [];
   const asks = waiting?.filter((w) => !inCard(w)) ?? [];
-  // Asked from a chat that is not the task's, as a routine's: the owner can go and see it there.
+  // Left from a chat that is not the task's, as a routine's: what helps the owner is the chat of who works it, and only
+  // without one the place it was asked in.
   const from = asks.find((w) => w.kind === "hold")?.thread;
   const waits = takesWords(task) ? asks.find((w) => w.agent && w.thread) : undefined;
   if (!waiting) return null;
@@ -198,11 +209,15 @@ export function TaskNotice({ task, waiting }: { task: Task; waiting: TaskWaiting
                   {t("tasks.notWaiting")}
                 </Button>
               )}
-              {from && (
-                <Button size="sm" variant="secondary" onClick={() => go.thread(from)}>
+              {from && !waits && session && worker ? (
+                <Button size="sm" variant="secondary" onClick={() => openTaskChat(session.id)}>
+                  {t("taskPanel.talk.openWith", { name: worker })}
+                </Button>
+              ) : from ? (
+                <Button size="sm" variant="secondary" onClick={() => openTaskChat(from)}>
                   {t(waits ? "taskPanel.wait.chat" : "taskPanel.wait.where")}
                 </Button>
-              )}
+              ) : null}
               {!waits && (
                 <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => talkAbout(task.id)}>
                   {t("taskPanel.wait.answer", { name })}
