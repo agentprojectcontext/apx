@@ -1,15 +1,18 @@
 import type { TabInfo } from "@apx/protocol";
-import { Button, IconButton, Icons, Tooltip } from "@apx/ui";
+import { Button, IconButton, Icons, Menu, type MenuEntry, Tooltip } from "@apx/ui";
 import { useState } from "react";
 import { hostPath } from "../common/format.ts";
 import { browserControl, browserHistory, browserNavigate, browserOpen } from "../data/actions.ts";
 import { useSlice } from "../data/createStore.ts";
+import { isWorking } from "../data/identity.ts";
 import { notify } from "../data/notices.ts";
 import { useData } from "../data/state.ts";
 import { t as tr, useT } from "../i18n/index.ts";
 import { nav } from "../shell/nav.ts";
 import { leaveEditing } from "./BrowserEdit.tsx";
 import { browserEdit, canEditPage, startEditing } from "./browserEdit.ts";
+import { canPopOut, openOutside, popOutBrowser, useInstalledBrowsers } from "./browserWindow.ts";
+import { ControlBar } from "./ControlBar.tsx";
 
 /** "example.com" → "https://example.com"; anything that is not http(s) is refused. */
 function normalizeUrl(raw: string): string | undefined {
@@ -25,23 +28,24 @@ function normalizeUrl(raw: string): string | undefined {
 }
 
 /**
- * Back · reload · address pill · who drives the tab. An undefined tab is a new address.
+ * Back · forward · reload · address (with the way out to the owner's browser) · edit · more. What it does is about the
+ * tab in front; who drives it is told apart, in the TabControlBar. An undefined tab is a new address.
  */
 export function BrowserToolbar({
   tab,
   onOpened,
+  native,
   interactive,
-  remote = false,
 }: {
   tab: TabInfo | undefined;
   onOpened: () => void;
+  /** The tab's page lives in this desktop app. */
+  native: boolean;
+  /** The page takes the owner's hand here. */
   interactive: boolean;
-  /** A tab of the server's browser shown live: free, it is taken before clicking (the app's own tabs take clicks). */
-  remote?: boolean;
 }) {
   const t = useT();
   const [editing, setEditing] = useState<string>();
-  const [busy, setBusy] = useState(false);
   const isNew = tab == null;
   const draft = editing ?? (isNew ? "" : undefined);
 
@@ -54,35 +58,12 @@ export function BrowserToolbar({
     if (id) nav.set({ browserTab: id });
     onOpened();
   };
-  const control = (mode: "user" | "idle") => async () => {
-    if (!tab) return;
-    setBusy(true);
-    await browserControl(tab.tab, mode);
-    setBusy(false);
-  };
 
-  const c = tab?.control;
-  const inEdit = useSlice(browserEdit, (s) => s.target) === tab?.tab && tab != null;
-  const editButton = tab &&
-    draft == null &&
-    (c?.kind === "idle" || c?.kind === "user") &&
-    (inEdit || canEditPage(tab.url)) && (
-      <Button
-        size="sm"
-        variant={inEdit ? "primary" : "secondary"}
-        className="btoolbar__btn"
-        title={t("browser.editHint")}
-        aria-pressed={inEdit}
-        leadingIcon={<Icons.Pencil size={13} />}
-        onClick={() => (inEdit ? void leaveEditing(tab.tab) : startEditing(tab.tab))}
-      >
-        {t("browser.edit")}
-      </Button>
-    );
   return (
     <div className="btoolbar">
       <IconButton
         size="sm"
+        tooltipSide="top"
         label={t("browser.back")}
         icon={<Icons.ArrowLeft size={15} />}
         disabled={!tab}
@@ -90,6 +71,15 @@ export function BrowserToolbar({
       />
       <IconButton
         size="sm"
+        tooltipSide="top"
+        label={t("browser.forward")}
+        icon={<Icons.ArrowRight size={15} />}
+        disabled={!tab}
+        onClick={() => tab && void browserHistory(tab.tab, "forward")}
+      />
+      <IconButton
+        size="sm"
+        tooltipSide="top"
         label={t("browser.reload")}
         icon={<Icons.RotateCcw size={14} />}
         disabled={!tab}
@@ -111,119 +101,190 @@ export function BrowserToolbar({
           }}
         />
       ) : (
-        <Tooltip content={tab?.url}>
-          <button
-            type="button"
-            className={c?.kind === "agent" ? "btoolbar__url is-compact" : "btoolbar__url"}
-            onClick={() => setEditing(tab?.url ?? "")}
-          >
-            {tab?.url.startsWith("https://") ? <Icons.Lock size={12} /> : <Icons.Globe size={12} />}
-            <span className="btoolbar__urltext">{tab ? hostPath(tab.url) : ""}</span>
-          </button>
-        </Tooltip>
-      )}
-      {c?.kind === "agent" && draft == null && (
-        <>
-          <span className="btoolbar__status is-agent">
-            <span className="btoolbar__dot" />
-            <span className="btoolbar__statustext">
-              <AgentUsing id={c.by} />
-            </span>
-          </span>
-          {interactive && (
-            <Button size="sm" className="btoolbar__btn" onClick={control("user")} loading={busy}>
-              {t("browser.takeControl")}
-            </Button>
+        <div className="btoolbar__addr">
+          <Tooltip content={tab?.url}>
+            <button type="button" className="btoolbar__url" onClick={() => setEditing(tab?.url ?? "")}>
+              {tab?.url.startsWith("https://") ? <Icons.Lock size={12} /> : <Icons.Globe size={12} />}
+              <span className="btoolbar__urltext">{tab ? hostPath(tab.url) : ""}</span>
+            </button>
+          </Tooltip>
+          {tab && (
+            <IconButton
+              size="sm"
+              tooltipSide="top"
+              className="btoolbar__out"
+              label={t("browser.openDefault")}
+              icon={<Icons.ExternalLink size={13} />}
+              onClick={() => openOutside(tab.url)}
+            />
           )}
-        </>
-      )}
-      {c?.kind === "idle" && draft == null && (
-        <span className="btoolbar__status">
-          <span className="btoolbar__statustext">{t("browser.free")}</span>
-        </span>
-      )}
-      {remote && c?.kind === "idle" && draft == null && (
-        <Button size="sm" className="btoolbar__btn" onClick={control("user")} loading={busy}>
-          {t("browser.takeControl")}
-        </Button>
-      )}
-      {editButton}
-      {/* Giving a tab back needs no hand on it: from any panel, the agent waiting on it goes on. */}
-      {c?.kind === "user" && draft == null && (
-        <>
-          <span className="btoolbar__status">
-            <span className="btoolbar__statustext">{t("browser.youControl")}</span>
-          </span>
-          <Button size="sm" variant="secondary" className="btoolbar__btn" onClick={control("idle")} loading={busy}>
-            {t("browser.giveBack")}
-          </Button>
-        </>
+        </div>
       )}
       {tab && draft == null && (
-        <IconButton
-          size="sm"
-          label={t("share.share")}
-          icon={<Icons.Share size={14} />}
-          onClick={() => void sharePage(tab.url)}
-        />
+        <>
+          <EditButton tab={tab} interactive={interactive} />
+          <MoreMenu tab={tab} native={native} />
+        </>
       )}
     </div>
   );
 }
 
-/** The system's share sheet where there is one; elsewhere the link is copied. */
+/** Edit mode: pick parts of the page and ask for changes. Not while an agent is at work in the tab. */
+function EditButton({ tab, interactive }: { tab: TabInfo; interactive: boolean }) {
+  const t = useT();
+  const atWork = useAgentAtWork();
+  const inEdit = useSlice(browserEdit, (s) => s.target) === tab.tab;
+  const kind = tab.control.kind;
+  // An agent that finished may still have its name on the tab: editing takes it from there.
+  const left = kind === "agent" && !atWork && interactive;
+  if (!(kind === "idle" || kind === "user" || left) || !(inEdit || canEditPage(tab.url))) return null;
+  const start = async () => {
+    if (left) await browserControl(tab.tab, "user");
+    startEditing(tab.tab);
+  };
+  return (
+    <Button
+      size="sm"
+      variant={inEdit ? "primary" : "ghost"}
+      className="btoolbar__btn"
+      title={inEdit ? undefined : t("browser.editHint")}
+      aria-pressed={inEdit}
+      leadingIcon={<Icons.Pencil size={13} />}
+      onClick={() => void (inEdit ? leaveEditing(tab.tab) : start())}
+    >
+      {t("browser.edit")}
+    </Button>
+  );
+}
+
+/** What else can be done with the tab in front: see it elsewhere, share its address, let agents have it again. */
+function MoreMenu({ tab, native }: { tab: TabInfo; native: boolean }) {
+  const t = useT();
+  const browsers = useInstalledBrowsers();
+  const shown = useControlShown(tab, native);
+  const items: MenuEntry[] = [
+    ...(native && canPopOut()
+      ? [
+          {
+            label: t("browser.openWindow"),
+            icon: <Icons.AppWindow size={14} />,
+            onSelect: () => popOutBrowser(true, tab.tab),
+          },
+        ]
+      : []),
+    { label: t("browser.openDefault"), icon: <Icons.ExternalLink size={14} />, onSelect: () => openOutside(tab.url) },
+    ...(browsers.length
+      ? [
+          {
+            type: "submenu" as const,
+            label: t("browser.openMenu"),
+            icon: <Icons.Globe size={14} />,
+            items: browsers.map((b) => ({ label: b.name, onSelect: () => openOutside(tab.url, b.id) })),
+          },
+        ]
+      : []),
+    { type: "separator" },
+    { label: t("share.copy"), icon: <Icons.Link size={14} />, onSelect: () => void copyPage(tab.url) },
+    ...("share" in navigator
+      ? [{ label: t("share.share"), icon: <Icons.Share size={14} />, onSelect: () => void sharePage(tab.url) }]
+      : []),
+    // Held with no agent at work there is no bar asking, but the tab is still only the owner's.
+    ...(tab.control.kind === "user" && !shown
+      ? [
+          { type: "separator" as const },
+          {
+            label: t("browser.letAgents"),
+            icon: <Icons.Bot size={14} />,
+            onSelect: () => void browserControl(tab.tab, "idle"),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Menu
+      align="end"
+      trigger={<IconButton size="sm" tooltipSide="top" label={t("browser.more")} icon={<Icons.Ellipsis size={15} />} />}
+      items={items}
+    />
+  );
+}
+
+async function copyPage(url: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(url);
+    notify(tr("share.copied"), "info");
+  } catch {
+    notify(tr("share.copyFailed"));
+  }
+}
+
+/** The system's share sheet. */
 async function sharePage(url: string): Promise<void> {
   try {
-    if (navigator.share) await navigator.share({ url });
-    else {
-      await navigator.clipboard.writeText(url);
-      notify(tr("share.copied"), "info");
-    }
+    await navigator.share({ url });
   } catch (e) {
     if (!(e instanceof DOMException && e.name === "AbortError")) notify(e instanceof Error ? e.message : String(e));
   }
 }
 
-/** The agent handed the tab to the human (login, 2FA, captcha): say why, and "Done" when finished. */
-export function HandoffBar({ tab }: { tab: TabInfo }) {
+/** Some agent is working now, in any chat: only then does it matter who holds a tab of this app. */
+const useAgentAtWork = (): boolean => useData((s) => Object.values(s.threads).some((th) => isWorking(th.state)));
+
+/**
+ * Whether who drives the tab is worth a bar. This app's own tabs take the owner's clicks at any time, so it shows only
+ * while an agent works; a tab that runs elsewhere has to be taken before it can be used.
+ */
+function useControlShown(tab: TabInfo, native: boolean): boolean {
+  const atWork = useAgentAtWork();
+  const kind = tab.control.kind;
+  if (kind === "handoff") return true;
+  return native ? atWork && kind !== "idle" : true;
+}
+
+/** Who drives the tab and what the owner can do about it; nothing when there is nothing to decide. */
+export function TabControlBar({ tab, native, interactive }: { tab: TabInfo; native: boolean; interactive: boolean }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  if (tab.control.kind !== "handoff") return null;
-  const { by, reason } = tab.control;
-  return (
-    <div className="handoff" role="status">
-      <Icons.Hand size={14} />
-      <span className="handoff__text">
-        <b>
-          <AgentName id={by} />
-        </b>{" "}
-        {t("browser.handedYou")}
-        {reason ? `: ${reason.replace(/\.$/, "")}. ` : ". "}
+  const shown = useControlShown(tab, native);
+  const c = tab.control;
+  const by = c.kind === "agent" || c.kind === "handoff" ? c.by : undefined;
+  const name = useData((s) => (by ? s.agents[by]?.name : undefined)) ?? by ?? "";
+  const set = (mode: "user" | "idle" | "done") => async () => {
+    setBusy(true);
+    await browserControl(tab.tab, mode);
+    setBusy(false);
+  };
+  if (!shown) return null;
+  if (c.kind === "handoff")
+    return interactive ? (
+      <ControlBar tone="warning" action={t("common.done")} busy={busy} onAct={set("done")}>
+        <b>{name}</b> {t("browser.handedYou")}
+        {c.reason ? `: ${c.reason.replace(/\.$/, "")}. ` : ". "}
         {t("browser.handoffDone")}
-      </span>
-      <Button
-        size="sm"
-        className="btoolbar__btn"
-        loading={busy}
-        onClick={async () => {
-          setBusy(true);
-          await browserControl(tab.tab, "done");
-          setBusy(false);
-        }}
+      </ControlBar>
+    ) : null;
+  // Giving a tab back needs no hand on it: from any panel, the agent waiting on it goes on.
+  if (c.kind === "user")
+    return (
+      <ControlBar tone="brand" action={t("browser.giveBack")} busy={busy} onAct={set("idle")}>
+        {t("browser.youControl")}
+      </ControlBar>
+    );
+  if (c.kind === "agent")
+    return (
+      <ControlBar
+        tone="neutral"
+        action={interactive ? t("browser.takeControl") : undefined}
+        busy={busy}
+        onAct={set("user")}
       >
-        {t("common.done")}
-      </Button>
-    </div>
-  );
-}
-
-/** Tabs record who drives them by agent id; people read the name. */
-function AgentName({ id }: { id: string }) {
-  return <>{useData((s) => s.agents[id]?.name) ?? id}</>;
-}
-
-function AgentUsing({ id }: { id: string }) {
-  const t = useT();
-  const name = useData((s) => s.agents[id]?.name);
-  return <>{t("browser.agentUsing", { name: name ?? id })}</>;
+        {t("browser.agentUsing", { name })}
+      </ControlBar>
+    );
+  return interactive ? (
+    <ControlBar tone="neutral" action={t("browser.takeControl")} busy={busy} onAct={set("user")}>
+      {t("browser.takeHint")}
+    </ControlBar>
+  ) : null;
 }

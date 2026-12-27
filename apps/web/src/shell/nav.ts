@@ -113,7 +113,7 @@ export type NavState = {
   inboxTaskId: string | undefined;
   appId: string | undefined;
   panel: PanelKind | null;
-  /** The side panel takes half the chat area (files, changes, a terminal), instead of its usual column. */
+  /** The side panel fills the window (the chat's own one, with several side by side) instead of its usual column. */
   panelWide: boolean;
   browserTab: string | undefined;
   panelDocument: string | undefined;
@@ -496,7 +496,7 @@ nav.subscribe(() => {
   const left = s.threadId !== shownThread && s.panel === "browser" && shownPanel === "browser" && !applyingHistory;
   shownThread = s.threadId;
   shownPanel = s.panel;
-  if (left) nav.set({ panel: null });
+  if (left) nav.set({ panel: null, panelWide: false });
 });
 
 // A deep link followed in place (a link in a message, the address bar); replaceState above never fires this. What it
@@ -750,7 +750,13 @@ export const go = {
     nav.set({ panel: "processes", panelThread: undefined, panelParent: undefined });
   },
   panel(panel: PanelKind | null) {
-    nav.set({ panel, panelThread: undefined, panelParent: undefined, panelWidget: undefined });
+    nav.set({
+      panel,
+      panelThread: undefined,
+      panelParent: undefined,
+      panelWidget: undefined,
+      ...(panel ? {} : { panelWide: false }),
+    });
   },
   /** The terminal panel, showing that terminal. */
   terminal(terminalId: string) {
@@ -778,6 +784,7 @@ export const go = {
   togglePanel(panel: PanelKind) {
     nav.set((s) => ({
       panel: s.panel === panel ? null : panel,
+      panelWide: s.panel === panel ? false : s.panelWide,
       panelThread: undefined,
       panelParent: undefined,
       panelWidget: undefined,

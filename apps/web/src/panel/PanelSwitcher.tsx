@@ -39,6 +39,7 @@ export function PanelSwitcher({ wide, skipUsage = false }: { wide: boolean; skip
                 p.icon(14)
               )
             }
+            active={panel === p.id}
             className={panel === p.id ? "panelswitch__btn is-on" : "panelswitch__btn"}
             onClick={() => go.togglePanel(p.id)}
           />
@@ -54,6 +55,7 @@ export function PanelSwitcher({ wide, skipUsage = false }: { wide: boolean; skip
         ...shown.map((p) => ({
           label: t(p.label),
           icon: p.icon(14),
+          checked: panel === p.id,
           onSelect: () => go.panel(p.id),
         })),
         ...(panel

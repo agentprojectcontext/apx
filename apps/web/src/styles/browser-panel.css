@@ -11,7 +11,7 @@
   gap: 2px;
   padding: 8px 10px;
 }
-.btoolbar__url,
+.btoolbar__addr,
 .btoolbar__input {
   flex: 1 1 auto;
   min-width: 32px;
@@ -23,19 +23,29 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
 }
+.btoolbar__addr {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
 .btoolbar__url {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 10px;
-  overflow: hidden;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   cursor: text;
 }
-/* While an agent drives, the address collapses to its icon so the status reads in full (design). */
-.btoolbar__url.is-compact {
-  flex: 0 0 30px;
-  justify-content: center;
-  padding: 0;
+.btoolbar__url > svg,
+.btoolbar__addr > .btoolbar__out,
+.btoolbar__btn {
+  flex: none;
 }
 .btoolbar__input {
   padding: 0 12px;
@@ -48,53 +58,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.btoolbar__url.is-compact .btoolbar__urltext {
-  display: none;
-}
-.btoolbar__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 0 1 auto;
-  margin-right: 6px;
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-muted);
-}
-.btoolbar__status.is-agent {
-  color: var(--apx-warning-soft-fg);
-}
-.btoolbar__statustext {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.btoolbar__dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--apx-warning);
-}
-.btoolbar__btn {
-  flex: none;
-  height: 26px;
-}
-.handoff {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* The strip above the page keeps off its frame. */
+.browser > .ctrlbar {
   margin: 0 10px 8px;
-  padding: 6px 6px 6px 12px;
   border-radius: var(--apx-radius-md);
-  background: var(--apx-warning-soft);
-  color: var(--apx-warning-soft-fg);
-  font-size: var(--apx-text-xs);
-}
-.handoff__text {
-  flex: 1;
-  min-width: 0;
 }
 .browser__preview-note {
   margin: 0 10px 8px;

@@ -36,6 +36,9 @@ through `show_widget` or by saving its page in the artifact folder below.
 3. **A built app** (Preact + Vite, one HTML at the end) only for an app too big to write by hand, or when the owner
    asks: [references/build.md](references/build.md).
 
+Something physical to look at in 3D (parts to print, an assembly, how it goes together) is a guide with tabs: load
+`apx-3d` instead.
+
 A report that is only read is a Markdown file with `open_document`, not an artifact. Never turn a widget into an app
 unless it behaves like one (navigation, records) and the owner agrees.
 

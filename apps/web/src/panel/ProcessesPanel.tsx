@@ -103,18 +103,19 @@ export function ProcessesPanel() {
   };
   return (
     <>
-      <PanelHeader kind="processes" />
-      <PanelTabs
-        label={t("panel.processes")}
-        list={t("panelTabs.all", { n: all.length })}
-        tabs={tabs}
-        value={shown ? shown.id : LIST_TAB}
-        onSelect={(id) => setSelected(id === LIST_TAB ? undefined : id)}
-        onClose={(id) => {
-          if (key) closeTab(key, id);
-          if (id === selected) setSelected(undefined);
-        }}
-      />
+      <PanelHeader kind="processes">
+        <PanelTabs
+          label={t("panel.processes")}
+          list={t("panelTabs.all", { n: all.length })}
+          tabs={tabs}
+          value={shown ? shown.id : LIST_TAB}
+          onSelect={(id) => setSelected(id === LIST_TAB ? undefined : id)}
+          onClose={(id) => {
+            if (key) closeTab(key, id);
+            if (id === selected) setSelected(undefined);
+          }}
+        />
+      </PanelHeader>
       {shown ? (
         <CommandOutput key={shown.id} job={shown} />
       ) : error ? (

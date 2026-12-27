@@ -9,6 +9,7 @@ import { useT } from "../i18n/index.ts";
 import { TerminalView } from "../lazy.ts";
 import { usePaneNav } from "../shell/paneScope.ts";
 import { PanelTabs } from "./PanelTabs.tsx";
+import { PanelHeader } from "./SidePanel.tsx";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -53,40 +54,44 @@ export function TerminalPanel({ thread }: { thread: Thread }) {
   };
   const current = terms?.find((x) => x.id === tab) ?? terms?.at(-1);
   return (
-    <div className="sidepanel__body term">
-      <PanelTabs
-        label={t("panel.terminal")}
-        tabs={(terms ?? []).map((x) => ({
-          id: x.id,
-          label: x.title,
-          icon: <Icons.Terminal size={12} />,
-          ...(!x.alive && { note: t("terminal.ended") }),
-        }))}
-        value={current?.id}
-        onSelect={setTab}
-        onClose={(id) => void close(id)}
-        onNew={() => void open()}
-        newLabel={t("terminal.new")}
-      />
-      {!terms ? (
-        <Skeleton className="term__loading" />
-      ) : current ? (
-        <Suspense fallback={<Skeleton className="term__loading" />}>
-          <TerminalView key={current.id} terminal={current} />
-        </Suspense>
-      ) : (
-        <EmptyState
-          icon={<Icons.Terminal />}
-          title={t("terminal.none")}
-          action={
-            <Button size="sm" variant="secondary" leadingIcon={<Icons.Plus size={14} />} onClick={() => void open()}>
-              {t("terminal.openOwn")}
-            </Button>
-          }
-        >
-          {t("terminal.noneBody")}
-        </EmptyState>
-      )}
-    </div>
+    <>
+      <PanelHeader kind="terminal">
+        <PanelTabs
+          label={t("panel.terminal")}
+          tabs={(terms ?? []).map((x) => ({
+            id: x.id,
+            label: x.title,
+            icon: <Icons.Terminal size={12} />,
+            ...(!x.alive && { note: t("terminal.ended") }),
+          }))}
+          value={current?.id}
+          onSelect={setTab}
+          onClose={(id) => void close(id)}
+          onNew={() => void open()}
+          newLabel={t("terminal.new")}
+        />
+      </PanelHeader>
+      <div className="sidepanel__body term">
+        {!terms ? (
+          <Skeleton className="term__loading" />
+        ) : current ? (
+          <Suspense fallback={<Skeleton className="term__loading" />}>
+            <TerminalView key={current.id} terminal={current} />
+          </Suspense>
+        ) : (
+          <EmptyState
+            icon={<Icons.Terminal />}
+            title={t("terminal.none")}
+            action={
+              <Button size="sm" variant="secondary" leadingIcon={<Icons.Plus size={14} />} onClick={() => void open()}>
+                {t("terminal.openOwn")}
+              </Button>
+            }
+          >
+            {t("terminal.noneBody")}
+          </EmptyState>
+        )}
+      </div>
+    </>
   );
 }

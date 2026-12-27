@@ -5,12 +5,6 @@
   flex-direction: column;
   background: var(--apx-bg);
 }
-.computer__toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: calc(12px * var(--apx-text-scale, 1));
-}
 .computer__status {
   width: 7px;
   height: 7px;
@@ -19,11 +13,6 @@
 }
 .computer__status.is-on {
   background: var(--apx-online);
-}
-.computer__badge {
-  color: var(--apx-fg-muted);
-  margin-right: auto;
-  font-size: calc(10px * var(--apx-text-scale, 1));
 }
 .computer__desktop {
   position: relative;

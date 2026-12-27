@@ -91,15 +91,13 @@ test("two agents hold two screens at once, a third waits for room, and the owner
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto(`${env.core.url}/#thread=${chats.superagent}&panel=computer`);
     const computer = page.locator(".computer");
-    const picker = computer.getByRole("combobox", { name: "Pantalla" });
-    await expect(picker).toHaveText(/Roby · :101 · trabajando/);
+    const tabs = computer.getByRole("tablist", { name: "Pantalla" }).getByRole("tab");
+    await expect(tabs).toHaveText(["Roby · :101 · trabajando", "Scout · :102 · trabajando"]);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
     await expect(computer.getByText("2 de 2 pantallas de agentes en uso")).toBeVisible();
-    await picker.click();
-    await expect(page.getByRole("option")).toHaveText(["Roby · :101 · trabajando", "Scout · :102 · trabajando"]);
-    await page.getByRole("option", { name: "Scout · :102 · trabajando" }).click();
-    await expect(picker).toHaveText(/Scout/);
-    await picker.click();
-    await page.getByRole("option", { name: "Roby · :101 · trabajando" }).click();
+    await tabs.last().click();
+    await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+    await tabs.first().click();
 
     // Taking Roby's screen stops Roby's turn; Scout keeps working on its own screen.
     await expect(computer.locator(".computer__locked")).toBeVisible();

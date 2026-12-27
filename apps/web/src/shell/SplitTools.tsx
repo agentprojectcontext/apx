@@ -245,15 +245,18 @@ const px = (r: Rect): CSSProperties => ({ left: r.x, top: r.y, width: r.w, heigh
 /** Where a window's side panel goes in its box: beside the chat, or over its right edge when the box is narrow. */
 function sideBox(r: Rect, side: SideState | undefined, panelW: number) {
   if (!side?.panel) return undefined;
-  const want = side.panelWide ? Math.round(r.w / 2) : panelW || LAYOUT.panelWNarrow;
+  // Full: over its whole window but the window's own bar.
+  if (side.panelWide)
+    return { chat: r, side: { ...r, y: r.y + BAR_H, h: r.h - BAR_H }, max: r.w, float: false, full: true };
+  const want = panelW || LAYOUT.panelWNarrow;
   const max = r.w - LAYOUT.chatMinW;
   if (max >= LAYOUT.panelMinW) {
     const w = Math.min(max, Math.max(LAYOUT.panelMinW, want));
-    return { chat: { ...r, w: r.w - w }, side: { ...r, x: r.x + r.w - w, w }, max, float: false };
+    return { chat: { ...r, w: r.w - w }, side: { ...r, x: r.x + r.w - w, w }, max, float: false, full: false };
   }
   // Floating, it leaves the window's bar uncovered so the window can still be moved and closed.
   const w = Math.max(0, Math.min(want, r.w - 48));
-  return { chat: r, side: { x: r.x + r.w - w, y: r.y + BAR_H, w, h: r.h - BAR_H }, max: w, float: true };
+  return { chat: r, side: { x: r.x + r.w - w, y: r.y + BAR_H, w, h: r.h - BAR_H }, max: w, float: true, full: false };
 }
 
 function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps) {
@@ -332,7 +335,7 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
         return [
           <div
             key={id}
-            className={`chatpane${split && id === active ? " is-active" : ""}`}
+            className={`chatpane${split && id === active ? " is-active" : ""}${side?.full ? " is-covered" : ""}`}
             data-chat-pane={id}
             hidden={!visible}
             style={absolute && r ? px(side?.chat ?? r) : undefined}

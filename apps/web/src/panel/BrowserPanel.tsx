@@ -1,6 +1,5 @@
 import "../styles/browser-panel.css";
-import type { TabInfo } from "@apx/protocol";
-import { EmptyState, IconButton, Icons, Menu, type MenuEntry } from "@apx/ui";
+import { EmptyState, IconButton, Icons } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { hostPath } from "../common/format.ts";
 import { browserClose, loadTabs } from "../data/actions.ts";
@@ -9,17 +8,17 @@ import { useT } from "../i18n/index.ts";
 import { nav } from "../shell/nav.ts";
 import { BrowserEdit, leaveEditing } from "./BrowserEdit.tsx";
 import { liveTab } from "./BrowserLive.tsx";
-import { BrowserToolbar, HandoffBar } from "./BrowserToolbar.tsx";
+import { BrowserToolbar, TabControlBar } from "./BrowserToolbar.tsx";
 import { BrowserViewport } from "./BrowserViewport.tsx";
 import { browserEdit } from "./browserEdit.ts";
-import { canPopOut, IS_BROWSER_WINDOW, openOutside, popOutBrowser, useInstalledBrowsers } from "./browserWindow.ts";
+import { IS_BROWSER_WINDOW, popOutBrowser } from "./browserWindow.ts";
 import { PanelTabs } from "./PanelTabs.tsx";
 import { PanelHeader } from "./SidePanel.tsx";
 import { useActiveTab } from "./useActiveTab.ts";
 
 /**
- * Browser panel: its tabs under the header, toolbar (back · reload · address · who drives), then the page. The desktop
- * app's browser window shows the same panel on its own.
+ * Browser panel: its tabs in the bar, the toolbar of the one in front, who drives it when that matters, then the page.
+ * The desktop app's browser window shows the same panel on its own.
  */
 export function BrowserPanel() {
   const t = useT();
@@ -47,39 +46,40 @@ export function BrowserPanel() {
         closable={!IS_BROWSER_WINDOW}
         widen={!IS_BROWSER_WINDOW}
         actions={
-          <>
-            {active && <OpenMenu tab={active} native={native} />}
-            {IS_BROWSER_WINDOW && (
-              <IconButton
-                label={t("browser.backToPanel")}
-                icon={<Icons.PanelRight size={15} />}
-                onClick={() => popOutBrowser(false)}
-              />
-            )}
-          </>
+          IS_BROWSER_WINDOW && (
+            <IconButton
+              size="sm"
+              label={t("browser.backToPanel")}
+              icon={<Icons.PanelRight size={15} />}
+              onClick={() => popOutBrowser(false)}
+            />
+          )
         }
-      />
-      <PanelTabs
-        label={t("panel.browser")}
-        tabs={tabs.map((x) => ({ id: x.tab, label: x.title || hostPath(x.url), dot: x.control.kind }))}
-        value={adding ? undefined : active?.tab}
-        onSelect={(id) => {
-          setAdding(false);
-          nav.set({ browserTab: id });
-        }}
-        onClose={(id) => void browserClose(id)}
-        onNew={() => setAdding(true)}
-        newLabel={t("browser.newTab")}
-      />
+      >
+        <PanelTabs
+          label={t("panel.browser")}
+          tabs={tabs.map((x) => ({ id: x.tab, label: x.title || hostPath(x.url), dot: x.control.kind }))}
+          value={adding ? undefined : active?.tab}
+          onSelect={(id) => {
+            setAdding(false);
+            nav.set({ browserTab: id });
+          }}
+          onClose={(id) => void browserClose(id)}
+          onNew={() => setAdding(true)}
+          newLabel={t("browser.newTab")}
+        />
+      </PanelHeader>
       {active || adding ? (
         <div className="browser">
           <BrowserToolbar
             tab={adding ? undefined : active}
             onOpened={() => setAdding(false)}
+            native={native}
             interactive={interactive}
-            remote={streaming}
           />
-          {!adding && interactive && active?.control.kind === "handoff" && <HandoffBar tab={active} />}
+          {!adding && active && (
+            <TabControlBar key={active.tab} tab={active} native={native} interactive={interactive} />
+          )}
           {adding || !active ? (
             <EmptyState icon={<Icons.Globe />} title={t("browser.newTab")}>
               {t("browser.newTabHint")}
@@ -98,34 +98,5 @@ export function BrowserPanel() {
         </div>
       )}
     </>
-  );
-}
-
-/** Where else to see the page: APX's own window, the system's default browser or an installed one. */
-function OpenMenu({ tab, native }: { tab: TabInfo; native: boolean }) {
-  const t = useT();
-  const browsers = useInstalledBrowsers();
-  const items: MenuEntry[] = [
-    ...(native && canPopOut()
-      ? [
-          {
-            label: t("browser.openWindow"),
-            icon: <Icons.AppWindow size={14} />,
-            onSelect: () => popOutBrowser(true, tab.tab),
-          },
-          { type: "separator" as const },
-        ]
-      : []),
-    { label: t("browser.openDefault"), icon: <Icons.Globe size={14} />, onSelect: () => openOutside(tab.url) },
-    ...browsers.map((b) => ({
-      label: t("browser.openIn", { name: b.name }),
-      onSelect: () => openOutside(tab.url, b.id),
-    })),
-  ];
-  return (
-    <Menu
-      trigger={<IconButton label={t("browser.openMenu")} icon={<Icons.ExternalLink size={15} />} />}
-      items={items}
-    />
   );
 }

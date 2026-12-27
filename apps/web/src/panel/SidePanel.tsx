@@ -1,5 +1,5 @@
-import { IconButton, Icons, ResizeHandle } from "@apx/ui";
-import { type ReactNode, Suspense } from "react";
+import { IconButton, Icons, ResizeHandle, Tooltip } from "@apx/ui";
+import { type ReactNode, Suspense, useEffect, useRef } from "react";
 import { setPrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
@@ -33,21 +33,25 @@ export function SidePanel() {
   const layout = useShellLayout();
   // Beside one of several windows: as wide as that window gives it.
   const own = usePaneSize();
+  const full = usePaneNav((s) => s.panelWide) && !layout?.compact;
+  // Another chat opened from the sidebar shows as a chat, not behind the tool that filled the window.
+  const shownThread = useRef(threadId);
+  useEffect(() => {
+    if (shownThread.current === threadId) return;
+    shownThread.current = threadId;
+    if (nav.get().panelWide) nav.set({ panelWide: false });
+  }, [threadId]);
   if (!panel) return null;
   return (
-    <aside className="sidepanel" aria-label={t("panel.side")}>
-      {layout && !layout.compact && (
+    <aside className={full ? "sidepanel is-full" : "sidepanel"} aria-label={t("panel.side")}>
+      {layout && !layout.compact && !full && (
         <ResizeHandle
           edge="left"
           className="sidepanel__resize"
           width={own?.w ?? layout.panelW}
           min={Math.min(LAYOUT.panelMinW, own?.max ?? LAYOUT.panelMinW)}
           max={own?.max ?? layout.panelMaxW}
-          // A dragged width replaces the wide toggle: one width at a time.
-          onResize={(w) => {
-            if (nav.get().panelWide) nav.set({ panelWide: false });
-            setPrefs({ panelW: w });
-          }}
+          onResize={(w) => setPrefs({ panelW: w })}
           onReset={() => setPrefs({ panelW: 0 })}
           onDragChange={coverNativeViews}
           label={t("panel.resize")}
@@ -73,38 +77,34 @@ export function SidePanel() {
         <Suspense fallback={null}>
           <ChangesPanel key={thread.id} thread={thread} ws={ws} />
         </Suspense>
+      ) : panel === "widget" ? (
+        <Suspense fallback={null}>
+          <WidgetPanel />
+        </Suspense>
+      ) : panel === "document" ? (
+        <Suspense fallback={null}>
+          <DocumentPanel />
+        </Suspense>
+      ) : panel === "terminal" && thread ? (
+        <Suspense fallback={null}>
+          <TerminalPanel key={thread.id} thread={thread} />
+        </Suspense>
+      ) : panel === "files" && thread ? (
+        <Suspense fallback={null}>
+          {/* The folder the chat's agent works in (with no project, APX's work folder) and its temp folder. */}
+          <ChatFiles
+            key={thread.id}
+            thread={thread.id}
+            root={ws?.folder}
+            label={ws ? undefined : t("files.workFolder")}
+          />
+        </Suspense>
       ) : (
         <>
           <PanelHeader kind={panel} />
-          {panel === "widget" && (
-            <Suspense fallback={null}>
-              <WidgetPanel />
-            </Suspense>
-          )}
-          {panel === "document" && (
-            <Suspense fallback={null}>
-              <DocumentPanel />
-            </Suspense>
-          )}
           {panel === "usage" && (
             <Suspense fallback={null}>
               <UsagePanel />
-            </Suspense>
-          )}
-          {thread && panel === "terminal" && (
-            <Suspense fallback={null}>
-              <TerminalPanel key={thread.id} thread={thread} />
-            </Suspense>
-          )}
-          {thread && panel === "files" && (
-            <Suspense fallback={null}>
-              {/* The folder the chat's agent works in (with no project, APX's work folder) and its temp folder. */}
-              <ChatFiles
-                key={thread.id}
-                thread={thread.id}
-                root={ws?.folder}
-                label={ws ? undefined : t("files.workFolder")}
-              />
             </Suspense>
           )}
         </>
@@ -113,20 +113,9 @@ export function SidePanel() {
   );
 }
 
-/** The tool's icon and name, as the header shows it. */
-export function PanelTitle({ kind, children }: { kind: PanelKind; children?: ReactNode }) {
-  const t = useT();
-  return (
-    <span className="sidepanel__title">
-      {panelDef(kind).icon(14)}
-      <span className="sidepanel__name">{children ?? t(panelDef(kind).label)}</span>
-    </span>
-  );
-}
-
 /**
- * 56px header of every tool: its icon and name (or custom content), its own actions, widen and close (close not in a
- * window of its own). The tool's tab strip goes under it.
+ * The one bar of every tool: its icon, its tabs (a tool without them says its name), its own actions, fill the window
+ * and close (neither in a window of its own).
  */
 export function PanelHeader({
   kind,
@@ -135,26 +124,46 @@ export function PanelHeader({
   closable = true,
   widen = true,
 }: {
-  kind?: PanelKind;
+  kind: PanelKind;
   children?: ReactNode;
   actions?: ReactNode;
   closable?: boolean;
   widen?: boolean;
 }) {
   const t = useT();
-  const wide = usePaneNav((s) => s.panelWide);
+  const full = usePaneNav((s) => s.panelWide);
+  // On a phone the tool already takes the whole screen.
+  const compact = useShellLayout()?.compact;
+  const { icon, label } = panelDef(kind);
   return (
     <header className="sidepanel__head">
-      <div className="sidepanel__headmain">{children ?? (kind && <PanelTitle kind={kind} />)}</div>
-      {actions}
-      {widen && (
-        <IconButton
-          label={wide ? t("panel.narrow") : t("panel.widen")}
-          icon={wide ? <Icons.Minimize2 size={14} /> : <Icons.Maximize2 size={14} />}
-          onClick={() => go.togglePanelWide()}
-        />
+      {children ? (
+        <Tooltip content={t(label)} side="bottom">
+          <span className="sidepanel__kind" role="img" aria-label={t(label)}>
+            {icon(15)}
+          </span>
+        </Tooltip>
+      ) : (
+        <span className="sidepanel__title">
+          {icon(15)}
+          <span className="sidepanel__name">{t(label)}</span>
+        </span>
       )}
-      {closable && <IconButton label={t("panel.close")} icon={<Icons.X size={16} />} onClick={() => go.panel(null)} />}
+      <div className="sidepanel__headmain">{children}</div>
+      <div className="sidepanel__acts">
+        {actions}
+        {widen && !compact && (
+          <IconButton
+            size="sm"
+            label={full ? t("panel.narrow") : t("panel.widen")}
+            icon={full ? <Icons.Minimize2 size={14} /> : <Icons.Maximize2 size={14} />}
+            onClick={() => go.togglePanelWide()}
+          />
+        )}
+        {closable && (
+          <IconButton size="sm" label={t("panel.close")} icon={<Icons.X size={15} />} onClick={() => go.panel(null)} />
+        )}
+      </div>
     </header>
   );
 }

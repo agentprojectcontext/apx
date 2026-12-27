@@ -14,6 +14,7 @@ import { DocumentActions } from "./DocumentActions.tsx";
 import { chatDocuments, type DocRef, withStored } from "./documents.ts";
 import { closeTab, useOpenTabs } from "./openTabs.ts";
 import { LIST_TAB, PanelList, PanelRow, PanelTabs } from "./PanelTabs.tsx";
+import { PanelHeader } from "./SidePanel.tsx";
 
 export function DocumentPanel() {
   const t = useT();
@@ -48,17 +49,19 @@ export function DocumentPanel() {
   });
   return (
     <>
-      <PanelTabs
-        label={t("document.list")}
-        list={t("panelTabs.all", { n: documents.length })}
-        tabs={tabs}
-        value={current || (selected && !ready) ? selected : LIST_TAB}
-        onSelect={(id) => go.document(id === LIST_TAB ? undefined : id)}
-        onClose={(id) => {
-          if (key) closeTab(key, id);
-          if (id === selected) go.document();
-        }}
-      />
+      <PanelHeader kind="document">
+        <PanelTabs
+          label={t("document.list")}
+          list={t("panelTabs.all", { n: documents.length })}
+          tabs={tabs}
+          value={current || (selected && !ready) ? selected : LIST_TAB}
+          onSelect={(id) => go.document(id === LIST_TAB ? undefined : id)}
+          onClose={(id) => {
+            if (key) closeTab(key, id);
+            if (id === selected) go.document();
+          }}
+        />
+      </PanelHeader>
       {current ? (
         <div className="documentpanel">
           <DocumentBody key={current.media_id} doc={current} />

@@ -91,22 +91,23 @@ export function ChangesPanel({ thread, ws }: { thread: Thread; ws?: Workspace | 
   );
   return (
     <>
-      <PanelHeader kind="changes" />
-      <PanelTabs
-        label={t("panel.changes")}
-        list={t("panelTabs.files", { n: rows.length })}
-        tabs={opened.map((r) => ({
-          id: diffTabId(r),
-          label: r.file.path.split("/").at(-1) ?? r.file.path,
-          icon: <Icons.FileDiff size={12} />,
-        }))}
-        value={shown ? active : LIST_TAB}
-        onSelect={setActive}
-        onClose={(id) => {
-          const left = closeDiffTab(threadId, id);
-          if (id === active) setActive(left.length ? diffTabId(left[left.length - 1] as ChangeRow) : LIST_TAB);
-        }}
-      />
+      <PanelHeader kind="changes">
+        <PanelTabs
+          label={t("panel.changes")}
+          list={t("panelTabs.files", { n: rows.length })}
+          tabs={opened.map((r) => ({
+            id: diffTabId(r),
+            label: r.file.path.split("/").at(-1) ?? r.file.path,
+            icon: <Icons.FileDiff size={12} />,
+          }))}
+          value={shown ? active : LIST_TAB}
+          onSelect={setActive}
+          onClose={(id) => {
+            const left = closeDiffTab(threadId, id);
+            if (id === active) setActive(left.length ? diffTabId(left[left.length - 1] as ChangeRow) : LIST_TAB);
+          }}
+        />
+      </PanelHeader>
       {shown ? (
         <WholeDiff key={active} thread={threadId} row={shown} />
       ) : (
