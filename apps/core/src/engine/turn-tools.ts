@@ -68,6 +68,7 @@ const TEAM_TOOLS = new Set([
   "list_agents",
   "grant_tool",
   "agent_set",
+  "hat_write",
   "task_create",
   "task_update",
   "task_close",

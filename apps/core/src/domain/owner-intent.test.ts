@@ -58,6 +58,12 @@ test("words that ask for work apart, or give it to an agent by name", () => {
     "en paralelo, revisá los dos",
     "@mobile fijate esto",
     "no lo hagas vos, delegalo",
+    // As people type: a slip in the verb, no accents, after something else.
+    "incia una sesión nueva con este sombrero",
+    "Tenemos creado el proyecto acme con un agente e incia una sesion nueva con este sombrero",
+    'Tenemos crea proyecto acme con un agente e incia una sesión nueva con este sombreo nuevo con esre medido "Recupera la información. Tengo que mandar a imprimir." Una sesión, no una tarea. Así charlo con el',
+    "ya está el proyecto y abre un chat nuevo para esto",
+    "Una sesión, no una tarea. Así charlo con él",
     "Don't do it here, open a new session",
   ])
     assert.equal(asks(text), true, text);
@@ -82,6 +88,9 @@ test("a denied ask, a telling sentence or a name said in passing asks for nothin
     "la tarea nueva que me pasaron es rara",
     "hacé la tarea que te pasé",
     "el cron corre y crea una tarea por día",
+    "el login valida y crea una sesión nueva",
+    "cuando entra un usuario valida y crea una sesión nueva",
+    "tenemos un agente y no abras una sesión nueva",
     "los tests corren en paralelo",
     "restart the workers",
     "start two background workers in the queue config",

@@ -133,6 +133,7 @@ const names = [
   "Layers",
   "BookOpen",
   "Keyboard",
+  "HardHat",
 ];
 const icons = {};
 for (const name of names) {
@@ -186,6 +187,29 @@ out(
     .sort()
     .map((name) => `  ${name}: require("../../../../packages/ui/src/hats/images/${name}.webp"),`)
     .join("\n")}\n};\n`,
+);
+
+// The hats ready to add, in both languages: the panel's own words.
+const words = {
+  en: (await import("../../web/src/i18n/hats-en.ts")).enHats,
+  es: (await import("../../web/src/i18n/hats-es.ts")).esHats,
+};
+const { READY } = await import("../../web/src/hats/ready.ts");
+const readyHats = Object.fromEntries(
+  Object.entries(words).map(([lang, dict]) => [
+    lang,
+    Object.entries(READY).map(([id, shape]) => ({
+      name: dict[`hats.ready.${id}`],
+      description: dict[`hats.ready.${id}.for`],
+      instructions: dict[`hats.ready.${id}.how`],
+      shape,
+    })),
+  ]),
+);
+mkdirSync(resolve(mobile, "src/hats"), { recursive: true });
+out(
+  resolve(mobile, "src/hats/ready.ts"),
+  `// Generated from apps/web/src/hats/ready.ts and its words by scripts/sync-design-assets.mjs.\nexport const readyHats = ${JSON.stringify(readyHats, null, 2)} as const;\n`,
 );
 
 // The panel's minimal look, light and dark (dark overrides the light block), as plain native colors and numbers.

@@ -148,6 +148,9 @@ function askedFor(store: Store, run: RunRecord, hat: AgentRecord | undefined): b
   return HAT_WORD.test(said) || names.some((n) => said.includes(n));
 }
 
+/** Whether the owner asked for a hat in their own words, in this turn or the message before it. */
+export const askedForHat = (store: Store, run: RunRecord): boolean => askedFor(store, run, undefined);
+
 /**
  * Puts on the hat `ref` names, or takes off the one a chat has (null). `by`: the agent does it itself, in `run`, so the
  * owner has to have asked.

@@ -18,6 +18,7 @@ export const BY_TOOL: Readonly<Record<string, string>> = {
   "browser.import_cookies": "browser_use_my_login",
   "browser.evaluate": "browser_evaluate",
   "asana.write": "asana",
+  "hats.save": "hat_write",
 };
 
 /**
@@ -31,6 +32,8 @@ export const TOTAL_SKIPS: Readonly<Record<string, string>> = {
     "the owner's decision: a bounded follow-up stays in the same chat and uses current permissions when it runs",
   agent_set:
     "the owner's decision: the team changes at their word in the super-agent's mode; autonomy and the main model stay theirs (DECISIONS.md#d-203)",
+  hat_write:
+    "the owner's decision: a hat they asked for is saved at once; one they did not ask for waits on its card (DECISIONS.md#d-349)",
   asana: "a write to the owner's Asana acts in their name, which Total lets run like a send (DECISIONS.md#d-047)",
 };
 
@@ -41,7 +44,8 @@ const PANEL = "the panel's own view of chats, files, git and the terminal; agent
 const AS_OWNER = "the owner's own word: their answer, their send, their read";
 const HATS = "who works in a project and with what permissions: the owner reads the preview and switches it themselves";
 
-const MY_HATS = "the owner writes their own hats and says which projects use them, so what one says is always theirs";
+const MY_HATS =
+  "the owner's own hand on their hats and on which projects use them; an agent writes one with hat_write (DECISIONS.md#d-349)";
 
 const BLOCK = "who may reach the owner is decided by the owner alone: outside content must never talk an agent into it";
 
@@ -50,7 +54,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "projects.hats_apply": HATS,
   "projects.hats_start": HATS,
   "projects.hats_restore": HATS,
-  "hats.save": MY_HATS,
+  "hats.accept": MY_HATS,
   "hats.look": MY_HATS,
   "hats.delete": MY_HATS,
   "projects.hats_pick": MY_HATS,

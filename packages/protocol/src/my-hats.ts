@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
 import { HAT_SHAPES } from "./domain-models.ts";
+import { HatPlan } from "./domain-parts.ts";
 import { Hat } from "./project-hats.ts";
 
 const Named = z.object({ id: z.string(), name: z.string() }).strict();
@@ -57,6 +58,13 @@ export const myHatsMethods = {
         })
         .strict(),
     result: () => z.object({ hat: OwnerHat }).strict(),
+    effect: true,
+    access: "human",
+  }),
+  /** Saves the hat an agent proposed in a chat (`HatPlan`), as the owner read it, and lets its project use it. */
+  "hats.accept": deferMethod({
+    params: () => z.object({ message: z.string().min(1), plan: z.string().min(1) }).strict(),
+    result: () => z.object({ part: HatPlan }).strict(),
     effect: true,
     access: "human",
   }),

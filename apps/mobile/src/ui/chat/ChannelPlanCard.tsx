@@ -1,11 +1,10 @@
 import { randomUUID } from "expo-crypto";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { t } from "../../i18n";
 import type { ApxClient, Message } from "../../protocol";
-import { Icon, type IconName } from "../Icon";
 import { Button } from "../kit";
-import { makeStyles, useTheme } from "../theme";
+import { PlanLine, usePlanStyles } from "./PlanLine";
 
 type ChannelPlan = Extract<Message["parts"][number], { type: "channel_plan" }>;
 type Does = ChannelPlan["does"][number];
@@ -27,7 +26,7 @@ export function ChannelPlanCard({
   messageId: string;
   client?: ApxClient | undefined;
 }) {
-  const s = useStyles();
+  const s = usePlanStyles();
   // The core's answer shows at once; the message's own update follows.
   const [applied, setApplied] = useState<ChannelPlan>();
   const plan = part.state === "offered" && applied ? applied : part;
@@ -72,7 +71,7 @@ export function ChannelPlanCard({
   const line = (d: Does) => {
     const whose = d.whose && t(d.whose === "own" ? "chPlanOwn" : "chPlanPublic");
     return (
-      <Line
+      <PlanLine
         key={`${d.service} ${d.tool}`}
         icon={d.mode === "alone" ? "Check" : "Hand"}
         title={d.title}
@@ -82,7 +81,7 @@ export function ChannelPlanCard({
   };
   const a = plan.appointments;
   const booking = a ? (
-    <Line
+    <PlanLine
       key="appointments"
       icon={a.how === "book" ? "Calendar" : "Hand"}
       title={t(a.how === "book" ? "chPlanBook" : "chPlanNote")}
@@ -113,7 +112,7 @@ export function ChannelPlanCard({
         <Lane title={t("chPlanAlone")}>
           {alone.map(line)}
           {a?.how === "book" ? booking : null}
-          {plan.knowledge ? <Line icon="Check" title={t("chPlanKnows")} words={plan.knowledge} /> : null}
+          {plan.knowledge ? <PlanLine icon="Check" title={t("chPlanKnows")} words={plan.knowledge} /> : null}
         </Lane>
       ) : null}
       {asks.length || a?.how === "note" ? (
@@ -124,14 +123,14 @@ export function ChannelPlanCard({
       ) : null}
       {plan.rules ? (
         <Lane title={t("chPlanRules")}>
-          <Line icon="ListChecks" title={t("chPlanRulesRead")} words={plan.rules} />
+          <PlanLine icon="ListChecks" title={t("chPlanRulesRead")} words={plan.rules} />
         </Lane>
       ) : null}
       <Lane title={t("chPlanCannot")}>
         {plan.cannot.map((c) => (
-          <Line key={c.what} icon="X" title={c.what} detail={c.why} />
+          <PlanLine key={c.what} icon="X" title={c.what} detail={c.why} />
         ))}
-        <Line icon="X" title={t("chPlanRest")} detail={t("chPlanRestNever")} />
+        <PlanLine icon="X" title={t("chPlanRest")} detail={t("chPlanRestNever")} />
       </Lane>
       {problem ? (
         <Text accessibilityRole="alert" style={s.problem}>
@@ -155,7 +154,7 @@ export function ChannelPlanCard({
 }
 
 function Lane({ title, children }: { title: string; children: ReactNode }) {
-  const s = useStyles();
+  const s = usePlanStyles();
   return (
     <View style={s.lane}>
       <Text style={s.laneTitle}>{title}</Text>
@@ -163,70 +162,3 @@ function Lane({ title, children }: { title: string; children: ReactNode }) {
     </View>
   );
 }
-
-function Line({
-  icon,
-  title,
-  detail,
-  words,
-}: {
-  icon: IconName;
-  title: string;
-  detail?: string | undefined;
-  /** Text shown whole on a tap: the owner reads all of what people are answered with. */
-  words?: string;
-}) {
-  const s = useStyles();
-  const theme = useTheme();
-  const long = words !== undefined && (words.length > 220 || words.split("\n").length > 4);
-  const [all, setAll] = useState(!long);
-  return (
-    <View style={s.line}>
-      <View style={s.icon}>
-        <Icon name={icon} size={16} color={theme.fgMuted} />
-      </View>
-      <View style={s.text}>
-        <Text style={s.what}>{title}</Text>
-        {detail ? <Text style={s.detail}>{detail}</Text> : null}
-        {words ? (
-          <Text selectable style={s.detail} {...(all ? {} : { numberOfLines: 4 })}>
-            {words}
-          </Text>
-        ) : null}
-        {long ? (
-          <Pressable accessibilityRole="button" onPress={() => setAll((v) => !v)} style={s.more}>
-            <Text style={s.moreText}>{t(all ? "chPlanLess" : "chPlanMore")}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-const useStyles = makeStyles((theme) => ({
-  card: {
-    alignSelf: "stretch",
-    gap: 14,
-    padding: 16,
-    borderRadius: theme.radiusLg,
-    borderWidth: 1,
-    borderColor: theme.border,
-    backgroundColor: theme.surface,
-  },
-  head: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  where: { flexShrink: 1, color: theme.fgMuted, fontSize: 12 },
-  on: { color: theme.fg, fontSize: 12, fontWeight: "600" },
-  title: { marginTop: -6, color: theme.fg, fontSize: 16, fontWeight: "600" },
-  lane: { gap: 10 },
-  laneTitle: { color: theme.fgMuted, fontSize: 12, fontWeight: "500" },
-  line: { flexDirection: "row", gap: 10 },
-  icon: { paddingTop: 2 },
-  text: { flex: 1, minWidth: 0, gap: 2 },
-  what: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  detail: { color: theme.fgMuted, fontSize: 13, lineHeight: 18 },
-  more: { minHeight: 40, justifyContent: "center" },
-  moreText: { color: theme.info, fontSize: 13 },
-  problem: { color: theme.danger, fontSize: 13, lineHeight: 18 },
-  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
-  hint: { flexShrink: 1, color: theme.fgMuted, fontSize: 13 },
-}));

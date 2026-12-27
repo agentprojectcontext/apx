@@ -45,3 +45,21 @@ export const hatsOf = <A extends HatAgent>(former: readonly A[], project: string
     ...hats.filter((a) => !a.project_id && a.hat_in?.includes(project)),
   ];
 };
+
+type HatCalls = {
+  call(
+    method: "hats.list",
+    params: Record<string, never>,
+  ): Promise<{
+    hats: { id: string; project?: unknown; used_in: { id: string }[] }[];
+  }>;
+  call(method: "projects.hats_pick", params: { project: string; hats: string[] }): Promise<unknown>;
+};
+/** Lets a project use one of the owner's hats, if it does not yet: what stays is said by picking the others. */
+export async function letUseHat(client: HatCalls, project: string, hat: string): Promise<void> {
+  const { hats } = await client.call("hats.list", {});
+  const uses = (h: (typeof hats)[number]) => h.used_in.some((p) => p.id === project);
+  if (hats.some((h) => h.id === hat && (h.project !== undefined || uses(h)))) return;
+  const now = hats.filter((h) => h.project === undefined && uses(h)).map((h) => h.id);
+  await client.call("projects.hats_pick", { project, hats: [...now, hat] });
+}

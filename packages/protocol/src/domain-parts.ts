@@ -184,6 +184,32 @@ export const ChannelPlan = z.object(
 );
 export type ChannelPlan = z.infer<typeof ChannelPlan>;
 
+/**
+ * A hat an agent wrote for the owner, or its change to one of theirs, whole. It exists once the owner saves it from the
+ * card (`hats.accept`).
+ */
+export const HatPlan = z.object(
+  schemaFields({
+    type: () => z.literal("hat_plan"),
+    plan_id: () => Id,
+    /** `offered` waits for the owner; `saved` is one of their hats; `closed`: another version took its place. */
+    state: () => z.enum(["offered", "saved", "closed"]),
+    /** The hat it changes; once saved, the hat it is. */
+    hat: () => z.string().optional(),
+    /** That hat as it was read: one the owner changed since is proposed again. */
+    base: () => z.string().optional(),
+    name: () => z.string(),
+    description: () => z.string(),
+    instructions: () => z.string(),
+    skills: () => z.array(z.string()),
+    model: () => z.string().optional(),
+    shape: () => z.string(),
+    /** The project that uses it from then on. */
+    project: () => z.object({ id: z.string(), name: z.string() }).optional(),
+  }),
+);
+export type HatPlan = z.infer<typeof HatPlan>;
+
 /** What the UI shows. The model's own transcript is stored separately (two projections of one log). */
 const KnownPart = z.discriminatedUnion("type", [
   z.object(
@@ -514,6 +540,7 @@ const KnownPart = z.discriminatedUnion("type", [
   ),
   WorkOffer,
   ChannelPlan,
+  HatPlan,
   /** Something the system says about the turn (interrupted, fallback engine, no answer): never the agent's words. */
   z.object(
     schemaFields({

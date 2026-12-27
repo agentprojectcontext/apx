@@ -1,0 +1,121 @@
+// A hat written by an agent (DECISIONS.md#d-349): one the owner asked for is saved at once, any other waits on its card,
+// and either way it can be put on a chat of its project.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { type HatPlan, SUPER_AGENT_ID } from "@apx/protocol";
+import { hatsProject } from "./hats.test-support.ts";
+
+let h: Awaited<ReturnType<typeof hatsProject>>;
+let chat = "";
+before(async () => {
+  h = await hatsProject();
+  await h.apply();
+  await h.call("projects.hats_pick", { project: h.project, hats: [] });
+  chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+});
+after(() => h.close());
+
+const cards = (thread = chat) =>
+  h.store.messages
+    .list(thread)
+    .flatMap((m) => m.parts.flatMap((p) => (p.type === "hat_plan" ? [{ message: m.id, part: p as HatPlan }] : [])));
+const latest = (thread = chat) => {
+  const card = cards(thread).at(-1);
+  assert.ok(card, "a card is shown");
+  return card;
+};
+const hats = async () => (await h.call("hats.list", {})).hats.filter((x) => !x.project);
+const named = async (name: string) => (await hats()).find((x) => x.name === name);
+/** The model calls the tool on its own: the owner's words are only what they say. */
+const write = async (words: string, args: object, thread = chat) => {
+  h.llm.next = { name: "tool_run", args: { tool: "hat_write", args } };
+  await h.send(thread, words);
+};
+const accept = (card = latest()) => h.call("hats.accept", { message: card.message, plan: card.part.plan_id });
+const PRINTERS = { name: "Impresoras 3D", instructions: "Measure before you touch it.", shape: "hardhat" };
+
+test("a hat the owner asked for is saved at once, for the project it is for", async () => {
+  await write("Creame un sombrero de impresoras 3d", { ...PRINTERS, project: "Acme", asked: true });
+  const { part } = latest();
+  assert.equal(part.state, "saved");
+  const hat = await named("Impresoras 3D");
+  assert.equal(part.hat, hat?.id);
+  assert.equal(hat?.look?.shape, "hardhat");
+  assert.deepEqual(
+    hat?.used_in.map((p) => p.id),
+    [h.project],
+  );
+  // The card's button: a chat with the project's agent, with it on.
+  const session = await h.call("threads.create", { kind: "loose", agent_id: hat?.id ?? "", project_id: h.project });
+  assert.deepEqual([session.agent_ids[0], session.hat], [h.lead, hat?.id]);
+});
+
+test("one they did not ask for waits on its card, whatever the agent says, and only they save it", async () => {
+  // Another chat: an answer to a question about a hat they asked for just before is still that ask.
+  chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+  await write("How do we get better reviews?", { name: "Críticas", instructions: "Look twice.", asked: true });
+  const card = latest();
+  assert.equal(card.part.state, "offered");
+  assert.equal(await named("Críticas"), undefined);
+  const params = { message: card.message, plan: card.part.plan_id };
+  await assert.rejects(h.callAs("hats.accept", params, { actor: "agent", agent: { id: SUPER_AGENT_ID } as never }));
+  await write("Make it stricter", { name: "Críticas", instructions: "Look three times." });
+  assert.equal(cards().find((c) => c.part.plan_id === card.part.plan_id)?.part.state, "closed");
+  await assert.rejects(accept(card), /newer version/);
+  const { part } = await accept();
+  assert.equal(part.state, "saved");
+  assert.deepEqual((await accept()).part, part, "pressed twice, it is one hat");
+  assert.equal((await hats()).filter((x) => x.name === "Críticas").length, 1);
+  assert.equal(latest().part.state, "saved");
+});
+
+test("a change keeps what it leaves out, and never undoes what the owner did since", async () => {
+  const { hat } = await h.call("hats.save", {
+    name: "Ventas",
+    description: "Sells",
+    instructions: "Say the price first.",
+    shape: "beret",
+  });
+  await write("What would you improve?", { hat: "ventas", instructions: "Ask what they need first." });
+  const { part } = latest();
+  assert.deepEqual([part.name, part.description, part.shape], ["Ventas", "Sells", "beret"]);
+  await h.call("hats.save", { hat: hat.id, name: "Ventas", instructions: "Mine." });
+  await assert.rejects(accept(), /changed since/);
+  await write("Cambiá el sombrero Ventas", { hat: "Ventas", instructions: "Short and clear.", asked: true });
+  assert.equal(h.store.agents.get(hat.id)?.prompt, "Short and clear.");
+});
+
+test("a second hat with the same name is not made, and a project with several agents gets none", async () => {
+  const before = (await hats()).length;
+  const team = await h.register("Northwind", {
+    one: "---\nname: One\n---\n\nWork.\n",
+    two: "---\nname: Two\n---\n\nWork.\n",
+  });
+  const shown = cards().length;
+  await write("Creame un sombrero", { ...PRINTERS, name: "impresoras 3d", asked: true });
+  await write("Creame un sombrero", { ...PRINTERS, name: "Lasers", project: team.project, asked: true });
+  assert.equal((await hats()).length, before);
+  assert.equal(cards().length, shown);
+});
+
+test("the one agent of a project writes hats too, for its own project; another agent has no such tool", async () => {
+  const thread = await h.chat();
+  await write("Haceme un sombrero para medir", { name: "Medir", instructions: "Measure twice.", asked: true }, thread);
+  const { part } = latest(thread);
+  assert.deepEqual([part.state, part.project?.id], ["saved", h.project]);
+  // Put on right there, as the card's button does.
+  await h.call("threads.hat", { thread, hat: part.hat ?? null });
+  assert.equal((await h.call("threads.get", { thread })).thread.hat, part.hat);
+});
+
+test("a session the owner asks for starts with the hat on", async () => {
+  const chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+  const args = { owner: true, project: "Acme", agent: "impresoras-3d", task: "Check the belts" };
+  h.llm.next = { name: "tool_run", args: { tool: "start_session", args } };
+  await h.send(chat, "Tenemos el proyecto acme con un agente e incia una sesión nueva con ese sombrero nuevo");
+  const part = h.store.messages.list(chat).flatMap((m) => m.parts.filter((p) => p.type === "subthread"))[0];
+  assert.ok(part?.type === "subthread", JSON.stringify(h.store.messages.list(chat).at(-1)?.parts));
+  await h.env.settle(part.thread_id);
+  const { thread } = await h.call("threads.get", { thread: part.thread_id });
+  assert.deepEqual([thread.agent_ids[0], thread.hat], [h.lead, (await named("Impresoras 3D"))?.id]);
+});

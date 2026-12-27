@@ -22,6 +22,7 @@ import { ChoicesCard, type ChoicesFor } from "./chat/ChoicesCard";
 import { ConnectCard } from "./chat/ConnectCard";
 import { chipDetails, chipFold } from "./chat/chips";
 import { EmailCard, MailContext } from "./chat/EmailCard";
+import { type HatChat, HatPlanCard } from "./chat/HatPlanCard";
 import { ImageGenerating } from "./chat/ImageGenerating";
 import { InputCard, type Respond } from "./chat/InputCard";
 import { DeliveryTicks, Reactions, ViaMark } from "./chat/MessageMarks";
@@ -85,8 +86,11 @@ export function ChatMessage({
   queue,
   showPlan = true,
   restartSuperseded = false,
+  hatChat,
 }: {
   message: Message;
+  /** Where a hat written here can be put on. */
+  hatChat?: HatChat | undefined;
   agents: Agent[];
   waiting?: boolean;
   /** The chat's run state: a picture being made shows forming while it works. */
@@ -306,6 +310,8 @@ export function ChatMessage({
         return <SurfaceCard key={key} part={part} client={client} />;
       case "channel_plan":
         return <ChannelPlanCard key={key} part={part} messageId={message.id} client={client} />;
+      case "hat_plan":
+        return <HatPlanCard key={key} part={part} messageId={message.id} client={client} chat={hatChat} />;
       case "work_offer":
         return (
           <WorkOfferCard

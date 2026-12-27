@@ -60,7 +60,7 @@ const LEAD = `(?:^|(?<![\\w'])${any(
 const MAKE = any(
   // With its accent, anywhere; as typed without it, only where an order starts (never after "y": "corre y crea").
   "(?<!\\w)(?:crea|arma|inicia|lanza|genera|agrega|anota|arranca|hace|pone|deja|manda)~",
-  "^(?:crea|arma|inicia|lanza|genera|agrega|anota|arranca|hace|pone|abre|haz|pon)",
+  "^(?:crea|arma|inicia|incia|inica|lanza|genera|agrega|anota|arranca|hace|pone|abre|haz|pon)",
   "(?<!\\w)(?:abri|abrime|abrila|abrilo|creame|armame|haceme|anotame|agregame|poneme)~?",
   "(?<!\\w)(?:hace|pone|crea|arma|anota|deja|guarda|pasa|move|abri|resolve)(?:lo|la|los|las)",
   "(?<!\\w)(?:quiero|necesito|mejor) que (?:me |nos |lo |la )?(?:abras|crees|armes|hagas|inicies|anotes|agregues|pongas)",
@@ -93,8 +93,16 @@ const HAND =
   "(?<!\\w)(?:pedi|deci|pregunta|consulta|pasa|asigna|encarga|deriva|delega|dej?a)(?:le|lo|la|los|las|selo|sela|selos|selas)";
 const GIVE = `${LEAD}(?:assign|hand|give|pass|delegate)(?: \\S+){1,3}? (?:(?:off |over )?to )`;
 
+/** What opens a sentence that tells what something does, or when: "el cron corre y crea…". */
+const TELLS =
+  "(?:el|la|los|las|un|una|cada|ese|esa|este|esta|cuando|si|al|como|porque|que|the|a|an|when|if|each|every|it|this|that)";
+
 /** Asks for work apart that name nobody. */
 const APART = [
+  // Typed without accents, after something else: "tenemos el proyecto listo e inicia una sesion nueva".
+  `^(?!${TELLS} )(?:\\S+ ){1,16}?(?:y|e) (?:inicia|incia|inica|abre|arranca|crea|arma|lanza) (?:(?:otra|otro) (?:sesion|chat|hilo)|(?:una|un) (?:(?:nueva|nuevo) (?:sesion|chat|hilo)|(?:sesion|chat|hilo) (?:nueva|nuevo|aparte)))(?![\\w-])`,
+  // Only that, between commas: "una sesión, no una tarea".
+  "^(?:una sesion|un chat|un hilo)(?: (?:nueva|nuevo|aparte))?$",
   `${MAKE}(?: \\S+){0,3}? (?:${ONE} )(?:\\S+ )?${WORK}`,
   `${MAKE}(?: (?:it|this|that|lo|la|esto|eso))? (?:como |as |en |in )?(?:tareas|sesiones|tasks|sessions)(?![\\w-])`,
   `${MAKE} (?:como|as) (?:tarea|task)`,

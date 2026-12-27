@@ -7,24 +7,26 @@ import { ensureTask, useTasks } from "../../data/tasks.ts";
 import { usePack, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
 import { ChannelPlanPart } from "./ChannelPlanPart.tsx";
+import { HatPlanPart } from "./HatPlanPart.tsx";
 import { ProposedTaskCard } from "./ProposedTaskCard.tsx";
 import { WorkOfferPart } from "./WorkOfferPart.tsx";
 
 /**
- * A task an agent proposed in this chat, how it would answer an account, or a card asking before work apart from Home starts (WorkOfferPart): all
+ * A task an agent proposed in this chat, how it would answer an account, a hat it wrote, or a card asking before work apart from Home starts (WorkOfferPart): all
  * load in this one chunk, so the first screen's part switch carries no extra entry.
  */
 export function TaskPart({
   part,
   message,
 }: {
-  part: Extract<Part, { type: "task" | "work_offer" | "channel_plan" }>;
+  part: Extract<Part, { type: "task" | "work_offer" | "channel_plan" | "hat_plan" }>;
   message: Message;
 }) {
   if (part.type === "work_offer")
     return <WorkOfferPart part={part} threadId={message.thread_id} messageId={message.id} />;
   if (part.type === "channel_plan")
     return <ChannelPlanPart part={part} threadId={message.thread_id} messageId={message.id} />;
+  if (part.type === "hat_plan") return <HatPlanPart part={part} threadId={message.thread_id} messageId={message.id} />;
   return <ProposedTask part={part} />;
 }
 

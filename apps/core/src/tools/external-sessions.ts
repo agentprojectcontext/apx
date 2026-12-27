@@ -7,6 +7,7 @@ import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
 import { movedSession, sessionOf } from "../engine/delegation.ts";
+import { workerNamed } from "../engine/hats.ts";
 import { readableSession } from "./agents.ts";
 import {
   acceptTaskCard,
@@ -55,8 +56,10 @@ async function ownersSession(
   project: { id: string; autonomy?: string | undefined } | undefined,
   ctx: ToolContext,
 ): Promise<string> {
-  const found = !asked.engine && asked.agent ? store.agents.resolve(asked.agent, project?.id) : undefined;
+  const found = !asked.engine && asked.agent ? workerNamed(store, asked.agent, project?.id) : undefined;
   if (found && "error" in found) return `refused: ${found.error}`;
+  // A hat named for it is its project's agent with that hat on.
+  const hat = found && "hat" in found ? found.hat : undefined;
   const other = found && found.agent.id !== ctx.agent.id ? found.agent : undefined;
   if (other && !store.agents.active(other.id)) return `refused: ${other.name} is archived`;
   // Another agent named for it passes the same fence as the caller: a project being moved stays its team's.
@@ -75,7 +78,8 @@ async function ownersSession(
     title,
     agent_id: agentId,
     project_id: project?.id,
-    brief: asked.task,
+    // What its card starts is read from here: the agent puts the hat on by this name.
+    brief: hat ? `hat:${hat.slug ?? hat.id}\n\n${asked.task}` : asked.task,
     ...(asked.engine ? { engine: asked.engine } : {}),
     ...(asked.model ? { model: asked.model } : {}),
     ...(project && asked.cwd !== undefined ? { cwd: asked.cwd } : {}),
@@ -91,7 +95,7 @@ async function ownersSession(
   try {
     thread = await ctx.call("threads.create", {
       kind: project ? "code" : "loose",
-      agent_id: agentId,
+      agent_id: hat?.id ?? agentId,
       ...(project ? { project_id: project.id, write } : {}),
       ...(a.engine ? { engine: a.engine } : {}),
       title,
@@ -185,7 +189,11 @@ export function externalSessionTools(store: Store): Tool[] {
         "Start a visible chat: an external engine's, or owner:true for the owner's own to talk in (no engine: an APX agent). Model: engine/model#effort. Don't poll.",
       args: z.object({
         engine: z.string().min(1).max(80).optional(),
-        agent: z.string().max(80).optional().describe("without engine: who works in it; default you"),
+        agent: z
+          .string()
+          .max(80)
+          .optional()
+          .describe("without engine: who works in it, an agent or a hat; default you"),
         project: z.string().min(1).max(500).optional().describe("id or name; default current"),
         cwd: z.string().max(1024).optional(),
         model: ModelRef.optional(),

@@ -1,12 +1,13 @@
 // The owner's own hats (DECISIONS.md#d-322): listed with the ones projects keep, written, drawn, and given to projects.
-// All of it is the owner's own hand: no agent writes what another one is told.
+// All of it is the owner's own hand: an agent writes one they asked for, or leaves it on a card for them (DECISIONS.md#d-349).
 import type { HatPlace, OwnerHat } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { AuxAbout } from "../domain/aux-calls.ts";
+import { hatPlans, saveHatPlan } from "../domain/hat-plans.ts";
 import type { EngineIds } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
-import { badRequest, notFound } from "../errors.ts";
+import { badRequest, conflict, notFound } from "../errors.ts";
 import { refProblem } from "../models/choice.ts";
 import { hatShown, owner } from "./project-hats.ts";
 import type { Handlers } from "./router.ts";
@@ -73,6 +74,15 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
       });
       return { hat: shown(saved) };
     },
+    "hats.accept": ({ message, plan }, ctx) => {
+      owner(ctx);
+      const at = hatPlans.find(store, message, plan);
+      if (!at) throw notFound("that hat");
+      const p = at.part;
+      if (p.state === "saved") return { part: p };
+      if (p.state === "closed") throw conflict("a newer version took its place");
+      return { part: hatPlans.set(store, at, saveHatPlan(store, p)) };
+    },
     "hats.look": ({ hat, shape }, ctx) => {
       owner(ctx);
       store.myHats.setLook(hat, shape);
@@ -106,6 +116,6 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
     },
   } satisfies Pick<
     Handlers,
-    "hats.delete" | "hats.draft" | "hats.list" | "hats.look" | "hats.save" | "projects.hats_pick"
+    "hats.accept" | "hats.delete" | "hats.draft" | "hats.list" | "hats.look" | "hats.save" | "projects.hats_pick"
   >;
 }

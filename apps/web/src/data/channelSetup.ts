@@ -1,12 +1,11 @@
 // The chat that sets up how an account answers people, and the owner's button on what the agent shows there
 // (DECISIONS.md#d-347).
-import type { ChannelPlan } from "@apx/protocol";
 import { t } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { setChannels } from "./channels.ts";
 import { client } from "./client.ts";
 import { notify } from "./notices.ts";
-import { data, upsertMessage } from "./state.ts";
+import { showPlan } from "./planCard.ts";
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -36,13 +35,4 @@ export async function applyPlan(
   } catch (e) {
     return words(e);
   }
-}
-
-function showPlan(thread: string, id: string, part: ChannelPlan): void {
-  data.set((s) => {
-    const message = s.messages[thread]?.find((m) => m.id === id);
-    if (!message) return {};
-    const parts = message.parts.map((p) => (p.type === "channel_plan" && p.plan_id === part.plan_id ? part : p));
-    return { messages: { ...s.messages, [thread]: upsertMessage(s.messages[thread], { ...message, parts }) } };
-  });
 }

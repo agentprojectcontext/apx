@@ -13,6 +13,7 @@ import { client } from "../../data/client.ts";
 import { usePack, useT } from "../../i18n/index.ts";
 import { ToolDialog } from "../../project/team/others/ToolDialog.tsx";
 import { go } from "../../shell/nav.ts";
+import { Line, Words } from "./PlanLines.tsx";
 
 type Props = { part: ChannelPlan; threadId: string; messageId: string };
 type Does = ChannelPlan["does"][number];
@@ -211,47 +212,3 @@ const Lane = ({ title, children }: { title: string; children: ReactNode }) => (
     {children}
   </section>
 );
-
-function Line({
-  icon,
-  title,
-  detail,
-  action,
-}: {
-  icon: ReactNode;
-  title: ReactNode;
-  detail?: string | undefined;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="chplan__line">
-      <span className="chplan__icon">{icon}</span>
-      <span className="chplan__text">
-        <span className="chplan__what">{title}</span>
-        {detail && <span className="chplan__detail">{detail}</span>}
-      </span>
-      {action}
-    </div>
-  );
-}
-
-/** What it will know, or a rule, whole: the owner reads all of what people are answered with. */
-function Words({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
-  const t = useT();
-  const long = text.length > 220 || text.split("\n").length > 4;
-  const [all, setAll] = useState(!long);
-  return (
-    <div className="chplan__line">
-      <span className="chplan__icon">{icon}</span>
-      <span className="chplan__text">
-        <span className="chplan__what">{title}</span>
-        <span className={`chplan__words${all ? "" : " is-cut"}`}>{text}</span>
-        {long && (
-          <Button size="sm" variant="link" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-            {t(all ? "chPlan.less" : "chPlan.more")}
-          </Button>
-        )}
-      </span>
-    </div>
-  );
-}

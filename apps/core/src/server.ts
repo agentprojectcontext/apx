@@ -172,6 +172,7 @@ import { bookingTools } from "./tools/contact-booking.ts";
 import { projectReadingTools } from "./tools/contact-project-reading.ts";
 import { scratchRoot } from "./tools/folders.ts";
 import { googleTools } from "./tools/google.ts";
+import { hatWriteTool } from "./tools/hat-write.ts";
 import { imessageTools } from "./tools/imessage.ts";
 import { toolMeaning } from "./tools/tool-meaning.ts";
 import type { Tool } from "./tools/types.ts";
@@ -559,6 +560,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       ...imessageTools(imessage),
       ...googleTools(google),
       ...bookingTools(store, google),
+      hatWriteTool(store),
       ...channelSetupTools(store, google, () => attentionOffers),
       ...projectReadingTools(store, google),
       ...asanaTools(asana, store),

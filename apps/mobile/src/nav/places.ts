@@ -10,6 +10,7 @@ export type SectionId =
   | "apps"
   | "projects"
   | "agents"
+  | "hats"
   | "channels"
   | "memory"
   | "files"
@@ -23,6 +24,7 @@ export const SECTIONS: readonly Section[] = [
   { id: "apps", label: "placeApps", icon: "AppWindow", tone: "violet" },
   { id: "projects", label: "projects", icon: "Folder", tone: "violet" },
   { id: "agents", label: "agents", icon: "Bot", tone: "brand" },
+  { id: "hats", label: "hats", icon: "HardHat", tone: "warning" },
   { id: "channels", label: "channels", icon: "Send", tone: "info" },
   { id: "memory", label: "memory", icon: "Brain", tone: "info" },
   { id: "files", label: "files", icon: "FileText", tone: "neutral" },

@@ -44,6 +44,7 @@ const OWN_GROUPS: Record<string, string[]> = {
   Routines: ["routine_list", "routine_set"],
   "Timers and event follow-ups": ["chat_followup"],
   "Settings and team": ["apx_settings", "apx_flow", "agent_set", "agent_limits", "grant_tool", "voice_replies"],
+  "Hats: write or change one": ["hat_write"],
   "Owner and attention": ["notify_owner", "attention_hours", "suggest_connection", "commitment_settle"],
   "Tasks and memory": ["forget"],
   // Direct, they were the default move: most turns ended handing work on instead of doing it (DECISIONS.md#d-322).

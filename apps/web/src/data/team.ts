@@ -191,9 +191,10 @@ export async function loadArchivedAgents(): Promise<Agent[]> {
   }
 }
 
-async function reloadAgents(): Promise<void> {
-  const { agents } = await client.call("agents.list", {});
-  data.set({ agents: Object.fromEntries(agents.map((a) => [a.id, a])) });
+export async function reloadAgents(): Promise<void> {
+  const { agents, former = [] } = await client.call("agents.list", {});
+  const byId = <A extends { id: string }>(list: readonly A[]) => Object.fromEntries(list.map((a) => [a.id, a]));
+  data.set({ agents: byId(agents), former: byId(former) });
 }
 
 /** An archived agent back on its team (a project agent's file returns to .apx/agents/). */

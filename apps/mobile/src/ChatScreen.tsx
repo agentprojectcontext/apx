@@ -460,6 +460,9 @@ export function ChatScreen({
                           continueSession={(session) => continueSession(live.client, session)}
                           sessionState={(session) => sessionState(live.client, session)}
                           {...(onOpenThread ? { openThread: onOpenThread } : {})}
+                          {...(onOpenThread && thread.owner_writes !== false
+                            ? { hatChat: { thread, projects: data.projects, agents, openThread: onOpenThread } }
+                            : {})}
                           {...(onOpenTask ? { tasks: data.tasks, openTask: onOpenTask } : {})}
                           movedTo={movedTo}
                           mailChannels={mailChannels}

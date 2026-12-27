@@ -9078,3 +9078,29 @@ are in its browser, not in the phone's), and a copy of the page's address in the
 
 Docs impact: updated `office/browser.mdx`, `office/tasks.mdx`, `devices/phone.mdx` and `reference/whats-new.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-349"></a>
+## D-349 — 2026-12-27 — A hat asked for in a chat is made there, and its card goes on from it
+
+The owner's words: they asked the super-agent for a hat and got a `.md` file to import, because it had no way to make one;
+asked outright it should make it, and still send the card of the one made, with a button to start a session with an agent
+or put it on the agent that can wear it; the card that asks to save is for the rest. The phone had no hats. Amends
+[D-322](#d-322) (no agent writes what another one is told).
+
+- **Asked for, it is saved at once.** `hat_write` saves when the agent says it was asked (`asked`) and the core finds the
+  owner's own words asking for a hat in this turn or the message before it, with nothing from outside in the turn.
+  Anything else leaves a card that only the owner's **Save** (`hats.accept`) turns into a hat.
+- **The super-agent and a project's one agent have the tool**, in the owner's own chats and behind `tool_search`.
+- **The card shows the whole text**, what is saved is what it shows, and a hat changed since refuses an older card.
+- **A saved card goes on.** It starts a session with an agent that can wear the hat, or puts it on the agent of that chat.
+  Doing so lets that project use it. Putting one on stays the owner's: the button is theirs.
+- **`start_session` takes a hat as who works**, so the same message can ask for the hat and for the work.
+- **An order for a session typed in a hurry is one**: "incia una sesión nueva" after something else, without accents.
+  A sentence that tells what something does ("el login valida y crea una sesión nueva") still is not.
+- **The phone has Hats** in its menu, with the calls the panel uses.
+
+Rejected: a permission card before saving (the hat's own card is what they read), and saving the agent's own ideas with an
+Undo (what a hat says is followed as the owner's words).
+
+Docs impact: updated `concepts/hats.mdx`, `devices/phone.mdx` and `reference/whats-new.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.

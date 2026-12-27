@@ -128,6 +128,7 @@ test("every place has the menu, and a page over them has the way back in its pla
     t("placeApps"),
     t("projects"),
     t("agents"),
+    t("hats"),
     t("channels"),
     t("memory"),
     t("files"),

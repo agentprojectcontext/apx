@@ -28,6 +28,14 @@
   font-size: var(--apx-text-md);
   font-weight: var(--apx-weight-semibold);
 }
+.chplan__hat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.chplan__hat .chplan__title {
+  margin: 0;
+}
 .chplan__lane {
   display: flex;
   flex-direction: column;

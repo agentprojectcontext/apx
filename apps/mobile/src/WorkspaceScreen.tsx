@@ -9,6 +9,8 @@ import { tripSummary } from "./car/model";
 import { DocumentNavigation, type DocumentRef } from "./chat/documents";
 import { isNewChat, newChatThread } from "./chat/newChat";
 import type { Creds } from "./creds";
+import type { HatForm } from "./hats/hats";
+import { useHats } from "./hats/useHats";
 import { inboxThreads, ofTask } from "./hooks/chatSelectors";
 import { inboxItems } from "./hooks/inboxItems";
 import { useCallsReady } from "./hooks/useCallsReady";
@@ -32,6 +34,9 @@ import { ChatsPage } from "./pages/ChatsPage";
 import { DeletedTasksPage } from "./pages/DeletedTasksPage";
 import { DocumentPage } from "./pages/DocumentPage";
 import { FilesPage } from "./pages/FilesPage";
+import { HatEditPage } from "./pages/HatEditPage";
+import { HatPage } from "./pages/HatPage";
+import { HatsPage } from "./pages/HatsPage";
 import { InboxPage } from "./pages/InboxPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { MoreDetailPage } from "./pages/MoreDetailPage";
@@ -80,6 +85,9 @@ type Page =
   | { kind: "task" | "taskWork"; id: string }
   | { kind: "newTask"; as?: Task["kind"] }
   | { kind: "newProject" }
+  | { kind: "hat"; id: string }
+  /** Writing a hat: a new one, or a change to one as it was read. */
+  | { kind: "hatEdit"; id?: string; from?: HatForm }
   /** A project with two versions of its agents: which one stays. */
   | { kind: "agentFolder"; project: string }
   | { kind: "car" }
@@ -101,6 +109,7 @@ export function WorkspaceScreen({
   const theme = useTheme();
   const s = useStyles();
   const workspace = useWorkspace(creds);
+  const hats = useHats(workspace.call, workspace.data.former);
   useNativeVoice(creds, workspace.data.agents);
   const insets = useSafeAreaInsets();
   const host = useMemo(() => {
@@ -426,6 +435,30 @@ export function WorkspaceScreen({
             back={back}
           />
         );
+      case "hat":
+        return (
+          <HatPage
+            id={item.id}
+            hats={hats}
+            call={workspace.call}
+            back={back}
+            edit={(from) => push({ kind: "hatEdit", id: item.id, from })}
+          />
+        );
+      case "hatEdit":
+        return (
+          <HatEditPage
+            hat={hats.list?.hats.find((h) => h.id === item.id)}
+            from={item.from}
+            call={workspace.call}
+            back={back}
+            saved={(id) => {
+              void hats.load();
+              if (item.id) back();
+              else replace({ kind: "hat", id });
+            }}
+          />
+        );
       case "newProject":
         return (
           <NewProjectPage
@@ -460,6 +493,15 @@ export function WorkspaceScreen({
             data={workspace.data}
             actions={sharedActions}
             openMessage={(thread, message) => openById(thread, message)}
+          />
+        );
+      case "hats":
+        return (
+          <HatsPage
+            hats={hats}
+            call={workspace.call}
+            open={(id) => push({ kind: "hat", id })}
+            write={() => push({ kind: "hatEdit" })}
           />
         );
       case "memory":

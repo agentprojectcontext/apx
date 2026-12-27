@@ -1,0 +1,54 @@
+---
+name: apx-hats
+description: Write or change a hat (sombrero) for the owner, a way of working that a project's agent puts on in a chat. Use it when the owner asks to create, make, write, improve or change a hat, or wants an agent of a project to work "like a specialist in…" without making a new agent.
+---
+
+# Hats in APX
+
+A hat is how to work at one kind of job: a name, a line on what it is for, instructions, a drawing and, if it helps, a
+few skills. The owner puts it on the agent of a project that works with one agent, in one chat, with `@name` or by
+asking. It changes how that agent works and never what it may do. The super-agent wears none itself.
+
+You write it with `hat_write`. Never hand the owner a file to import.
+
+- **They asked for it** ("make me a hat for…", "change the review hat"): send `asked: true`. It is saved at once and
+  the chat shows its card, with a button to start a session with it on.
+- **It is your idea**, or you are not sure they want it: leave `asked` out. The card asks them to save it. Do not say it
+  exists until they do.
+
+## Steps
+
+1. `hat_write` with no arguments: the hats there are and the projects that can use one. If one already does that job,
+   say so and offer to change it instead of making a second.
+2. Ask only what would change the result and cannot be guessed: often nothing. "A 3D printer engineer" is enough to
+   write a good first version, and changing it later is easy.
+3. Write it and call `hat_write` with `name`, `description`, `instructions` and `shape`. Add `project` when they said
+   where it is for, so that project can use it.
+4. If they also asked for work with it, go on in the same turn (below). Then say in one line what you made and what you
+   decided for them.
+
+To change one they have: `hat_write {hat}` reads it, then send `hat` with what changes. What you leave out stays.
+
+## Writing it well
+
+- Speak to the agent, in the owner's language and way of speaking ("Medí antes de tocar nada").
+- Say what a good specialist does and a generalist would not: what to look at first, in what order, how to decide, what
+  counts as done, what to deliver, and what to leave alone or ask about first.
+- Be concrete. "Change one thing at a time and note what it did" helps; "be professional and thorough" does not.
+- As short as the job allows: usually 6 to 20 lines. Long lists of topics the model already knows make it worse.
+- The name says what it does, in one or two words ("Impresoras 3D", "Revisión"), not a person or a job title.
+- Leave out what is not a way of working: facts, paths, people, keys and prices of a project (its notes and AGENTS.md
+  hold them), permissions and tools (a hat gives none), and rules APX already has.
+- `skills` only when the job needs them, by their exact names: with some named, those are the ones the agent is offered.
+- `shape` fits the job: hardhat for building and machines, deerstalker for reviewing, beret for design, chef for food,
+  tophat for numbers, wizard for ideas, medic for health, captain for running things, bowler when nothing fits.
+
+## Working with it on
+
+- A session with it on: `start_session` with `owner: true`, the project, the hat's short name as `agent`, and the work
+  in the owner's own words as `task`. If the project does not use that hat yet, first `hat_write` with `hat`, `project`
+  and `asked: true`.
+- In a chat with that agent, the owner writes `@name`, or presses the card's button.
+- A project with several agents uses no hats. The owner switches it to one agent in the project's Agents tab; you cannot.
+- Deleting one, or choosing which hats a project uses, is the owner's, in **Hats** in the menu, on the computer or the
+  phone.
