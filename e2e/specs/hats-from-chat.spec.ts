@@ -71,6 +71,21 @@ test("a hat asked for in a chat is made at once, and goes on an agent from its c
     await expect(page.getByText("Un sombrero borrado")).toHaveCount(0);
     expect(h.store.threads.get(own)?.hat).toBe((await mine("Revisar"))?.id);
     await both("4-puesto");
+    // One for two projects, and what a turn did to several others: one list.
+    await h.register("Taller", { solo: "---\nname: Solo\n---\n\nWork.\n" });
+    const tidy = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+    await h.send(tidy, asCall("hat_write", { ready: ["qa", "sales", "ideas", "code"] }));
+    const shared = { name: "Arquitectura técnica", instructions: "Dibujalo primero.", shape: "hardhat", asked: true };
+    await h.send(tidy, `Un sombrero para los dos ${asCall("hat_write", { ...shared, projects: ["Acme", "Taller"] })}`);
+    const gone = [(await mine("QA"))?.id, (await mine("Sales"))?.id];
+    await h.send(tidy, asCall("hat_write", { remove: gone, off: [h.writer] }));
+    await page.goto(`${h.env.core.url}/#thread=${tidy}`);
+    await expect(chat.getByText("Acme, Taller", { exact: true })).toBeVisible();
+    const list = page.getByRole("region", { name: "Cambios en tus sombreros" }).last();
+    await expect(list.getByText("1 apagado · 2 borrados")).toBeVisible();
+    await expect(list.getByText("Borrado", { exact: true })).toHaveCount(2);
+    await list.scrollIntoViewIfNeeded();
+    await both("6-lista");
     await page.evaluate(() => {
       for (const el of document.querySelectorAll("[data-apx-mode]")) el.setAttribute("data-apx-mode", "dark");
     });

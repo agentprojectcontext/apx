@@ -69,7 +69,8 @@ When they ask you to go over their hats:
 3. With their yes ("fix it all", "do it"), do it all in that turn, with `asked: true` in every call, and never ask them to
    write a sentence for you or to save card by card:
    - Join: one `hat_write` with the hat whole and every project in `projects`. Then the ones it replaces go in `remove`,
-     all in a single call at the end: they approve it on one card. Leaving them only turned off keeps the list as long as
+     all in a single call at the end. In Total no card asks them first and a hat of their own is gone for good, so remove
+     only what they said yes to. Leaving them only turned off keeps the list as long as
      before.
    - Rename or rewrite: `hat` with what changes, a project's too.
    - `off` is for one they may want back, or when they said to put it away.
