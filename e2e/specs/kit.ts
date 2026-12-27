@@ -317,11 +317,9 @@ async function foldRecentChats(page: Page) {
  */
 async function showAllChannelSettings(page: Page) {
   // Not the one of a card left behind an open dialog: it cannot be clicked until the dialog closes.
-  const off = page
-    .locator(
-      '.chan__advanced:not([aria-hidden="true"] *, [data-base-ui-inert] *) [role="switch"][aria-checked="false"]',
-    )
-    .first();
+  const unchecked =
+    '.chan__advanced:not([aria-hidden="true"] *, [data-base-ui-inert] *) [role="switch"][aria-checked="false"]';
+  const off = page.locator(`body:not(:has(.apx-dialog__backdrop)) ${unchecked}, [role="dialog"] ${unchecked}`).first();
   await page.addLocatorHandler(off, () => off.click());
 }
 
