@@ -978,6 +978,7 @@ export const en = {
   "browser.forward": "Forward",
   "browser.more": "More",
   "browser.letAgents": "Let agents use it again",
+  "browser.openIn": "Open in {name}",
   "browser.takeHint": "Take control to use this tab from here.",
   "browser.reload": "Reload",
   "browser.address": "Address",

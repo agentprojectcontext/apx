@@ -960,6 +960,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "browser.forward": "Adelante",
   "browser.more": "Más opciones",
   "browser.letAgents": "Dejar que los agentes la usen",
+  "browser.openIn": "Abrir en {name}",
   "browser.takeHint": "Tomá el control para usar esta pestaña desde acá.",
   "browser.reload": "Recargar",
   "browser.address": "Dirección",
