@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { BUNDLE } from "@apx/protocol";
+import { CORE_MEMORY_ENV } from "@apx/protocol/core-memory";
 
 export const SYSTEMD_UNIT = "apx.service";
 export const LAUNCHD_LABEL = "dev.apx.core";
@@ -111,7 +112,9 @@ export function serviceOwnsHome(text: string, platform: string, home: string): b
 
 export function systemdUnit(spec: ServiceSpec): string {
   const exec = [spec.node, ...NODE_FLAGS, spec.main].map(sdQuote).join(" ");
-  const env = Object.entries(spec.env).map(([k, v]) => `Environment=${sdQuote(`${k}=${v}`)}`);
+  const env = Object.entries({ ...CORE_MEMORY_ENV, ...spec.env }).map(
+    ([k, v]) => `Environment=${sdQuote(`${k}=${v}`)}`,
+  );
   return `${[
     "[Unit]",
     "Description=APX core",

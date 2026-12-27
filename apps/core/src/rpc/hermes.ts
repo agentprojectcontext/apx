@@ -1,7 +1,7 @@
 // Moving from Hermes: preview what its home folder becomes in APX, then import exactly that.
 import type { Store } from "../domain/store.ts";
 import { badRequest } from "../errors.ts";
-import { applyHermes, hermesHome, hermesPlan, shown } from "../import/hermes-import.ts";
+import { applyHermes, hermesHome, hermesPlan, shown } from "../import/late.ts";
 import type { InternalCall } from "./internal.ts";
 
 export function hermesHandlers(store: Store, call: InternalCall) {

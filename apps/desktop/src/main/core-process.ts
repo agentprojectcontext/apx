@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { CORE_MEMORY_ENV } from "@apx/protocol/core-memory";
 
 const RESTART_CODE = 75;
 const READY_MS = 30_000;
@@ -54,6 +55,7 @@ export function startEmbeddedCore(opts: {
           APX_HOST: "127.0.0.1",
           ELECTRON_RUN_AS_NODE: "1",
           NODE_COMPILE_CACHE: opts.cacheDir,
+          ...CORE_MEMORY_ENV,
           APX_APP: "",
           APX_HOME: path.resolve(opts.home),
           // Its own home would make it a scratch core: the owner's APX still downloads its voice and sets up skills.

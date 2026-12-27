@@ -16,6 +16,7 @@
     "./live-tab": "./src/live-tab.ts",
     "./browser-urls": "./src/browser-urls.ts",
     "./exit": "./src/exit.ts",
+    "./core-memory": "./src/core-memory.ts",
     "./notices": "./src/notices.ts",
     "./folder-file": "./src/folder-file.ts",
     "./notice-target": "./src/notice-target.ts",

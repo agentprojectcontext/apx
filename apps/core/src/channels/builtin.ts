@@ -1,16 +1,9 @@
 import { createRequire } from "node:module";
+import { defer } from "../defer.ts";
 
 const require = createRequire(import.meta.url);
 
-/** Keep an unused channel's transport out of the core until its first account is configured. */
-function defer<F extends (...args: never[]) => unknown>(load: () => F): F {
-  let factory: F | undefined;
-  return ((...args: never[]) => {
-    factory ??= load();
-    return factory(...args);
-  }) as F;
-}
-
+// An unused channel's transport stays out of the core until its first account is configured.
 export const discordAdapter = defer(() => (require("./discord.ts") as typeof import("./discord.ts")).discordAdapter);
 export const emailAdapter = defer(() => (require("./email.ts") as typeof import("./email.ts")).emailAdapter);
 export const googlechatAdapter = defer(

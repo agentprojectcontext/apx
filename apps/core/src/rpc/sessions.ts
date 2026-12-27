@@ -21,12 +21,19 @@ import { isHatRecord } from "../engine/hats.ts";
 import { readOutside } from "../engine/task-handoff.ts";
 import { OUTSIDE_IN_SESSION } from "../engine/turn.ts";
 import { badRequest, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
-import { applyExtras } from "../import/apply-extras.ts";
-import { digestChat } from "../import/native-digest.ts";
-import { nativeExtras } from "../import/native-extras.ts";
-import { importedThread, importSessions, nativeProjects } from "../import/native-import.ts";
-import { type NativeHomes, nativeSession, nativeSessions, nativeTranscript } from "../import/native-sessions.ts";
-import { pageAsWidget } from "../import/page-widget.ts";
+import {
+  applyExtras,
+  digestChat,
+  importedThread,
+  importSessions,
+  nativeExtras,
+  nativeProjects,
+  nativeSession,
+  nativeSessions,
+  nativeTranscript,
+  pageAsWidget,
+} from "../import/late.ts";
+import type { NativeHomes } from "../import/native-sessions.ts";
 import { isInside, samePath } from "../paths.ts";
 import { modeOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
 import { createProject } from "./app.ts";

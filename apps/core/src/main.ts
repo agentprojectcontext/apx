@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import { dropCoreMemoryEnv } from "@apx/protocol/core-memory";
 import { exitWhenClosed } from "@apx/protocol/exit";
 import { legacyHome, loadConfig } from "./config.ts";
 import { coreLogSink } from "./core-log.ts";
@@ -7,12 +8,13 @@ import { acquireDaemonLock } from "./daemon-lock.ts";
 import { moveLegacyHome } from "./home.ts";
 import { createLog } from "./log.ts";
 import { guardProcess } from "./process-guards.ts";
-import { createCore } from "./server.ts";
-import { restartAfterClose } from "./updates.ts";
+import type { createCore } from "./server.ts";
+import { keepStrippedSource } from "./stripped-source.ts";
 
 // See HISTORY.md#connection-attempt-timeout.
 setDefaultAutoSelectFamilyAttemptTimeout(Math.max(2000, getDefaultAutoSelectFamilyAttemptTimeout()));
 
+dropCoreMemoryEnv(process.env);
 const config = loadConfig();
 let core: Awaited<ReturnType<typeof createCore>> | undefined;
 guardProcess({
@@ -34,7 +36,11 @@ const lock = (() => {
   }
 })();
 process.once("exit", () => lock.release());
-core = await createCore(config, {
+// Loaded after the hook is in place, so the whole core goes through it.
+keepStrippedSource();
+const { createCore: create } = await import("./server.ts");
+const { restartAfterClose } = await import("./updates.ts");
+core = await create(config, {
   // After an update: close, then the supervisor starts the new code.
   restart: () =>
     void restartAfterClose(
