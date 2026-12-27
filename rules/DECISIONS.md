@@ -9145,4 +9145,5 @@ beside the chat, and from the phone at a remote link, without the agent having t
 - **Only what answers as a web page**, only this computer's own addresses, and only when the owner presses it: the method
   is not for agents. It stops being served twelve hours after it was last opened, when the core starts, and when access
   leaves the tailnet.
+- **A link to the owner's own network** (a tailnet or home address) opens beside the chat the same way, as it is written.
 - **One that is not running says so** instead of an error page.

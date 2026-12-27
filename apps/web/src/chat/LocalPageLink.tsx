@@ -8,7 +8,7 @@ import { openOutside } from "../panel/browserWindow.ts";
 import { openInApx } from "./linkItems.tsx";
 
 /**
- * A page this computer serves to itself, as an agent's preview: it opens beside the chat, and next to it, in the owner's
+ * A page this computer or the owner's network serves, as an agent's preview: it opens beside the chat, and next to it, in the owner's
  * own browser. From another device it opens there, at an address of theirs.
  */
 export function LocalPageLink({ href, label }: { href: string; label: ReactNode }) {

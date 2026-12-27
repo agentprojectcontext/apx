@@ -1,4 +1,4 @@
-import { isOwnPage } from "@apx/protocol";
+import { isHomePage } from "@apx/protocol";
 import { Button, ContextMenu, Icons, Tooltip } from "@apx/ui";
 import { type ReactNode, Suspense } from "react";
 import { CONFIG_SECTION_LABELS } from "../config/sectionLabels.ts";
@@ -103,10 +103,10 @@ function AppLink({ href, label }: { href: string; label: ReactNode }) {
   );
 }
 
-/** A link in a message: an app link or a page of this computer as its button, any other with its right-click menu. */
+/** A link in a message: an app link or a page of the owner's network as its button, any other with its right-click menu. */
 export function MessageLink({ href, link }: { href: string; link: React.ReactElement }) {
   const label = (link.props as { children?: React.ReactNode }).children;
   if (/^apx:/i.test(href)) return <AppLink href={href} label={label} />;
-  const menu = <LinkMenu href={href}>{isOwnPage(href) ? <span>{label}</span> : link}</LinkMenu>;
-  return isOwnPage(href) ? <LocalPageLink href={href} label={menu} /> : menu;
+  const menu = <LinkMenu href={href}>{isHomePage(href) ? <span>{label}</span> : link}</LinkMenu>;
+  return isHomePage(href) ? <LocalPageLink href={href} label={menu} /> : menu;
 }
