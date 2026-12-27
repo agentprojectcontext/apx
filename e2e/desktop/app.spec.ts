@@ -298,6 +298,41 @@ test("the browser tab follows its slot, a popup over it shows a still, and a rel
   await main.evaluate(() => document.getElementById("e2e-popup")?.remove());
   await expect.poll(async () => (await tabView())?.on).toBe("top");
 
+  // So do hints: the one that stands in for a control's title, and any other anchored over the page.
+  await main.evaluate(() => {
+    const slot = document.querySelector(".browser__page--native")?.getBoundingClientRect();
+    const button = document.createElement("button");
+    button.id = "e2e-titled";
+    button.title = "What this does";
+    button.textContent = "Titled";
+    Object.assign(button.style, {
+      position: "fixed",
+      zIndex: "2000",
+      left: `${(slot?.left ?? 0) + 60}px`,
+      top: `${(slot?.top ?? 0) - 24}px`,
+      height: "20px",
+    });
+    document.querySelector(".shell")?.append(button);
+  });
+  await main.locator("#e2e-titled").hover();
+  await expect(main.locator(".apx-portal > .titletip")).toHaveText("What this does");
+  await expect.poll(async () => (await tabView())?.on).toBe("behind");
+  await main.evaluate(() => document.getElementById("e2e-titled")?.remove());
+  await main.mouse.move(5, 5);
+  await expect.poll(async () => (await tabView())?.on).toBe("top");
+  await main.evaluate(() => {
+    const slot = document.querySelector(".browser__page--native")?.getBoundingClientRect();
+    const hint = document.createElement("div");
+    hint.id = "e2e-hint";
+    hint.dataset.side = "bottom";
+    hint.textContent = "Hint";
+    Object.assign(hint.style, { position: "fixed", left: `${slot?.left ?? 0}px`, top: `${slot?.top ?? 0}px` });
+    document.querySelector(".apx-portal")?.append(hint);
+  });
+  await expect.poll(async () => (await tabView())?.on).toBe("behind");
+  await main.evaluate(() => document.getElementById("e2e-hint")?.remove());
+  await expect.poll(async () => (await tabView())?.on).toBe("top");
+
   // A modal's backdrop covers the page even when the dialog itself sits elsewhere; so does a notice over it.
   await main.evaluate(() => {
     const backdrop = document.createElement("div");

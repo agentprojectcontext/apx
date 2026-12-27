@@ -295,11 +295,13 @@ account's passkey or password).
 
 <a id="tab-under-floats"></a>
 ### The live tab steps behind every float over it, backdrops and notices included
-**Rule:** the panel sends the tab behind (a still holds its place) whenever a popup, a dialog, a modal's backdrop or a
-notice overlaps the page area. Something new that floats over the panel joins `PORTAL_FLOATS` or `SHELL_FLOATS`.
+**Rule:** the panel sends the tab behind (a still holds its place) whenever a popup, a hint, a dialog, a modal's backdrop or
+a notice overlaps the page area. Whatever floats goes in the provider's portal: anything anchored there (`data-side`)
+counts by itself; another kind joins `PORTAL_FLOATS` or `SHELL_FLOATS`.
 **Why:** the native page paints above every HTML layer. Only menus, dialogs and listboxes were checked, so a dialog
 centred elsewhere left the page bright and clickable over its backdrop, and a notice at the foot of the window was
-hidden under the page. A report of a gray band over the page while scrolling did not reproduce on a 1x display with
+hidden under the page. Tooltips came later to the same fault: they were not in the list, and the ones that stand in for
+a `title` were drawn outside the portal. A report of a gray band over the page while scrolling did not reproduce on a 1x display with
 synthetic or real trackpad scrolling, agent screenshots, resizes or tab switches; the bounds and viewport stayed in
 step throughout.
 **Where:** `apps/web/src/panel/BrowserViewport.tsx` (`usePopupOver`), `e2e/desktop/app.spec.ts`.

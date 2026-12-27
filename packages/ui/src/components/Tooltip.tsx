@@ -45,7 +45,7 @@ export function Tooltip({
     >
       <BaseTooltip.Trigger delay={delay} render={children} {...passed} />
       <BaseTooltip.Portal container={portalRef}>
-        <BaseTooltip.Positioner side={side} sideOffset={6}>
+        <BaseTooltip.Positioner side={side} sideOffset={6} className="apx-tooltip__positioner">
           <BaseTooltip.Popup className={`apx-tooltip${appearance === "surface" ? " apx-tooltip--surface" : ""}`}>
             {content}
             {shortcut && <span className="apx-tooltip__kbd">{shortcut}</span>}
