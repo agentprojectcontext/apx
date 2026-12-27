@@ -50,10 +50,6 @@
   max-width: 180px;
   color: var(--apx-fg-muted);
 }
-.taskhead .chat__sessions .apx-btn__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* A window keeps it in sight while its body scrolls, over the window's own margins. */
 .drawer > .taskhead {
   position: sticky;
@@ -101,9 +97,12 @@
   background: var(--apx-tone-soft);
   color: var(--apx-tone-soft-fg);
 }
-.taskstate.apx-btn .apx-btn__label {
-  line-height: 1.4;
-  overflow: hidden;
+/* Cut short to the side only: the words are trimmed to their capitals, so a clip below would cut their tails. */
+.taskstate .apx-cap,
+.taskhead .chat__sessions .apx-cap,
+.taskpanel__project .apx-cap {
+  min-width: 0;
+  overflow-x: clip;
   text-overflow: ellipsis;
 }
 .taskstate.apx-btn:hover,
