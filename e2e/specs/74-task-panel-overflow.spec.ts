@@ -19,6 +19,12 @@ for (const width of [1280, 590, 390]) {
     const drawer = page.getByRole("complementary", { name: title });
     const body = drawer.locator(".taskpanel__body");
     await drawer.getByText("Detalles", { exact: true }).click();
+    // Each column says what it means where it is picked.
+    await drawer.getByRole("combobox", { name: "Columna", exact: true }).click();
+    await expect(page.getByRole("option", { name: /^Para hacer/ })).toContainText("Decidida: es lo próximo a hacer.");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(drawer).toBeVisible();
     const parentLink = drawer.locator(".taskprops__value > .taskwork__chat");
     await expect(parentLink).toBeVisible();
     await expect(drawer.getByRole("combobox", { name: "Proyecto", exact: true })).toContainText(name.trim());

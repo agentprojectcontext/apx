@@ -1,44 +1,56 @@
 // The Tasks screen: what agents keep, what waits for the owner first, read as its progress; the owner's errands, ideas
 // and commitments, each with its one action; and the one filter and search of the four (DECISIONS.md#d-326).
-import { expect, open, openTaskList, rpc, test } from "./kit.ts";
+import { expect, open, openTaskList, rpc, taskView, test } from "./kit.ts";
 
 const later = "2099-01-05T12:00:00Z";
 type Task = { id: string };
 
-test("an agent's task shows where it stands, stops and goes on, and takes the owner's words to Home", async ({
+test("an agent's task shows how it stands, stops, resumes and is written to without leaving it", async ({
   page,
 }, info) => {
   await rpc("setup.finish", {});
-  const make = (title: string) =>
-    rpc<Task>("tasks.create", { title, description: "Compare the lists", assignee: "superagent", start_at: later });
-  const asks = await make("Northwind contract terms");
+  const make = (title: string, more: object = {}) =>
+    rpc<Task>("tasks.create", { title, description: "Compare the lists", assignee: "superagent", ...more });
+  const asks = await make("Northwind contract terms", { start_at: later });
   const plain = await make("Acme landing copy");
   await rpc("tasks.update", { task: asks.id, awaits_owner: true, why: "Which of the two terms?" });
   await rpc("tasks.create", { title: "Buy batteries", kind: "errand" });
   await open(page, "#view=tasks");
-  const list = page.getByRole("list", { name: "Tareas" });
-  await expect(list.getByRole("listitem").first()).toContainText("Northwind contract terms");
-  await expect(list.getByRole("listitem").first()).toContainText("Te espera");
-  await expect(list).not.toContainText("Buy batteries");
+  // Under whose turn it is, in words said the same everywhere.
+  const turn = page.getByRole("region", { name: "Te toca a vos", exact: true });
+  await expect(turn.getByRole("listitem").filter({ hasText: "Northwind contract terms" })).toContainText("Te necesita");
+  await expect(page.locator(".tasks__main")).not.toContainText("Buy batteries");
+  await expect(
+    page
+      .getByRole("region", { name: "En marcha", exact: true })
+      .getByRole("listitem")
+      .filter({ hasText: "Acme landing" }),
+  ).toContainText("En curso");
 
-  await list.getByText("Acme landing copy").click();
+  await page.locator(".tasks__main").getByText("Acme landing copy").click();
   const drawer = page.getByRole("complementary", { name: "Acme landing copy" });
   await expect(drawer.getByRole("region", { name: "Progreso" })).toContainText("Tarea iniciada");
   await drawer.getByRole("button", { name: "Detener", exact: true }).click();
-  await expect(drawer.getByText("La detuviste.", { exact: false })).toBeVisible();
+  await expect(drawer.getByText("La detuviste", { exact: true })).toBeVisible();
+  await expect(drawer.locator(".taskstate")).toHaveText("Detenida desde hoy");
   const paused = async () =>
     (await rpc<{ task: { paused_at?: string } }>("tasks.get", { task: plain.id })).task.paused_at;
   expect(await paused()).toBeTruthy();
-  await drawer.getByRole("button", { name: "Seguir", exact: true }).click();
+  await drawer.getByRole("button", { name: "Reanudar", exact: true }).click();
   await expect.poll(paused).toBeUndefined();
+  await expect(drawer.locator(".taskstate")).toHaveText("En curso");
   await page.screenshot({ path: info.outputPath("task.png") });
 
-  const made = page.waitForRequest((r) => r.url().endsWith("/rpc/threads.create"));
-  await drawer.getByRole("textbox", { name: /sobre esta tarea$/ }).fill("Use the short version");
+  // Stopped, words to it are the "go on"; they are said and answered in the task.
+  await drawer.getByRole("button", { name: "Detener", exact: true }).click();
+  await expect.poll(paused).toBeTruthy();
+  const { primary_session } = await rpc<{ primary_session?: { id: string } }>("tasks.get", { task: plain.id });
+  const sent = page.waitForRequest((r) => r.url().endsWith("/rpc/threads.send"));
+  await drawer.getByRole("textbox", { name: "Escribile a Roby y la reanuda" }).fill("Use the short version");
   await page.keyboard.press("Enter");
-  expect((await made).postDataJSON()).toMatchObject({ about_task: plain.id });
-  // It is said and answered in the task: nobody is taken out of it.
-  await expect(drawer.locator(".tasktalk").getByText("Use the short version")).toBeVisible();
+  expect((await sent).postDataJSON()).toMatchObject({ thread: primary_session?.id });
+  await expect(drawer.locator(".transcript").getByText("Use the short version", { exact: true })).toBeVisible();
+  await expect.poll(paused).toBeUndefined();
   await expect(page).toHaveURL(new RegExp(`task=${plain.id}`));
 });
 
@@ -50,7 +62,7 @@ test("words about a task sent again after a lost answer are said once", async ({
     start_at: later,
   });
   await open(page, "#view=tasks");
-  await page.getByRole("list", { name: "Tareas" }).getByText("Quote for Northwind").click();
+  await page.locator(".tasks__main").getByText("Quote for Northwind").click();
   const keys: Array<string | undefined> = [];
   let losing = true;
   await page.route("**/rpc/threads.send", async (route) => {
@@ -59,7 +71,8 @@ test("words about a task sent again after a lost answer are said once", async ({
     await route.fetch();
     await route.abort("aborted");
   });
-  const box = page.getByRole("textbox", { name: /sobre esta tarea$/ });
+  const box = page.getByRole("textbox", { name: /^Escribile a Roby/ });
+  await expect(box).toHaveAccessibleName("Escribile a Roby y la empieza");
   await box.fill("Use the old price");
   await box.press("Enter");
   await expect.poll(() => keys.length).toBeGreaterThan(0);
@@ -71,8 +84,8 @@ test("words about a task sent again after a lost answer are said once", async ({
   expect(keys.length).toBeGreaterThan(1);
   expect(new Set(keys).size).toBe(1);
   expect(keys[0]).toBeTruthy();
-  const { threads } = await rpc<{ threads: Array<{ id: string; about_task?: string }> }>("threads.list");
-  const chats = threads.filter((chat) => chat.about_task === quote.id);
+  // They go to who works it, in the task's own chat, made with those words.
+  const { sessions: chats } = await rpc<{ sessions: Array<{ id: string }> }>("tasks.get", { task: quote.id });
   expect(chats).toHaveLength(1);
   const { messages } = await rpc<{ messages: Array<{ author: { kind: string }; parts: unknown[] }> }>("threads.get", {
     thread: chats[0]?.id,
@@ -110,12 +123,11 @@ test("the owner's own lists: an errand is done from its row, an idea becomes a t
   await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(row).toBeVisible();
 
-  await row.getByRole("button", { name: "Convertir en tarea" }).click();
-  const dialog = page.getByRole("dialog", { name: "¿Convertir esta idea en tarea?" });
-  await dialog.getByRole("textbox").first().fill("A one-minute film of the workshop");
+  await row.getByRole("button", { name: "Empezar: Film the workshop" }).click();
+  const dialog = page.getByRole("dialog", { name: "¿Quién empieza esta idea?" });
   await dialog.getByRole("combobox", { name: /Quién|Responsable|Agente/ }).click();
   await page.getByRole("option").first().click();
-  await dialog.getByRole("button", { name: "Convertir en tarea", exact: true }).click();
+  await dialog.getByRole("button", { name: "Empezar", exact: true }).click();
   await expect(dialog).toBeHidden();
   const list = async () => (await rpc<{ task: { list?: string } }>("tasks.get", { task: idea.id })).task.list;
   await expect.poll(list).toBe("tasks");
@@ -146,12 +158,12 @@ test("one filter and one search for the four lists, on a wide screen and a narro
       /^Recados\s*0$/,
     ]);
 
-    // To-dos: the task that waits, and every open idea and commitment.
+    // Your turn: the task that waits, and every open idea and commitment.
     await bar.getByRole("button", { name: "Filtrar", exact: true }).click();
     const filter = page.getByRole("dialog", { name: "Filtrar", exact: true });
-    await expect(filter.getByRole("button", { name: /^Pendientes/ })).toContainText("3");
+    await expect(filter.getByRole("button", { name: /^Te toca a vos/ })).toContainText("3");
     await page.screenshot({ path: info.outputPath(`filter-${width}.png`) });
-    await filter.getByRole("button", { name: /^Pendientes/ }).click();
+    await filter.getByRole("button", { name: /^Te toca a vos/ }).click();
     await page.keyboard.press("Escape");
     await expect(main.getByRole("listitem")).toHaveCount(1);
     await expect(main).not.toContainText("Comparar precios");
@@ -163,7 +175,7 @@ test("one filter and one search for the four lists, on a wide screen and a narro
     for (const list of ["Tareas", "Ideas", "Compromisos"])
       await expect(main.getByRole("list", { name: list, exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`search-${width}.png`) });
-    await main.getByRole("button", { name: "Pendientes", exact: true }).click();
+    await main.getByRole("button", { name: "Te toca a vos", exact: true }).click();
     await main.getByRole("button", { name: /^Terminadas/ }).click();
     await expect(main).toContainText("Catálogo del año pasado");
     // What matches only among the finished ones shows at once, not "nothing matches".
@@ -197,7 +209,7 @@ test("a new entry starts as what the open list holds", async ({ page }) => {
   await expect(page.getByRole("list", { name: "Ideas" }).getByText("Repaint the workshop")).toBeVisible();
 });
 
-test("the work of a task is a log to look at, on a wide screen and a narrow one", async ({ page }, info) => {
+test("a finished stage opens the chat where it was done, on a wide screen and a narrow one", async ({ page }, info) => {
   await rpc("setup.finish", {});
   const task = await rpc<Task>("tasks.create", {
     title: "Renew the Northwind catalog",
@@ -212,14 +224,12 @@ test("the work of a task is a log to look at, on a wide screen and a narrow one"
     await page.setViewportSize({ width, height: 844 });
     await open(page, `#view=tasks&task=${task.id}`);
     const drawer = page.getByRole("complementary", { name: "Renew the Northwind catalog" });
-    await drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
-    const log = page.getByRole("complementary", { name: "El trabajo", exact: true });
-    await expect(log.getByRole("heading", { name: "Hoy", exact: true })).toBeVisible();
-    await expect(log.getByRole("listitem").first()).toBeVisible();
-    await expect(log.getByRole("textbox")).toHaveCount(0);
-    await page.screenshot({ path: info.outputPath(`log-${width}.png`) });
-    await log.getByRole("button", { name: /^(Volver a la tarea|Cerrar)$/ }).click();
-    await expect(drawer).toBeVisible();
+    await drawer.getByRole("button", { name: /^Ver en el chat/ }).click();
+    await expect(taskView(drawer, "Chat")).toBeChecked();
+    await expect(drawer.locator(".transcript")).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`stage-${width}.png`) });
+    await taskView(drawer, "Resumen").click();
+    await expect(drawer.getByRole("region", { name: "Progreso" })).toBeVisible();
     await open(page);
   }
 });
@@ -241,7 +251,7 @@ test("a deleted task comes back from Deleted, stopped, once its Undo is gone", a
   await page.getByRole("button", { name: "Recuperar “Northwind price list”" }).click();
   await expect(list.getByText("Northwind price list")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("list", { name: "Tareas", exact: true })).toContainText("Northwind price list");
+  await expect(page.locator(".tasks__main")).toContainText("Northwind price list");
   const { task: back } = await rpc<{ task: { paused_at?: string } }>("tasks.get", { task: task.id });
   expect(back.paused_at).toBeTruthy();
 });

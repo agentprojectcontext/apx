@@ -1,5 +1,5 @@
 // Tasks: the one v1 left open came in with the import; a new one is created, opened and closed; renamed and copied.
-import { expect, open, openTaskList, rpc, test } from "./kit.ts";
+import { changeTask, expect, open, openTaskList, rpc, test } from "./kit.ts";
 
 test("tasks: imported, created, opened and done", async ({ page }) => {
   await open(page);
@@ -11,7 +11,7 @@ test("tasks: imported, created, opened and done", async ({ page }) => {
   await view.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Título" }).fill("Call Northwind about the quote");
-  await dialog.getByRole("button", { name: "Crear" }).click();
+  await dialog.getByRole("button", { name: "Guardar idea" }).click();
   await expect(dialog).toBeHidden();
   await expect(view.getByText("Call Northwind about the quote")).toBeVisible();
 
@@ -23,7 +23,7 @@ test("tasks: imported, created, opened and done", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await view.getByText("Call Northwind about the quote").click();
-  await page.getByRole("button", { name: "Marcar como hecha" }).first().click();
+  await changeTask(page, drawer, "Darla por terminada");
   await expect
     .poll(async () => {
       const done = await rpc<{ tasks: Array<{ title: string }> }>("tasks.list", { state: "done" });
@@ -32,7 +32,7 @@ test("tasks: imported, created, opened and done", async ({ page }) => {
     .toBe(true);
   await expect(drawer.getByRole("heading", { name: "Resultado" })).toBeVisible();
   await expect(drawer.getByText("No se registró un resultado.", { exact: true })).toBeVisible();
-  await expect(drawer.getByText("No se inició una sesión principal.", { exact: true })).toBeVisible();
+  await expect(drawer.locator(".taskhead .taskstate")).toHaveText("Hecha");
   await expect(drawer.getByRole("tab", { name: "Comentarios anteriores" })).toHaveCount(0);
 });
 
@@ -56,7 +56,7 @@ test("a commitment: a new date agreed keeps it open, then it is marked kept", as
   await expect.poll(async () => (await task()).renegotiated).toBe(1);
   await expect(page.getByText("Fecha movida 1×")).toBeVisible();
 
-  await page.getByRole("button", { name: "Cumplido" }).click();
+  await changeTask(page, page.getByRole("complementary", { name: "Send Northwind the quote" }), "Cumplido");
   await expect.poll(async () => (await task()).outcome).toBe("kept");
   await expect(page.getByText("Cumplido", { exact: true })).toBeVisible();
 });

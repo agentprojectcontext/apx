@@ -78,10 +78,10 @@ for (const [width, scheme] of [
       await expect(page.getByRole("listitem").filter({ hasText: "Pedido de Acme" })).toContainText(/Creada hoy \d/);
       await page.screenshot({ path: info.outputPath(`compromisos-${width}-${scheme}.png`) });
       await page.getByRole("tab", { name: /^Tareas/ }).click();
-      if (width > 600) await row.getByRole("button", { name: /^Seguir: / }).click();
+      if (width > 600) await row.getByRole("button", { name: /^Reanudar: / }).click();
       else {
         await row.getByRole("button", { name: /^Más acciones: / }).click();
-        await page.getByRole("menuitem", { name: "Seguir" }).click();
+        await page.getByRole("menuitem", { name: "Reanudar" }).click();
       }
       await expect.poll(() => h.store.tasks.get(work.id)?.paused_at).toBeUndefined();
       await row.getByText("Ordenar el catálogo").click();

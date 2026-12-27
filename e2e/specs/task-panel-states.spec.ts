@@ -1,7 +1,7 @@
-// A task under way reads as its progress: what waits on the owner at the top, its work and stopping it in the ⋯ menu,
-// the result readable in review. A proposal keeps its own actions at the foot.
+// A task's summary in each state: how it stands and what changes it on top, what waits on the owner first, the result
+// readable in review, and one box at the foot (DECISIONS.md#d-355).
 import type { Page } from "@playwright/test";
-import { expect, open, rpc, test } from "./kit.ts";
+import { changeTask, expect, open, rpc, test } from "./kit.ts";
 
 type Task = { id: string; thread_id: string };
 
@@ -134,25 +134,31 @@ for (const width of [1280, 390]) {
     await noSideScroll(page, title);
     await shots(page, "en-curso", width, info);
 
-    const bar = drawer.locator(".drawer__bar");
-    await expect(bar.locator(".taskstate")).toHaveText("En curso");
-    await expect(bar.getByRole("button")).toHaveText(["Ver el trabajo", "Detener"]);
-    await bar.getByRole("button", { name: "Detener", exact: true }).click();
-    await expect(bar.locator(".taskstate")).toHaveText("Detenida");
-    await expect(bar.getByRole("button")).toHaveText(["Ver el trabajo"]);
-    await drawer.getByRole("button", { name: "Seguir", exact: true }).click();
-    await expect(bar.locator(".taskstate")).not.toHaveText("Detenida");
+    // Its state opens all that changes it, and the likeliest is beside it.
+    const head = drawer.locator(".taskhead");
+    await expect(head.locator(".taskstate")).toHaveText("En curso");
+    await head.locator(".taskstate").click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Detener", "Darla por terminada", "Descartar"]);
+    await page.keyboard.press("Escape");
+    await head.getByRole("button", { name: "Detener", exact: true }).click();
+    await expect(head.locator(".taskstate")).toHaveText("Detenida desde hoy");
+    await expect(head.getByRole("button", { name: "Detener", exact: true })).toHaveCount(0);
+    await head.getByRole("button", { name: "Reanudar", exact: true }).click();
+    await expect(head.locator(".taskstate")).not.toHaveText(/^Detenida/);
     await drawer.getByRole("button", { name: "Más", exact: true }).click();
-    await expect(page.getByRole("menuitem")).toHaveText(["Eliminar"]);
+    await expect(page.getByRole("menuitem")).toHaveText([
+      /^Sacar a un chat suelto/,
+      "Copiar ID",
+      "Copiar referencia",
+      "Eliminar",
+    ]);
     await page.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
     await expect(drawer).toBeHidden();
     await expect(rpc("tasks.get", { task: task.id })).rejects.toThrow(/not found/);
   });
 
-  test(`waiting on the owner: the ask at the top and answering it right there at ${width}px`, async ({
-    page,
-  }, info) => {
+  test(`waiting on the owner: the ask at the top and one box to answer it at ${width}px`, async ({ page }, info) => {
     await rpc("setup.finish", {});
     const title = `Hotfix te espera ${width}`;
     const task = await newTask(title, { status: "doing" });
@@ -168,8 +174,8 @@ for (const width of [1280, 390]) {
     await noSideScroll(page, title);
     await shots(page, "te-espera", width, info);
     await expect(notice.getByRole("button", { name: "Abrir su chat", exact: true })).toHaveCount(0);
-    await notice.getByRole("button", { name: /^Responderle a / }).click();
-    await expect(drawer.locator(".tasktalk textarea")).toBeFocused();
+    await expect(drawer.getByRole("textbox")).toHaveCount(1);
+    await expect(drawer.getByRole("textbox", { name: /^Respondele a / })).toBeInViewport();
   });
 
   test(`in review: the delivery, its evidence and approving it at ${width}px`, async ({ page }, info) => {
@@ -203,7 +209,7 @@ for (const width of [1280, 390]) {
     await expect(result).toContainText("La revisás vos");
     await noSideScroll(page, title);
     await shots(page, "revision", width, info);
-    await drawer.getByRole("button", { name: "Aprobar y cerrar", exact: true }).click();
+    await drawer.getByRole("button", { name: "Aprobar", exact: true }).click();
     await expect
       .poll(async () => (await rpc<{ task: { state: string } }>("tasks.get", { task: task.id })).task.state)
       .toBe("done");
@@ -212,7 +218,9 @@ for (const width of [1280, 390]) {
     await shots(page, "hecha", width, info);
   });
 
-  test(`changes to a delivery are asked in the box, in the chat about that task, at ${width}px`, async ({ page }) => {
+  test(`changes to a delivery nobody keeps are asked in the box, in the chat about it, at ${width}px`, async ({
+    page,
+  }) => {
     await rpc("setup.finish", {});
     const title = `Hotfix con cambios ${width}`;
     const task = await newTask(title, { status: "doing" });
@@ -225,32 +233,27 @@ for (const width of [1280, 390]) {
     const { thread } = (await sent).postDataJSON() as { thread: string };
     const { talk } = await rpc<{ talk?: { id: string } }>("tasks.get", { task: task.id });
     expect(thread).toBe(talk?.id);
-    await expect(drawer.locator(".tasktalk").getByText("Acortá el slide", { exact: true })).toBeVisible();
+    await expect(drawer.locator(".transcript").getByText("Acortá el slide", { exact: true })).toBeVisible();
   });
 
-  test(`a proposal: nothing starts until accepted, accept or drop at its foot at ${width}px`, async ({
-    page,
-  }, info) => {
+  test(`a proposal: nothing starts until accepted, accept or drop it on top at ${width}px`, async ({ page }, info) => {
     await rpc("setup.finish", {});
     const title = `Probar el hotfix en el teléfono ${width}`;
     const task = await newTask(title, { propose: true });
     const drawer = await panelOf(page, task, title, width);
-    await expect(drawer.locator(".taskpanel__status")).toContainText("Propuesta");
+    await expect(drawer.locator(".taskhead .taskstate")).toHaveText("Propuesta");
     await expect(drawer.getByRole("region", { name: "No empieza hasta que la aceptes" })).toBeVisible();
     await expect(drawer.getByRole("heading", { name: "Qué haría", exact: true })).toBeVisible();
-    await expect(
-      drawer.getByText("Todavía no tiene sesiones. Al aceptarla se abre su sesión principal."),
-    ).toBeVisible();
-    const foot = drawer.locator(".drawer__foot");
-    await expect(foot.getByRole("button", { name: "Aceptar", exact: true })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Aceptar", exact: true })).toBeVisible();
+    await expect(drawer.getByRole("textbox", { name: /^Pedile cambios a / })).toBeVisible();
     await drawer.getByRole("button", { name: "Más", exact: true }).click();
     await expect(page.getByRole("menuitem").first()).toBeVisible();
-    await expect(page.getByRole("menuitem")).toHaveText(["Copiar ID", "Copiar referencia"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Copiar ID", "Copiar referencia", "Eliminar"]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem")).toHaveCount(0);
     await noSideScroll(page, title);
     await shots(page, "propuesta", width, info);
-    await foot.getByRole("button", { name: "Descartar", exact: true }).click();
+    await changeTask(page, drawer, "Descartar");
     await expect
       .poll(async () => (await rpc<{ task: { state: string } }>("tasks.get", { task: task.id })).task.state)
       .toBe("dropped");

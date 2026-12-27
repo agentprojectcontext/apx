@@ -450,3 +450,13 @@ export async function openSettings(page: Page) {
   await page.getByRole("button", { name: /^Cuenta/ }).click();
   await page.getByRole("menuitem", { name: /^Configuración(?! inicial)/ }).click();
 }
+
+/** What a task open in `within` can be made to do is under its state (DECISIONS.md#d-355). */
+export async function changeTask(page: Page, within: Locator, act: string) {
+  await within.getByRole("button", { name: /(Cambiar el estado|Change the state)$/ }).click();
+  await page.getByRole("menuitem", { name: act, exact: true }).click();
+}
+
+/** A task's two views: its summary and its chat. */
+export const taskView = (within: Locator | Page, view: "Resumen" | "Chat") =>
+  within.getByRole("radiogroup", { name: "Vista", exact: true }).getByRole("radio", { name: view, exact: true });

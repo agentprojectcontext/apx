@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { taskWords } from "../../apps/core/src/testkit/task-words.ts";
-import { expect, openTaskList, test } from "./kit.ts";
+import { changeTask, expect, openTaskList, taskView, test } from "./kit.ts";
 
 const title = "Review Northwind onboarding";
 const original = [
@@ -92,22 +92,18 @@ test("the original chat request survives a summary edit; one responsible session
     await expect.poll(async () => (await task()).primary_session?.agent_ids).toEqual([builder.id]);
     const primary = (await task()).primary_session;
     if (!primary) throw new Error("The responsible session is missing");
-    const seeWork = async () => {
-      await drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
-    };
-    await seeWork();
-    const log = page.getByRole("complementary", { name: "El trabajo", exact: true });
-    await expect(log).toContainText("Ready in this session.");
-    await expect(log.getByRole("textbox")).toHaveCount(0);
-    await log.getByRole("button", { name: /^(Volver a la tarea|Cerrar)$/ }).click();
-    await expect(drawer).toBeVisible();
+    // Its chat is the task's own other view: who works it, with a box to write to them, and back.
+    await taskView(drawer, "Chat").click();
+    await expect(drawer.locator(".transcript")).toContainText("Ready in this session.");
+    await expect(drawer.getByRole("textbox", { name: /Builder/ })).toBeVisible();
+    await taskView(drawer, "Resumen").click();
+    await expect(drawer.getByRole("region", { name: "Progreso" })).toBeVisible();
     await page.evaluate((id) => {
       location.hash = `thread=${id}`;
     }, primary.id);
     await expect(page.locator(".transcript")).toContainText("Ready in this session.");
-    // While it goes on the owner writes to who works it there, or takes it to a chat of theirs.
     await expect(page.getByRole("textbox", { name: /^Escribile a Builder/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Seguir en Chats", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await taskWords(env, { thread: primary.id, text: revision });
     await expect(page.locator(".transcript")).toContainText(delivery);
     await expect.poll(async () => (await task()).result?.text).toBe(delivery);
@@ -137,7 +133,7 @@ test("the original chat request survives a summary edit; one responsible session
     expect(received).toContain(summary);
     expect(received).toContain(revision);
 
-    await page.locator(".chat__taskbtn").click();
+    await taskView(page, "Resumen").click();
     await expect(drawer.getByRole("heading", { name: "Resultado" })).toBeVisible();
     await expect(drawer.getByText(delivery, { exact: true })).toBeVisible();
     await expect(drawer.getByRole("tab", { name: "Comentarios anteriores" })).toHaveCount(0);
@@ -218,13 +214,7 @@ test("task panel keeps project scope, editable summary, status and read-only leg
       })
       .toBe(true);
     const colorOf = (el: Element) => getComputedStyle(el).color;
-    expect(await description.evaluate(colorOf)).toBe(await drawer.locator(".drawer__title").evaluate(colorOf));
-    // Each column says what it means where it is picked.
-    await drawer.getByRole("combobox", { name: "Columna", exact: true }).click();
-    await expect(page.getByRole("option", { name: /^Para hacer/ })).toContainText("Decidida: es lo próximo a hacer.");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("option")).toHaveCount(0);
-    await expect(drawer).toBeVisible();
+    expect(await description.evaluate(colorOf)).toBe(await drawer.locator(".taskpanel__title").evaluate(colorOf));
     await drawer.getByText("Detalles", { exact: true }).click();
     await drawer.getByRole("combobox", { name: "Sombrero", exact: true }).click();
     await expect(page.getByRole("option")).toHaveText(["Nadie", /^Roby/, "Builder"]);
@@ -241,7 +231,7 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     await expect(second.locator(".taskdetail__chat")).toHaveCount(0);
     await expect(second.locator(".taskhistory, .taskhistory__empty").first()).toBeVisible();
     await page.getByText(title, { exact: true }).click();
-    await drawer.getByRole("button", { name: "Marcar como hecha", exact: true }).click();
+    await changeTask(page, drawer, "Darla por terminada");
     await expect.poll(async () => (await task()).task.state).toBe("done");
     await drawer.getByRole("button", { name: "Reabrir", exact: true }).click();
     await expect.poll(async () => (await task()).task.state).toBe("open");
@@ -274,19 +264,19 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     await expect.poll(async () => (await task()).task.status).toBe("todo");
     await env.client.call("tasks.update", { task: created.id, status: "doing", awaits_owner: false });
     expect((await env.client.call("threads.get", { thread: created.thread_id })).runs).toHaveLength(0);
-    await drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
-    await expect(page.getByRole("complementary", { name: "El trabajo", exact: true })).toContainText("Ready.");
+    await taskView(drawer, "Chat").click();
+    await expect(drawer.locator(".transcript")).toContainText("Ready.");
     await page.evaluate((id) => {
       location.hash = `thread=${id}`;
     }, work.id);
-    await expect(page.locator(".chat__header")).toContainText("Builder");
+    await expect(page.getByRole("textbox", { name: /Builder/ })).toBeVisible();
     await env.settle(work.id);
     const started = await kickoffs();
     expect(started).toHaveLength(2);
     expect(started[0]?.id).toBe(beforeRelease[0]?.id);
     await expect(page.locator(`[data-msg="${started[1]?.id}"]`)).toBeVisible();
-    await page.locator(".chat__taskbtn").click();
-    await expect(drawer).toBeVisible();
+    await taskView(page, "Resumen").click();
+    await expect(drawer.getByRole("region", { name: "Progreso" })).toBeVisible();
   } finally {
     await page.goto("about:blank");
     await env.core.close();
