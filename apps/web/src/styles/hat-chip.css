@@ -41,3 +41,7 @@
   min-height: var(--shell-header-h);
   padding-block: 6px;
 }
+/* Cut with an ellipsis: the words stay in the box that cuts them. */
+.hatchip .apx-cap {
+  display: contents;
+}

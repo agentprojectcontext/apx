@@ -1,6 +1,7 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { cloneElement, type DragEvent, type HTMLAttributes, type ReactNode, useState } from "react";
+import { centered } from "../centered";
 import { cx } from "../cx";
 import { ContextMenu } from "./ContextMenu";
 import type { MenuEntry } from "./menuEntries";
@@ -117,10 +118,10 @@ export function SegmentedControl({
         return items?.length ? (
           <ContextMenu key={o.value} items={items} render={item}>
             {o.icon}
-            {o.label}
+            {centered(o.label)}
           </ContextMenu>
         ) : (
-          cloneElement(item, undefined, o.icon, o.label)
+          cloneElement(item, undefined, o.icon, centered(o.label))
         );
       })}
     </RadioGroup>

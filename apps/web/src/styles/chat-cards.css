@@ -606,3 +606,7 @@
   text-align: left;
   white-space: normal;
 }
+/* Cut with an ellipsis: the words stay in the box that cuts them. */
+.browserpart__compact .apx-cap {
+  display: contents;
+}

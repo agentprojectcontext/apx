@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes, forwardRef, type ReactNode } from "react";
+import { centered } from "../centered";
 import { cx } from "../cx";
 import { Spinner } from "./Spinner";
 
@@ -46,7 +47,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
     >
       {loading ? <Spinner size={size === "lg" ? 16 : 14} /> : leadingIcon}
-      {children != null && <span className="apx-btn__label">{children}</span>}
+      {children != null && <span className="apx-btn__label">{centered(children)}</span>}
       {trailingIcon}
     </button>
   );

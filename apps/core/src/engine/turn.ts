@@ -17,6 +17,7 @@ import { readOrganization } from "../apc/org.ts";
 import { ownerDriving, voiceWhileDriving } from "../car/driving.ts";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
+import { writesHats } from "../domain/hat-plans.ts";
 import type { InputRecord } from "../domain/inputs.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import { ownerIdentity, ownerTimeZone } from "../domain/owner.ts";
@@ -833,7 +834,9 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       });
   });
   const hats = noHatsHere(store, thread) ? [] : hatsFor(store, agent);
-  const skills = sealed ? "" : [skillCatalog(available), hatCatalog(hats)].filter(Boolean).join("\n\n");
+  // An agent with no hats to write or wear is not told of them.
+  const guides = writesHats(store, agent) ? available : available.filter((s) => s.name !== "apx-hats");
+  const skills = sealed ? "" : [skillCatalog(guides), hatCatalog(hats)].filter(Boolean).join("\n\n");
   // A room's turn has no history of its own: only its run is in view.
   const inView = room ? new Set([run.id]) : windowRuns(entries, from, run.id);
   const onlyOwner =

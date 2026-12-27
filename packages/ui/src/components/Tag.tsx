@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { centered } from "../centered";
 import { cx } from "../cx";
 
 export interface TagProps extends HTMLAttributes<HTMLSpanElement> {
@@ -18,7 +19,7 @@ export function Tag({ kind = "meta", icon, className, children, ...rest }: TagPr
   return (
     <span className={cx("apx-tag", `apx-tag--${kind}`, className)} {...rest}>
       {icon}
-      {children}
+      {centered(children)}
     </span>
   );
 }

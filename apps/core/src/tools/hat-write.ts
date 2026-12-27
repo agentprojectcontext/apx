@@ -4,7 +4,7 @@ import { HAT_SHAPES, HAT_WORDS_MAX, type HatPlan } from "@apx/protocol";
 import { hatName } from "@apx/protocol/hat-place";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
-import { hatBase, hatPlans, mayUseHats, saveHatPlan } from "../domain/hat-plans.ts";
+import { hatBase, hatPlans, mayUseHats, saveHatPlan, writesHats } from "../domain/hat-plans.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
@@ -37,11 +37,9 @@ export function hatWriteTool(store: Store): Tool {
     description:
       "Hats (sombreros): ways of working the owner puts on a project's agent. Load apx-hats before writing one. No args: the owner's hats and the projects that use them. name + instructions: a new one; with hat, a change to it. asked: saved now, else a card asks the owner. It shows as a card either way.",
     args,
-    // The super-agent, and the one agent of a project, which is who wears them.
     when: (thread) => {
       const agent = store.agents.get(thread.agent_ids[0] ?? "");
-      const wears = agent?.project_id && store.projects.get(agent.project_id)?.hats === agent.id;
-      return (agent?.kind === "secretary" || Boolean(wears)) && worksForOwner(store, thread);
+      return !!agent && writesHats(store, agent) && worksForOwner(store, thread);
     },
     effect: "local",
     deadlineMs: 15_000,

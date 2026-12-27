@@ -711,3 +711,7 @@
   pointer-events: auto;
   box-shadow: var(--apx-shadow-md);
 }
+/* Cut with an ellipsis: the words stay in the box that cuts them. */
+.apx-convrow__top > .apx-tag > .apx-cap {
+  display: contents;
+}

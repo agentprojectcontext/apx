@@ -606,3 +606,7 @@
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-xs);
 }
+/* Cut with an ellipsis: the words stay in the box that cuts them. */
+.ptabs__pick .apx-cap {
+  display: contents;
+}

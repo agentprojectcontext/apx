@@ -1,3 +1,9 @@
+/* Words centred by their capitals: a font's own space above and below differs in each system. */
+.apx-cap {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+
 /* ── Button ────────────────────────────────────────────────────────────────── */
 .apx-btn {
   display: inline-flex;

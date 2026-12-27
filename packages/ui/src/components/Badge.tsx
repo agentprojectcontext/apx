@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { centered } from "../centered";
 import { cx } from "../cx";
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -15,7 +16,7 @@ export function Badge({ tone = "neutral", variant = "soft", dot = false, classNa
   return (
     <span className={cx("apx-badge", `apx-badge--${variant}`, `apx-tone--${tone}`, className)} {...rest}>
       {dot && <span className="apx-badge__dot" aria-hidden="true" />}
-      {children}
+      {centered(children)}
     </span>
   );
 }

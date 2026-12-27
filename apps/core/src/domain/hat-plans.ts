@@ -26,6 +26,10 @@ export function mayUseHats(store: Store, project: string): boolean {
   return store.agents.list().filter((a) => a.project_id === project && a.kind === "agent").length === 1;
 }
 
+/** Whether an agent writes hats for the owner: the super-agent, or the one agent of a project, which wears them. */
+export const writesHats = (store: Store, agent: AgentRecord): boolean =>
+  agent.kind === "secretary" || (!!agent.project_id && store.projects.get(agent.project_id)?.hats === agent.id);
+
 /** Makes a plan one of the owner's hats and lets its project use it. */
 export function saveHatPlan(store: Store, p: HatPlan): HatPlan {
   const old = p.hat ? store.agents.mine().find((h) => h.id === p.hat) : undefined;

@@ -1,5 +1,6 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import type { ReactNode } from "react";
+import { centered } from "../centered";
 import { cx } from "../cx";
 
 export interface TabItem {
@@ -40,7 +41,7 @@ export function Tabs({ items, value, defaultValue, onValueChange, variant = "but
         {items.map((t) => (
           <BaseTabs.Tab key={t.value} value={t.value} disabled={t.disabled} className="apx-tabs__tab">
             {t.icon}
-            {t.label}
+            {centered(t.label)}
             {t.count != null && <span className="apx-tabs__count">{t.count}</span>}
           </BaseTabs.Tab>
         ))}
