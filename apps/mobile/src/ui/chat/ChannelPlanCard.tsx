@@ -97,6 +97,25 @@ export function ChannelPlanCard({
         .join(" · ")}
     />
   ) : null;
+  const web = plan.web;
+  const webLine = web ? (
+    <PlanLine
+      icon={web.who === "off" ? "X" : "Globe"}
+      title={t(`chPlanWeb_${web.who}`)}
+      detail={
+        web.who === "off"
+          ? t("chPlanWebStays")
+          : [
+              web.sites?.only.length ? t("chPlanWebOnly", { sites: web.sites.only.join(", ") }) : t("chPlanWebAny"),
+              web.sites?.never.length ? t("chPlanWebNever", { sites: web.sites.never.join(", ") }) : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+      }
+    />
+  ) : null;
+  const searches = web !== undefined && web.who !== "off";
+  const names = plan.called_by?.names;
   const alone = plan.does.filter((d) => d.mode === "alone");
   const asks = plan.does.filter((d) => d.mode === "ask");
   return (
@@ -108,10 +127,11 @@ export function ChannelPlanCard({
       <Text accessibilityRole="header" style={s.title}>
         {t("chPlanTitle")}
       </Text>
-      {alone.length || a?.how === "book" || plan.knowledge ? (
+      {alone.length || a?.how === "book" || searches || plan.knowledge ? (
         <Lane title={t("chPlanAlone")}>
           {alone.map(line)}
           {a?.how === "book" ? booking : null}
+          {searches ? webLine : null}
           {plan.knowledge ? <PlanLine icon="Check" title={t("chPlanKnows")} words={plan.knowledge} /> : null}
         </Lane>
       ) : null}
@@ -121,12 +141,20 @@ export function ChannelPlanCard({
           {a?.how === "note" ? booking : null}
         </Lane>
       ) : null}
-      {plan.rules ? (
+      {plan.rules || names ? (
         <Lane title={t("chPlanRules")}>
-          <PlanLine icon="ListChecks" title={t("chPlanRulesRead")} words={plan.rules} />
+          {names ? (
+            <PlanLine
+              icon="MessageSquare"
+              title={t("chPlanCalled")}
+              detail={names.length ? t("chPlanCalledNames", { names: names.join(", ") }) : t("chPlanCalledMention")}
+            />
+          ) : null}
+          {plan.rules ? <PlanLine icon="ListChecks" title={t("chPlanRulesRead")} words={plan.rules} /> : null}
         </Lane>
       ) : null}
       <Lane title={t("chPlanCannot")}>
+        {web?.who === "off" ? webLine : null}
         {plan.cannot.map((c) => (
           <PlanLine key={c.what} icon="X" title={c.what} detail={c.why} />
         ))}

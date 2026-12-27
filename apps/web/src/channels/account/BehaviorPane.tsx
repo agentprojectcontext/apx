@@ -8,6 +8,7 @@ import { AnswerPane } from "./AnswerPane.tsx";
 import { ForEveryone } from "./ForEveryone.tsx";
 import { Limit } from "./parts.tsx";
 import type { PaneProps } from "./types.ts";
+import { WebSites } from "./WebSites.tsx";
 import { WhenRow } from "./WhenRow.tsx";
 import { WhomRow } from "./WhomRow.tsx";
 
@@ -83,6 +84,7 @@ export function BehaviorPane({ channel, draft, set, leave }: Omit<PaneProps, "sa
           }))}
         />
       </SettingRow>
+      <WebSites draft={draft} set={set} />
       <SettingRow title={t("acct.limits")} help={<About what={t("acct.limits")}>{t("acct.limitsHint")}</About>}>
         <span className="rooms__limits">
           <Limit

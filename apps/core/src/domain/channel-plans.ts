@@ -9,6 +9,16 @@ export const { find: planAt, inThread: plansIn, set: setPlan } = planCards<Chann
 /** What a plan changes of the account, as it stands: a plan made on something else would undo what the owner did since. */
 export function accountBase(store: Store, channel: string): string {
   const c = store.settings.read("channels").find((x) => x.id === channel);
-  const kept = [c?.knowledge, c?.rules, c?.hours, c?.contacts?.appointments, c?.appointment_minutes];
+  const kept = [
+    c?.knowledge,
+    c?.rules,
+    c?.hours,
+    c?.contacts?.appointments,
+    c?.appointment_minutes,
+    c?.research,
+    c?.web_sites,
+    c?.rooms?.names,
+    c?.rooms?.rooms.map((r) => [r.id, r.mode]),
+  ];
   return digest(kept.map((v) => v ?? null));
 }

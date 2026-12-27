@@ -29,7 +29,8 @@ export async function fakeDiscord(token: string) {
     }>,
     roles: [
       { id: "7000", permissions: String(1 << 10) },
-      { id: "7001", permissions: String((1 << 10) | (1 << 11)) },
+      { id: "7001", permissions: String((1 << 10) | (1 << 11)), tags: { bot_id: "1" } },
+      { id: "7002", permissions: "0", tags: { bot_id: "9" } },
     ],
   };
 
@@ -167,6 +168,8 @@ export async function fakeDiscord(token: string) {
         bot?: boolean;
         room?: string;
         mention?: boolean;
+        /** A role the content names as <@&id>; "7001" is the bot's own. */
+        role?: string;
         replyToBot?: boolean;
         replyTo?: string;
         /** Other people the content names as <@id>. */
@@ -174,13 +177,14 @@ export async function fakeDiscord(token: string) {
       } = {},
     ): string {
       const id = String(nextId++);
-      const guild = opts.guild || Boolean(opts.room);
+      const inServer = opts.guild || Boolean(opts.room);
       const record = {
         id,
-        channel_id: guild ? (opts.room ?? "777") : dm(from.id),
-        ...(guild ? { guild_id: "42" } : {}),
+        channel_id: inServer ? (opts.room ?? "777") : dm(from.id),
+        ...(inServer ? { guild_id: guild.id } : {}),
         author: { ...author(from), ...(opts.bot ? { bot: true } : {}) },
-        content: opts.mention ? `<@1> ${content}` : content,
+        content: opts.role ? `<@&${opts.role}> ${content}` : opts.mention ? `<@1> ${content}` : content,
+        ...(opts.role ? { mention_roles: [opts.role] } : {}),
         mentions: [
           ...(opts.mention ? [{ id: "1", username: "apx_test_bot" }] : []),
           ...(opts.mentions ?? []).map(author),

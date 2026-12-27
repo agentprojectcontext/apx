@@ -6,6 +6,7 @@ export {
   ChannelHours,
   ChannelInfo,
   ChannelResearch,
+  ChannelSites,
   LocalTranscription,
   MailServer,
   PairingRequest,

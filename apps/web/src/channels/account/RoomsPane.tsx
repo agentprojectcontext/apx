@@ -1,7 +1,6 @@
 import type { ChannelInfo, ChannelRooms } from "@apx/protocol";
 import { Input, SettingRow, Switch, Textarea } from "@apx/ui";
 import { SubHead } from "../../config/SectionHead.tsx";
-import { useShownAgents } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
 import { type RoomsKind, roomsWord } from "../kinds.ts";
 import { Limit } from "./parts.tsx";
@@ -32,7 +31,6 @@ export function RoomsSection({
   const places = usePlaces(kind);
   const cur = channel.rooms ?? NO_ROOMS;
   const set = (patch: Partial<ChannelRooms>) => void save({ ...cur, ...patch });
-  const agentName = useShownAgents()[channel.agent_id]?.name;
   // On the owner's own phone, until they allow it, every group is only read whatever its mode.
   const readOnly = ownLine && cur.as_owner !== true;
   const text = (key: "knowledge" | "rules" | "reply_when", max: number, rows: number, label: string) => (
@@ -81,7 +79,7 @@ export function RoomsSection({
           key={cur.names.join(",")}
           aria-label={t("rooms.names")}
           className="rooms__names"
-          placeholder={agentName?.toLowerCase()}
+          placeholder={t("rooms.namesNone")}
           defaultValue={cur.names.join(", ")}
           onBlur={(e) => {
             const names = e.currentTarget.value

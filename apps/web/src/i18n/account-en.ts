@@ -110,7 +110,9 @@ export const enAccount = {
   "rooms.idHint":
     "In Discord, turn on Developer Mode (Settings › Advanced) and right-click the channel › Copy Channel ID.",
   "rooms.names": "What calls it",
-  "rooms.namesHint": "Words that count as calling it, besides an @mention or a reply to it. Comma-separated.",
+  "rooms.namesHint":
+    "Words that count as calling it, besides an @mention or a reply to it. Comma-separated. Empty: only those two.",
+  "rooms.namesNone": "Only an @mention or a reply",
   "rooms.on.rooms": "Use channels",
   "rooms.on.groups": "Use groups",
   "rooms.on.spaces": "Use spaces",
@@ -355,6 +357,14 @@ export const enAccount = {
   "ch.phoneNone": "Not linked yet: until then, what you write to the line is a stranger's.",
   "ch.phoneRemove": "Remove",
   "ch.research": "Search the web",
+  "ch.sites.only": "Only on these sites",
+  "ch.sites.only.none": "Any site",
+  "ch.sites.never": "Never on these",
+  "ch.sites.never.none": "None",
+  "ch.sites.help":
+    "Write a site, like github.com, or a part of it, like github.com/acme/notes. It counts for the people it answers; with you alone it looks anywhere.",
+  "ch.sites.wrong": "“{typed}” is not a site. Write it like github.com.",
+  "ch.sites.remove": "Remove {tag}",
   "ch.research.off": "Off",
   "ch.research.owner": "Only you",
   "ch.research.everyone": "Everyone",
