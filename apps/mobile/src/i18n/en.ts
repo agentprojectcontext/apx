@@ -1074,6 +1074,9 @@ export const en = {
   hatsUsedTasksOne: "1 task",
   hatsUsedRoutines: "{n} routines",
   hatsUsedRoutinesOne: "1 routine",
+  pageDown: "That page is not running now. Ask the agent to start it again.",
+  pageOnlyHere:
+    "That page only opens on the computer where APX runs. To open it from here, turn on Tailscale in Settings › Devices.",
   hatPlanNew: "New hat",
   hatPlanChange: "Changes to a hat of yours",
   hatPlanUpdated: "Updated",

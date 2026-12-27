@@ -942,6 +942,10 @@ export const en = {
   "browser.openWindow": "Open in a separate window",
   "browser.openMenu": "Open elsewhere",
   "link.openApx": "Open in the APX browser",
+  "link.openHere": "Open here",
+  "link.pageDown": "That page is not running now. Ask the agent to start it again.",
+  "link.pageOnlyHere":
+    "That page only opens on the computer where APX runs. To open it from here, turn on Tailscale in Settings › Devices.",
   "link.copy": "Copy link",
   "link.copied": "Link copied",
   "link.go.settings": "Open Settings",

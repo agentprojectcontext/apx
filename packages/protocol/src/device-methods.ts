@@ -229,6 +229,17 @@ export const deviceMethods = {
     access: "human",
   }),
   /**
+   * The address that opens a page this computer serves to itself (localhost) from where the owner is: `here` on this
+   * computer; from another device, one private to their tailnet. Or why it cannot: it is not running, or no tailnet.
+   */
+  "pages.open": deferMethod({
+    params: () => z.object({ url: z.string().max(4000).url(), here: z.boolean() }).strict(),
+    result: () =>
+      z.union([z.object({ url: z.string() }).strict(), z.object({ problem: z.enum(["down", "only_here"]) }).strict()]),
+    effect: true,
+    access: "human",
+  }),
+  /**
    * A one-time code (10 minutes) for the next device, and the addresses it may reach this core on. None when the core
    * listens only on this computer: a phone cannot reach it then.
    */

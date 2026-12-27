@@ -66,6 +66,7 @@ import { Icon } from "./ui/Icon";
 import { BottomSheet, Drawer, ListRow, MenuContext, PageView, type StackPage, useDrawer, usePageStack } from "./ui/kit";
 import { BottomNav, type NavItem } from "./ui/kit/BottomNav";
 import { MediaClient } from "./ui/media/context";
+import { LinkClient } from "./ui/openLink";
 import { makeStyles, useTheme } from "./ui/theme";
 import { useChatFilter } from "./viewPrefs";
 import { boss, callAgent, useNativeVoice } from "./voice";
@@ -646,130 +647,132 @@ export function WorkspaceScreen({
   const resume = top || place === "chats" ? undefined : lastChat.thread;
   return (
     <DocumentNavigation.Provider value={(document) => push({ kind: "document", document })}>
-      <MediaClient.Provider value={workspace.client}>
-        <View style={s.root}>
-          <View style={[s.content, bare && { paddingBottom: insets.bottom }]}>
-            <View style={s.content} {...outOfReach(Boolean(top) || drawer.shown)} {...drawer.swipe}>
-              <MenuContext.Provider value={drawer.open}>
-                {kept.map((item) => (
-                  <PageView key={item.id} on={item.id === place && !top} hidden={item.id !== place} from={from}>
-                    {item.page}
-                  </PageView>
-                ))}
-                {isKept(place) ? null : (
-                  <PageView key={place} on={!top} from={from}>
-                    {sectionPage(place)}
-                  </PageView>
-                )}
-              </MenuContext.Provider>
+      <LinkClient.Provider value={workspace.client}>
+        <MediaClient.Provider value={workspace.client}>
+          <View style={s.root}>
+            <View style={[s.content, bare && { paddingBottom: insets.bottom }]}>
+              <View style={s.content} {...outOfReach(Boolean(top) || drawer.shown)} {...drawer.swipe}>
+                <MenuContext.Provider value={drawer.open}>
+                  {kept.map((item) => (
+                    <PageView key={item.id} on={item.id === place && !top} hidden={item.id !== place} from={from}>
+                      {item.page}
+                    </PageView>
+                  ))}
+                  {isKept(place) ? null : (
+                    <PageView key={place} on={!top} from={from}>
+                      {sectionPage(place)}
+                    </PageView>
+                  )}
+                </MenuContext.Provider>
+              </View>
+              {stack.pages.map((item) => (
+                <PageView key={item.key} on={item.key === top?.key}>
+                  <View
+                    style={s.page}
+                    {...outOfReach(item.key !== top?.key || drawer.shown)}
+                    pointerEvents={item.key === top?.key ? "auto" : "none"}
+                  >
+                    {page(item)}
+                  </View>
+                </PageView>
+              ))}
             </View>
-            {stack.pages.map((item) => (
-              <PageView key={item.key} on={item.key === top?.key}>
-                <View
-                  style={s.page}
-                  {...outOfReach(item.key !== top?.key || drawer.shown)}
-                  pointerEvents={item.key === top?.key ? "auto" : "none"}
-                >
-                  {page(item)}
-                </View>
-              </PageView>
-            ))}
-          </View>
-          {/* After the pages: they change over it, and it stays. The keyboard covers it. */}
-          <View {...outOfReach(drawer.shown)}>
-            {connection.offline && !top ? (
-              <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
-            ) : null}
-            {resume && !bare ? (
-              <ResumeChat thread={resume} data={workspace.data} open={() => showChat(resume)} />
-            ) : null}
-            {bare ? null : (
-              <BottomNav
-                items={bar}
-                value={place}
-                onChange={(id) => (id === "more" ? setMore(true) : goTo(id))}
-                onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
-                center={
-                  lead ? (
-                    <RobyButton
-                      agent={lead}
-                      mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
-                      face={top?.kind === "chat"}
-                      client={workspace.client}
-                      target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
-                      make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
-                      call={() => void callAgent(lead.id)}
-                    />
-                  ) : undefined
-                }
-              />
-            )}
-          </View>
-          <Drawer control={drawer}>
-            <AppMenu
-              data={workspace.data}
-              host={host}
-              online={workspace.online}
-              current={place}
-              go={goTo}
-              openChat={showChat}
-              search={() => {
-                goTo("chats");
-                setFind((n) => n + 1);
-              }}
-              newChat={newChat}
-              close={drawer.close}
-              freeSpace={workspace.freeSpace}
-            />
-          </Drawer>
-          <OneAgentNotice
-            client={workspace.client}
-            online={workspace.online}
-            listen={workspace.listen}
-            agents={workspace.data.agents}
-            projects={workspace.data.projects}
-            openRoutines={() => goTo("routines")}
-          />
-          {more ? <MoreSheet data={workspace.data} current={place} go={goTo} onClose={() => setMore(false)} /> : null}
-          {picker ? (
-            <ChatPicker
-              data={workspace.data}
-              mode={picker}
-              onClose={() => setPicker(undefined)}
-              onOpen={(thread) => showChat(thread, top?.kind === "chat" ? "replace" : "push")}
-              // Made in the core with its first message (see chat/newChat.ts).
-              onCreate={async (agent, projectId) =>
-                showChat(
-                  newChatThread({ agent: agent.id, ...(projectId ? { project: projectId } : {}) }, t("newChat")),
-                  top?.kind === "chat" ? "replace" : "push",
-                )
-              }
-            />
-          ) : null}
-          {menuThread ? (
-            <ChatMenu
-              thread={menuThread}
-              onClose={() => setMenu(undefined)}
-              onRead={() => workspace.readThreads([menuThread.id])}
-              update={(patch) => workspace.updateThread(menuThread.id, patch)}
-              remove={() => workspace.deleteThread(menuThread.id)}
-            />
-          ) : null}
-          {menu === "all" ? (
-            <BottomSheet title={t("navChats")} onClose={() => setMenu(undefined)}>
-              {(dismiss) => (
-                <ListRow
-                  label={t("markAllRead")}
-                  sub={t("unreadChats", { n: unreadIds.length })}
-                  leading={<Icon name="CheckCheck" size={18} color={theme.fgMuted} />}
-                  chevron={false}
-                  onPress={() => dismiss(() => void workspace.readThreads(unreadIds).catch(() => undefined))}
+            {/* After the pages: they change over it, and it stays. The keyboard covers it. */}
+            <View {...outOfReach(drawer.shown)}>
+              {connection.offline && !top ? (
+                <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
+              ) : null}
+              {resume && !bare ? (
+                <ResumeChat thread={resume} data={workspace.data} open={() => showChat(resume)} />
+              ) : null}
+              {bare ? null : (
+                <BottomNav
+                  items={bar}
+                  value={place}
+                  onChange={(id) => (id === "more" ? setMore(true) : goTo(id))}
+                  onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
+                  center={
+                    lead ? (
+                      <RobyButton
+                        agent={lead}
+                        mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
+                        face={top?.kind === "chat"}
+                        client={workspace.client}
+                        target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
+                        make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
+                        call={() => void callAgent(lead.id)}
+                      />
+                    ) : undefined
+                  }
                 />
               )}
-            </BottomSheet>
-          ) : null}
-        </View>
-      </MediaClient.Provider>
+            </View>
+            <Drawer control={drawer}>
+              <AppMenu
+                data={workspace.data}
+                host={host}
+                online={workspace.online}
+                current={place}
+                go={goTo}
+                openChat={showChat}
+                search={() => {
+                  goTo("chats");
+                  setFind((n) => n + 1);
+                }}
+                newChat={newChat}
+                close={drawer.close}
+                freeSpace={workspace.freeSpace}
+              />
+            </Drawer>
+            <OneAgentNotice
+              client={workspace.client}
+              online={workspace.online}
+              listen={workspace.listen}
+              agents={workspace.data.agents}
+              projects={workspace.data.projects}
+              openRoutines={() => goTo("routines")}
+            />
+            {more ? <MoreSheet data={workspace.data} current={place} go={goTo} onClose={() => setMore(false)} /> : null}
+            {picker ? (
+              <ChatPicker
+                data={workspace.data}
+                mode={picker}
+                onClose={() => setPicker(undefined)}
+                onOpen={(thread) => showChat(thread, top?.kind === "chat" ? "replace" : "push")}
+                // Made in the core with its first message (see chat/newChat.ts).
+                onCreate={async (agent, projectId) =>
+                  showChat(
+                    newChatThread({ agent: agent.id, ...(projectId ? { project: projectId } : {}) }, t("newChat")),
+                    top?.kind === "chat" ? "replace" : "push",
+                  )
+                }
+              />
+            ) : null}
+            {menuThread ? (
+              <ChatMenu
+                thread={menuThread}
+                onClose={() => setMenu(undefined)}
+                onRead={() => workspace.readThreads([menuThread.id])}
+                update={(patch) => workspace.updateThread(menuThread.id, patch)}
+                remove={() => workspace.deleteThread(menuThread.id)}
+              />
+            ) : null}
+            {menu === "all" ? (
+              <BottomSheet title={t("navChats")} onClose={() => setMenu(undefined)}>
+                {(dismiss) => (
+                  <ListRow
+                    label={t("markAllRead")}
+                    sub={t("unreadChats", { n: unreadIds.length })}
+                    leading={<Icon name="CheckCheck" size={18} color={theme.fgMuted} />}
+                    chevron={false}
+                    onPress={() => dismiss(() => void workspace.readThreads(unreadIds).catch(() => undefined))}
+                  />
+                )}
+              </BottomSheet>
+            ) : null}
+          </View>
+        </MediaClient.Provider>
+      </LinkClient.Provider>
     </DocumentNavigation.Provider>
   );
 }

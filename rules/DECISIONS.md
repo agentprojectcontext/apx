@@ -9131,3 +9131,19 @@ card of a hat they had saved stayed as big as before with buttons of its own, an
   newest, and the turn a saved card starts goes on with it: nobody has to write a sentence for the agent.
 - **A turn says once what it did to each hat**: one card per hat it wrote, saved or updated, and one list (`hat_list`)
   for the ones added, updated, turned on or off and deleted.
+
+<a id="d-351"></a>
+## D-351 — 2026-12-27 — A page this computer serves to itself opens from any of the owner's devices
+
+The owner's words: an agent's preview opened a window apart, with an address their phone cannot reach; it should open
+beside the chat, and from the phone at a remote link, without the agent having to know or say it.
+
+- **The app decides where, when the link is pressed.** Agents go on writing `http://127.0.0.1:…`. On the computer it opens
+  in APX's browser, with the owner's own one beside it. From another device `pages.open` gives an address that works there.
+- **Only on the owner's tailnet, never public.** `tailscale serve` on a port nothing else uses there: one already served
+  may have Funnel on, so it is neither reused nor closed. With no tailnet the person is told what to turn on.
+- **Only what answers as a web page**, only this computer's own addresses, and only when the owner presses it: the method
+  is not for agents. It stops being served twelve hours after it was last opened, when the core starts, and when access
+  leaves the tailnet.
+- **A link to the owner's own network** (a tailnet or home address) opens beside the chat the same way, as it is written.
+- **One that is not running says so** instead of an error page.

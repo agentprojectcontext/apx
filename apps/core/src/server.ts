@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BROWSER_CAP, type HarnessId, TabInfo } from "@apx/protocol";
+import { accessOf, BROWSER_CAP, type HarnessId, TabInfo } from "@apx/protocol";
 import {
   createDesktopInstaller,
   type DesktopInstaller,
@@ -13,7 +13,7 @@ import {
 } from "../../../packages/install/src/desktop.ts";
 import { prepareLocalTarget } from "../../../packages/install/src/paths.ts";
 import { desktopSessionEnv } from "../../../packages/install/src/session.ts";
-import { createAccess, type TailscaleRun } from "./access.ts";
+import { createAccess, findTailscale, type TailscaleRun, tailscaleRunner } from "./access.ts";
 import { accountClient } from "./account/client.ts";
 import { createPhoneLinks } from "./account/phone-links.ts";
 import { createAccount } from "./account/session.ts";
@@ -114,6 +114,7 @@ import { createHeadlessBrowser } from "./nodes/headless-browser.ts";
 import { createWidgetPages } from "./nodes/widget-pages.ts";
 import { officeScheduler } from "./office-wiring.ts";
 import { createOwnTools } from "./own-tools.ts";
+import { createPageLinks } from "./page-links.ts";
 import { createChatgptLogin } from "./providers/chatgpt-login.ts";
 import { createLlm, type Llm, NO_KEY, type SignIn } from "./providers/llm.ts";
 import { createLocalModels, firstByteBudget, localChat } from "./providers/local-models.ts";
@@ -449,6 +450,18 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     if (recovery.state === "needs_recovery") log.warn({ migration: recovery.id }, "project move needs recovery");
   // The port this core answers on: the configured one, or the one the OS gave (tests listen on 0).
   let listening = config.port || 7440;
+  const pages = createPageLinks({
+    home: config.home,
+    mode: () => accessOf({ APX_HOST: config.host, APX_PUBLIC_URL: config.publicUrl }),
+    port: () => listening,
+    tailscale: () => {
+      if (opts.tailscale) return opts.tailscale;
+      const bin = findTailscale();
+      return bin ? tailscaleRunner(bin) : undefined;
+    },
+  });
+  // What the core before this one left open to the owner's devices.
+  void pages.closeAll();
   const imessage =
     opts.imessage === undefined
       ? process.platform === "darwin" && config.imessage
@@ -1100,6 +1113,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
         // Only a supervisor brings a stopped core back.
         restart: config.supervised ? opts.restart : undefined,
       }),
+      pages,
       store,
       log,
       identity,

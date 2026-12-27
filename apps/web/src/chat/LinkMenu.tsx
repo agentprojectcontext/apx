@@ -1,3 +1,4 @@
+import { isHomePage } from "@apx/protocol";
 import { Button, ContextMenu, Icons, Tooltip } from "@apx/ui";
 import { type ReactNode, Suspense } from "react";
 import { CONFIG_SECTION_LABELS } from "../config/sectionLabels.ts";
@@ -5,6 +6,7 @@ import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { TaskLink } from "../lazy.ts";
 import { type AppPlace, appPlace } from "./appLinks.ts";
+import { LocalPageLink } from "./LocalPageLink.tsx";
 import { useLinkItems } from "./linkItems.tsx";
 
 /** A link in a message: a click opens it as usual; a right-click says where (APX's browser, another one) or copies it. */
@@ -101,11 +103,10 @@ function AppLink({ href, label }: { href: string; label: ReactNode }) {
   );
 }
 
-/** A link in a message: an app link as its button, any other with its right-click menu. */
+/** A link in a message: an app link or a page of the owner's network as its button, any other with its right-click menu. */
 export function MessageLink({ href, link }: { href: string; link: React.ReactElement }) {
-  return /^apx:/i.test(href) ? (
-    <AppLink href={href} label={(link.props as { children?: React.ReactNode }).children} />
-  ) : (
-    <LinkMenu href={href}>{link}</LinkMenu>
-  );
+  const label = (link.props as { children?: React.ReactNode }).children;
+  if (/^apx:/i.test(href)) return <AppLink href={href} label={label} />;
+  const menu = <LinkMenu href={href}>{isHomePage(href) ? <span>{label}</span> : link}</LinkMenu>;
+  return isHomePage(href) ? <LocalPageLink href={href} label={menu} /> : menu;
 }

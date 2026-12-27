@@ -60,6 +60,7 @@ export type { MailRoute, SentDraft } from "../../../packages/protocol/src/mail-m
 export { isInMessageQueue } from "../../../packages/protocol/src/message-queue.ts";
 export { type NoticeTarget, noticeTarget } from "../../../packages/protocol/src/notice-target.ts";
 export { noticeChannelChoice, noticeText } from "../../../packages/protocol/src/notices.ts";
+export { isOwnPage } from "../../../packages/protocol/src/own-page.ts";
 export { isRestartNotice, supersededRestarts } from "../../../packages/protocol/src/restart-notice.ts";
 export { type PlanStep, planSteps } from "../../../packages/protocol/src/task-plan.ts";
 export { answersAlone, failedAnswer, withOthers } from "../../../packages/protocol/src/unanswered.ts";
