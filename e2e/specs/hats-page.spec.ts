@@ -80,7 +80,9 @@ test("hats are imported several at once, filtered, turned off and reviewed", asy
     await chat.getByRole("button", { name: "Cerrar" }).click();
     await expect(chat).toBeHidden();
     await expect
-      .poll(() => h.store.threads.list().some((t) => t.title === "Revisión de sombreros" && t.archived))
+      .poll(() =>
+        h.store.threads.list({ include_archived: true }).some((t) => t.title === "Revisión de sombreros" && t.archived),
+      )
       .toBe(true);
 
     await page.goto(`${h.env.core.url}/#view=marketplace`);
@@ -102,7 +104,7 @@ test("picking who to talk to leaves the cursor in the message box", async ({ pag
       if (location.protocol === "http:") localStorage.setItem("apx.prefs", JSON.stringify({ language: "es" }));
     });
     await page.goto(`${h.env.core.url}/#view=inbox`);
-    await page.getByRole("button", { name: "Nuevo chat" }).last().click();
+    await page.getByRole("main").getByRole("combobox", { name: "Nuevo chat" }).first().click();
     await page.getByRole("option", { name: /Rosa/ }).first().click();
     const field = page.locator(".chat__composer textarea");
     await expect(field).toBeFocused();

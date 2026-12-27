@@ -173,7 +173,7 @@ export const GROUP: Record<V1Group, { label: MessageKey; body: MessageKey; icon:
   channels: { label: "setup.v1.channels", body: "setup.v1.channelsBody", icon: Icons.Send },
   tasks: { label: "setup.v1.tasks", body: "setup.v1.tasksBody", icon: Icons.ListChecks },
   commitments: { label: "setup.v1.commitments", body: "setup.v1.commitmentsBody", icon: Icons.Calendar },
-  routines: { label: "setup.v1.routines", body: "setup.v1.routinesBody", icon: Icons.Clock },
+  routines: { label: "setup.v1.routines", body: "setup.v1.routinesBody", icon: Icons.RefreshCw },
 };
 
 /** What v1 has, one row per part, each on unless the owner turns it off. */

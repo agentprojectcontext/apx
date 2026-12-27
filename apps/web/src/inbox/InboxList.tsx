@@ -25,7 +25,7 @@ import "./revealOpen.ts";
 const TAB_ICON = {
   chats: <Icons.MessageSquare size={14} className="inbox__tabicon" aria-hidden />,
   channels: <Icons.Send size={14} className="inbox__tabicon" aria-hidden />,
-  routines: <Icons.Clock size={14} className="inbox__tabicon" aria-hidden />,
+  routines: <Icons.RefreshCw size={14} className="inbox__tabicon" aria-hidden />,
   tasks: <Icons.ListChecks size={14} className="inbox__tabicon" aria-hidden />,
 };
 
@@ -360,7 +360,7 @@ export function InboxList() {
             <RoutinesTab entries={tabs.routines} />
           ) : (
             <EmptyState
-              icon={<Icons.Clock />}
+              icon={<Icons.RefreshCw />}
               title={filtered ? t("inbox.filter.none") : t("inbox.tabEmpty.routines")}
             />
           )

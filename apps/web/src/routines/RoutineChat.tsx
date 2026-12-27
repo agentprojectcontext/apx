@@ -226,7 +226,7 @@ function RoutineRuns({
         >
           {more && <div ref={sentinel} className="rtchat__more" aria-hidden="true" />}
           {runs.length === 0 && (
-            <EmptyState icon={<Icons.Clock />} title={t("routineChat.empty.title")}>
+            <EmptyState icon={<Icons.RefreshCw />} title={t("routineChat.empty.title")}>
               {t("routineChat.empty.body")}
             </EmptyState>
           )}
