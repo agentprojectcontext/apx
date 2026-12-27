@@ -279,7 +279,7 @@ export function ItemBrings({
         ) : (
           <SummaryCard variant="outline">
             {b.routines.map((r) => (
-              <SummaryItem key={r} icon={<Icons.Clock size={13} />} title={r} />
+              <SummaryItem key={r} icon={<Icons.RefreshCw size={13} />} title={r} />
             ))}
           </SummaryCard>
         )}

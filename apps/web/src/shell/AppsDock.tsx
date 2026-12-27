@@ -94,7 +94,7 @@ export function AppsDock({ rail }: { rail: boolean }) {
       <SidebarSection
         rail={rail}
         title={t("nav.apps")}
-        icon={<Icons.LayoutGrid size={16} />}
+        icon={<Icons.AppWindow size={16} />}
         count={pinned.length + loose.length}
         running={running.size > 0}
         note={running.size > 0 ? t("nav.appsRunning", { n: running.size }) : undefined}

@@ -116,7 +116,7 @@ function shortcutOf(kind: QuickKind, id: string, state: From): Shortcut | undefi
     return (
       r && {
         label: r.name,
-        icon: <Icons.Clock />,
+        icon: <Icons.RefreshCw />,
         off: !r.enabled,
         open: () => go.routine(id),
         here: (n) => n.view === "inbox" && n.routineId === id,
