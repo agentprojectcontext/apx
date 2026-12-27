@@ -14,6 +14,7 @@ import { WidgetEdit } from "../surfaces/WidgetEdit.tsx";
 import { browserEdit, startEditing, stopEditing } from "./browserEdit.ts";
 import { closeTab, useOpenTabs } from "./openTabs.ts";
 import { LIST_TAB, PanelGroup, PanelList, PanelRow, PanelTabs } from "./PanelTabs.tsx";
+import { PanelHeader } from "./SidePanel.tsx";
 
 /**
  * The widgets made or shown in the open chat, newest first, or the one moved here from the chat; pinning one also puts
@@ -44,13 +45,14 @@ export function WidgetPanel() {
   const open = useOpenTabs(key, focused);
   if (edited) {
     return (
-      <div className="widgets widgets--edit">
-        <header className="widgets__head">
+      <>
+        <PanelHeader kind="widget" actions={<EditToggle id={edited.id} on />}>
           <span className="widgets__title">{edited.title}</span>
-          <EditToggle id={edited.id} on />
-        </header>
-        <WidgetEdit surface={edited} />
-      </div>
+        </PanelHeader>
+        <div className="widgets widgets--edit">
+          <WidgetEdit surface={edited} />
+        </div>
+      </>
     );
   }
   const one = focused ? mine.find((s) => s.id === focused) : undefined;
@@ -65,26 +67,33 @@ export function WidgetPanel() {
   ] as const;
   return (
     <>
-      <PanelTabs
-        label={t("panel.widget")}
-        list={t("panelTabs.all", { n: mine.length })}
-        tabs={tabs}
-        value={one ? one.id : LIST_TAB}
-        onSelect={(id) => go.widget(id === LIST_TAB ? undefined : id)}
-        onClose={(id) => {
-          if (key) closeTab(key, id);
-          if (id === focused) go.widget();
-        }}
-      />
-      {one ? (
-        <div className="widgets">
-          <section className="widgets__item" aria-label={one.title}>
-            <header className="widgets__head">
-              <span className="widgets__title">{one.title}</span>
+      <PanelHeader
+        kind="widget"
+        actions={
+          one && (
+            <>
               <EditToggle id={one.id} on={false} page={one.page} />
               <SurfaceActions surface={one} inChat />
-            </header>
-            <SurfaceFrame surfaceId={one.id} />
+            </>
+          )
+        }
+      >
+        <PanelTabs
+          label={t("panel.widget")}
+          list={t("panelTabs.all", { n: mine.length })}
+          tabs={tabs}
+          value={one ? one.id : LIST_TAB}
+          onSelect={(id) => go.widget(id === LIST_TAB ? undefined : id)}
+          onClose={(id) => {
+            if (key) closeTab(key, id);
+            if (id === focused) go.widget();
+          }}
+        />
+      </PanelHeader>
+      {one ? (
+        <div className={one.page ? "widgets widgets--page" : "widgets"}>
+          <section className="widgets__item" aria-label={one.title}>
+            <SurfaceFrame surfaceId={one.id} fit={one.page ? "fill" : "content"} />
           </section>
         </div>
       ) : !mine.length ? (

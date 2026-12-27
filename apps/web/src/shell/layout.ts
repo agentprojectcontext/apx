@@ -117,7 +117,6 @@ export function computeLayout(
     sidebarOpen?: boolean;
     listW?: number;
     panelW?: number;
-    panelWide?: boolean;
   } & AtSide = {},
 ): Layout {
   const compact = width < BREAKPOINTS.compact;
@@ -138,17 +137,14 @@ export function computeLayout(
   const room = whole - taken;
   const narrow = width - taken < BREAKPOINTS.panelWide;
   const panelMaxW = Math.max(LAYOUT.panelMinW, room - LAYOUT.chatMinW);
-  // Wide: half of what the list leaves (it hides), never under the usual width. A dragged width wins over both.
   const panelW = compact
     ? room
-    : own.panelWide
-      ? Math.max(LAYOUT.panelW, Math.min(Math.round(room / 2), room - LAYOUT.chatMinW))
-      : own.panelW
-        ? clamp(own.panelW, LAYOUT.panelMinW, panelMaxW)
-        : narrow
-          ? Math.min(LAYOUT.panelWNarrow, panelMaxW)
-          : LAYOUT.panelW;
-  const panelFloat = !compact && !own.panelWide && width < BREAKPOINTS.panelFloat && panelOpen && chatShown;
+    : own.panelW
+      ? clamp(own.panelW, LAYOUT.panelMinW, panelMaxW)
+      : narrow
+        ? Math.min(LAYOUT.panelWNarrow, panelMaxW)
+        : LAYOUT.panelW;
+  const panelFloat = !compact && width < BREAKPOINTS.panelFloat && panelOpen && chatShown;
   if (panelFloat) {
     const listW = ownListW || defaultListW;
     return {
@@ -166,10 +162,10 @@ export function computeLayout(
       ...side,
     };
   }
-  // A panel dragged wide enough to squeeze the chat under its minimum folds the list away, like the wide toggle.
+  // A panel dragged wide enough to squeeze the chat under its minimum folds the list away.
   const crowded = room - panelW - (ownListW || defaultListW) < LAYOUT.chatMinW;
   const hideList = panelOpen
-    ? (narrow || Boolean(own.panelWide) || (Boolean(own.panelW) && crowded)) && chatShown
+    ? (narrow || (Boolean(own.panelW) && crowded)) && chatShown
     : side.workW > 0 && room - (ownListW || defaultListW) < LAYOUT.chatMinW;
   const listW = compact ? room : hideList ? 0 : ownListW || defaultListW;
   const chatW = room - listW - (panelOpen ? panelW : 0);

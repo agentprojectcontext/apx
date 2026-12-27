@@ -40,6 +40,7 @@ import { EXTERNAL_SESSIONS_NEWS } from "./external-sessions.ts";
 import { GOOGLE_PHONE_NEWS } from "./google-phone.ts";
 import { GOOGLE_SHEETS_NEWS } from "./google-sheets.ts";
 import { GROUP_CHATS_NEWS } from "./group-chats.ts";
+import { GUIDES_3D_NEWS } from "./guides-3d.ts";
 import { HELPER_MODEL_NEWS } from "./helper-model.ts";
 import { HERMES_IMPORT_NEWS } from "./hermes-import.ts";
 import { HOME_CHANNEL_SWITCH_NEWS } from "./home-channel-switch.ts";
@@ -847,6 +848,7 @@ export const NEWS: readonly NewsEntry[] = [
   },
   PROJECT_HATS_NEWS,
   ENTER_AGENT_PAGE_NEWS,
+  GUIDES_3D_NEWS,
   ...OLDER_NEWS,
 ];
 

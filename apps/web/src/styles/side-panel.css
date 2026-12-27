@@ -21,9 +21,9 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: var(--shell-header-h);
-  padding: 0 8px 0 16px;
+  padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--apx-border);
 }
 .sidepanel__headmain {
@@ -31,6 +31,21 @@
   min-width: 0;
   display: flex;
   align-items: center;
+}
+/* Which tool this is, before its tabs; its name on hover. */
+.sidepanel__kind {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  color: var(--apx-fg);
+}
+.sidepanel__acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .sidepanel__title {
   display: inline-flex;
@@ -57,6 +72,21 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Full: over every column of its window, which stay as they were underneath. */
+.sidepanel.is-full {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: auto;
+  border-left: 0;
+}
+.chan__owner:has(> .sidepanel.is-full) {
+  position: relative;
+}
+:is(.workspace, .chan__owner):has(> .sidepanel.is-full) > :not(.sidepanel),
+.chatpane.is-covered > .chatpane__body {
+  visibility: hidden;
 }
 .sidepanel > .chat__scroll {
   min-width: 0;

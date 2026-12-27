@@ -93,10 +93,8 @@ export function Shell() {
   const peek = useNav((s) => s.peekTaskId != null && s.view !== "tasks");
   const widgetChat = useSlice(widgetChatOpen, (s) => s.threadId != null);
   const live = useAnyLive();
-  const panelWide = useNav((s) => s.panelWide);
   const layout = computeLayout(width, panelOpen, chat && threadId != null, transcript, {
     ...own,
-    panelWide,
     floatW: beside.floatW,
     work: beside.work != null,
     page: !chat,

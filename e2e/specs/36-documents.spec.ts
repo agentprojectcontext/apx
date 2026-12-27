@@ -39,7 +39,7 @@ test("documentos: txt como Markdown, apertura explícita, fuente, descarga y rec
     await send("Report.txt", 2);
     const panel = page.locator(".sidepanel");
     await expect(panel).toBeVisible();
-    await expect(panel.getByText("Documentos", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("img", { name: "Documentos", exact: true })).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Project report", exact: true })).toBeVisible();
     await expect(panel.getByRole("cell", { name: "Ready", exact: true })).toBeVisible();
     await expect(page.locator(".documentpart").getByText("Documento", { exact: true })).toBeVisible();

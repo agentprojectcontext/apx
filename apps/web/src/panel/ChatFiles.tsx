@@ -11,6 +11,7 @@ import { nav } from "../shell/nav.ts";
 import { usePaneNav } from "../shell/paneScope.ts";
 import { closeTab, renameTab, useOpenTabs } from "./openTabs.ts";
 import { LIST_TAB, PanelTabs } from "./PanelTabs.tsx";
+import { PanelHeader } from "./SidePanel.tsx";
 
 type Scope = "chat" | "temp";
 /** A tab is a file in one of the two folders: `chat:src/app.ts`, `temp:notes.md`. */
@@ -76,51 +77,55 @@ export function ChatFiles({
   };
   const shown = active === LIST_TAB ? undefined : tabOf(active);
   return (
-    <div className="chatfiles">
-      <PanelTabs
-        label={t("panel.files")}
-        list={t("panelTabs.explorer")}
-        tabs={open.map((id) => {
-          const { path } = tabOf(id);
-          return { id, label: path.split("/").at(-1) ?? path, icon: <FileIcon path={path} /> };
-        })}
-        value={active}
-        onSelect={setActive}
-        onClose={(id) => {
-          const left = closeTab(key, id);
-          if (id === active) setActive(left.at(-1) ?? LIST_TAB);
-        }}
-      />
-      {shown && (
-        <section className="files__view chatfiles__file" aria-label={shown.path}>
-          <FileView key={active} where={where(shown.scope)} path={shown.path} />
-        </section>
-      )}
-      {/* Kept while a file is in front, so the folders opened in the tree stay open. */}
-      <div className="chatfiles__explorer" hidden={Boolean(shown)}>
-        <div className="chatfiles__bar">
-          <SegmentedControl
-            size="sm"
-            label={t("files.scope")}
-            value={scope}
-            onValueChange={(v) => setScope(v as Scope)}
-            options={[
-              { value: "chat", label: t("files.scope.chat") },
-              { value: "temp", label: t("files.scope.temp") },
-            ]}
-          />
-          {scope === "temp" && <p className="chatfiles__note">{t("files.tempNote")}</p>}
-        </div>
-        <FileTree
-          key={scope}
-          where={where(scope)}
-          root={scope === "chat" ? root : undefined}
-          label={scope === "chat" ? label : t("files.scope.temp")}
-          picked={undefined}
-          onPick={(path) => setActive(tabId(scope, path))}
-          onChange={(c) => changed(scope, c)}
+    <>
+      <PanelHeader kind="files">
+        <PanelTabs
+          label={t("panel.files")}
+          list={t("panelTabs.explorer")}
+          tabs={open.map((id) => {
+            const { path } = tabOf(id);
+            return { id, label: path.split("/").at(-1) ?? path, icon: <FileIcon path={path} /> };
+          })}
+          value={active}
+          onSelect={setActive}
+          onClose={(id) => {
+            const left = closeTab(key, id);
+            if (id === active) setActive(left.at(-1) ?? LIST_TAB);
+          }}
         />
+      </PanelHeader>
+      <div className="chatfiles">
+        {shown && (
+          <section className="files__view chatfiles__file" aria-label={shown.path}>
+            <FileView key={active} where={where(shown.scope)} path={shown.path} />
+          </section>
+        )}
+        {/* Kept while a file is in front, so the folders opened in the tree stay open. */}
+        <div className="chatfiles__explorer" hidden={Boolean(shown)}>
+          <div className="chatfiles__bar">
+            <SegmentedControl
+              size="sm"
+              label={t("files.scope")}
+              value={scope}
+              onValueChange={(v) => setScope(v as Scope)}
+              options={[
+                { value: "chat", label: t("files.scope.chat") },
+                { value: "temp", label: t("files.scope.temp") },
+              ]}
+            />
+            {scope === "temp" && <p className="chatfiles__note">{t("files.tempNote")}</p>}
+          </div>
+          <FileTree
+            key={scope}
+            where={where(scope)}
+            root={scope === "chat" ? root : undefined}
+            label={scope === "chat" ? label : t("files.scope.temp")}
+            picked={undefined}
+            onPick={(path) => setActive(tabId(scope, path))}
+            onChange={(c) => changed(scope, c)}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

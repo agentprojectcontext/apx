@@ -104,7 +104,7 @@ test("Computer installs only on enable, shows the chat agent's screen, follows A
     await expect(computer.getByText("0 de 2 pantallas de agentes en uso")).toBeVisible();
     // Roby works on the computer: the panel shows its screen, in its hands until the owner takes it.
     await env.client.call("threads.send", { thread: robyChat.id, text: "Work on the computer" });
-    await expect(computer.getByRole("combobox", { name: "Pantalla" })).toHaveText(/Roby · :101 · trabajando/);
+    await expect(computer.getByRole("tab", { name: "Roby · :101 · trabajando" })).toBeVisible();
     expect(calls).toContain("screen 1:light");
     await expect(computer.locator(".computer__locked")).toBeVisible();
     await expect(computer.locator(".computer__notice")).toHaveCount(0);

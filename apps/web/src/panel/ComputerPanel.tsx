@@ -1,4 +1,4 @@
-import { Button, Icons, Select } from "@apx/ui";
+import { Button, IconButton, Icons } from "@apx/ui";
 import { useState } from "react";
 import { screenChat, screensUp } from "../computers/agent.ts";
 import { ComputerError } from "../computers/ComputerError.tsx";
@@ -8,8 +8,10 @@ import { go } from "../shell/nav.ts";
 import { usePaneNav } from "../shell/paneScope.ts";
 import { ComputerConsole } from "./ComputerConsole.tsx";
 import { ComputerSettings } from "./ComputerSettings.tsx";
+import { ControlBar } from "./ControlBar.tsx";
 import { ControlLock } from "./ControlLock.tsx";
-import { PanelHeader, PanelTitle } from "./SidePanel.tsx";
+import { PanelTabs } from "./PanelTabs.tsx";
+import { PanelHeader } from "./SidePanel.tsx";
 import { useComputer } from "./useComputer.ts";
 import { useVmDisplay } from "./useVmDisplay.ts";
 import "../styles/computer.css";
@@ -57,46 +59,60 @@ function ComputerPanelBody() {
   return (
     <div className="computer">
       <PanelHeader
+        kind="computer"
         actions={
           <>
             {ready && (
-              <Button size="sm" variant="ghost" title={t("computer.reconnect")} onClick={reconnect}>
-                {t("computer.reconnect")}
-              </Button>
+              <IconButton
+                size="sm"
+                label={t("computer.reconnect")}
+                icon={<Icons.RefreshCw size={14} />}
+                onClick={reconnect}
+              />
             )}
-            {(ready || phase === "preparing" || phase === "error") && (
+            {(ready || phase === "error") && (
+              <IconButton
+                size="sm"
+                label={t("computer.stop")}
+                icon={<Icons.Power size={14} />}
+                disabled={busy}
+                onClick={() => void operate("stop")}
+              />
+            )}
+            {phase === "preparing" && (
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void operate("stop")}>
-                {t(phase === "preparing" ? "computer.cancelInstall" : "computer.stop")}
+                {t("computer.cancelInstall")}
               </Button>
             )}
           </>
         }
       >
-        <div className="computer__toolbar">
-          <PanelTitle kind="computer">{t("computer.title")}</PanelTitle>
-          <span className={`computer__status ${state === "connected" ? "is-on" : ""}`} />
-          {r && <span className="computer__badge">{t("computer.badge", badge)}</span>}
-        </div>
+        {ready && screens.length > 0 && (
+          <PanelTabs
+            label={t("computer.pickScreen")}
+            tabs={screens.map((s) => ({
+              id: String(s.screen),
+              label: label(s),
+              dot: s.control === "human" ? "user" : s.run ? "agent" : "idle",
+            }))}
+            value={shown === undefined ? undefined : String(shown)}
+            onSelect={(id) => pick(Number(id))}
+          />
+        )}
       </PanelHeader>
       {ready && (
         <div className="computer__controlbar">
-          {screens.length > 0 && (
-            <Select
-              size="sm"
-              label={t("computer.pickScreen")}
-              value={shown === undefined ? null : String(shown)}
-              placeholder={t("computer.noScreen")}
-              onValueChange={(v) => v !== null && pick(Number(v))}
-              options={screens.map((s) => ({ value: String(s.screen), label: label(s) }))}
-            />
-          )}
+          <span>
+            <span className={`computer__status ${state === "connected" ? "is-on" : ""}`} />
+            {r && t("computer.badge", badge)}
+          </span>
           <span className="computer__held">{t("computer.screensHeld", { held, max: status?.max_screens ?? 1 })}</span>
-          {current && manual && (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void operate("agent")}>
-              {t("computer.returnControl")}
-            </Button>
-          )}
         </div>
+      )}
+      {ready && current && manual && (
+        <ControlBar tone="brand" action={t("computer.returnControl")} busy={busy} onAct={() => void operate("agent")}>
+          {t("browser.youControl")}
+        </ControlBar>
       )}
       {ready && chat && !chat.on && chat.agent && (
         <div className="computer__controlbar">

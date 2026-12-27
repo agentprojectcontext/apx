@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { declaresApp, declaresLive, inlineKit, parseLiveDuration, usesKit } from "./kit.ts";
+import { declaresApp, declaresLive, declaresPage, inlineKit, parseLiveDuration, usesKit } from "./kit.ts";
 
 const KIT = "window.APX={kit:'1'};";
 
@@ -47,6 +47,13 @@ test("an app is declared by the meta tag or the html attribute, not by mentionin
   assert.ok(declaresApp('<html lang="en" data-ax-surface="app"><body></body></html>'));
   assert.equal(declaresApp('<meta name="apx-surface" content="widget">'), false);
   assert.equal(declaresApp("<p>Use data-ax-surface for apps</p>"), false);
+});
+
+test("a page with its own look is declared by the meta tag alone", () => {
+  assert.ok(declaresPage('<meta name="apx-surface" content="page">'));
+  assert.ok(declaresPage("<meta content=page name=apx-surface>"));
+  assert.equal(declaresPage('<meta name="apx-surface" content="app">'), false);
+  assert.equal(declaresPage("<p>apx-surface page</p>"), false);
 });
 
 test("a live page declares it with a meta tag, on or for a while after it was last seen", () => {

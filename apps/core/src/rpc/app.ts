@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { BASE_PROJECT_ID, type Organization, type ProjectKind, siteOrigin } from "@apx/protocol";
-import { declaresApp } from "../../../../packages/surfaces/src/kit.ts";
+import { declaresApp, declaresPage } from "../../../../packages/surfaces/src/kit.ts";
 import { APX_DIR, holdsApxHome, holdsApxHomeMessage, moveLegacyFolder, needsFolderMove } from "../apc/folder.ts";
 import { folderSettled, tellFolderMove } from "../apc/folder-notice.ts";
 import { folderVersions, keepVersions } from "../apc/folder-versions.ts";
@@ -380,7 +380,7 @@ export function appHandlers(deps: {
           pinned: p.pinned,
           // A page written as an app (its apx-surface meta) is one unless the call says otherwise.
           app: p.app ?? (declaresApp(p.html) ? true : undefined),
-          page: p.page,
+          page: p.page ?? (declaresPage(p.html) ? true : undefined),
           connect: p.connect,
         }),
       );

@@ -17,6 +17,17 @@
   border-radius: var(--apx-radius-lg);
   background: var(--apx-surface);
 }
+/* A web page takes the whole panel and scrolls inside, as in a browser. */
+.widgets--page {
+  padding: 0;
+}
+.widgets--page > .widgets__item {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
 .widgets__head {
   display: flex;
   align-items: center;
@@ -316,15 +327,42 @@
   overflow: hidden;
 }
 
-/* ── Tool tabs: the list chip, then each opened item (PanelTabs) ───────────── */
-.ptabs {
+/* Who drives a tool's screen, only while there is something to decide (ControlBar). */
+.ctrlbar {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 38px;
+  padding: 5px 8px 5px 14px;
+  background: var(--apx-fill);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.ctrlbar.is-brand {
+  background: var(--apx-brand-soft);
+  color: var(--apx-brand-soft-fg);
+}
+.ctrlbar.is-warning {
+  background: var(--apx-warning-soft);
+  color: var(--apx-warning-soft-fg);
+}
+.ctrlbar > svg,
+.ctrlbar > button {
+  flex: none;
+}
+.ctrlbar__text {
+  flex: 1;
   min-width: 0;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--apx-border);
+}
+
+/* ── Tool tabs: the list chip, then each opened item (PanelTabs) ───────────── */
+.ptabs {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .ptabs__strip {
   flex: 1;

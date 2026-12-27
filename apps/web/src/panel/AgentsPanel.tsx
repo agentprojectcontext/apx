@@ -169,6 +169,7 @@ export function AgentsPanel() {
         actions={
           selected && (
             <IconButton
+              size="sm"
               label={t("processes.maximize")}
               icon={<Icons.ExternalLink size={14} />}
               onClick={() => {
@@ -178,18 +179,19 @@ export function AgentsPanel() {
             />
           )
         }
-      />
-      <PanelTabs
-        label={t("panel.agents")}
-        list={t("panelTabs.all", { n: activeCount + done.length })}
-        tabs={tabs}
-        value={selected ?? LIST_TAB}
-        onSelect={(id) => (id === LIST_TAB ? go.agents() : go.subthread(id))}
-        onClose={(id) => {
-          if (key) closeTab(key, id);
-          if (id === selected) go.agents();
-        }}
-      />
+      >
+        <PanelTabs
+          label={t("panel.agents")}
+          list={t("panelTabs.all", { n: activeCount + done.length })}
+          tabs={tabs}
+          value={selected ?? LIST_TAB}
+          onSelect={(id) => (id === LIST_TAB ? go.agents() : go.subthread(id))}
+          onClose={(id) => {
+            if (key) closeTab(key, id);
+            if (id === selected) go.agents();
+          }}
+        />
+      </PanelHeader>
       {selected ? (
         loadState === "error" || (loadState === "ready" && !thread) ? (
           <EmptyState icon={<Icons.TriangleAlert />} title={t("chat.notFound.title")} />

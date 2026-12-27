@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apx-surface" content="page">
+<meta name="apx-guide" content="draft">
+<title>3D guide</title>
+<style>
+:root{--ink:#16323f;--soft:#4c6472;--line:#d3dee4;--stage:#f1f6f9;--on:#17384a;--ok:#0b6b55;--okbg:#dff2ec}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;height:100vh;min-height:560px;background:#fff;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:14px 20px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:19px;letter-spacing:-.02em}
+h1 small{margin-left:8px;color:var(--soft);font-size:13px;font-weight:600;letter-spacing:0}
+#legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;color:var(--soft);font-size:13px}
+#legend span::before,.dot::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:var(--c)}
+button{height:36px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#9fb4bf}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+button[aria-selected=true],button[aria-pressed=true]{border-color:var(--on);background:var(--on);color:#fff}
+#tabs{display:flex;gap:8px;padding:10px 18px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+main{flex:1;min-height:0;display:flex}
+#stage{position:relative;flex:1;min-width:0;background:var(--stage);overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#tools{position:absolute;top:10px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:none}
+#tools button{height:32px;padding:0 11px;font-size:12px;pointer-events:auto}
+#zoom{position:absolute;right:10px;bottom:8px;color:var(--soft);font:12px ui-monospace,Menlo,monospace}
+.label{position:absolute;left:0;top:0;padding:4px 9px;border-radius:8px;background:var(--c);color:#fff;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+.dim{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600}
+aside{flex:none;width:290px;padding:22px;border-left:1px solid var(--line);overflow-y:auto}
+.eyebrow{margin:0 0 6px;color:var(--ok);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+h2{margin:0 0 14px;font-size:22px;line-height:1.15;letter-spacing:-.02em}
+aside label{display:block;margin-bottom:18px;font-size:14px;font-weight:600}
+input[type=range]{display:block;width:100%;margin-top:10px;accent-color:var(--ok)}
+aside p,aside ol{margin:0 0 12px}
+aside ol{padding-left:20px}
+aside li{margin-bottom:6px}
+table{width:100%;margin:0 0 14px;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td+td{padding-left:10px;text-align:right;font-weight:600}
+.note{padding:10px 12px;border-radius:9px;background:var(--okbg);color:#0a4f40;font-size:14px}
+.fine{color:var(--soft);font-size:13px}
+footer{flex:none;padding:10px 20px;border-top:1px solid var(--line);color:var(--soft);font-size:12px}
+#flat{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--soft)}
+#flat[hidden]{display:none}
+@media (max-width:640px){
+  body{height:auto;min-height:0}
+  main{flex-direction:column}
+  #stage{flex:none;height:380px}
+  aside{width:auto;border-left:0;border-top:1px solid var(--line)}
+  #legend{margin-left:0}
+}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div id="legend"></div></header>
+<div id="tabs" role="tablist"></div>
+<main>
+  <div id="stage">
+    <canvas tabindex="0"></canvas>
+    <svg id="marks" aria-hidden="true"></svg>
+    <div id="labels"></div>
+    <div id="tools"></div>
+    <div id="zoom"></div>
+    <div id="flat" hidden></div>
+  </div>
+  <aside id="side" role="tabpanel"></aside>
+</main>
+<footer id="hint"></footer>
+<script type="application/json" id="guide">{"title":"3D guide","parts":{},"views":[]}</script>
+<script>
+"use strict";
+const G = JSON.parse(document.getElementById("guide").textContent);
+const $ = (id) => document.getElementById(id);
+const WORDS = {
+  en: { center: "Center", top: "From above", labels: "Labels", out: "Zoom out", in: "Zoom in", explode: "Separate the parts", hint: "Drag to turn · wheel to zoom · Shift and drag to move · double click to center", flat: "This device cannot draw the 3D model. The instructions are beside it." },
+  es: { center: "Centrar", top: "Desde arriba", labels: "Rótulos", out: "Alejar", in: "Acercar", explode: "Separar piezas", hint: "Arrastrá para girar · rueda para acercar · Shift y arrastrar para mover · doble clic para centrar", flat: "Este dispositivo no puede dibujar el modelo 3D. Las instrucciones están al lado." },
+};
+const lang = String(G.lang || "en").slice(0, 2);
+const W = { ...(WORDS[lang] || WORDS.en), ...(G.words || {}) };
+document.documentElement.lang = lang;
+const el = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+
+/* ── Shapes: lists of triangles, 9 numbers each, in millimetres, Z up ── */
+const quad = (out, a, b, c, d) => out.push(...a, ...b, ...c, ...a, ...c, ...d);
+const ring = (r, z, n) => Array.from({ length: n }, (_, i) => [r * Math.cos((i * 2 * Math.PI) / n), r * Math.sin((i * 2 * Math.PI) / n), z]);
+function tube(out, r, bore, z0, z1, n) {
+  const a = ring(r, z0, n), b = ring(r, z1, n), c = ring(bore, z0, n), d = ring(bore, z1, n);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    quad(out, a[i], a[j], b[j], b[i]);
+    if (bore) quad(out, c[j], c[i], d[i], d[j]);
+    if (bore) quad(out, b[i], b[j], d[j], d[i]); else out.push(...b[i], ...b[j], 0, 0, z1);
+    if (bore) quad(out, a[j], a[i], c[i], c[j]); else out.push(...a[j], ...a[i], 0, 0, z0);
+  }
+}
+/** Ear clipping of a simple outline: indices of its triangles. */
+function ears(p) {
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const left = p.map((_, i) => i), out = [];
+  for (let guard = p.length * p.length; left.length > 2 && guard > 0; guard--) {
+    const k = left.findIndex((_, i) => {
+      const [a, b, c] = [left.at(i - 1), left[i], left[(i + 1) % left.length]];
+      if (cross(p[a], p[b], p[c]) <= 0) return false;
+      return !left.some((q) => q !== a && q !== b && q !== c && cross(p[a], p[b], p[q]) >= 0 && cross(p[b], p[c], p[q]) >= 0 && cross(p[c], p[a], p[q]) >= 0);
+    });
+    const i = k < 0 ? 0 : k;
+    out.push(left.at(i - 1), left[i], left[(i + 1) % left.length]);
+    left.splice(i, 1);
+  }
+  return out;
+}
+const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+const SHAPES = {
+  box({ size: [x, y, z] }) {
+    const o = [], [a, b, c] = [x / 2, y / 2, z / 2];
+    const p = (i, j, k) => [i * a, j * b, k * c];
+    quad(o, p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1));
+    quad(o, p(-1, 1, -1), p(1, 1, -1), p(1, -1, -1), p(-1, -1, -1));
+    quad(o, p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1));
+    quad(o, p(1, 1, -1), p(-1, 1, -1), p(-1, 1, 1), p(1, 1, 1));
+    quad(o, p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1));
+    quad(o, p(-1, 1, -1), p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1));
+    return o;
+  },
+  cylinder({ d, h, bore = 0, sides = 48 }) {
+    const o = [];
+    tube(o, d / 2, bore / 2, -h / 2, h / 2, sides);
+    return o;
+  },
+  extrude({ points, h }) {
+    const area = points.reduce((s, p, i) => { const q = points[(i + 1) % points.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
+    const p = area < 0 ? [...points].reverse() : points, o = [], t = ears(p);
+    for (let i = 0; i < t.length; i += 3) {
+      const [a, b, c] = [p[t[i]], p[t[i + 1]], p[t[i + 2]]];
+      o.push(...a, h, ...b, h, ...c, h, ...c, 0, ...b, 0, ...a, 0);
+    }
+    p.forEach((a, i) => { const b = p[(i + 1) % p.length]; quad(o, [...a, 0], [...b, 0], [...b, h], [...a, h]); });
+    return o;
+  },
+  /** A belt, cable or tube that follows its points. */
+  path({ points, d = 2, closed = false }) {
+    const o = [];
+    const runs = closed ? points : points.slice(0, -1);
+    runs.forEach((a, i) => {
+      const b = points[(i + 1) % points.length], v = b.map((x, k) => x - a[k]), len = Math.hypot(...v);
+      if (!len) return;
+      const w = v.map((x) => x / len), s = Math.abs(w[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+      const u = norm(cross(s, w)), n = cross(w, u), t = [];
+      tube(t, d / 2, 0, -d / 6, len + d / 6, 12);
+      for (let q = 0; q < t.length; q += 3) for (let k = 0; k < 3; k++) o.push(a[k] + u[k] * t[q] + n[k] * t[q + 1] + w[k] * t[q + 2]);
+    });
+    return o;
+  },
+  mesh({ v, i, s, o }) {
+    const p = new Int16Array(bytes(v)), out = [];
+    for (const n of new Uint16Array(bytes(i))) out.push(p[n * 3] * s + o[0], p[n * 3 + 1] * s + o[1], p[n * 3 + 2] * s + o[2]);
+    return out;
+  },
+};
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function norm(a) { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }
+/** Degrees about X, then Y, then Z: the rows of the matrix. */
+function turn([x = 0, y = 0, z = 0] = []) {
+  const [a, b, c] = [x, y, z].map((v) => (v * Math.PI) / 180), [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)];
+  return [[cc * cb, cc * sb * sa - sc * ca, cc * sb * ca + sc * sa], [sc * cb, sc * sb * sa + cc * ca, sc * sb * ca - cc * sa], [-sb, cb * sa, cb * ca]];
+}
+const rgb = (hex) => { const n = Number.parseInt(String(hex || "#7f93a0").slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+
+/** A part placed in the world: triangles, normals smoothed where faces nearly agree, and its sharp edges. */
+function build(def) {
+  const kind = Object.keys(SHAPES).find((k) => def[k]);
+  const raw = kind ? SHAPES[kind](def[kind]) : [], m = turn(def.rotate), at = def.at || [0, 0, 0];
+  const n = raw.length / 3, pos = new Float32Array(raw.length), nor = new Float32Array(raw.length), faces = [], share = new Map(), ids = [];
+  const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < n; i++) {
+    const p = [raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]];
+    const q = m.map((r, k) => dot(r, p) + at[k]);
+    pos.set(q, i * 3);
+    q.forEach((x, k) => { min[k] = Math.min(min[k], x); max[k] = Math.max(max[k], x); });
+    ids.push(q.map((x) => Math.round(x * 500)).join());
+  }
+  const point = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+  for (let f = 0; f < n / 3; f++) {
+    const [a, b, c] = [point(f * 3), point(f * 3 + 1), point(f * 3 + 2)];
+    faces.push(cross(b.map((x, k) => x - a[k]), c.map((x, k) => x - a[k])));
+    for (let k = 0; k < 3; k++) { const id = ids[f * 3 + k]; share.has(id) ? share.get(id).push(f) : share.set(id, [f]); }
+  }
+  const unit = faces.map(norm), edges = new Map(), lines = [];
+  for (let i = 0; i < n; i++) {
+    const own = unit[Math.floor(i / 3)], sum = [0, 0, 0];
+    for (const f of share.get(ids[i])) if (dot(unit[f], own) > 0.8) for (let k = 0; k < 3; k++) sum[k] += faces[f][k];
+    nor.set(norm(sum), i * 3);
+  }
+  for (let f = 0; f < faces.length; f++) for (let k = 0; k < 3; k++) {
+    const i = f * 3 + k, j = f * 3 + ((k + 1) % 3), key = [ids[i], ids[j]].sort().join("|"), other = edges.get(key);
+    if (other == null) edges.set(key, f);
+    else if (dot(unit[other], unit[f]) < 0.8) lines.push(...point(i), ...point(j));
+  }
+  if (!n) { min.fill(0); max.fill(0); }
+  return { ...def, pos, nor, count: n, lines: new Float32Array(def.edges === false ? [] : lines), min, max, mid: min.map((x, k) => (x + max[k]) / 2), rgb: rgb(def.color) };
+}
+const parts = {};
+for (const [id, def] of Object.entries(G.parts || {})) parts[id] = build(def);
+
+/* ── Drawing ── */
+const canvas = document.querySelector("canvas");
+const gl = canvas.getContext("webgl", { antialias: true, alpha: true });
+let prog, at = {};
+if (gl) {
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, "attribute vec3 p,n;uniform vec3 R,U,D,T,O;uniform vec3 C;uniform vec2 E;uniform float B;varying vec3 N;void main(){vec3 v=p+O-T;float z=C.x-dot(v,D);N=vec3(dot(n,R),dot(n,U),dot(n,D));gl_Position=vec4(dot(v,R)*C.y,dot(v,U)*C.z,(E.x-B)*z-E.y,z);}"));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, "precision mediump float;varying vec3 N;uniform vec4 K;uniform float L;void main(){if(L>.5){gl_FragColor=vec4(K.rgb*.45*K.a,K.a);return;}vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;float l=.6+.4*max(dot(n,normalize(vec3(-.35,.75,.6))),0.)+.18*max(dot(n,normalize(vec3(.7,-.1,.7))),0.);gl_FragColor=vec4(min(K.rgb*l,1.)*K.a,K.a);}"));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  for (const u of ["R", "U", "D", "T", "O", "C", "E", "B", "K", "L"]) at[u] = gl.getUniformLocation(prog, u);
+  at.p = gl.getAttribLocation(prog, "p");
+  at.n = gl.getAttribLocation(prog, "n");
+  gl.enableVertexAttribArray(at.p);
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const buffer = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+  for (const p of Object.values(parts)) Object.assign(p, { bp: buffer(p.pos), bn: buffer(p.nor), bl: buffer(p.lines) });
+} else { $("flat").hidden = false; $("flat").textContent = W.flat; }
+
+const views = G.views && G.views.length ? G.views : [{ id: "all", label: G.title }];
+let view = views[0], split = 0, labels = true, frame = 0;
+const cam = { yaw: -0.9, pitch: 0.45, zoom: 1, target: [0, 0, 0], fit: 100 };
+const FOV = 1 / Math.tan((28 * Math.PI) / 360);
+const shown = () => (view.show || Object.keys(parts)).filter((id) => parts[id]);
+const ghosts = () => (view.ghost || []).filter((id) => parts[id]);
+const offset = (id) => (parts[id].explode || [0, 0, 0]).map((x) => x * split);
+
+function center() {
+  const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
+  for (const id of (view.focus || shown()).filter((x) => parts[x])) {
+    const o = offset(id), p = parts[id];
+    for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], p.min[k] + o[k]); max[k] = Math.max(max[k], p.max[k] + o[k]); }
+  }
+  if (min[0] > max[0]) return;
+  cam.target = min.map((x, k) => (x + max[k]) / 2);
+  cam.fit = Math.max(1, Math.hypot(...max.map((x, k) => x - min[k])) / 2);
+  cam.zoom = 1;
+}
+function basis() {
+  const [cy, sy, cp, sp] = [Math.cos(cam.yaw), Math.sin(cam.yaw), Math.cos(cam.pitch), Math.sin(cam.pitch)];
+  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+  return { D: [cp * cy, cp * sy, sp], R: [-sy, cy, 0], U: [-sp * cy, -sp * sy, cp], w, h, dist: (cam.fit * FOV * 1.2 * Math.max(1, h / w)) / cam.zoom };
+}
+function project(b, p) {
+  const v = p.map((x, k) => x - cam.target[k]), z = Math.max(b.dist - dot(v, b.D), 0.001);
+  return [b.w / 2 + (dot(v, b.R) * FOV * b.h) / 2 / z, b.h / 2 - (dot(v, b.U) * FOV * b.h) / 2 / z];
+}
+function draw() {
+  frame = 0;
+  const b = basis();
+  $("zoom").textContent = `${Math.round(cam.zoom * 100)} %`;
+  if (gl) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(b.w * dpr), h = Math.round(b.h * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    for (const k of ["R", "U", "D"]) gl.uniform3fv(at[k], b[k]);
+    gl.uniform3fv(at.T, cam.target);
+    const near = b.dist * 0.02, far = b.dist + cam.fit * 8;
+    gl.uniform3f(at.C, b.dist, (FOV * b.h) / b.w, FOV);
+    gl.uniform2f(at.E, (far + near) / (far - near), (2 * far * near) / (far - near));
+    const part = (id, alpha) => {
+      const p = parts[id];
+      if (!p.count) return;
+      gl.uniform3fv(at.O, offset(id));
+      gl.uniform4f(at.K, ...p.rgb, alpha);
+      gl.uniform1f(at.L, 0);
+      gl.uniform1f(at.B, 0);
+      gl.enableVertexAttribArray(at.n);
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.bn);
+      gl.vertexAttribPointer(at.n, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.bp);
+      gl.vertexAttribPointer(at.p, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, p.count);
+      if (!p.lines.length) return;
+      gl.uniform1f(at.L, 1);
+      gl.uniform1f(at.B, 0.0004);
+      gl.disableVertexAttribArray(at.n);
+      gl.vertexAttrib3f(at.n, 0, 0, 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.bl);
+      gl.vertexAttribPointer(at.p, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.LINES, 0, p.lines.length / 3);
+    };
+    const seeThrough = new Set(ghosts());
+    for (const id of shown()) if (!seeThrough.has(id)) part(id, 1);
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    for (const id of seeThrough) part(id, 0.22);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+  marks(b);
+}
+const redraw = () => { frame ||= requestAnimationFrame(draw); };
+
+/** Labels with a line to their part, kept inside the stage and off each other; and dimensions between two points. */
+function marks(b) {
+  const box = $("labels"), svg = $("marks");
+  box.textContent = "";
+  svg.textContent = "";
+  if (!labels) return;
+  const line = (a, c, color) => {
+    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    for (const [k, v] of Object.entries({ x1: a[0], y1: a[1], x2: c[0], y2: c[1], stroke: color, "stroke-width": 1.3 })) l.setAttribute(k, v);
+    svg.append(l);
+  };
+  const taken = [];
+  const put = (node, x, y) => {
+    box.append(node);
+    const w = node.offsetWidth, h = node.offsetHeight;
+    x = Math.min(b.w - w - 6, Math.max(6, x - w / 2));
+    y = Math.min(b.h - h - 6, Math.max(50, y - h / 2));
+    for (let tries = 0; tries < 12; tries++) {
+      const hit = taken.find((r) => x < r[0] + r[2] + 4 && x + w + 4 > r[0] && y < r[1] + r[3] + 4 && y + h + 4 > r[1]);
+      if (!hit) break;
+      y = hit[1] + hit[3] + 5;
+    }
+    taken.push([x, y, w, h]);
+    node.style.transform = `translate(${x}px,${y}px)`;
+    return [x + w / 2, y + h / 2];
+  };
+  for (const d of view.dims || []) {
+    const o = d.part && parts[d.part] ? offset(d.part) : [0, 0, 0];
+    const [p, q] = [d.from, d.to].map((e) => project(b, e.map((x, k) => x + o[k])));
+    line(p, q, "#16323f");
+    put(el("div", d.text, "label dim"), (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+  }
+  for (const l of view.labels || []) {
+    const part = parts[l.part];
+    if (!part) continue;
+    const o = offset(l.part), tip = project(b, (l.at || part.mid).map((x, k) => x + o[k]));
+    let away = [tip[0] - b.w / 2, tip[1] - b.h / 2];
+    // In the middle of the view there is no outward side: it goes up and aside.
+    if (Math.hypot(...away) < 60) away = [away[0] < 0 ? -1 : 1, -1.2];
+    const len = Math.hypot(...away);
+    const node = el("div", l.text || part.name || l.part, "label");
+    node.style.setProperty("--c", l.color || "#17384a");
+    const c = put(node, tip[0] + (away[0] / len) * 70, tip[1] + (away[1] / len) * 48 - 12);
+    line(tip, c, l.color || "#17384a");
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    for (const [k, v] of Object.entries({ cx: tip[0], cy: tip[1], r: 3, fill: "#fff", stroke: l.color || "#17384a", "stroke-width": 1.5 })) dot.setAttribute(k, v);
+    svg.append(dot);
+  }
+}
+
+/* ── The page around it ── */
+const title = $("title");
+title.textContent = G.title || "";
+if (G.version) title.append(el("small", G.version));
+if (G.title) document.title = G.title;
+for (const l of G.legend || []) { const s = el("span", l.label); s.style.setProperty("--c", l.color); $("legend").append(s); }
+$("hint").textContent = W.hint;
+canvas.setAttribute("aria-label", G.title || "3D");
+function open(next, keepHash) {
+  view = next;
+  split = view.explode ?? 0;
+  const c = view.camera || {};
+  cam.yaw = ((c.yaw ?? -52) * Math.PI) / 180;
+  cam.pitch = ((c.pitch ?? 26) * Math.PI) / 180;
+  center();
+  cam.zoom = c.zoom || 1;
+  for (const t of $("tabs").children) {
+    const on = t.dataset.id === view.id;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+  }
+  const side = $("side");
+  side.textContent = "";
+  side.setAttribute("aria-label", view.label || "");
+  if (view.eyebrow) side.append(el("p", view.eyebrow, "eyebrow"));
+  side.append(el("h2", view.title || view.label));
+  if (shown().some((id) => parts[id].explode)) {
+    const label = el("label", W.explode), range = el("input");
+    Object.assign(range, { type: "range", min: 0, max: 1, step: 0.01, value: split });
+    range.oninput = () => { split = Number(range.value); redraw(); };
+    label.append(range);
+    side.append(label);
+  }
+  for (const p of [].concat(view.text || [])) side.append(el("p", p));
+  if (view.steps) { const ol = el("ol"); for (const s of view.steps) ol.append(el("li", s)); side.append(ol); }
+  if (view.table) { const t = el("table"); for (const r of view.table) { const tr = el("tr"); for (const x of r) tr.append(el("td", x)); t.append(tr); } side.append(t); }
+  if (view.note) side.append(el("p", view.note, "note"));
+  if (view.fine) side.append(el("p", view.fine, "fine"));
+  if (!keepHash) try { history.replaceState(null, "", `#${view.id}`); } catch {}
+  redraw();
+}
+for (const v of views) {
+  const t = el("button", v.label || v.id);
+  t.type = "button";
+  t.setAttribute("role", "tab");
+  t.dataset.id = v.id;
+  if (v.color) { t.className = "dot"; t.style.setProperty("--c", v.color); }
+  t.onclick = () => open(v);
+  $("tabs").append(t);
+}
+$("tabs").onkeydown = (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  const i = (views.indexOf(view) + step + views.length) % views.length;
+  open(views[i]);
+  $("tabs").children[i].focus();
+};
+const zoom = (k) => { cam.zoom = Math.min(12, Math.max(0.2, cam.zoom * k)); redraw(); };
+const tool = (text, label, run) => { const b = el("button", text); b.type = "button"; b.setAttribute("aria-label", label); b.onclick = () => run(b); $("tools").append(b); return b; };
+tool(W.center, W.center, () => { center(); redraw(); });
+tool(W.top, W.top, () => { cam.pitch = 1.55; cam.yaw = -Math.PI / 2; redraw(); });
+tool(W.labels, W.labels, (b) => { labels = !labels; b.setAttribute("aria-pressed", labels); redraw(); }).setAttribute("aria-pressed", "true");
+tool("−", W.out, () => zoom(1 / 1.25));
+tool("+", W.in, () => zoom(1.25));
+
+const fingers = new Map();
+let spread = 0;
+canvas.onpointerdown = (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); spread = 0; };
+canvas.onpointerup = canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); spread = 0; };
+canvas.onpointermove = (e) => {
+  const from = fingers.get(e.pointerId);
+  if (!from) return;
+  const [dx, dy] = [e.clientX - from[0], e.clientY - from[1]];
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  const two = fingers.size === 2;
+  if (two) {
+    const [a, b] = [...fingers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (spread) zoom(now / spread);
+    spread = now;
+  }
+  if (two || e.shiftKey || e.buttons === 2) {
+    const b = basis(), k = (2 * b.dist) / (FOV * b.h) / (two ? 2 : 1);
+    cam.target = cam.target.map((x, i) => x - b.R[i] * dx * k + b.U[i] * dy * k);
+  } else {
+    cam.yaw -= dx * 0.008;
+    cam.pitch = Math.min(1.55, Math.max(-1.55, cam.pitch + dy * 0.008));
+  }
+  redraw();
+};
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.ondblclick = () => { center(); redraw(); };
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+canvas.onkeydown = (e) => {
+  const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key];
+  if (k) { e.preventDefault(); cam.yaw += k[0]; cam.pitch = Math.min(1.55, Math.max(-1.55, cam.pitch + k[1])); redraw(); }
+  if (e.key === "+" || e.key === "-") zoom(e.key === "+" ? 1.25 : 0.8);
+};
+new ResizeObserver(redraw).observe($("stage"));
+const named = () => views.find((v) => v.id === decodeURIComponent(location.hash.slice(1)));
+addEventListener("hashchange", () => { const v = named(); if (v && v !== view) open(v, true); });
+open(named() || views[0], true);
+</script>
+</body>
+</html>

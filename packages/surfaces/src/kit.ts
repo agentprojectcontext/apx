@@ -31,6 +31,11 @@ export function declaresApp(html: string): boolean {
   );
 }
 
+/** `<meta name="apx-surface" content="page">`: a web page in its own styles, for one built as a file. */
+export function declaresPage(html: string): boolean {
+  return /<meta\b(?=[^>]*\bname\s*=\s*["']?apx-surface\b)(?=[^>]*\bcontent\s*=\s*["']?page\b)[^>]*>/i.test(html);
+}
+
 const UNIT_MS = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 
 /** "on" → kept while the host has room (Infinity); "15m", "30s", "2h", "1d" → that long after last seen. */
