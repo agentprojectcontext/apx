@@ -47,7 +47,7 @@ export function TaskStateButton({ taskId, named = false }: { taskId: string; nam
       leadingIcon={<Icons.ListChecks size={14} />}
       onClick={() => (open ? nav.set({ peekTaskId: undefined }) : go.task(taskId))}
     >
-      {named && t(open ? "tasks.header.hide" : "tasks.header.show")}
+      {named && <span className="chat__tasksee">{t(open ? "tasks.header.hide" : "tasks.header.show")}</span>}
       <span className={`routinerow__state is-${state.tone}`}>
         <span className="routinerow__dot" />
         {state.label}

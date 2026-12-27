@@ -579,6 +579,12 @@
   align-items: center;
   gap: 8px;
 }
+/* In a narrow chat its title needs the room more. */
+@container chat (max-width: 760px) {
+  .chat__tasksee {
+    display: none;
+  }
+}
 .chat__taskbtn.is-on {
   background: var(--apx-fill-strong);
 }
