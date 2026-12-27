@@ -24,12 +24,9 @@
 .widgets--page > .widgets__item {
   flex: 1;
   min-height: 0;
-  padding: 8px 0 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
-}
-.widgets--page .widgets__head {
-  padding: 0 10px 0 14px;
 }
 .widgets__head {
   display: flex;

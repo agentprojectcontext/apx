@@ -32,7 +32,7 @@ test("a widget shows in the side panel, the chat keeps a card of it, and it come
   await expect(transcript.locator("iframe")).toHaveCount(0);
 
   // The side panel has its own close; the widget opens alone in a window of its own, at this panel's address.
-  const head = panel.locator(".widgets__head");
+  const head = page.locator(".sidepanel__head");
   await expect(head.getByRole("button", { name: "Volver al chat" })).toHaveCount(0);
   let opens = page.waitForEvent("popup");
   await head.getByRole("button", { name: "Más" }).click();

@@ -46,12 +46,10 @@ export function WidgetPanel() {
   if (edited) {
     return (
       <>
-        <PanelHeader kind="widget" />
+        <PanelHeader kind="widget" actions={<EditToggle id={edited.id} on />}>
+          <span className="widgets__title">{edited.title}</span>
+        </PanelHeader>
         <div className="widgets widgets--edit">
-          <header className="widgets__head">
-            <span className="widgets__title">{edited.title}</span>
-            <EditToggle id={edited.id} on />
-          </header>
           <WidgetEdit surface={edited} />
         </div>
       </>
@@ -69,7 +67,17 @@ export function WidgetPanel() {
   ] as const;
   return (
     <>
-      <PanelHeader kind="widget">
+      <PanelHeader
+        kind="widget"
+        actions={
+          one && (
+            <>
+              <EditToggle id={one.id} on={false} page={one.page} />
+              <SurfaceActions surface={one} inChat />
+            </>
+          )
+        }
+      >
         <PanelTabs
           label={t("panel.widget")}
           list={t("panelTabs.all", { n: mine.length })}
@@ -85,11 +93,6 @@ export function WidgetPanel() {
       {one ? (
         <div className={one.page ? "widgets widgets--page" : "widgets"}>
           <section className="widgets__item" aria-label={one.title}>
-            <header className="widgets__head">
-              <span className="widgets__title">{one.title}</span>
-              <EditToggle id={one.id} on={false} page={one.page} />
-              <SurfaceActions surface={one} inChat />
-            </header>
             <SurfaceFrame surfaceId={one.id} fit={one.page ? "fill" : "content"} />
           </section>
         </div>
