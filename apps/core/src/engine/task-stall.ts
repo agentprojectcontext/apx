@@ -7,6 +7,7 @@ import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { noticeTaskStalled } from "../domain/task-attention.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
+import { primaryTaskSession } from "../domain/task-session.ts";
 import { agentTrip, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
 import { homeFollows, QUIET_MS, STALL_BY, takenUpAt } from "./home-news.ts";
@@ -45,7 +46,10 @@ function stalledTask(store: Store, id: string, now: Date, held: ReadonlySet<stri
   const task = store.tasks.get(id);
   const agent = task?.assignee;
   if (!task || !agent || held.has(task.id)) return undefined;
-  const thread = store.threads.byTask(task.id).findLast((t) => t.agent_ids[0] === agent);
+  // The chat that works it: an engine's session on it only helped, and has no tool to move or close a task.
+  const thread =
+    primaryTaskSession(store, task) ??
+    store.threads.byTask(task.id).findLast((t) => t.agent_ids[0] === agent && !t.engine);
   if (!thread || trip(store, thread.id) || agentTrip(store, thread.id, agent)) return undefined;
   const ids = [task.thread_id, ...store.threads.family(thread.id)];
   const last = lastTurn(store, ids);

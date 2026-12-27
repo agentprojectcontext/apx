@@ -151,7 +151,8 @@ const ran = (runId: string) =>
 test("auto: with a web page in the turn, low-impact tools and writing a file in the project run unasked", async () => {
   const t = await chat("Steady");
   const sent = await env.client.call("threads.send", { thread: t.id, text: "busy day" });
-  const { messages } = await env.settle(t.id);
+  // Eight tools in a row, in the file's first run: a machine busy with every suite at once takes over five seconds.
+  const { messages } = await env.settle(t.id, 30_000);
   assert.deepEqual(asked(messages), []);
   assert.deepEqual(ran(sent.run.id), [
     "read_page",

@@ -58,6 +58,9 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
   const thread = store.threads.get(run.thread_id);
   const task = thread?.task_id ? store.tasks.get(thread.task_id) : undefined;
   if (!thread || !task || thread.agent_ids[0] !== run.agent_id || task.assignee !== run.agent_id) return undefined;
+  // An engine's session (Claude Code, Codex) helped with a piece: its answer went back to the chat that works the task,
+  // and it has no tool to move or close one.
+  if (thread.engine) return undefined;
   // In review it is someone else's turn; otherwise the agent working it is on it, unless it was parked.
   if (task.state !== "open" || task.status === "review" || task.awaits_owner || task.proposed || task.paused_at)
     return undefined;

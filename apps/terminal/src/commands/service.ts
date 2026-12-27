@@ -15,6 +15,7 @@ import {
   NODE_FLAGS,
   type ServiceSpec,
   SYSTEMD_UNIT,
+  serviceCache,
   serviceEnv,
   serviceNames,
   serviceOwnsHome,
@@ -110,7 +111,7 @@ function installed(): boolean {
 }
 
 function spec(home: string): ServiceSpec {
-  const env = { ...serviceEnv(process.env), APX_HOME: home, APX_PORT: String(corePort()) };
+  const env = { ...serviceEnv(process.env), ...serviceCache(home), APX_HOME: home, APX_PORT: String(corePort()) };
   const log = path.join(home, "logs", "core.log");
   if (process.env.APX_APP) {
     const b = bundleRun(process.env.APX_APP);
