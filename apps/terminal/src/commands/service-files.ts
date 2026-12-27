@@ -79,7 +79,7 @@ export type ServiceSpec = {
  */
 export function serviceEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const out: Record<string, string> = { APX_SUPERVISED: "1" };
-  for (const k of ["APX_HOME", "APX_APP", "APX_RELEASES", "ELECTRON_RUN_AS_NODE", "APX_WEB_DIST", "PATH"]) {
+  for (const k of ["APX_HOME", "APX_APP", "APX_RELEASES", "ELECTRON_RUN_AS_NODE", "APX_WEB_DIST", "APX_ONE_AGENT", "PATH"]) {
     const v = env[k];
     if (v) out[k] = v;
   }
