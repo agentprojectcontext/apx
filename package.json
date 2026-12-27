@@ -1,7 +1,7 @@
 {
   "name": "@agentprojectcontext/apx",
-  "version": "1.127.0",
-  "description": "APX — unified CLI + daemon for the Agent Project Context (APC) standard.",
+  "version": "1.127.1",
+  "description": "APX: your own team of AI agents, open source and on your machine. This package is v1; get APX v2 at apxagent.app",
   "publishConfig": {
     "access": "public"
   },
@@ -112,5 +112,5 @@
     "type": "git",
     "url": "git+https://github.com/agentprojectcontext/apx.git"
   },
-  "homepage": "https://github.com/agentprojectcontext/apx"
+  "homepage": "https://apxagent.app/"
 }

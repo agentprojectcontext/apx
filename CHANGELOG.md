@@ -1,3 +1,10 @@
+## [1.127.1](https://github.com/agentprojectcontext/apx/compare/v1.127.0...v1.127.1) (2026-12-27)
+
+
+### Package
+
+* **npm:** new description and homepage: APX is your own team of AI agents, and v2 is at apxagent.app. Same code as 1.127.0.
+
 # [1.127.0](https://github.com/agentprojectcontext/apx/compare/v1.126.0...v1.127.0) (2026-10-26)
 
 
