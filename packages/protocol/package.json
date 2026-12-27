@@ -31,6 +31,7 @@
     "./task-talk": "./src/task-talk.ts",
     "./web-sites": "./src/web-sites.ts",
     "./task-plan": "./src/task-plan.ts",
+    "./own-page": "./src/own-page.ts",
     "./flow-shape": "./src/flow-shape.ts",
     "./flow-cases": "./src/flow-cases.ts",
     "./flow-complete": "./src/flow-complete.ts",

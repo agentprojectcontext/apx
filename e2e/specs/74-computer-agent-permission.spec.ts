@@ -99,8 +99,8 @@ test("an agent asks for the computer, starts and stops it, and the owner takes t
     await mockVmDisplay(page);
     await page.goto(`${env.core.url}/#thread=${chat.id}&panel=computer`);
     const computer = page.locator(".computer");
-    await expect(page.locator(".computer__badge")).toHaveText("Linux · 2 vCPU · 4 GiB");
-    await expect(computer.getByRole("combobox", { name: "Pantalla" })).toHaveText(/Scout · :101/);
+    await expect(computer.locator(".computer__controlbar").first()).toContainText("Linux · 2 vCPU · 4 GiB");
+    await expect(page.getByRole("tablist", { name: "Pantalla" }).getByRole("tab")).toHaveText(/Scout · :101/);
     await expect(computer.getByText("Scout trabaja en este equipo en este chat.")).toBeVisible();
     await expect(computer.getByRole("button", { name: "Usar la computadora acá", exact: true })).toBeVisible();
     await env.client.call("environments.stop", {});

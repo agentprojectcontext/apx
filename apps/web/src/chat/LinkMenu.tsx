@@ -1,4 +1,4 @@
-import { isHomePage } from "@apx/protocol";
+import { isHomePage } from "@apx/protocol/own-page";
 import { Button, ContextMenu, Icons, Tooltip } from "@apx/ui";
 import { type ReactNode, Suspense } from "react";
 import { CONFIG_SECTION_LABELS } from "../config/sectionLabels.ts";
