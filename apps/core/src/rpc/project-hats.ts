@@ -19,6 +19,7 @@ import { wearNamed } from "../engine/hats.ts";
 import { type AllHats, hatsPick } from "../engine/hats-switch.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import { hatChoice } from "../models/choice.ts";
+import { addedSkills } from "../skills/skills.ts";
 import { strictestMode } from "../tools/policy.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
@@ -39,7 +40,7 @@ export const hatShown = (store: Store, a: AgentRecord): Hat => ({
   ...(a.description ? { description: a.description } : {}),
   ...(a.blob ? { blob: a.blob } : {}),
   ...(a.look ? { look: a.look } : {}),
-  ...(a.skills?.length ? { skills: a.skills } : {}),
+  ...(addedSkills(a.skills).length ? { skills: addedSkills(a.skills) } : {}),
   ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
 });
 

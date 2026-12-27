@@ -11,6 +11,7 @@ import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
 import { askedForHat } from "../engine/hats.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
+import { addedSkills } from "../skills/skills.ts";
 import { defineTool, type Tool } from "./types.ts";
 
 const fold = (s: string) => s.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase().trim();
@@ -134,7 +135,7 @@ export function hatWriteTool(store: Store): Tool {
           return JSON.stringify({
             ...row(kept),
             project: place(kept),
-            skills: kept.skills ?? [],
+            skills: addedSkills(kept.skills),
             instructions: kept.prompt,
           });
         if (a.project)
@@ -147,7 +148,7 @@ export function hatWriteTool(store: Store): Tool {
           ...(name && name !== hatName(kept) ? (hatName(kept) === kept.name ? { name } : { role: name }) : {}),
           ...(a.description === undefined ? {} : { description: onlyVisible(a.description).trim() }),
           ...(a.instructions === undefined ? {} : { prompt: onlyVisible(a.instructions).trim() }),
-          ...(a.skills === undefined ? {} : { skills: a.skills.map(onlyVisible) }),
+          ...(a.skills === undefined ? {} : { skills: addedSkills(a.skills.map(onlyVisible)) }),
         });
         if (a.shape) store.myHats.setLook(kept.id, a.shape);
         return `saved: ${name ?? hatName(kept)}, of ${place(kept)}`;
@@ -156,7 +157,7 @@ export function hatWriteTool(store: Store): Tool {
       if (writes === undefined) {
         const read = old && {
           ...row(old),
-          skills: old.skills ?? [],
+          skills: addedSkills(old.skills),
           shape: store.settings.read("hat_looks")[old.id],
           instructions: old.prompt,
         };
@@ -200,7 +201,7 @@ export function hatWriteTool(store: Store): Tool {
         name,
         description: onlyVisible(a.description ?? old?.description ?? "").trim(),
         instructions,
-        skills: (a.skills ?? old?.skills ?? []).map(onlyVisible),
+        skills: addedSkills((a.skills ?? old?.skills ?? []).map(onlyVisible)),
         ...(old?.model_choice?.model ? { model: old.model_choice.model } : {}),
         shape: a.shape ?? (old && store.settings.read("hat_looks")[old.id]) ?? "bowler",
         ...(project ? { project: { id: project.id, name: project.name } } : {}),

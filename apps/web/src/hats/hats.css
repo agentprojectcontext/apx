@@ -32,6 +32,7 @@
 }
 
 .hatview {
+  container-type: inline-size;
   display: grid;
   gap: 32px;
   max-width: 1080px;
@@ -75,25 +76,36 @@
   font-size: var(--apx-text-md);
   font-weight: var(--apx-weight-semibold);
 }
+/* How it works takes two thirds; what it uses, the rest, beside it. */
+.hatview__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 32px 48px;
+}
 .hatview__text {
-  max-width: 84ch;
   line-height: 1.65;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 .hatview__text.is-cut {
-  display: -webkit-box;
+  max-height: 340px;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 8;
+}
+.hatview__text.is-long {
+  mask-image: linear-gradient(#000 75%, transparent);
 }
 .hatview__text + .apx-btn {
   margin: 8px 0 0 -10px;
 }
 .hatview__facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 24px 32px;
+  gap: 28px;
+  min-width: 0;
+}
+@container (max-width: 640px) {
+  .hatview__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .hatview__who .hatview__off {
   font-size: var(--apx-text-sm);

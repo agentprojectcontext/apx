@@ -61,7 +61,8 @@ When they ask you to go over their hats:
    with `hat` only the ones you need to compare.
 2. Tell them in a short list what you would change, and why: several that do the same job (one of the owner's own can
    replace a "QA Engineer" in each project), names that do not say what they do, one with no text or for a project that
-   is over. Change nothing yet, unless they already told you to.
+   is over, or skills listed that do not fit the job. APX's own guides are never listed: every agent has them. Change
+   nothing yet, unless they already told you to.
 3. With their yes, do it: `hat` with what changes to rename or rewrite one, a project's too; a new one to join several,
    used by each project that had one (`hat` + `project`, one call each); `off` for the ones to put away, which can come
    back; `remove` for the ones they want gone, all in one call, since they approve it on one card. Prefer `off` to

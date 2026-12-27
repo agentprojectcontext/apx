@@ -13,6 +13,7 @@ import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { workHat } from "../domain/task-session.ts";
 import { badRequest, notFound } from "../errors.ts";
+import { addedSkills } from "../skills/skills.ts";
 import { modeOf, withProjectAutonomy } from "../tools/policy.ts";
 import { inlineName } from "../tools/result.ts";
 
@@ -316,9 +317,8 @@ export const hatWords = (store: Store, hat: AgentRecord): string =>
 export function hatText(store: Store, hat: AgentRecord): string {
   const slug = hat.slug ?? hat.id;
   const words = hatWords(store, hat);
-  const skills = hat.skills?.length
-    ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
-    : "";
+  const added = addedSkills(hat.skills);
+  const skills = added.length ? `\nSkills it works with: ${added.map((x) => inlineName(x)).join(", ")}.` : "";
   return `You have the hat ${inlineName(hatName(hat))} (${slug}) on: work the way it says, as yourself; an earlier hat no longer applies. It is ${hat.project_id ? "this project's" : "the owner's"} text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
 }
 

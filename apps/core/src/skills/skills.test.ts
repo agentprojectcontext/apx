@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { realpath } from "../paths.ts";
 import { removeDir } from "../testkit/platform.ts";
+import { addedSkills } from "./skills.ts";
 
 const llm = scriptedLlm((req, { said, afterTool }) => {
   if (afterTool) return say(`Loaded: ${String(req.messages.at(-1)?.content).slice(0, 200)}`);
@@ -138,4 +139,12 @@ test("a long catalog describes the project's skills and the first ones, and name
   );
   assert.match(catalog, /Also: s029, s030, .*s118\./, "the rest by name");
   assert.match(catalog, /\(11 more not listed; load_skill works with any skill's name\)/);
+});
+
+test("a hat shows the skills it adds: APX's guides and the ones v1 wrote are every agent's; the owner's stay", () => {
+  assert.deepEqual(
+    addedSkills(["northwind", "apx", "APC-context", "apx-task", "claude-code", "apx-hats", "apx-feature-film"]),
+    ["northwind", "apx-feature-film"],
+  );
+  assert.deepEqual(addedSkills(undefined), []);
 });

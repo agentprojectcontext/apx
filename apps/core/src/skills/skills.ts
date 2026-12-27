@@ -40,11 +40,25 @@ export type SkillRoots = { home: string; apps?: RuntimeHomes | undefined };
 
 /** APX's own guides to changing APX itself: shipped with the core, always on, read-only, and they keep their names. */
 export const APX_SKILLS_DIR = path.join(import.meta.dirname, "apx");
+const APX_OWN = { scope: "global", source: "apx", own: false } as const;
 const isApx = (s: Skill) => s.source === "apx";
 
 /** Old prompts and saved skill selections resolve to the single maintained guide. */
 export const canonicalSkillName = (name: string): string =>
   name.toLowerCase() === "apx-agent-prompts" ? "apx-agents" : name.toLowerCase();
+
+/** The guides v1 gave every agent and wrote into their files; v2 has its own (APX_SKILLS_DIR), always on. */
+const V1_GUIDES =
+  "apc-context apx apx-agency-agents apx-agent apx-agent-prompts apx-android apx-commitment apx-discord apx-image apx-integrations apx-mcp apx-mcp-builder apx-profile apx-project apx-routine apx-runtime apx-sessions apx-skill-builder apx-task apx-telegram apx-transcribe apx-voice apx-whatsapp claude-code codex-cli opencode-cli openrouter".split(
+    " ",
+  );
+let guides: ReadonlySet<string> | undefined;
+
+/** Of the skills a hat lists, the ones it adds: APX's guides are there for every agent, so naming them says nothing. */
+export function addedSkills(names: readonly string[] | undefined): string[] {
+  guides ??= new Set([...V1_GUIDES, ...scan(APX_SKILLS_DIR, false, APX_OWN).map((s) => s.name)]);
+  return (names ?? []).filter((n) => !guides?.has(n.toLowerCase()));
+}
 
 /** Skills the owner turned off: "*" everywhere, or per project id. Kept in settings, never in the skill's folder. */
 type OffList = Record<string, string[]>;
@@ -154,7 +168,7 @@ export function skillsFor(store: Store, roots: SkillRoots, projectId: string | u
  * the project's other apps' folders, the owner's, the other apps' folders in the home, then extensions'.
  */
 export function allSkills(store: Store, roots: SkillRoots, projectId: string | undefined): Skill[] {
-  const apx = scan(APX_SKILLS_DIR, false, { scope: "global", source: "apx", own: false });
+  const apx = scan(APX_SKILLS_DIR, false, APX_OWN);
   // `top` is the repo's `.apx` (undefined: the folder it uses now, ownDir) or `.<app>`: a link there would read a folder outside the project.
   const inRepo = (project: ProjectRecord | undefined) => (top: string | undefined, source: Skill["source"]) => {
     const repo = project?.path && project.present ? project.path : undefined;
