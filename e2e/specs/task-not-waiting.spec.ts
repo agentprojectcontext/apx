@@ -39,7 +39,7 @@ for (const width of [1280, 390])
       await panel.getByRole("button", { name: "Principal" }).click();
       await expect.poll(() => store.inputs.pending(chat.id).length).toBe(0);
 
-      await expect(panel.getByRole("button", { name: "Ver dónde lo pidió" })).toBeVisible();
+      await expect(panel.getByRole("button", { name: "Abrir el chat con Vera" }).first()).toBeVisible();
       await page.screenshot({ path: info.outputPath(`espera-${width}.png`) });
       await panel.getByRole("button", { name: "Ya no me espera" }).click();
       await expect(panel.getByText("Necesita tu respuesta para seguir")).toHaveCount(0);
