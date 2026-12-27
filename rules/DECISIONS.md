@@ -9180,3 +9180,17 @@ could not; the same for answering only a real @mention. Amends [D-059](#d-059) a
 
 Docs impact: updated `channels/overview.mdx` and `channels/discord-slack.mdx` under `apps/docs/src/content/docs/` in
 English and Spanish.
+
+<a id="d-354"></a>
+## D-354 — 2026-12-27 — A task goes on in the chat that works it, never in an engine session that helped
+
+An agent working a task asked a Claude Code session of its own for a review. Once it delivered, APX kept telling that
+session "your task is still in progress, close it with task_close", and told the owner the task had stopped while the
+agent was working it elsewhere. Amends [D-162](#d-162).
+
+- **Going on by parts and the stall watch use the task's main session.** An engine's session on the task is a helper: its
+  answer already went back to the chat that asked.
+- **An engine session still gets no task tools** ([D-313](#d-313)). Giving it `task_close` would have let a reviewer
+  close a task whose release was still running.
+
+Docs impact: none; the guides already say a task is worked in its own chat.
