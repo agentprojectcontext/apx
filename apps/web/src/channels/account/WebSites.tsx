@@ -24,13 +24,13 @@ export function WebSites({ draft, set }: Pick<PaneProps, "draft" | "set">) {
   return (["only", "never"] as const).map((list) => (
     <SettingRow
       key={list}
+      stacked
       title={t(`ch.sites.${list}`)}
       {...(wrong?.list === list ? { description: t("ch.sites.wrong", { typed: wrong.typed }) } : {})}
       {...(list === "only" ? { help: <About what={t("ch.sites.only")}>{t("ch.sites.help")}</About> } : {})}
     >
       <TagInput
         label={t(`ch.sites.${list}`)}
-        className="emailallowed"
         max={20}
         maxLength={200}
         placeholder={t(`ch.sites.${list}.none`)}

@@ -52,7 +52,7 @@ for (const width of [1280, 390]) {
       const field0 = await talk.locator(".composer--slim").boundingBox();
       expect(tab?.height).toBeLessThan(62);
       expect(tab?.width ?? 0).toBeLessThan(field0?.width ?? 0);
-      await expect(talk.locator(".tasktalk__tray").getByText("Vera")).toHaveCount(1);
+      await expect(talk.locator(".tasktalk__tray").getByText("Vera", { exact: true })).toHaveCount(1);
       await page.screenshot({ path: info.outputPath(`trabaja-${width}.png`) });
       await talk.getByRole("radio", { name: "Roby" }).click();
       const field = talk.getByRole("textbox", { name: /sobre esta tarea$/ });
@@ -217,7 +217,9 @@ for (const width of [1280, 390]) {
       await expect(open).toBeInViewport();
       await open.click();
       await expect(page).toHaveURL(new RegExp(`thread=${work}`));
-      await expect(page.locator(".chat").getByText("Entrá con tu cuenta en mi navegador y avisame.")).toBeVisible();
+      await expect(
+        page.locator(".chat").getByText("Entrá con tu cuenta en mi navegador y avisame.").last(),
+      ).toBeVisible();
       await expect(page.getByRole("textbox", { name: /^Escribile a Vera/ })).toBeVisible();
       await page.screenshot({ path: info.outputPath(`chat-${width}.png`) });
       await page.locator(".chat__taskbtn").click();

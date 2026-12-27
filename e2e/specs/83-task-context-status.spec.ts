@@ -37,12 +37,12 @@ test("a task's chat keeps the task's status live, and archived it remains readab
   await expect(status).toHaveText("En curso");
   await rpc("tasks.update", { task: task.id, awaits_owner: true });
   await expect(status).toHaveText("Te espera");
-  await expect(status.locator(".routinerow__state")).toHaveClass(/is-waiting/);
+  await expect(status).toHaveClass(/is-waiting/);
   await rpc("tasks.update", { task: task.id, status: "review", awaits_owner: false });
   await expect(status).not.toHaveText("Te espera");
   await rpc("tasks.close", { task: task.id, state: "done" });
   await expect(status).toHaveText("Listo");
-  await expect(status.locator(".routinerow__state")).toHaveClass(/is-done/);
+  await expect(status).toHaveClass(/is-done/);
   await rpc("tasks.close", { task: task.id, state: "open" });
   await expect(status).not.toHaveText("Listo");
   // Reopened, its agent may take it up again: archived once it is quiet.
@@ -76,7 +76,7 @@ test("a task's chat keeps the task's status live, and archived it remains readab
   expect(await rpc("runs.list", { agent: agent.id })).toEqual(before);
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, `#project=${project.id}&tab=chats&thread=${detail.sessions[0]?.id}`);
-  await expect(status.locator(".routinerow__state")).toBeVisible();
+  await expect(status).toBeVisible();
   const bounds = await status.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds && bounds.x + bounds.width).toBeLessThanOrEqual(390);
