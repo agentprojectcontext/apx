@@ -123,6 +123,8 @@ export const noticeEs: Record<NoticeKey, string> = {
   "notice.hat.on": "{agent} se puso el sombrero de {hat}",
   "notice.hat.changed": "{agent} se cambió al sombrero de {hat}",
   "notice.hat.off": "{agent} se sacó el sombrero",
+  "notice.task.resumed": "Reanudaste la tarea",
+  "notice.task.reopened": "Reabriste la tarea",
   "notice.task.stalled": "No había nada corriendo en esta tarea: APX le pidió al agente que siga o diga qué espera.",
   "notice.pairing.request": "Alguien nuevo quiere hablar por un canal: aprobalo en Canales.",
 };

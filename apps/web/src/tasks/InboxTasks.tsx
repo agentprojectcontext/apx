@@ -7,24 +7,29 @@ import { projectName } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
 import { ensureTask, loadTasks, tasksLoaded, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
+import { taskOfChat } from "../inbox/listTab.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { DeleteTask } from "./TaskForms.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
 import { TaskRow } from "./TaskRow.tsx";
-import { sortLists } from "./taskLists.ts";
+import { STAND_NAME } from "./TasksBar.tsx";
+import { byStand, sortLists } from "./taskLists.ts";
 
 /** The Inbox's Tasks tab: the ones agents are on, what waits for the owner first. */
 export function InboxTasks({ tasks, words }: { tasks: Task[]; words: string }) {
   const t = useT();
   const ready = useTasks((s) => s.ready);
   const projects = useData((s) => s.projects);
-  const open = useNav((s) => s.inboxTaskId);
+  // Its summary or its chat: the same task is open.
+  const chat = useNav((s) => s.threadId);
+  const summary = useNav((s) => s.inboxTaskId);
+  const open = useData((s) => summary ?? taskOfChat(s.threads, chat));
   const [deleting, setDeleting] = useState<Task>();
   useEffect(() => {
     if (!tasksLoaded()) void loadTasks();
   }, []);
-  const shown = useMemo(() => sortLists(tasks, undefined, words.trim()).shown.tasks, [tasks, words]);
-  if (ready && !shown.length)
+  const groups = useMemo(() => byStand(sortLists(tasks, undefined, words.trim()).shown.tasks), [tasks, words]);
+  if (ready && !groups.length)
     return (
       <EmptyState
         icon={words.trim() ? <Icons.Search /> : <Icons.ListChecks />}
@@ -33,21 +38,26 @@ export function InboxTasks({ tasks, words }: { tasks: Task[]; words: string }) {
     );
   return (
     <>
-      <ul className="tasklist" aria-label={t("nav.tasks")}>
-        {shown.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            project={task.project_id ? projectName(projects, task.project_id) : undefined}
-            selected={task.id === open}
-            stacked
-            onOpen={() => go.inboxTask(task.id)}
-            onDelete={() => setDeleting(task)}
-            // Only an idea has that action, and none is listed here.
-            onConvert={() => undefined}
-          />
-        ))}
-      </ul>
+      {groups.map((g) => (
+        <section key={g.stand} aria-label={t(STAND_NAME[g.stand])}>
+          <h2 className="tasklist__head">{t(STAND_NAME[g.stand])}</h2>
+          <ul className="tasklist">
+            {g.tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                project={task.project_id ? projectName(projects, task.project_id) : undefined}
+                selected={task.id === open}
+                stacked
+                onOpen={() => go.inboxTask(task.id)}
+                onDelete={() => setDeleting(task)}
+                // Only an idea asks who does it, and none is listed here.
+                onStart={() => undefined}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
       {deleting && <DeleteTask task={deleting} onClose={() => setDeleting(undefined)} />}
     </>
   );
@@ -60,8 +70,16 @@ export function InboxTask({ id, compact }: { id: string; compact: boolean }) {
   const ready = useTasks((s) => s.ready);
   useEffect(() => ensureTask(id), [id]);
   if (task)
-    // With the list in sight there is nothing to close.
-    return <TaskPanel key={id} task={task} page onClose={() => compact && go.showList()} />;
+    return (
+      <TaskPanel
+        key={id}
+        task={task}
+        page
+        // With the list in sight there is nothing to close.
+        onClose={() => compact && go.showList()}
+        back={compact ? { label: t("taskPanel.toList"), onClick: go.showList } : undefined}
+      />
+    );
   return (
     <section className="chat" aria-busy={!ready}>
       {ready && (

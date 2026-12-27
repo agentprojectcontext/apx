@@ -13,7 +13,8 @@ export const LIST_NAME: Record<TaskListId, MessageKey> = {
   ideas: "taskPanel.list.ideas",
   commitments: "tasks.kind.commitments",
 };
-const STAND_NAME = {
+/** Whose turn it is, for the filter and over each part of the list. */
+export const STAND_NAME = {
   open: "taskPanel.stand.open",
   pending: "taskPanel.stand.pending",
   working: "taskPanel.stand.working",

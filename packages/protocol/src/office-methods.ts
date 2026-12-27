@@ -339,8 +339,9 @@ export const officeMethods = {
     effect: true,
   }),
   /**
-   * Stops a task (what runs in its chats, background commands too) and keeps it so, or lets it go on. Only the owner,
-   * or their agent when they asked for it in that turn.
+   * Stops a task (what runs in its chats, background commands too) and keeps it so, or puts someone on it: a stopped
+   * one goes on, and one nobody is on (left for later, for a date, never begun) begins (DECISIONS.md#d-355). Only the
+   * owner, or their agent when they asked for it in that turn.
    */
   "tasks.pause": deferMethod({
     params: () => z.object({ task: Id, paused: z.boolean() }).strict(),

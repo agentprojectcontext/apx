@@ -47,17 +47,6 @@ export function whenInLine(iso: string, now = new Date()): string {
   return days === 1 ? said.toLowerCase() : said;
 }
 
-/** The hour alone: "14:18". */
-export function clockOf(iso: string): string {
-  return fmt().time.format(new Date(iso));
-}
-
-/** The day alone: "Today", "Yesterday", "Sep 3". */
-export function dayOf(iso: string, now = new Date()): string {
-  const days = Math.round((dayStart(now) - dayStart(new Date(iso))) / 86_400_000);
-  return days <= 0 ? t("time.today") : days === 1 ? t("time.yesterday") : fmt().date.format(new Date(iso));
-}
-
 /** Day divider label: "Today · 14:18", "Yesterday · 09:02", "Sep 3 · 10:00". */
 export function dayLabel(iso: string, now = new Date()): string {
   const d = new Date(iso);
@@ -148,6 +137,18 @@ export function untilDay(iso: string, now = new Date()): { day: string; left: nu
     ...(far ? { month: "long" } : { weekday: "long" }),
   });
   return { day: words.format(d), left };
+}
+
+/** The day something stopped, in words ("October 22"), and whether it was today or yesterday, which are said apart. */
+export function sinceDay(iso: string, now = new Date()): { ago: "today" | "yesterday" | "day"; day: string } {
+  const d = new Date(iso);
+  const days = Math.round((dayStart(now) - dayStart(d)) / 86_400_000);
+  const day = new Intl.DateTimeFormat(currentLocale(), {
+    day: "numeric",
+    month: "long",
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  }).format(d);
+  return { ago: days <= 0 ? "today" : days === 1 ? "yesterday" : "day", day };
 }
 
 /**

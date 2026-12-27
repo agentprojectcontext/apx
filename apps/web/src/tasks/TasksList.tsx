@@ -14,8 +14,8 @@ import { AcceptProposals } from "./AcceptProposals.tsx";
 import { DeleteTask, NewTask } from "./TaskForms.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
 import { TaskRow } from "./TaskRow.tsx";
-import { LIST_NAME, TasksBar, TasksFilterChips } from "./TasksBar.tsx";
-import { listOf, NO_FILTER, sortLists, TASK_LISTS, type TaskFilter, type TaskListId } from "./taskLists.ts";
+import { LIST_NAME, STAND_NAME, TasksBar, TasksFilterChips } from "./TasksBar.tsx";
+import { byStand, listOf, NO_FILTER, sortLists, TASK_LISTS, type TaskFilter, type TaskListId } from "./taskLists.ts";
 
 /** What a new entry starts as in each list. An idea is a task nobody works on yet. */
 const NEW_KIND: Record<TaskListId, TaskKind> = {
@@ -87,7 +87,7 @@ export function TasksList({ projectId }: { projectId?: string }) {
       selected={task.id === open}
       onOpen={() => setOpen(task.id === open ? undefined : task.id)}
       onDelete={() => setDeleting(task)}
-      onConvert={() => setAccepting([task])}
+      onStart={() => setAccepting([task])}
     />
   );
   // A search looks in the four lists at once, each under its name.
@@ -143,9 +143,18 @@ export function TasksList({ projectId }: { projectId?: string }) {
                   )}
                 </h2>
               )}
-              <ul className="tasklist" aria-label={t(LIST_NAME[l])}>
-                {shown[l].map(row)}
-              </ul>
+              {l === "tasks" && !typed && filter.stand === "open" ? (
+                byStand(shown.tasks).map((g) => (
+                  <section key={g.stand} aria-label={t(STAND_NAME[g.stand])}>
+                    <h2 className="tasklist__head">{t(STAND_NAME[g.stand])}</h2>
+                    <ul className="tasklist">{g.tasks.map(row)}</ul>
+                  </section>
+                ))
+              ) : (
+                <ul className="tasklist" aria-label={t(LIST_NAME[l])}>
+                  {shown[l].map(row)}
+                </ul>
+              )}
             </section>
           ))
         )}

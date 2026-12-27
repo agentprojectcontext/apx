@@ -1,36 +1,35 @@
 import type { Task } from "@apx/protocol";
-import { aheadLabel, untilDay } from "../common/format.ts";
+import { restOf } from "@apx/protocol/task-talk";
+import { aheadLabel, sinceDay, untilDay } from "../common/format.ts";
 import type { T } from "../i18n/index.ts";
+import { agentKeeps } from "./taskLists.ts";
 
 const line = (text: string | undefined) => text?.replace(/\s+/g, " ").trim() ?? "";
 
 /** Where a task is, in a line: what its agent last said, else what it is for. */
 export const standing = (task: Task): string => line(task.summary) || line(task.goal) || line(task.description);
 
-/** What to say before that line when the task is not simply going: it waits for the owner, is stopped, starts later. */
-export function viewWord(task: Task, t: T): string | undefined {
-  if (task.state === "dropped") return t(task.outcome === "expired" ? "tasks.outcome.expired" : "tasks.dropped");
-  if (task.view === "waiting") return t("tasks.awaitsYou");
-  if (task.view === "paused") return t("taskPanel.view.paused");
-  if (task.view === "scheduled" && task.start_at) return t("tasks.row.starts", { when: aheadLabel(task.start_at) });
-  if (task.view === "queued") return t("taskPanel.view.queued");
-  if (activeNow(task)) return t("taskPanel.until", { day: untilDay(task.active_until).day });
-  return undefined;
-}
-
 type Tone = "neutral" | "brand" | "violet" | "info" | "warning";
 
-/** How a task stands, always said: what stands out about it, else that it is being worked, in review or ended. */
+/** How a task stands, always said and in the same words wherever it shows (DECISIONS.md#d-355). */
 export function stateOf(task: Task, t: T): { word: string; tone: Tone } {
-  if (task.state === "dropped") return { word: viewWord(task, t) ?? t("tasks.dropped"), tone: "neutral" };
+  if (task.state === "dropped")
+    return { word: t(task.outcome === "expired" ? "tasks.outcome.expired" : "tasks.dropped"), tone: "neutral" };
   if (task.state === "done") return { word: t("tasks.done"), tone: "brand" };
-  const word = viewWord(task, t);
-  if (task.view === "waiting") return { word: word ?? t("tasks.awaitsYou"), tone: "warning" };
-  if (task.view === "paused") return { word: word ?? t("taskPanel.view.paused"), tone: "neutral" };
+  if (task.proposed) return { word: t("tasks.row.proposed"), tone: "violet" };
+  if (!agentKeeps(task)) return { word: t("tasks.mark.pending"), tone: "neutral" };
+  const rest = restOf(task);
+  if (rest === "stopped" || rest === "left") {
+    const { ago, day } = sinceDay(task.paused_at ?? task.activity_at);
+    return { word: t(`taskPanel.stopped.${ago}`, { day }), tone: "neutral" };
+  }
+  if (rest === "later" && task.start_at)
+    return { word: t("tasks.row.starts", { when: aheadLabel(task.start_at) }), tone: "neutral" };
+  if (rest) return { word: t("taskPanel.view.unbegun"), tone: "neutral" };
+  if (toApprove(task) && !task.awaits_owner) return { word: t("taskPanel.view.toReview"), tone: "violet" };
+  if (task.view === "waiting") return { word: t("tasks.awaitsYou"), tone: "warning" };
   if (task.status === "review") return { word: t("taskPanel.view.review"), tone: "violet" };
-  if (activeNow(task) && word) return { word, tone: "brand" };
-  if (task.view === "queued" || (task.view === "scheduled" && word))
-    return { word: word ?? t("taskPanel.view.queued"), tone: "neutral" };
+  if (activeNow(task)) return { word: t("taskPanel.until", { day: untilDay(task.active_until).day }), tone: "brand" };
   return { word: t("taskPanel.stage.doing"), tone: "info" };
 }
 

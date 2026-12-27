@@ -9,6 +9,7 @@ import {
   type Thread,
 } from "@apx/protocol";
 import type { Store } from "./store.ts";
+import { columnsOf } from "./tasks.ts";
 import { modeWithin, type ThreadContext, writeOfMode } from "./threads.ts";
 
 type TaskSessionContext = ThreadContext & { task_session?: string };
@@ -16,6 +17,24 @@ type TaskSessionContext = ThreadContext & { task_session?: string };
 export function designateTaskSession(store: Store, task: Task, thread: string): void {
   const context: TaskSessionContext = { ...store.threads.context(task.thread_id), task_session: thread };
   store.threads.setContext(task.thread_id, context);
+}
+
+/** Open work nobody has begun, or that was left in a column before the one it is worked in. */
+export function beforeDoing(store: Store, task: Task): boolean {
+  const columns = columnsOf(store).map((c) => c.id);
+  return task.state === "open" && columns.indexOf(task.status) < columns.indexOf("doing");
+}
+
+/**
+ * The owner has its agent work on it now, whatever it was: left for later, for a date, or delivered
+ * (DECISIONS.md#d-355). Stopped, letting it go on is the caller's.
+ */
+export function toWork(store: Store, task: Task, by: string, from?: { thread: string; run: string }): Task {
+  if (task.state !== "open" || task.proposed) return task;
+  const moves = task.status === "review" || beforeDoing(store, task);
+  if (!moves && !task.start_at) return task;
+  const change = { ...(moves ? { status: "doing" } : {}), ...(task.start_at ? { start_at: null } : {}) };
+  return store.tasks.change(task.id, change, by, undefined, from) ?? task;
 }
 
 /** The current assignee's existing session, never a helper's or a historical assignee's. */

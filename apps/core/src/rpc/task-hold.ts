@@ -1,8 +1,10 @@
 // Stopping a task and going on with it, and deleting one with time to bring it back (DECISIONS.md#d-326).
 import type { Task } from "@apx/protocol";
+import { restOf } from "@apx/protocol/task-talk";
 import { ownerAsksToGoOn, ownerAsksToStop } from "../domain/owner-asks.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import type { Store } from "../domain/store.ts";
+import { toWork } from "../domain/task-session.ts";
 import type { Engine } from "../engine/engine.ts";
 import { letGoOn, stopTask } from "../engine/task-freeze.ts";
 import { type Asker, ask, startsLater, startTaskWork } from "../engine/task-work.ts";
@@ -56,14 +58,32 @@ export async function settled(ids: string[], busy: (ids: string[]) => boolean): 
   return !busy(ids);
 }
 
-/** Gives its agent a turn to go on with a task, or to begin it. */
-export function takeUp(store: Store, engine: Pick<Engine, "admit">, task: Task, asker: Asker): void {
+/** Why its agent takes it up again: what it is told, and what the chat shows. */
+const TAKEN_UP = {
+  resumed: { asks: "Go on with this task from where it stands.", text: "You resumed the task" },
+  reopened: {
+    asks: "The owner opened this task again after it had ended. See what is still missing and go on with it; if nothing says what, ask them.",
+    text: "You reopened the task",
+  },
+};
+
+/** Gives its agent a turn to go on with a task, or to begin it: with only a title, as an idea has, that is the work. */
+export function takeUp(
+  store: Store,
+  engine: Pick<Engine, "admit">,
+  task: Task,
+  asker: Asker,
+  why: keyof typeof TAKEN_UP = "resumed",
+): void {
   if (!task.assignee || !store.agents.get(task.assignee)) return;
-  if (!store.threads.byTask(task.id).length) startTaskWork(store, engine.admit, task, task.assignee, asker);
-  else
-    ask(store, engine.admit, task, task.assignee, "Go on with this task from where it stands.", asker, {
-      kind: "system",
-    });
+  if (!store.threads.byTask(task.id).length) {
+    startTaskWork(store, engine.admit, task, task.assignee, asker, { bare: true });
+    return;
+  }
+  const { asks, text } = TAKEN_UP[why];
+  ask(store, engine.admit, task, task.assignee, asks, asker, { kind: "system" }, undefined, [
+    { type: "notice", level: "info", code: `task.${why}`, text },
+  ]);
 }
 
 export function taskHoldHandlers(store: Store, engine: Engine) {
@@ -127,13 +147,16 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
       const ids = chatsOf(store, cur);
       if (ctx.agent && ids.includes(ctx.agent.thread_id))
         throw conflict("this is the task's own chat: end your turn, or ask the owner with ask_owner");
-      if (paused === Boolean(cur.paused_at)) return { task: store.tasks.shown(cur), stopped: 0 };
+      // Nobody is on it though nobody stopped it: left for later, never begun, or waiting for its date.
+      const begins = !paused && !cur.paused_at && Boolean(cur.assignee) && restOf(cur) !== undefined;
+      if (paused === Boolean(cur.paused_at) && !begins) return { task: store.tasks.shown(cur), stopped: 0 };
       const by = {
         by: ctx.agent?.id ?? "owner",
         from: ctx.agent && { thread: ctx.agent.thread_id, run: ctx.agent.run_id },
       };
       if (paused) return { stopped: stop(cur, by), task: store.tasks.shown(store.tasks.get(task) ?? cur) };
-      for (const t of letGoOn(store, cur, by)) goOn(t, ctx);
+      if (begins) goOn(toWork(store, cur, by.by, by.from), ctx);
+      else for (const t of letGoOn(store, cur, by)) goOn(t, ctx);
       return { task: store.tasks.shown(store.tasks.get(task) ?? cur), stopped: 0 };
     },
     "tasks.delete": async ({ task }, ctx) => {

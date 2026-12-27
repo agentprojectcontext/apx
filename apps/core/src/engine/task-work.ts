@@ -6,7 +6,7 @@ import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { noticeTaskReview } from "../domain/task-attention.ts";
 import { asWritten } from "../domain/task-provenance.ts";
-import { designateTaskSession, primaryTaskSession } from "../domain/task-session.ts";
+import { beforeDoing, designateTaskSession, primaryTaskSession } from "../domain/task-session.ts";
 import { taskReviewHandoff } from "../domain/tasks.ts";
 import { type HeldTask, previewOf } from "../domain/threads.ts";
 import { badRequest, conflict } from "../errors.ts";
@@ -99,6 +99,8 @@ export function ask(
   if ((origin.kind === "user" || origin.kind === "agent") && typeof assignment?.data.assignment_id === "string")
     origin.task_assignment = { task: task.id, id: assignment.data.assignment_id };
   if (origin.kind === "agent" && own) origin.on_task = task.id;
+  // Someone is on it from here: it never reads as waiting for someone to begin.
+  if (own && beforeDoing(store, task)) store.tasks.change(task.id, { status: "doing" }, agentId);
   return admit({
     thread_id: thread.id,
     agent_id: agentId,
@@ -188,10 +190,12 @@ export function startTaskWork(
   task: Task,
   agentId: string,
   asker: Asker,
-  options: { transfer?: boolean; now?: Date } = {},
+  /** `bare`: the owner starts it now, so its title alone says what to do. */
+  options: { transfer?: boolean; now?: Date; bare?: boolean } = {},
 ): RunRecord | undefined {
   // How far agents hand work on is the breaker's, as the owner set it (DECISIONS.md#d-082).
-  if (task.state !== "open" || !task.description.trim() || !store.agents.get(agentId)) return undefined;
+  if (task.state !== "open" || !store.agents.get(agentId)) return undefined;
+  if (!options.bare && !task.description.trim()) return undefined;
   // A start time still ahead: the office clock starts it then (startScheduled). A proposal waits for the owner.
   if (startsLater(task, options.now) || task.proposed) return undefined;
   if (asker.kind === "agent" && (trip(store, asker.thread_id) || agentTrip(store, asker.thread_id, agentId))) {

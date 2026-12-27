@@ -4,7 +4,7 @@
 export const TASK_LISTS = ["tasks", "commitments", "ideas", "errands"] as const;
 export type TaskListId = (typeof TASK_LISTS)[number];
 
-/** Where an entry is, in the owner's words: it is their turn, an agent is on it, they stopped it, or it ended. */
+/** Where an entry is, in the owner's words: it is their turn, an agent is on it, nobody is on it now, or it ended. */
 export const TASK_STANDS = ["pending", "working", "paused", "closed"] as const;
 export type TaskStand = (typeof TASK_STANDS)[number];
 
@@ -21,6 +21,7 @@ type Entry = {
   list?: string | undefined;
   view?: string | undefined;
   outcome?: string | undefined;
+  chats?: number | undefined;
   paused_at?: string | undefined;
   awaits_owner?: boolean | undefined;
   proposed?: boolean | undefined;
@@ -39,6 +40,9 @@ export const listOf = (t: Entry): TaskListId =>
   TASK_LISTS.find((l) => l === t.list) ??
   (t.kind === "errand" ? "errands" : t.kind === "commitment" ? "commitments" : "tasks");
 
+/** Views of a task nobody is on now: stopped, for later, or not begun. */
+const QUIET: ReadonlySet<string | undefined> = new Set(["paused", "scheduled", "queued"]);
+
 /**
  * An open idea, errand or commitment is always the owner's turn, stopped or not; a task only while it waits for them.
  * A core from before the views is read by what it had.
@@ -46,7 +50,7 @@ export const listOf = (t: Entry): TaskListId =>
 export function standOf(t: Entry): TaskStand {
   if (t.state !== "open") return "closed";
   if (listOf(t) !== "tasks") return "pending";
-  if (t.view ? t.view === "paused" : t.paused_at) return "paused";
+  if (t.view ? QUIET.has(t.view) : t.paused_at) return "paused";
   return (t.view ? t.view === "waiting" : t.awaits_owner || t.proposed) ? "pending" : "working";
 }
 
@@ -65,9 +69,10 @@ export type TaskMark =
 export function markOf(t: Entry): TaskMark {
   if (t.state !== "open") return t.state === "done" ? "done" : t.outcome === "expired" ? "expired" : "dropped";
   const stand = standOf(t);
-  if (stand === "paused") return "paused";
   if (stand === "pending") return listOf(t) === "tasks" ? "waiting" : "pending";
-  return t.view === "scheduled" || t.view === "queued" ? t.view : "working";
+  if (stand === "working") return "working";
+  // Begun and left, it is as stopped as one the owner stopped.
+  return t.view === "scheduled" || (t.view === "queued" && !t.chats) ? t.view : "paused";
 }
 
 /** The tasks an answer's steps read or changed, each once, in order. */
@@ -83,8 +88,9 @@ export const wordsPassed = (parts: ReadonlyArray<{ type: string; passed?: string
 // Moments sort as text; the locale's rules are slow on a phone.
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const byActivity = (a: Entry, b: Entry) => order(b.activity_at, a.activity_at);
-/** What waits for the owner first, then the latest to move. */
-const byTurn = (a: Entry, b: Entry) => Number(b.view === "waiting") - Number(a.view === "waiting") || byActivity(a, b);
+/** What waits for the owner first, then what an agent is on, then the rest; the latest to move first in each. */
+const byTurn = (a: Entry, b: Entry) =>
+  TASK_STANDS.indexOf(standOf(a)) - TASK_STANDS.indexOf(standOf(b)) || byActivity(a, b);
 /** What is due first, then what has no date. */
 const byDate = (a: Entry, b: Entry) =>
   order(a.due_at ?? a.remind_at ?? "9999", b.due_at ?? b.remind_at ?? "9999") || byActivity(a, b);
@@ -150,6 +156,13 @@ export function sortLists<T extends Entry>(
     folded: perList((l) => (stand === "open" ? of(l, (s) => s === "closed").sort(byActivity) : [])),
     counts: { ...counts, open: counts.pending + counts.working + counts.paused },
   };
+}
+
+/** A list's tasks under whose turn it is, in order and only the ones with any. */
+export function byStand<T extends Entry>(tasks: readonly T[]): { stand: TaskStand; tasks: T[] }[] {
+  return TASK_STANDS.map((stand) => ({ stand, tasks: tasks.filter((t) => standOf(t) === stand) })).filter(
+    (g) => g.tasks.length > 0,
+  );
 }
 
 /** Whether a task is read as progress (an agent keeps it) rather than as an entry of the owner's. */

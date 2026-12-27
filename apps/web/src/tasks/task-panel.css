@@ -1,11 +1,5 @@
 /* A task's panel: project chip over its title, a state line, what waits on the owner, the request, the result, the
    sessions card, folded details and history, and its actions at the foot (Drawer `footer`). */
-.taskpanel .drawer__title {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
 .taskpanel .taskpanel__project {
   display: inline-flex;
   align-items: center;
@@ -93,17 +87,6 @@
   font-size: var(--apx-text-xs);
 }
 
-.taskpanel__answer {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-}
-.taskpanel__answer > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-
 .taskpanel__noticeacts {
   display: flex;
   flex-wrap: wrap;
@@ -185,14 +168,7 @@
   background: var(--apx-surface);
   min-width: 0;
 }
-.taskpanel__ask {
-  display: grid;
-  gap: 4px;
-  justify-items: end;
-  min-width: 0;
-}
 .taskpanel__ask > :first-child {
-  justify-self: stretch;
   min-width: 0;
 }
 .taskpanel__error {

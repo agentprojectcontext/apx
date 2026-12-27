@@ -33,21 +33,22 @@ test("a chat opened from anywhere turns the Inbox to its tab, once it is loaded"
   assert.equal(prefs.get().inboxTab, "chats");
 });
 
-test("a task's chat leaves the tab as it is and is settled: what it becomes later turns nothing", () => {
+test("a task's chat turns the Inbox to its task's list and is settled: what it becomes later turns nothing", () => {
   load(run, thread("work", { task_id: "task_1" }));
   nav.set({ threadId: "work" });
-  assert.equal(prefs.get().inboxTab, "routines");
+  assert.equal(prefs.get().inboxTab, "tasks");
   load(thread("work"));
-  assert.equal(prefs.get().inboxTab, "routines", "no longer waiting for that chat's tab");
+  assert.equal(prefs.get().inboxTab, "tasks", "no longer waiting for that chat's tab");
   prefs.set({ inboxTab: "chats" });
   nav.set({ threadId: "run" });
   assert.equal(prefs.get().inboxTab, "routines", "the next chat still turns it");
 });
 
-test("a task's chat that loads late does not turn the tab either", () => {
+test("a task's chat that loads late turns it too", () => {
   nav.set({ threadId: "work" });
+  assert.equal(prefs.get().inboxTab, "routines", "not loaded yet");
   load(thread("work", { task_id: "task_1" }));
-  assert.equal(prefs.get().inboxTab, "routines");
+  assert.equal(prefs.get().inboxTab, "tasks");
 });
 
 test("a task opened in the Inbox turns it to Tasks, and gives its place to the next chat", () => {

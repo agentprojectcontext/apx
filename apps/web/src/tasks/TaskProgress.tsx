@@ -40,14 +40,14 @@ export function TaskProgress({
   task,
   stages,
   waits,
-  onWork,
+  onStage,
 }: {
   task: Task;
   stages: TaskStage[];
   /** Since when it waits for the owner. */
   waits?: string | undefined;
-  /** Shows what was done in a stage; none while nothing was. */
-  onWork?: ((stage: string) => void) | undefined;
+  /** Shows the part of its chat a stage was done in; none while nothing was. */
+  onStage?: ((stage: TaskStage) => void) | undefined;
 }) {
   const t = useT();
   const [all, setAll] = useState(false);
@@ -89,11 +89,11 @@ export function TaskProgress({
               )}
               <p className="progress__when">
                 <StageTime stage={s} waits={waits} />
-                {s.state === "done" && onWork && (
+                {s.state === "done" && onStage && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <Button size="sm" variant="link" onClick={() => onWork(s.title)}>
-                      {t("taskPanel.seeWork")}
+                    <Button size="sm" variant="link" onClick={() => onStage(s)}>
+                      {t("taskPanel.stage.see")}
                     </Button>
                   </>
                 )}

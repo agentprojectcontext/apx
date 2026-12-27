@@ -20,7 +20,7 @@ import {
   GroupPart,
   RoomPanel,
   ScreenLive,
-  TaskWorkFoot,
+  TaskChat,
 } from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { ChatHeader } from "./ChatHeader.tsx";
@@ -142,19 +142,50 @@ export function ChatView({
   const agent = (task?.assignee ? agents[task.assignee] : undefined) ?? threadAgent(thread, agents);
   // An archived or deleted agent's old chat still shows who it was.
   const shown = agent ?? threadAgent(thread, former);
+  const words = reading ? (
+    <TranscriptSkeleton />
+  ) : (
+    <Transcript thread={thread} {...(via ? { via: via.channel } : {})} />
+  );
+  const header = <ChatHeader thread={thread} agent={shown} wide={wideHeader && !docked} compact={compact} />;
+  const computer = computerStage && computerStage !== "failed" && (
+    <Suspense fallback={null}>
+      <ComputerProgress stage={computerStage} thread={thread.id} />
+    </Suspense>
+  );
+  const screen = COMPUTER && (
+    <Suspense fallback={null}>
+      <ScreenLive />
+    </Suspense>
+  );
+  // A task's chat is the task, on its Chat view (DECISIONS.md#d-355); one a teammate or an engine helped in is its own.
+  const taskId = thread.task_id ?? thread.about_task ?? task?.id;
+  if (taskId && !thread.parent_id && !thread.engine)
+    return (
+      <section className="chat" aria-label={task?.title ?? thread.title}>
+        <Suspense fallback={<TranscriptSkeleton />}>
+          <TaskChat
+            taskId={taskId}
+            thread={thread}
+            agent={agent}
+            wide={wideHeader}
+            compact={compact}
+            otherwise={header}
+          >
+            {words}
+            {computer}
+          </TaskChat>
+        </Suspense>
+        {screen}
+      </section>
+    );
   // The core decides where the owner writes (DECISIONS.md#d-311).
   const readOnly = thread.owner_writes === false;
   return (
     <>
       <section className="chat" aria-label={thread.title}>
-        <ChatHeader
-          thread={thread}
-          agent={shown}
-          wide={wideHeader && !docked}
-          compact={compact}
-          {...(task ? { task: task.title } : {})}
-        />
-        {reading ? <TranscriptSkeleton /> : <Transcript thread={thread} {...(via ? { via: via.channel } : {})} />}
+        {header}
+        {words}
         {via ? (
           <div className="chat__readonly">
             <Icons.Filter size={14} />
@@ -163,10 +194,6 @@ export function ChatView({
               {t("ch.openHome")}
             </Button>
           </div>
-        ) : readOnly && (thread.task_id || task) ? (
-          <Suspense fallback={null}>
-            <TaskWorkFoot taskId={thread.task_id ?? task?.id ?? ""} thread={thread} agent={agent} />
-          </Suspense>
         ) : readOnly ? (
           <div className="chat__readonly">
             {!thread.former && (
@@ -184,11 +211,7 @@ export function ChatView({
           </div>
         ) : (
           <>
-            {computerStage && computerStage !== "failed" && (
-              <Suspense fallback={null}>
-                <ComputerProgress stage={computerStage} thread={thread.id} />
-              </Suspense>
-            )}
+            {computer}
             {/* A room whose answer failed: its notice leads here. */}
             {thread.channel && !thread.channel.person_id && agent && (
               <Suspense fallback={null}>
@@ -198,11 +221,7 @@ export function ChatView({
             <ChatComposer key={thread.id} thread={thread} agent={agent} {...(onNew ? { onNew, onMade: onNew } : {})} />
           </>
         )}
-        {COMPUTER && (
-          <Suspense fallback={null}>
-            <ScreenLive />
-          </Suspense>
-        )}
+        {screen}
       </section>
       <RoomCard thread={thread} />
     </>

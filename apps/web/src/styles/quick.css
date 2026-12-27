@@ -4,6 +4,7 @@
   flex-direction: column;
   height: 100vh;
   background: var(--apx-surface);
+  --chat-ground: var(--apx-surface);
 }
 .quick__head {
   display: flex;

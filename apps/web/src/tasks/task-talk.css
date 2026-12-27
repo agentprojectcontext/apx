@@ -1,79 +1,44 @@
-/* The owner's chat about a task, at the foot of the task: folded to one line, or its messages over the box. */
-.tasktalk {
-  flex: 1 1 100%;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-/* One tab tucked behind the box, as the messages in line are (queue.css): who it is for and the last thing said. */
-.tasktalk__tray {
-  min-width: 0;
-  margin: 0 14px -14px;
-  padding: 4px 4px 18px;
-  border: 1px solid var(--apx-border);
-  border-radius: 14px 14px 0 0;
-  background: var(--apx-fill);
-}
-.tasktalk__bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.tasktalk__bar > .apx-segmented {
-  flex: none;
-  max-width: 60%;
-  padding: 0;
-  background: none;
-}
-.tasktalk__head.apx-btn {
-  flex: 1;
-  justify-content: flex-start;
-  min-width: 0;
-  color: var(--apx-fg-muted);
-}
-.tasktalk__open.apx-btn {
-  flex: none;
-  margin-left: auto;
-  color: var(--apx-fg-muted);
-}
-.tasktalk__head .apx-btn__label {
-  display: flex;
-  flex: 1;
-  gap: 8px;
-  min-width: 0;
-}
-.tasktalk__head b {
-  flex: none;
-  color: var(--apx-fg);
-  font-weight: var(--apx-weight-medium);
-}
-.tasktalk__head span span {
+/* A task's chat inside its window: the transcript takes the height left, with the window's own margins. */
+.drawer.is-chat {
+  --chat-ground: var(--apx-surface-raised);
   overflow: hidden;
-  font-weight: var(--apx-weight-regular);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.tasktalk__chat {
-  display: flex;
-  flex-direction: column;
-  max-height: min(46vh, 460px);
+.drawer.is-chat > .chat__scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: -12px -16px;
 }
-.tasktalk .transcript {
+.drawer.is-chat > .chat__scroll > .transcript {
   max-width: none;
-  padding: 10px 6px 14px;
 }
-/* It is read inside the task: no way back to it. */
-.tasktalk .fromtask {
-  display: none;
+/* The box stands on the window with no line over it: what scrolls under dissolves, as in a chat. */
+.taskpanel > .drawer__foot {
+  z-index: 2;
+  border-top: 0;
 }
-.tasktalk .chat__composer {
-  position: relative;
-  z-index: 1;
-  max-width: none;
+.taskpanel:not(.is-chat) > .drawer__foot::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 32px;
+  background: linear-gradient(transparent, var(--apx-surface-raised));
+  pointer-events: none;
+}
+.taskpanel.drawer--page > .drawer__foot::before {
+  background: linear-gradient(transparent, var(--apx-bg));
+}
+.taskpanel > .drawer__foot > .chat__composer {
+  flex: 1 1 100%;
   padding: 0;
 }
-/* Over the raised panel the usual ground does not show in dark. Solid: the tab ends behind it. */
-.tasktalk .composer--slim.apx-composer--box {
+/* Over the raised window the box's usual ground does not show in dark. */
+.drawer:not(.drawer--page) > .drawer__foot .composer--slim.apx-composer--box {
   background: linear-gradient(var(--apx-fill-strong) 0 0), var(--apx-surface-raised);
+}
+.tasktalk__error {
+  flex: 1;
+  display: grid;
+  place-content: center;
 }

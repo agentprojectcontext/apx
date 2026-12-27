@@ -1,140 +1,185 @@
 import "@apx/ui/disclosure.css";
 import "./task-panel.css";
-import type { Task, TaskEvent } from "@apx/protocol";
-import { AgentAvatar, Badge, Disclosure, IconButton, Icons, Menu, Skeleton } from "@apx/ui";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import type { Task, TaskEvent, TaskStage } from "@apx/protocol";
+import { AgentAvatar, Badge, Disclosure, IconButton, Icons, Skeleton } from "@apx/ui";
+import { useEffect, useMemo, useState } from "react";
 import { Transcript } from "../chat/Transcript.tsx";
 import { Drawer } from "../common/Drawer.tsx";
 import { shortWhen } from "../common/format.ts";
 import { loadThread } from "../data/actions.ts";
 import { baseName, blobOf } from "../data/identity.ts";
 import { useOwnerName } from "../data/owner.ts";
-import { useData } from "../data/state.ts";
-import { type TaskDetail, taskDetail } from "../data/task-detail.ts";
-import { closeTask, updateTask, useTasks } from "../data/tasks.ts";
+import { data, useData } from "../data/state.ts";
+import type { TaskDetail } from "../data/task-detail.ts";
+import { updateTask, useTasks } from "../data/tasks.ts";
+import { useTaskDetail } from "../data/useTaskDetail.ts";
 import { usePack, useT } from "../i18n/index.ts";
+import { go, nav, openTaskChat } from "../shell/nav.ts";
+import { CommitmentLine } from "./CommitmentLine.tsx";
 import { historyLines } from "./history.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
 import { TaskAsked, TaskContactUpdates, TaskDescription, TaskGoalLine, TaskPlan } from "./TaskBrief.tsx";
 import { TaskDates } from "./TaskDates.tsx";
 import { TaskDetails } from "./TaskDetails.tsx";
 import { PRIORITY_KEY } from "./TaskFields.tsx";
-import { TaskFooter, TaskNotice } from "./TaskFooter.tsx";
 import { columnLabel } from "./TaskForms.tsx";
+import { TaskChats, TaskHead, type TaskViewName } from "./TaskHead.tsx";
+import { TaskNotice } from "./TaskNotice.tsx";
 import { TaskResult } from "./TaskResult.tsx";
 import { TaskSessions } from "./TaskSessions.tsx";
 import { ProjectChip, TaskStatusLine } from "./TaskStatusLine.tsx";
-import { TaskTalk } from "./TaskTalk.tsx";
-import { TaskView } from "./TaskView.tsx";
-import { copyItems } from "./taskActions.tsx";
-import { agentKeeps } from "./taskLists.ts";
+import { TaskSummary } from "./TaskSummary.tsx";
+import { TaskBox, TaskChatPane, TaskOldChat, useTaskTalk } from "./TaskTalk.tsx";
+import { chatOfStage, messageOfStage, taskChats } from "./talkOf.ts";
+import { agentKeeps, listOf } from "./taskLists.ts";
 
-type Props = {
+/**
+ * A task open, whatever it is: one screen with two views, its summary and its chat, under the same top and over the same
+ * box (DECISIONS.md#d-355). In the Inbox its chat is the page's own (chat/TaskChat.tsx); elsewhere it opens in here.
+ */
+export function TaskPanel({
+  task,
+  onClose,
+  peek = false,
+  page = false,
+  back,
+}: {
   task: Task;
   onClose: () => void;
-  actions?: ReactNode;
   /** Opened from a chat: it sits beside the chat, under its header. */
   peek?: boolean;
-  /** The Tasks page: it is the page beside the list. */
+  /** The Inbox: it is the page beside the list. */
   page?: boolean;
-};
+  /** At phone width the page says the way back to the list. */
+  back?: { label: string; onClick(): void } | undefined;
+}) {
+  const packed = usePack("taskPanel");
+  const t = useT();
+  const { detail, change, retry } = useTaskDetail(task);
+  const talk = useTaskTalk(task, detail);
+  // The chat read in here: the one that goes on, or another of the task's that was picked.
+  const [chat, setChat] = useState<"now" | { id: string }>();
+  const picked = useData((s) => (typeof chat === "object" ? s.threads[chat.id] : undefined));
+  const listed = typeof chat === "object" ? detail?.sessions.find((s) => s.id === chat.id) : undefined;
+  if (!packed) return null;
+  const chats = detail ? taskChats(detail) : [];
+  const reads = chat && (picked ?? listed ?? talk?.thread);
+  const current = reads?.id === talk?.id;
+  const open = (id: string) => (page ? go.inboxThread(id) : setChat(id === talk?.id ? "now" : { id }));
+  const view = (to: TaskViewName) => {
+    if (to === "summary") setChat(undefined);
+    else if (talk) open(talk.id);
+  };
+  const stage = (s: TaskStage) => {
+    const at = chatOfStage(s, chats);
+    if (!at) return;
+    open(at.id);
+    void focusStage(at.id, s);
+  };
+  const kept = agentKeeps(task) || task.proposed;
+  return (
+    <Drawer
+      className={`taskpanel${reads ? " is-chat" : ""}`}
+      peek={peek}
+      page={page}
+      label={task.title}
+      onClose={onClose}
+      head={
+        <TaskHead
+          task={task}
+          view={reads ? "chat" : "summary"}
+          onView={view}
+          back={back}
+          title={kept ? undefined : <Title task={task} />}
+          chats={reads && chats.length > 1 && <TaskChats chats={chats} current={reads} onOpen={open} />}
+          worked={Boolean(detail?.primary_session)}
+          onClose={page ? undefined : onClose}
+        >
+          {!page && (
+            <IconButton
+              size="sm"
+              label={t("taskPanel.larger")}
+              icon={<Icons.Maximize2 size={14} />}
+              onClick={() => (reads ? openTaskChat(reads.id) : go.inboxTask(task.id))}
+            />
+          )}
+        </TaskHead>
+      }
+      footer={
+        reads && talk && !current ? (
+          <TaskOldChat name={talk.agent.name} onCurrent={() => open(talk.id)} />
+        ) : (
+          talk && <TaskBox task={task} talk={talk} onSent={open} />
+        )
+      }
+    >
+      {reads ? (
+        <TaskChatPane thread={reads} />
+      ) : kept ? (
+        <TaskSummary
+          task={task}
+          detail={detail}
+          onChange={change}
+          onRetry={retry}
+          onStage={chats.length ? stage : undefined}
+        />
+      ) : (
+        <EntrySummary task={task} detail={detail} onChange={change} onRetry={retry} />
+      )}
+    </Drawer>
+  );
+}
 
-/** What an agent keeps reads as its progress; an idea, an errand or a commitment as the entry the owner looks after. */
-export function TaskPanel(props: Props) {
-  if (!usePack("taskPanel")) return null;
-  return agentKeeps(props.task) ? <TaskView {...props} /> : <TaskPanelBody {...props} />;
+/** Points the chat at where a stage ended, once its messages are here. */
+async function focusStage(thread: string, stage: TaskStage): Promise<void> {
+  await loadThread(thread);
+  const message = messageOfStage(stage, data.get().messages[thread] ?? []);
+  if (message) nav.set({ focus: `msg:${message}` });
 }
 
 /**
  * An entry of the owner's (an idea, an errand, a commitment): its project, state and dates; what waits on the owner;
- * what was asked and what must end up done; details and history folded; one action per state at the foot.
+ * what was asked and what must end up done; details and history folded.
  */
-function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: Props) {
+function EntrySummary({
+  task,
+  detail,
+  onChange,
+  onRetry,
+}: {
+  task: Task;
+  detail: TaskDetail | undefined;
+  onChange(part: Partial<TaskDetail>): void;
+  onRetry(): void;
+}) {
   const t = useT();
-  // Another task's history never shows while this one's is read.
-  const [read, setRead] = useState<TaskDetail & { task: string }>();
-  const detail = read?.task === task.id ? read : undefined;
   const events = detail?.events;
-  // The history is read again whenever the task moves (activity_at changes with every event).
-  const movedAt = task.activity_at;
-  useEffect(() => {
-    let current = true;
-    void taskDetail(task.id).then((detail) => current && movedAt && setRead({ task: task.id, ...detail }));
-    return () => {
-      current = false;
-    };
-  }, [task.id, movedAt]);
-  const open = task.state === "open";
   // A result is read once delivered: in review, or closed.
-  const delivered = !open || (task.status === "review" && !task.proposed);
+  const delivered = task.state !== "open" || task.status === "review";
   return (
-    <Drawer
-      className="taskpanel"
-      peek={peek}
-      page={page}
-      label={task.title}
-      title={
-        <>
-          <ProjectChip task={task} />
-          <Title task={task} />
-        </>
-      }
-      onClose={onClose}
-      actions={
-        <>
-          {actions}
-          <Menu
-            trigger={<IconButton size="sm" label={t("common.more")} icon={<Icons.Ellipsis size={14} />} />}
-            items={[
-              ...copyItems(task, t),
-              // A commitment is released from its foot; the rest have it there.
-              ...(open && !task.proposed && task.kind === "commitment"
-                ? [
-                    { type: "separator" as const },
-                    {
-                      label: t("taskPanel.dropTask"),
-                      icon: <Icons.X />,
-                      danger: true,
-                      onSelect: () => void closeTask(task.id, "dropped"),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        </>
-      }
-      bar={<TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />}
-      footer={
-        <>
-          <TaskTalk key={task.id} task={task} session={detail?.primary_session} />
-          <TaskFooter task={task} />
-        </>
-      }
-    >
-      <div className="taskpanel__body">
-        <TaskNotice task={task} waiting={detail?.waiting} session={detail?.primary_session} />
-        <TaskDates quiet task={task} events={events} sessions={detail?.sessions} />
-        <TaskRequest task={task} detail={detail} setRead={setRead} />
-        {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
-        {delivered && detail && !detail.load_error && <TaskResult task={task} result={detail.result} events={events} />}
-        <TaskSessions
-          task={task}
-          detail={detail}
-          folded={delivered}
-          onRetry={() => {
-            setRead(undefined);
-            void taskDetail(task.id).then((detail) => setRead({ task: task.id, ...detail }));
-          }}
-        />
-        <div className="taskpanel__folds">
-          <Disclosure title={t("taskPanel.details")} description={t("taskPanel.details.desc")}>
-            <TaskDetails task={task} detail={detail} />
-            {task.plan?.trim() && <TaskPlan plan={task.plan} />}
-          </Disclosure>
-          <TaskHistory task={task} events={events} />
-        </div>
+    <div className="taskpanel__body">
+      <div className="taskpanel__status">
+        <ProjectChip task={task} />
+        <TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />
+        {task.kind === "commitment" && <CommitmentLine task={task} />}
       </div>
-    </Drawer>
+      <TaskNotice task={task} waiting={detail?.waiting} session={detail?.primary_session} />
+      <TaskRequest task={task} detail={detail} onChange={onChange} />
+      <TaskDates quiet task={task} events={events} sessions={detail?.sessions} />
+      {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
+      {delivered && detail && !detail.load_error && <TaskResult task={task} result={detail.result} events={events} />}
+      {/* Most entries are only written down: who worked one shows once somebody did. */}
+      {(detail?.load_error || Boolean(detail?.sessions.length)) && (
+        <TaskSessions task={task} detail={detail} folded={delivered} onRetry={onRetry} />
+      )}
+      <div className="taskpanel__folds">
+        <Disclosure title={t("taskPanel.details")} description={t("taskPanel.details.desc")}>
+          <TaskDetails task={task} detail={detail} />
+          {task.plan?.trim() && <TaskPlan plan={task.plan} />}
+        </Disclosure>
+        <TaskHistory task={task} events={events} />
+      </div>
+    </div>
   );
 }
 
@@ -142,36 +187,36 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
 function TaskRequest({
   task,
   detail,
-  setRead,
+  onChange,
 }: {
   task: Task;
   detail: TaskDetail | undefined;
-  setRead: (
-    f: (current: (TaskDetail & { task: string }) | undefined) => (TaskDetail & { task: string }) | undefined,
-  ) => void;
+  onChange(part: Partial<TaskDetail>): void;
 }) {
   const t = useT();
   const files = detail?.attachments.length ?? 0;
   const asked = (detail?.original_requests ?? task.asked ?? []).length > 0;
-  // A proposal nobody asked for in words reads as what it would do.
-  const wouldDo = task.proposed && !asked;
+  // An idea is a title and a line: what it must end up as is only asked for once it is there.
+  const idea = listOf(task) === "ideas" && !task.goal && !asked;
   return (
     <div className="taskpanel__section">
-      <h3 className="taskdetail__sectionhead">
-        {wouldDo ? <Icons.ListChecks size={13} /> : <Icons.Quote size={13} />}
-        {t(wouldDo ? "taskPanel.wouldDo" : "tasks.asked")}
-      </h3>
+      {!idea && (
+        <h3 className="taskdetail__sectionhead">
+          <Icons.Quote size={13} />
+          {t("tasks.asked")}
+        </h3>
+      )}
       <TaskAsked
         key={`asked-${task.id}`}
         bare
         task={detail?.original_requests ? { ...task, asked: detail.original_requests } : task}
       />
-      <TaskGoalLine task={task} />
+      {!idea && <TaskGoalLine task={task} />}
       <details className="taskpanel__brief" open={!asked}>
         <summary>
           <Icons.ChevronRight size={12} className="taskpanel__briefchev" />
           {[
-            t("tasks.description"),
+            t(idea ? "taskPanel.idea" : "tasks.description"),
             files === 1
               ? t("taskPanel.brief.attachment")
               : files
@@ -188,13 +233,7 @@ function TaskRequest({
               key={task.id}
               task={task}
               value={detail.attachments.map((a) => ({ ...a, id: a.media_id }))}
-              onChange={(attachments) =>
-                setRead((current) =>
-                  current?.task === task.id
-                    ? { ...current, attachments: attachments.map(({ id, ...a }) => ({ ...a, media_id: id })) }
-                    : current,
-                )
-              }
+              onChange={(files) => onChange({ attachments: files.map(({ id, ...a }) => ({ ...a, media_id: id })) })}
             />
           )}
         </div>

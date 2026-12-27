@@ -25,8 +25,7 @@ import {
   HatChip,
   RoomPill,
   StartedBy,
-  TaskCrumb,
-  TaskStateButton,
+  TaskOfChat,
 } from "../lazy.ts";
 import { PanelSwitcher } from "../panel/PanelSwitcher.tsx";
 import { go, useNav } from "../shell/nav.ts";
@@ -36,13 +35,10 @@ export function ChatHeader({
   agent,
   wide,
   compact = false,
-  task,
 }: {
   thread: Thread;
   agent: Agent | undefined;
   wide: boolean;
-  /** A task's conversation: the task's title (its chat keeps the one it was created with). */
-  task?: string;
   /** Phone width: a back button returns to the chat list. */
   compact?: boolean;
 }) {
@@ -101,25 +97,17 @@ export function ChatHeader({
         <div className="chat__title">
           <span className="chat__name">
             {thread.pinned && <PinMark />}
-            {sub || thread.channel || engine ? name : (task ?? chatTitle(thread, t))}
+            {sub || thread.channel || engine ? name : chatTitle(thread, t)}
           </span>
           {project && <ProjectBadge id={project.id} name={project.name} channel={channelKind} />}
           <ChatProcesses thread={thread.id} onOpen={go.processes} />
         </div>
-        {/* A task's and a session made the owner's carry more on this line: dotted apart, and on a phone it grows. */}
+        {/* A session made the owner's carries more on this line: dotted apart, and on a phone it grows. */}
         <div
           className={
-            thread.task_id || (thread.promoted_from && !thread.from_task) || thread.follows || task !== undefined
-              ? "chat__crumb is-task"
-              : "chat__crumb"
+            (thread.promoted_from && !thread.from_task) || thread.follows ? "chat__crumb is-task" : "chat__crumb"
           }
         >
-          {thread.task_id && (
-            <Suspense fallback={null}>
-              <TaskCrumb thread={thread} taskId={thread.task_id} />
-            </Suspense>
-          )}
-          {task !== undefined && <span>{t("tasks.header.task")}</span>}
           {group && (
             <Suspense fallback={null}>
               <GroupPart part="members" thread={thread} />
@@ -196,7 +184,7 @@ export function ChatHeader({
         </Suspense>
         {thread.task_id && (
           <Suspense fallback={null}>
-            <TaskStateButton taskId={thread.task_id} named={wide && !compact} />
+            <TaskOfChat taskId={thread.task_id} named={wide && !compact} />
           </Suspense>
         )}
         {(room || group) && (

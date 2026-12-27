@@ -15,7 +15,7 @@ import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait, taskWaitingShown } from "../domain/task-input-wait.ts";
 import { checkTaskParent, taskDepth } from "../domain/task-parents.ts";
-import { modeInProject, primaryTaskSession, taskDelivery } from "../domain/task-session.ts";
+import { modeInProject, primaryTaskSession, taskDelivery, toWork } from "../domain/task-session.ts";
 import {
   boardScope,
   checkAssignee,
@@ -712,6 +712,7 @@ export function taskHandlers(
         if (updated.assignee && starting && !released)
           startTaskWork(store, engine.admit, updated, updated.assignee, accepting ? { kind: "owner" } : askerOf(ctx), {
             transfer: true,
+            bare: ownerDirect && !cur.proposed && !cur.assignee && unbegun,
           });
         return {
           changed: updated,
@@ -763,9 +764,18 @@ export function taskHandlers(
       ) as Task;
       engine.thawTask(t.id, !ctx.agent);
       settleTaskOffers(store, t);
-      // It expired waiting for the owner, who takes it up: its agent goes on. Any other reopening starts nothing.
-      if (state === "open" && cur.outcome === "expired" && !ctx.agent && t.status !== "review")
-        takeUp(store, engine, t, { kind: "owner" });
+      // The owner opens it again to have it worked on: its agent goes on (DECISIONS.md#d-355).
+      if (
+        state === "open" &&
+        cur.state !== "open" &&
+        ctx.actor === "human" &&
+        !ctx.agent &&
+        !ctx.client &&
+        !t.proposed
+      ) {
+        if (t.assignee) takeUp(store, engine, toWork(store, t, "owner"), { kind: "owner" }, "reopened");
+        return store.tasks.shown(store.tasks.get(t.id) ?? t);
+      }
       return reported(t, ctx);
     },
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {

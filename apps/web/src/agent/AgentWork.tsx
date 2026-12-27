@@ -101,7 +101,7 @@ export function AgentTasks({ agent }: { agent: Agent }) {
             selected={false}
             onOpen={() => go.task(task.id)}
             onDelete={() => setDeleting(task)}
-            onConvert={() => {}}
+            onStart={() => go.task(task.id)}
           />
         ))}
       </ul>

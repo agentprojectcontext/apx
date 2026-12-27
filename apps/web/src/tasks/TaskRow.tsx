@@ -3,13 +3,12 @@ import { Button, ContextMenu, IconButton, Icons, Menu } from "@apx/ui";
 import { ErrandChips } from "../car/ErrandPlaceField.tsx";
 import { momentLabel, shortWhen, whenInLine } from "../common/format.ts";
 import { useData } from "../data/state.ts";
-import { closeTask, pauseTask, settleTask } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { CommitmentMeta } from "./Commitments.tsx";
-import { taskMenu } from "./TaskMenu.tsx";
 import { TaskTile } from "./TaskTile.tsx";
-import { agentKeeps } from "./taskLists.ts";
-import { activeNow, askedByPerson, standing, toApprove, viewWord } from "./taskWords.ts";
+import { rowMenu, type TaskAct, taskActs } from "./taskActs.tsx";
+import { agentKeeps, listOf } from "./taskLists.ts";
+import { standing, stateOf } from "./taskWords.ts";
 
 /** One entry of the Tasks lists: a task with where it stands, or an errand, idea or commitment with its one action. */
 export function TaskRow(props: {
@@ -21,18 +20,18 @@ export function TaskRow(props: {
   stacked?: boolean;
   onOpen(): void;
   onDelete(): void;
-  onConvert(): void;
+  /** Asks who does it: an idea or a proposal has nobody yet. */
+  onStart(): void;
 }) {
   const t = useT();
   const { task } = props;
   const kept = agentKeeps(task);
   const open = task.state === "open";
-  const word = kept || !open ? viewWord(task, t) : undefined;
-  const line = kept ? standing(task) : "";
-  const state = word && (
-    <b className={task.view === "waiting" ? "is-waiting" : activeNow(task) ? "is-active" : undefined}>{word}</b>
-  );
-  const menu = taskMenu(task, { t, onOpen: props.onOpen, onDelete: props.onDelete });
+  const { word, tone } = stateOf(task, t);
+  const line = kept || listOf(task) === "ideas" ? standing(task) : "";
+  const state = (kept || !open) && <b className={`taskstate apx-tone--${tone}`}>{word}</b>;
+  const acts = taskActs(task, { t, onStart: props.onStart });
+  const menu = rowMenu(acts, { t, onOpen: props.onOpen, onDelete: props.onDelete });
   return (
     <li className={`tasklist__item${props.selected ? " is-selected" : ""}${open ? "" : " is-closed"}`}>
       <ContextMenu items={menu}>
@@ -57,7 +56,7 @@ export function TaskRow(props: {
               </span>
             ) : (
               <>
-                {(word || line) && (
+                {(state || line) && (
                   <span className="tasklist__line">
                     {state}
                     {line}
@@ -70,8 +69,7 @@ export function TaskRow(props: {
           {props.stacked && line && <span className="tasklist__line">{line}</span>}
         </button>
       </ContextMenu>
-      {open && !kept && <RowAction task={task} onConvert={props.onConvert} />}
-      {open && kept && !props.stacked && <WorkAction task={task} onOpen={props.onOpen} />}
+      {open && !props.stacked && <RowAct task={task} act={acts[0]} onOpen={props.onOpen} />}
       <Menu
         trigger={
           <IconButton
@@ -124,46 +122,21 @@ function RowMeta({
   );
 }
 
-/** What the owner most likely does now to a task being worked: answer it, approve it, or stop it and let it go on. */
-function WorkAction({ task, onOpen }: { task: Task; onOpen(): void }) {
+/** What the owner most likely does now, from its row: a task that asks for something is opened to answer it. */
+function RowAct({ task, act, onOpen }: { task: Task; act: TaskAct | undefined; onOpen(): void }) {
   const t = useT();
-  const paused = Boolean(task.paused_at);
-  const [label, act] =
-    task.view === "waiting"
-      ? ([t("taskPanel.answer"), onOpen] as const)
-      : toApprove(task)
-        ? ([t("taskPanel.approve"), () => void closeTask(task.id, "done")] as const)
-        : ([t(paused ? "taskPanel.goOn" : "taskPanel.stop"), () => void pauseTask(task.id, !paused)] as const);
+  const asks = agentKeeps(task) && task.awaits_owner && !task.paused_at;
+  const label = asks ? t("taskPanel.answer") : act?.label;
+  if (!label) return null;
   return (
     <Button
       size="sm"
       variant="outline"
       className="tasklist__work"
       aria-label={t("taskPanel.actNamed", { act: label, title: task.title })}
-      onClick={act}
+      onClick={asks ? onOpen : act?.onSelect}
     >
       {label}
-    </Button>
-  );
-}
-
-/** The one thing done to a pending entry from its row: an idea becomes a task, the rest is done. */
-function RowAction({ task, onConvert }: { task: Task; onConvert(): void }) {
-  const t = useT();
-  if (task.proposed || task.list === "ideas" || askedByPerson(task))
-    return (
-      <Button size="sm" variant="outline" onClick={onConvert}>
-        {t(task.proposed && task.proposal_intent === "capture" ? "tasks.proposal.save" : "tasks.convert")}
-      </Button>
-    );
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      aria-label={t("taskPanel.doneNamed", { title: task.title })}
-      onClick={() => void (task.kind === "commitment" ? settleTask(task.id, "kept") : closeTask(task.id, "done"))}
-    >
-      {t("taskPanel.done")}
     </Button>
   );
 }
