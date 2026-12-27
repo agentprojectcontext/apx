@@ -26,7 +26,7 @@ import { acpAgents, acpEngine } from "../harness/acp/agents.ts";
 import { createEngineUsage, detectUsageEngines } from "../harness/engine-usage.ts";
 import type { Harnesses } from "../harness/index.ts";
 import { ONESHOT } from "../harness/oneshot.ts";
-import { importFromV1 } from "../import/v1.ts";
+import { importFromV1 } from "../import/late.ts";
 import { modelAnnouncements } from "../models/announcements.ts";
 import type { Catalog } from "../models/catalog.ts";
 import { modelSettings, refProblem } from "../models/choice.ts";

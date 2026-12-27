@@ -2,11 +2,11 @@
 // once no install imported with the older setup remains. See HISTORY.md#v1-imported-notes.
 import path from "node:path";
 import type { Store } from "../domain/store.ts";
+import { V1_NOTES_MARKED } from "./late.ts";
 import { v1AgentNotes } from "./v1-chats.ts";
 import { v1Notes, v1Projects } from "./v1-data.ts";
 import { globalNotes } from "./v1-setup.ts";
 
-const DONE = "memory_v1_marked";
 /** How an earlier setup prefixed the notes of a v1 project it had no v2 project for. */
 const V1_PREFIX = "[v1 · ";
 
@@ -21,11 +21,11 @@ function v1NoteTexts(home: string): Set<string> {
 
 /** Runs once per install; `undefined` after that. Reads v1's files only, offline. */
 export function markV1Notes(store: Store, v1Home: string): { marked: number } | undefined {
-  if (store.settings.get(DONE)) return undefined;
+  if (store.settings.get(V1_NOTES_MARKED)) return undefined;
   const texts = v1NoteTexts(v1Home);
   const marked = store.tx(() => {
     const n = store.memories.markImported(texts, V1_PREFIX);
-    store.settings.set(DONE, new Date().toISOString());
+    store.settings.set(V1_NOTES_MARKED, new Date().toISOString());
     return n;
   });
   return { marked };

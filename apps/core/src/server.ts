@@ -92,7 +92,7 @@ import { createHarnesses, type Harness } from "./harness/index.ts";
 import { type Identity, readIdentity } from "./identity.ts";
 import { createIdleTrim } from "./idle-memory.ts";
 import { type IMessageOps, systemIMessage } from "./imessage.ts";
-import { markV1Notes } from "./import/v1-memory-mark.ts";
+import { markV1Notes } from "./import/late.ts";
 import { createAsana } from "./integrations/asana.ts";
 import { calendarApi } from "./integrations/calendar.ts";
 import { gmailApi } from "./integrations/gmail.ts";

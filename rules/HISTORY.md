@@ -176,6 +176,37 @@ than after a quiet look so those cleanups end before the core is idle: started a
 where `pnpm perf` measures idle CPU (1.4% instead of 0). A minor GC does not shrink the young generation.
 **Where:** `apps/core/src/idle-memory.ts`, started in `apps/core/src/server.ts`.
 
+<a id="stripped-source"></a>
+### The core loads its TypeScript already stripped, from its own copies
+**Rule:** keep `keepStrippedSource()` before the import of `server.ts` in `main.ts`, and that import dynamic: a static
+one would load the whole core before the hook is in place.
+**Why:** with `NODE_COMPILE_CACHE`, Node keeps two things per file, the bytecode and the stripped TypeScript, and holds
+both in memory until the process ends. The stripped copy is never read again after loading: about 7 MB on an idle core
+for good. The hook keeps that copy in `<compile cache>/stripped` and gives Node plain JavaScript, so Node caches only
+the bytecode. On Linux the process's own heap goes from 27.4 to 18.1 MB, the same in every
+sample; the whole number moves more from one start to the next ([memory pools](#linux-memory-pools)). A
+copy is used only while its source's size and dates (`ctime` too, which no copy can keep) and the Node version match,
+so an edit or an update strips again; hashing the source instead read all of it at every start. Positions
+stay, as Node's own stripping keeps them. Without a compile cache nothing changes.
+**Where:** `apps/core/src/stripped-source.ts`, `apps/core/src/main.ts`.
+
+<a id="linux-memory-pools"></a>
+### On Linux the core starts with two memory pools
+**Rule:** whatever starts the core sets `CORE_MEMORY_ENV` (the app, `pnpm app`, the systemd unit, the Dockerfile, and
+`pnpm perf`, which starts it as they do), and `main.ts` drops it from its environment first thing. **Why:** glibc gives
+each thread a pool of its own that keeps the size the start left it: 3.5 to 11 MB, different at every start, that no
+collection returns. With two pools and freed memory given back, six idle cores went from 140–147 MB to 138–144 and
+kept about 15 MB less after 60 turns, with the same turn times. glibc reads the variables only as a process begins, so
+dropping them then keeps them from the programs agents run. The owner's own values are left alone.
+**Where:** `packages/protocol/src/core-memory.ts`.
+
+<a id="importers-load-late"></a>
+### What brings things from other apps loads when it is used
+**Rule:** the core takes the importers (Claude Code and Codex sessions, Hermes, APX v1) through `import/late.ts`, never
+from their own modules; types are fine. **Why:** they are about 165 KB of code nearly every start keeps in memory
+unused. The mark on v1's notes runs at start only where APX v1's folder exists and it was not done yet.
+**Where:** `apps/core/src/import/late.ts`, `apps/core/src/defer.ts` (also the channels' transports).
+
 <a id="esm-node-http"></a>
 ### The core takes `node:http` with `process.getBuiltinModule`
 **Rule:** core code that runs at startup does not `import` from `"node:http"` (a type-only import is fine).

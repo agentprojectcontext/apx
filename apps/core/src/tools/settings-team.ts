@@ -4,8 +4,7 @@
 import { readTemplates, singlesOf } from "../apc/templates.ts";
 import { activeProfile, listProfiles, textIn } from "../engine/profiles.ts";
 import { computerApproval } from "../environments/computer.ts";
-import { hermesCard, hermesHome } from "../import/hermes-import.ts";
-import { readHermes } from "../import/hermes-read.ts";
+import { hermesCard, hermesHome, readHermes } from "../import/late.ts";
 import { inlineName } from "./result.ts";
 import { agentName, ownersField, type Params, projectName, quoted, type Setting, str } from "./settings-kit.ts";
 

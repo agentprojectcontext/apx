@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fakeLlm } from "../e2e/fake-llm.ts";
+import { CORE_MEMORY_ENV } from "../packages/protocol/src/core-memory.ts";
 import { bootFiles, bootProblems, bootReport, sumKb } from "./bundle.ts";
 import { compileCacheEnv } from "./compile-cache.ts";
 import { performanceProcess } from "./perf-process.ts";
@@ -119,6 +120,7 @@ function coreEnv(apxHome: string): NodeJS.ProcessEnv {
     PATH: measured.searchPath,
     HOME: process.env.HOME ?? os.homedir(),
     ...compileCacheEnv(root),
+    ...CORE_MEMORY_ENV,
     APX_HOME: apxHome,
     APX_TELEMETRY: "off",
     APX_PORT: String(port),

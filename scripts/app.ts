@@ -5,6 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { CORE_MEMORY_ENV } from "../packages/protocol/src/core-memory.ts";
 import { compileCacheEnv } from "./compile-cache.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -25,7 +26,7 @@ function startCore() {
   const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", "apps/core/src/main.ts"], {
     cwd: root,
     stdio: "inherit",
-    env: { ...process.env, ...compileCacheEnv(root), APX_SUPERVISED: "1" },
+    env: { ...process.env, ...compileCacheEnv(root), ...CORE_MEMORY_ENV, APX_SUPERVISED: "1" },
   });
   child.on("exit", (code) => {
     if (code === RESTART_CODE) core = startCore();

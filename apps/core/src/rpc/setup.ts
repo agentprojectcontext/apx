@@ -6,9 +6,9 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { greetOwner, onboardAnswer } from "../domain/greeting.ts";
 import { errorMessage } from "../errors.ts";
-import { jsonFile, v1Projects } from "../import/v1-data.ts";
-import { importV1, scanV1, type V1ImportDeps } from "../import/v1-setup.ts";
-import { type Run, takeOverV1, v1Answers } from "../import/v1-takeover.ts";
+import { importV1, jsonFile, scanV1, takeOverV1, v1Answers, v1Projects } from "../import/late.ts";
+import type { V1ImportDeps } from "../import/v1-setup.ts";
+import type { Run } from "../import/v1-takeover.ts";
 import type { Handlers } from "./router.ts";
 
 const DONE_KEY = "setup_done";
