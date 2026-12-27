@@ -427,7 +427,8 @@ export function taskHandlers(
         }
         if (!proposed && task.assignee)
           startTaskWork(store, engine.admit, task, task.assignee, askerOf(ctx), { transfer: true });
-        return task;
+        // Starting it already moved it.
+        return store.tasks.get(task.id) ?? task;
       });
       if (proposed) {
         noticeTaskProposed(store, created);

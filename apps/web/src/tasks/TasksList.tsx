@@ -180,6 +180,7 @@ export function TasksList({ projectId }: { projectId?: string }) {
         <NewTask
           projectId={projectId}
           kind={NEW_KIND[list]}
+          idea={list === "ideas"}
           // A task nobody was picked for is an idea: the owner is taken to the list that has it.
           onCreated={(task) => setPicked(listOf(task))}
           onClose={() => setCreating(false)}
