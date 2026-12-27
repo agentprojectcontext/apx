@@ -207,3 +207,13 @@ export async function processStart(
   }
   throw new Error(`cannot tell whether process ${pid} runs: ${why}`);
 }
+
+/** Whether a command's processes take connections: a server. False where the system has no `lsof` to say it. */
+export function listens(pid: number): Promise<boolean> {
+  if (process.platform === "win32") return Promise.resolve(false);
+  // The command leads its own process group (spawnCommand).
+  const args = ["-nP", "-a", "-g", String(pid), "-iTCP", "-sTCP:LISTEN", "-t"];
+  return new Promise((resolve) =>
+    execFile("lsof", args, { encoding: "utf8", timeout: 5000 }, (_err, out) => resolve(Boolean(out?.trim()))),
+  );
+}

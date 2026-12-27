@@ -1,5 +1,6 @@
 // Terminal jobs: shell commands agents run, in the foreground of their turn or in the background. Output goes to a
-// capped file; a background job that ends wakes the agent that started it; a restart closes what it cut.
+// capped file; a background job that ends wakes the agent that started it; a restart closes what it cut, and
+// starts again what served a page.
 import fs from "node:fs";
 import path from "node:path";
 import { captureJobTask } from "../domain/job-task.ts";
@@ -7,11 +8,12 @@ import type { JobRecord } from "../domain/jobs.ts";
 import type { Store } from "../domain/store.ts";
 import { commandEnv } from "../harness/env.ts";
 import type { Log } from "../log.ts";
-import { processStart, spawnCommand, stopTree } from "../processes.ts";
+import { listens, processStart, spawnCommand, stopTree } from "../processes.ts";
 import type { Admit, AdmitFn } from "./engine.ts";
 import { laterReplyTo } from "./home-channel.ts";
 import { jobDeliveryMayStart } from "./job-authority.ts";
 import { recordVerification, verificationCommand } from "./progress.ts";
+import { LOOKS_MS, servedNote, startsAgain } from "./served-pages.ts";
 
 /** Set on an agent's commands, so the apx CLI knows an agent runs it, not the owner. */
 const AGENT_ENV = "APX_AGENT";
@@ -31,9 +33,14 @@ export function createJobs(deps: {
   spawn?: typeof spawnCommand;
   /** Hands the end to the agent's running turn; false when none can take it, and it gets a turn of its own. */
   steer?: (a: Admit) => boolean;
+  /** Whether a command takes connections, and when it is asked. */
+  serves?: { listens: (pid: number) => Promise<boolean>; looks: readonly number[] };
 }) {
   const { store, log } = deps;
   const dir = path.join(deps.home, "jobs");
+  const serves = deps.serves ?? { listens, looks: LOOKS_MS };
+  /** The core is closing: what serves a page stays marked as running, for the next one to start it again. */
+  let closing = false;
   const procs = new Map<string, { kill(): Promise<void>; done: Promise<JobRecord> }>();
   const fileOf = (id: string) => path.join(dir, `${id}.log`);
 
@@ -82,7 +89,7 @@ export function createJobs(deps: {
     if (!deps.steer?.(wake)) deps.admit(wake);
   }
 
-  return {
+  const jobs = {
     /** Starts the command; resolves with the job as soon as it runs (`done` resolves when it ends). */
     start(o: {
       command: string;
@@ -91,6 +98,8 @@ export function createJobs(deps: {
       run_id?: string | undefined;
       agent_id?: string | undefined;
       background: boolean;
+      /** It served a page before a restart: it keeps the end it had. */
+      until?: number | undefined;
     }): { job: JobRecord; done: Promise<JobRecord> } {
       fs.mkdirSync(dir, { recursive: true });
       const job = store.jobs.create({
@@ -133,6 +142,9 @@ export function createJobs(deps: {
       }
       child.stdout?.on("data", write);
       child.stderr?.on("data", write);
+      const served = servedNote(fileOf(job.id));
+      const until = o.until ?? Date.now() + MAX_BACKGROUND_MS;
+      const looks: ReturnType<typeof setTimeout>[] = [];
       let killed = false;
       let lifetime: ReturnType<typeof setTimeout> | undefined;
       const done = new Promise<JobRecord>((resolve) => {
@@ -142,7 +154,13 @@ export function createJobs(deps: {
           if (ending) return;
           ending = true;
           clearTimeout(lifetime);
+          for (const l of looks) clearTimeout(l);
           out.end(() => {
+            if (closing && served.read()) {
+              procs.delete(job.id);
+              return resolve(store.jobs.get(job.id) as JobRecord);
+            }
+            served.drop();
             const final = store.jobs.finish(job.id, state, code, startError) ?? (store.jobs.get(job.id) as JobRecord);
             procs.delete(job.id);
             wake(final);
@@ -161,11 +179,26 @@ export function createJobs(deps: {
       };
       procs.set(job.id, { kill, done });
       if (o.background) {
-        lifetime = setTimeout(() => {
-          write(Buffer.from(`\n[stopped by APX after ${MAX_BACKGROUND_MS / 3600_000} h]\n`));
-          void kill();
-        }, MAX_BACKGROUND_MS);
+        lifetime = setTimeout(
+          () => {
+            write(Buffer.from(`\n[stopped by APX after ${MAX_BACKGROUND_MS / 3600_000} h]\n`));
+            void kill();
+          },
+          Math.max(0, until - Date.now()),
+        );
         lifetime.unref();
+        const { pid } = child;
+        if (pid && startsAgain(o.command))
+          for (const ms of serves.looks) {
+            const look = setTimeout(() => {
+              if (served.read()) return;
+              void serves.listens(pid).then((yes) => {
+                if (yes && procs.has(job.id) && !killed) served.write(until);
+              });
+            }, ms);
+            look.unref();
+            looks.push(look);
+          }
       }
       return { job: store.jobs.get(job.id) as JobRecord, done };
     },
@@ -181,21 +214,36 @@ export function createJobs(deps: {
 
     /**
      * Boot: jobs a restart cut are closed. Their processes usually died with the pipe to the old core; one still
-     * alive (same pid, same start time) is stopped so nothing keeps running unseen.
+     * alive (same pid, same start time) is stopped so nothing keeps running unseen. One that served a page starts again.
      */
     reconcile(): void {
       for (const j of store.jobs.running()) {
         const { pid, proc_start: start } = j;
+        const note = servedNote(fileOf(j.id));
+        const until = note.read() ?? 0;
+        note.drop();
+        const { title: command, cwd, thread_id, run_id, agent_id } = j;
+        const wanted = () =>
+          until > Date.now() && !!agent_id && store.agents.active(agent_id) && !!store.threads.get(thread_id);
+        const again = () => {
+          if (closing || !cwd || !wanted()) return;
+          try {
+            jobs.start({ command, cwd, thread_id, run_id, agent_id, background: true, until });
+          } catch (err) {
+            log.warn({ job: j.id, err: String(err) }, "a page a restart stopped could not start again");
+          }
+        };
         if (pid && start) {
           // Only a process proven to be the same is stopped; once proven, a probe that cannot tell still counts as it.
           const same = async () => (await processStart(pid)) === start;
           void same().then(
             async (yes) => {
               if (yes) await stopTree(pid, { alive: () => same().catch(() => true) });
+              again();
             },
             (err) => log.warn({ job: j.id, pid, err: String(err) }, "could not tell whether a cut job still runs"),
           );
-        }
+        } else again();
         fs.appendFileSync(fileOf(j.id), "\n[stopped by a restart of APX]\n");
         store.jobs.finish(j.id, "failed");
       }
@@ -203,10 +251,12 @@ export function createJobs(deps: {
 
     /** Shutdown: every command still running is stopped. */
     stopAll(): Promise<unknown> {
+      closing = true;
       const waits = [...procs.values()].map((p) => Promise.all([p.kill(), p.done]));
       return Promise.allSettled(waits);
     },
   };
+  return jobs;
 }
 
 export type Jobs = ReturnType<typeof createJobs>;

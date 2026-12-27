@@ -9146,4 +9146,7 @@ beside the chat, and from the phone at a remote link, without the agent having t
   is not for agents. It stops being served twelve hours after it was last opened, when the core starts, and when access
   leaves the tailnet.
 - **A link to the owner's own network** (a tailnet or home address) opens beside the chat the same way, as it is written.
+- **A restart of APX starts them again.** A background command seen taking connections is started by the next core, as it
+  was and with the time it had left. Only one plain command: several in one line would repeat the others, and what opens
+  the computer to the internet is for an agent to start, asked.
 - **One that is not running says so** instead of an error page.
