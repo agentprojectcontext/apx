@@ -1,20 +1,26 @@
 import type { OwnerHat } from "@apx/protocol";
-import { Button, EmptyState, IconButton, Icons, MasterDetail, PickRow } from "@apx/ui";
-import { useEffect, useRef, useState } from "react";
+import { Button, EmptyState, Icons, MasterDetail, PickRow, SearchField } from "@apx/ui";
+import { useEffect, useState } from "react";
 import { HatIcon, HatMark } from "../common/Hats.tsx";
 import { SectionPage } from "../common/SectionPage.tsx";
-import { notify } from "../data/notices.ts";
+import { secretary } from "../data/identity.ts";
+import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { nav, useNav } from "../shell/nav.ts";
-import { readHatFile } from "./file.ts";
+import { go, nav, useNav } from "../shell/nav.ts";
+import { ImportHats } from "./HatCatalog.tsx";
 import { HatDetail } from "./HatDetail.tsx";
 import { HatEditor } from "./HatEditor.tsx";
-import { READY, type ReadyId, readyHat } from "./ready.ts";
-import { type HatForm, hatForm, saveForm, useHats } from "./store.ts";
+import { HatReview } from "./HatReview.tsx";
+import { endReview, startReview } from "./review.ts";
+import { type HatForm, hatForm, useHats } from "./store.ts";
 import "./hats.css";
 
-/** What is being written: a new one (from a file, a copy or nothing), or one that exists. */
-type Writing = { hat?: OwnerHat; from?: HatForm; imported?: boolean };
+/** What is being written: a new one (a copy or from nothing), or one that exists. */
+type Writing = { hat?: OwnerHat; from?: HatForm };
+
+/** Which ones the list shows, besides one project's. */
+const ALL = "all";
+const MINE = "mine";
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -25,7 +31,11 @@ export function HatsScreen() {
   const [picked, setPicked] = useState<string>();
   const [writing, setWriting] = useState<Writing>();
   const [q, setQ] = useState("");
-  const file = useRef<HTMLInputElement>(null);
+  const [scope, setScope] = useState(ALL);
+  const [importing, setImporting] = useState(false);
+  const [review, setReview] = useState<string>();
+  const [starting, setStarting] = useState(false);
+  const roby = useData((s) => secretary(s.agents)?.name);
   // A link from an agent's card or a chat opens it on one hat, or on a new one.
   const focus = useNav((s) => s.focus);
   useEffect(() => {
@@ -38,13 +48,15 @@ export function HatsScreen() {
 
   const found = (h: { name: string; description?: string | undefined }) =>
     fold(`${h.name} ${h.description ?? ""}`).includes(fold(q.trim()));
-  const shown = hats.filter(found);
-  const mine = shown.filter((h) => !h.project);
-  const theirs = shown.filter((h) => h.project);
-  const has = new Set(hats.flatMap((h) => (h.project ? [] : [fold(h.name)])));
-  const offers = (Object.keys(READY) as ReadyId[])
-    .map((id) => ({ id, form: readyHat(t, id) }))
-    .filter(({ form }) => !has.has(fold(form.name)) && found(form));
+  // A project shows what its agent can put on: its own and the owner's it uses.
+  const inScope = (h: OwnerHat) =>
+    scope === ALL || (scope === MINE ? !h.project : h.project?.id === scope || h.used_in.some((p) => p.id === scope));
+  const shown = hats.filter((h) => inScope(h) && found(h));
+  const on = shown.filter((h) => !h.off);
+  const mine = on.filter((h) => !h.project);
+  const theirs = on.filter((h) => h.project);
+  const off = shown.filter((h) => h.off);
+  const places = [...new Map([...projects, ...hats.flatMap((h) => h.project ?? [])].map((p) => [p.id, p.name]))];
   const current = hats.find((h) => h.id === picked);
 
   // Beside a wide list the first one is open from the start; on a phone the list comes first.
@@ -61,15 +73,11 @@ export function HatsScreen() {
     const from = await hatForm(hat);
     if (from) setWriting(copy ? { from: { ...from, name: t("hats.copyOf", { name: hat.name }) } } : { hat, from });
   };
-  const choose = async (f: File | undefined) => {
-    if (!f) return;
-    const from = f.size < 200_000 ? readHatFile(await f.text(), f.name) : undefined;
-    if (from) setWriting({ from, imported: true });
-    else notify(t("hats.importError"));
-  };
-  const add = async (form: HatForm) => {
-    const id = await saveForm(form);
-    if (id) open(id);
+  const startOver = async () => {
+    setStarting(true);
+    const id = await startReview();
+    setStarting(false);
+    if (id) setReview(id);
   };
 
   const row = (h: OwnerHat) => (
@@ -78,6 +86,7 @@ export function HatsScreen() {
       title={h.name}
       description={h.project ? `${h.project.name}${h.description ? ` · ${h.description}` : ""}` : h.description}
       leading={h.look && <HatMark look={h.look} size={36} />}
+      muted={h.off}
       selected={!writing && h.id === picked}
       onClick={() => open(h.id)}
     />
@@ -91,31 +100,17 @@ export function HatsScreen() {
           <div className="hatlist__rows">{theirs.map(row)}</div>
         </section>
       )}
-      {ready && offers.length > 0 && (
-        <section aria-label={t("hats.ready")}>
-          <h2 className="hatlist__title">{t("hats.ready")}</h2>
-          <ul className="hatlist__ready">
-            {offers.map(({ id, form }) => (
-              <li key={id}>
-                <HatMark look={{ shape: READY[id] }} size={36} />
-                <span className="hatlist__what">
-                  <b>{form.name}</b>
-                  <span>{form.description}</span>
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={t("hats.addNamed", { name: form.name })}
-                  onClick={() => void add(form)}
-                >
-                  {t("hats.add")}
-                </Button>
-              </li>
-            ))}
-          </ul>
+      {off.length > 0 && (
+        <section aria-label={t("hats.offTitle")}>
+          <h2 className="hatlist__title">{t("hats.offTitle")}</h2>
+          <div className="hatlist__rows">{off.map(row)}</div>
         </section>
       )}
-      {ready && !shown.length && !offers.length && <p className="hatlist__none">{t("hats.noMatch")}</p>}
+      {ready && !shown.length && (
+        <p className="hatlist__none">
+          {t(q.trim() ? "hats.noMatch" : scope === ALL || scope === MINE ? "hats.none" : "hats.none.project")}
+        </p>
+      )}
     </div>
   );
   const detail = writing ? (
@@ -123,7 +118,6 @@ export function HatsScreen() {
       key={`${writing.hat?.id ?? "new"}:${writing.from?.name ?? ""}`}
       hat={writing.hat}
       from={writing.from}
-      imported={writing.imported}
       onClose={() => setWriting(undefined)}
       onSaved={open}
     />
@@ -145,29 +139,52 @@ export function HatsScreen() {
       label={t("nav.hats")}
       title={t("nav.hats")}
       lead={t("hats.lead")}
-      action={{ label: t("hats.new"), hint: t("hats.newHint"), onClick: () => setWriting({}) }}
-      search={{ value: q, onChange: setQ, placeholder: t("hats.search") }}
-      tools={
-        <>
-          <IconButton
-            shape="circle"
-            label={t("hats.import")}
-            icon={<Icons.Upload size={15} />}
-            onClick={() => file.current?.click()}
-          />
-          {/* ui: the picker of the system itself; the button above opens it. */}
-          <input
-            ref={file}
-            type="file"
-            hidden
-            accept=".md,.txt,text/plain,text/markdown"
-            onChange={(e) => {
-              void choose(e.currentTarget.files?.[0]);
-              e.currentTarget.value = "";
-            }}
-          />
-        </>
+      action={
+        <div className="hats__actions">
+          {roby && hats.length > 0 && (
+            <Button
+              variant="secondary"
+              title={t("hats.reviewHint", { name: roby })}
+              loading={starting}
+              disabled={Boolean(review)}
+              leadingIcon={<Icons.Sparkles size={14} />}
+              onClick={() => void startOver()}
+            >
+              {t("hats.reviewWith", { name: roby })}
+            </Button>
+          )}
+          <Button variant="secondary" leadingIcon={<Icons.Download size={14} />} onClick={() => setImporting(true)}>
+            {t("hats.import")}
+          </Button>
+          <Button title={t("hats.newHint")} leadingIcon={<Icons.Plus size={14} />} onClick={() => setWriting({})}>
+            {t("hats.new")}
+          </Button>
+        </div>
       }
+      tabs={
+        <SearchField
+          size="sm"
+          className="secpage__search"
+          aria-label={t("hats.search")}
+          placeholder={t("hats.search")}
+          value={q}
+          onChange={(e) => setQ(e.currentTarget.value)}
+        />
+      }
+      {...(places.length
+        ? {
+            scopes: {
+              label: t("hats.filter"),
+              value: scope,
+              onChange: setScope,
+              options: [
+                { id: ALL, label: t("hats.filterAll") },
+                { id: MINE, label: t("hats.filterMine"), icon: <HatIcon size={14} /> },
+                ...places.map(([id, label]) => ({ id, label })),
+              ],
+            },
+          }
+        : {})}
     >
       <MasterDetail
         resizeKey="hats"
@@ -181,6 +198,18 @@ export function HatsScreen() {
         detail={detail || undefined}
         empty={<EmptyState icon={<HatIcon size={22} />}>{t("hats.pick")}</EmptyState>}
       />
+      {importing && <ImportHats onClose={() => setImporting(false)} />}
+      {review && (
+        <HatReview
+          key={review}
+          threadId={review}
+          onClose={() => {
+            endReview(review);
+            setReview(undefined);
+          }}
+          onKeep={() => go.thread(review)}
+        />
+      )}
     </SectionPage>
   );
 }

@@ -32,7 +32,6 @@ export const esCard: Record<keyof typeof enCard, string> = {
   "card.file": "Archivo",
   "card.move": "Mover a otro proyecto",
   "card.delete": "Borrar agente",
-  "card.trimmed": "Lo que se sacó de su texto",
   "card.back": "Volver a {name}",
   "card.unsaved": "Cambios sin guardar",
   "card.none": "Ninguna",

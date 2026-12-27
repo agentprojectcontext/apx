@@ -431,3 +431,19 @@ test("a session that is a task's work carries the tasks icon", async () => {
   expect(row(/Loose code/).queryByTestId("task-mark")).toBeNull();
   await ui.unmount();
 });
+
+test("open tasks have their own tab, which says when one waits, and a tap opens one", async () => {
+  const data = inboxFixtures();
+  const task = (id: string, extra: object) =>
+    ({ id, title: id, kind: "task", state: "open", list: "tasks", view: "working", steps: [], ...extra }) as never;
+  data.tasks = [task("Paint it", { view: "waiting" }), task("Sent", { state: "done", view: "done" })];
+  const openTask = jest.fn();
+  const ui = await mount({ data, openTask });
+  expect(ui.getByRole("tab", { name: t("chatsOfTasks") }).props.accessibilityValue).toEqual({
+    text: t("tasksWaiting", { n: 1 }),
+  });
+  await showTab(ui, t("chatsOfTasks"));
+  expect(ui.queryByText("Sent")).toBeNull();
+  await act(async () => fireEvent.press(ui.getByText("Paint it")));
+  expect(openTask).toHaveBeenCalledWith("Paint it");
+});

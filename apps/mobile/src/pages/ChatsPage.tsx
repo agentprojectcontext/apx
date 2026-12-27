@@ -4,6 +4,7 @@ import { engineName, taskOf, workingNow, workSubject } from "../hooks/chatSelect
 import { type InboxNode, inboxTree, nodeThreads, searchInbox } from "../hooks/inboxTree";
 import type { Agent, Job, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import { NO_FILTER, sortLists } from "../tasks/taskLists";
 import { ChatFilterSheet } from "../ui/ChatFilterSheet";
 import { Icon } from "../ui/Icon";
 import { BottomSheet, EmptyState, Fab, ListRow, Page, PageHead, PillTabs, Spinner, TopBar } from "../ui/kit";
@@ -11,10 +12,15 @@ import { makeStyles, useTheme } from "../ui/theme";
 import { type ChatFilter, filtering } from "../viewPrefs";
 import { InboxRow, inboxTitle, ThreadAvatar } from "./InboxRows";
 import { SessionsPage } from "./SessionsPage";
+import { KeptRow } from "./TasksPage";
 
-/** As the panel's Inbox: chats and routine runs in a tab each, and the engines' sessions. A task's are in the task. */
-type Tab = "chats" | "routines" | "sessions";
-type ListTab = Exclude<Tab, "sessions">;
+/**
+ * As the panel's Inbox: chats and routine runs in a tab each, the open tasks agents keep, and the engines'
+ * sessions. A task's chats are in the task.
+ */
+type Tab = "chats" | "routines" | "tasks" | "sessions";
+type ListTab = Exclude<Tab, "sessions" | "tasks">;
+const isList = (tab: Tab): tab is ListTab => tab === "chats" || tab === "routines";
 const tabOf = (node: InboxNode): ListTab => (node.thread.kind === "routine" ? "routines" : "chats");
 const TAB_TITLE = { chats: "chatsDirect", routines: "chatsOfRoutines" } as const;
 const SEARCH = { chats: "searchChats", routines: "searchRoutines" } as const;
@@ -67,9 +73,9 @@ export function ChatsPage({
   const [listTab, setListTab] = useState<ListTab>("chats");
   const pick = (next: Tab) => {
     setTab(next);
-    if (next !== "sessions") setListTab(next);
+    if (isList(next)) setListTab(next);
   };
-  const onSessions = tab === "sessions";
+  const onList = isList(tab);
   useEffect(() => {
     if (!find) return;
     setTab("chats");
@@ -93,6 +99,11 @@ export function ChatsPage({
     return ids;
   }, [tree]);
   const news = (which: ListTab) => (unread[which].length ? t("unreadChats", { n: unread[which].length }) : undefined);
+  const tasks = useMemo(
+    () => sortLists(data.tasks, NO_FILTER, "", () => true).shown.tasks.filter((task) => task.state === "open"),
+    [data.tasks],
+  );
+  const waiting = tasks.filter((task) => task.view === "waiting").length;
   const heldUnread = held ? unread[held] : [];
   const searching = !!query?.trim();
   const archived = useMemo(
@@ -115,7 +126,7 @@ export function ChatsPage({
     <Page>
       <TopBar
         title={t("navChats")}
-        {...(onSessions
+        {...(!onList
           ? {}
           : {
               search: { value: query, set: setQuery, label: t(SEARCH[listTab]) },
@@ -135,20 +146,30 @@ export function ChatsPage({
           onChange={pick}
           onLongPress={(which) => {
             pick(which);
-            if (which !== "sessions") setHeld(which);
+            if (isList(which)) setHeld(which);
           }}
           options={[
             { value: "chats", label: t(TAB_TITLE.chats), news: news("chats") },
             { value: "routines", label: t(TAB_TITLE.routines), news: news("routines") },
+            ...(openTask
+              ? [
+                  {
+                    value: "tasks" as const,
+                    label: t("chatsOfTasks"),
+                    news: waiting ? t("tasksWaiting", { n: waiting }) : undefined,
+                  },
+                ]
+              : []),
             ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
           ]}
         />
       </PageHead>
-      {onSessions && sessions ? (
+      {tab === "tasks" && openTask ? <OpenTasks tasks={tasks} data={data} open={openTask} refresh={refresh} /> : null}
+      {tab === "sessions" && sessions ? (
         <SessionsPage data={data} open={open} create={sessions.create} resume={sessions.resume} />
       ) : null}
-      {/* Kept mounted under Sessions, so the list keeps its place. */}
-      <View style={[s.list, onSessions && s.hidden]}>
+      {/* Kept mounted under the other tabs, so the list keeps its place. */}
+      <View style={[s.list, !onList && s.hidden]}>
         <FlatList
           testID="chats-list"
           data={rows}
@@ -212,7 +233,7 @@ export function ChatsPage({
         />
       </View>
       {/* Sessions has its own way to start one. */}
-      {onSessions ? null : <Fab icon="SquarePen" label={t("newChat")} onPress={create} />}
+      {tab === "sessions" ? null : <Fab icon="SquarePen" label={t("newChat")} onPress={create} />}
       {held ? (
         <BottomSheet title={t(TAB_TITLE[held])} onClose={() => setHeld(undefined)}>
           {(dismiss) => [
@@ -250,6 +271,50 @@ export function ChatsPage({
         />
       ) : null}
     </Page>
+  );
+}
+
+/** The tasks agents have open: a tap opens one. Its options are in Tasks. */
+function OpenTasks({
+  tasks,
+  data,
+  open,
+  refresh,
+}: {
+  tasks: Workspace["tasks"];
+  data: Workspace;
+  open: (id: string) => void;
+  refresh: () => Promise<void>;
+}) {
+  const theme = useTheme();
+  const s = useStyles();
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <FlatList
+      style={s.list}
+      data={tasks}
+      keyExtractor={(task) => task.id}
+      renderItem={({ item }) => (
+        <KeptRow task={item} data={data} onPress={() => open(item.id)} onMenu={() => open(item.id)} />
+      )}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: 88 }}
+      ListEmptyComponent={<EmptyState title={t("noTasks")} body={t("noTasksBody")} icon="ListChecks" />}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          tintColor={theme.fgMuted}
+          colors={[theme.fg]}
+          progressBackgroundColor={theme.surfaceRaised}
+          onRefresh={() => {
+            setRefreshing(true);
+            void refresh()
+              .catch(() => undefined)
+              .finally(() => setRefreshing(false));
+          }}
+        />
+      }
+    />
   );
 }
 

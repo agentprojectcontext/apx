@@ -46,6 +46,7 @@ export function HatPage({
   const hat = list?.hats.find((h) => h.id === id);
   const [form, setForm] = useState<HatForm>();
   const [failed, setFailed] = useState(false);
+  const [all, setAll] = useState(false);
   /** The project being given it or losing it. */
   const [moving, setMoving] = useState<string>();
   useEffect(() => {
@@ -100,6 +101,12 @@ export function HatPage({
       ],
     );
   };
+  const words = form?.instructions ?? "";
+  const long = words.length > 500 || words.split("\n").length > 10;
+  const turn = () =>
+    void call("hats.off", { hats: [hat.id], off: !hat.off })
+      .then(load)
+      .catch((e) => Alert.alert(hat.name, why(e)));
   const use = (project: string, on: boolean) => {
     setMoving(project);
     setHatIn(call, list?.hats ?? [], project, hat.id, on)
@@ -112,31 +119,29 @@ export function HatPage({
       <TopBar
         title={hat.name}
         back={back}
-        // One of a project goes with it: it is taken out on the computer.
-        actions={hat.project ? [] : [{ icon: "Trash2", label: t("hatsDelete"), onPress: remove }]}
+        actions={[
+          { icon: "Power", label: t(hat.off ? "hatsOn" : "hatsOff"), onPress: turn },
+          // One of a project goes with it: it is taken out on the computer.
+          ...(hat.project ? [] : [{ icon: "Trash2" as const, label: t("hatsDelete"), onPress: remove }]),
+        ]}
         right={<Button size="sm" label={t("hatsEditShort")} disabled={!form} onPress={() => form && edit(form)} />}
       />
       <Screen>
         <View style={s.head}>
           {hat.look ? <HatMark look={hat.look} size={104} /> : null}
           {hat.description ? <Text style={[type.muted, s.for]}>{hat.description}</Text> : null}
+          {hat.off ? <Text style={[type.muted, s.for]}>{t("hatsOffNote")}</Text> : null}
         </View>
-        <Card style={s.card}>
-          <Text style={type.meta}>{t("hatsHow")}</Text>
-          {form ? (
-            <Text selectable style={s.words}>
-              {form.instructions}
-            </Text>
-          ) : failed ? (
-            <Text style={type.muted}>{t("hatsFailed")}</Text>
-          ) : (
-            <Spinner size={18} />
-          )}
-        </Card>
         {hat.skills?.length ? (
           <Card style={s.card}>
             <Text style={type.meta}>{t("hatsSkills")}</Text>
             <Text style={type.body}>{hat.skills.join(", ")}</Text>
+          </Card>
+        ) : null}
+        {hat.model ? (
+          <Card style={s.card}>
+            <Text style={type.meta}>{t("hatsModel")}</Text>
+            <Text style={type.body}>{hat.model}</Text>
           </Card>
         ) : null}
         <Text accessibilityRole="header" style={type.meta}>
@@ -166,6 +171,27 @@ export function HatPage({
         ) : (
           <Text style={type.muted}>{t("hatsNoPlaces")}</Text>
         )}
+        <Card style={s.card}>
+          <Text style={type.meta}>{t("hatsHow")}</Text>
+          {form ? (
+            <Text selectable style={s.words} {...(long && !all ? { numberOfLines: 8 } : {})}>
+              {form.instructions}
+            </Text>
+          ) : failed ? (
+            <Text style={type.muted}>{t("hatsFailed")}</Text>
+          ) : (
+            <Spinner size={18} />
+          )}
+          {long ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              label={t(all ? "hatsSeeLess" : "hatsSeeAll")}
+              accessibilityExpanded={all}
+              onPress={() => setAll(!all)}
+            />
+          ) : null}
+        </Card>
       </Screen>
     </Page>
   );

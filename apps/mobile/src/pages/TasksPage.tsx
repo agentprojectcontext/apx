@@ -275,7 +275,7 @@ const pressable = ({ onPress, onMenu }: RowProps) => ({
 const projectOf = (task: Task, data: Workspace) => data.projects.find((item) => item.id === task.project_id)?.name;
 
 /** A task an agent keeps: what it is about, and where it stands. */
-function KeptRow(props: RowProps) {
+export function KeptRow(props: RowProps) {
   const { task, data } = props;
   const type = useType();
   const theme = useTheme();
