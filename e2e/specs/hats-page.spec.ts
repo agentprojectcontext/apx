@@ -73,6 +73,8 @@ test("hats are imported several at once, filtered, turned off and reviewed", asy
     await both("5-proyecto");
 
     await hats.getByRole("button", { name: /^Revisar con/ }).click();
+    await shot("6-menu-pc");
+    await page.getByRole("menuitem", { name: "Revisar todos ahora" }).click();
     const chat = page.getByRole("complementary", { name: "Revisión de sombreros" });
     await expect(chat.getByText("Revisá todos mis sombreros", { exact: false })).toBeVisible();
     await expect(chat.getByText("ok", { exact: true })).toBeVisible();
@@ -85,10 +87,26 @@ test("hats are imported several at once, filtered, turned off and reviewed", asy
       )
       .toBe(true);
 
+    // Or their own question: the chat opens empty with the cursor in it.
+    await hats.getByRole("button", { name: /^Revisar con/ }).click();
+    await page.getByRole("menuitem", { name: "Preguntarle otra cosa" }).click();
+    await expect(chat.getByRole("textbox")).toBeFocused();
+    await expect(chat.getByText("Revisá todos mis sombreros", { exact: false })).toHaveCount(0);
+    // Under a narrow chat's box, everything on one line.
+    const foot = await chat.locator(".chat__composer-foot > *:visible").evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return r.top + r.height / 2;
+      }),
+    );
+    expect(foot.length).toBeGreaterThan(1);
+    expect(Math.max(...foot) - Math.min(...foot)).toBeLessThan(4);
+    await both("7-pregunta");
+
     await page.goto(`${h.env.core.url}/#view=marketplace`);
     await page.getByRole("navigation", { name: "Marketplace" }).getByRole("button", { name: "Sombreros" }).click();
     await expect(page.getByRole("checkbox", { name: /^Sales/ })).toBeDisabled();
-    await both("7-marketplace");
+    await both("8-marketplace");
   } finally {
     await page.goto("about:blank");
     await h.close();

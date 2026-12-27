@@ -502,6 +502,25 @@
   gap: 4px 12px;
   margin: 6px 4px 0;
   padding: 0 4px;
+  container-type: inline-size;
+}
+/* One line, however narrow the chat: the folder keeps its icon and the model takes what is left. Only the choice of who
+   posts in a room may need a second one. */
+.chat__composer-foot:not(:has(.chat__roommode, .chat__composer-hint)) {
+  flex-wrap: nowrap;
+}
+@container (max-width: 480px) {
+  .chat__composer-foot > .folderchip.apx-btn {
+    flex: none;
+    padding: 0 5px;
+  }
+  .chat__composer-foot .folderchip__name,
+  .chat__composer-foot > .composer__spacer {
+    display: none;
+  }
+  .chat__composer-foot > .ctxchip {
+    margin-left: auto;
+  }
 }
 .chat__composer-hint {
   margin: 0;

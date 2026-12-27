@@ -92,6 +92,8 @@ export const enHats = {
   "hats.marketLead": "Ways of working ready to put on your agents.",
   "hats.reviewWith": "Review with {name}",
   "hats.reviewHint": "{name} goes over all your hats and suggests what to join, rename or put away",
+  "hats.reviewAll": "Review them all now",
+  "hats.reviewMine": "Ask something else",
   "hats.reviewTitle": "Hat review",
   "hats.reviewAsk":
     "Go over all my hats, the ones of my projects too. Tell me in a short list which ones repeat, which have a name that does not say what they do and which are not needed, and what you would do with each. Change nothing until I say yes.",

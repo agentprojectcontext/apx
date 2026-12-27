@@ -93,6 +93,8 @@ export const esHats: Record<keyof typeof enHats, string> = {
   "hats.marketLead": "Formas de trabajar listas para ponerles a tus agentes.",
   "hats.reviewWith": "Revisar con {name}",
   "hats.reviewHint": "{name} mira todos tus sombreros y te propone cuáles unir, renombrar o guardar",
+  "hats.reviewAll": "Revisar todos ahora",
+  "hats.reviewMine": "Preguntarle otra cosa",
   "hats.reviewTitle": "Revisión de sombreros",
   "hats.reviewAsk":
     "Revisá todos mis sombreros, también los de mis proyectos. Decime en una lista corta cuáles se repiten, cuáles tienen un nombre que no dice qué hacen y cuáles sobran, y qué harías con cada uno. No cambies nada hasta que te diga que sí.",
