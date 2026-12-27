@@ -3,7 +3,7 @@ import type { Thread } from "@apx/protocol";
 import { Button, Icons } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { ensureTask, useTasks } from "../data/tasks.ts";
-import { useT } from "../i18n/index.ts";
+import { usePack, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { TaskTile } from "../tasks/TaskTile.tsx";
 import { type StandName, standsAs } from "../tasks/taskStands.ts";
@@ -44,6 +44,7 @@ export function PassedWords({ words }: { words: string[] }) {
 
 function StepTask({ id }: { id: string }) {
   const t = useT();
+  const packed = usePack("taskPanel");
   const task = useTasks((s) => s.tasks[id]);
   useEffect(() => ensureTask(id), [id]);
   if (!task) return null;
@@ -58,7 +59,7 @@ function StepTask({ id }: { id: string }) {
       onClick={() => go.task(id)}
     >
       <span className="steptask__title">{task.title}</span>
-      <span className={`steptask__mark is-${tone}`}>{word}</span>
+      {packed && <span className={`steptask__mark is-${tone}`}>{word}</span>}
     </Button>
   );
 }
@@ -71,7 +72,8 @@ export function TaskLink({ id, label, code }: { id: string; label?: ReactNode; c
   const t = useT();
   const task = useTasks((s) => s.tasks[id]);
   useEffect(() => ensureTask(id), [id]);
-  const says = task && TELLS.has(standsAs(task).stand) ? stateOf(task, t) : undefined;
+  const packed = usePack("taskPanel");
+  const says = packed && task && TELLS.has(standsAs(task).stand) ? stateOf(task, t) : undefined;
   if (!task && code) return code;
   return (
     <Button

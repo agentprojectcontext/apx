@@ -29,11 +29,11 @@ for (const width of [1280, 390]) {
       await page.goto(`${env.core.url}/?lang=es&thread=home`);
       const chip = page.locator(".turn__tasks").getByRole("button", { name: /Renew the Acme catalog/ });
       await expect(chip).toHaveCount(1);
-      await expect(chip).toContainText("Detenida");
+      await expect(chip).toContainText("Detenida desde hoy");
       await page.screenshot({ path: info.outputPath(`chip-${width}.png`) });
       // It says how the task stands now, not when it was read.
       await env.client.call("tasks.close", { task, state: "done" });
-      await expect(chip).toContainText("Terminada");
+      await expect(chip).toContainText("Hecha");
       await chip.click();
       await expect(page.locator(".taskpanel").getByText("Renew the Acme catalog").first()).toBeVisible();
       await page.screenshot({ path: info.outputPath(`chip-open-${width}.png`) });

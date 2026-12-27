@@ -4,6 +4,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
   height: 22px;
   padding: 0 8px;
   border: 0;
@@ -13,6 +14,10 @@
   font-size: var(--apx-text-xs);
   font-weight: var(--apx-weight-medium);
   line-height: 1;
+}
+.taskpanel__project > .apx-btn__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .taskpanel .taskpanel__project:hover {
   background: var(--apx-fill-hover);
