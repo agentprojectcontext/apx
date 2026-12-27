@@ -114,7 +114,14 @@ export const SPANISH_TITLES: Record<string, (a: Args) => string> = {
         : [a.slug, a.name, a.role, a.description, a.prompt, a.personality, a.parent].some((v) => v !== undefined)
           ? `Cambió a ${str(a.agent)}`
           : `Miró a ${str(a.agent)}`,
-  hat_write: (a) => (a.name || a.instructions ? `Escribió un sombrero` : "Miró los sombreros"),
+  hat_write: (a) =>
+    a.name || a.instructions
+      ? "Escribió un sombrero"
+      : Array.isArray(a.remove) && a.remove.length
+        ? "Borró sombreros"
+        : a.ready || a.off || a.on || a.hat
+          ? "Cambió sombreros"
+          : "Miró los sombreros",
   grant_tool: (a) =>
     `${a.revoke ? "Le quitó a" : "Dejó que"} ${str(a.agent ?? "un agente")} ${a.revoke ? "" : "use "}${(Array.isArray(a.tools) ? a.tools : []).join(", ").slice(0, 60)}`,
   delegate: (a) => {
