@@ -1,16 +1,22 @@
-import type { Message, Task, TaskStage, Thread } from "@apx/protocol";
 import { takesWords, wordsDo } from "@apx/protocol/task-talk";
 import { newChatId } from "../data/newChat.ts";
-import type { MessageKey } from "../i18n/index.ts";
 
-type Chat = Pick<Thread, "id" | "created_at" | "updated_at" | "engine" | "parent_id">;
+type Chat = {
+  id: string;
+  updated_at: string;
+  created_at?: string | undefined;
+  engine?: string | undefined;
+  parent_id?: string | undefined;
+  preview?: string | undefined;
+};
+type Stage = { done_at?: string | undefined };
 
 /**
  * The one chat a task is written in: its worker's, made with the first words when it has none yet; until somebody takes
  * it, the super-agent's about it (DECISIONS.md#d-355). `own`: it is who works it.
  */
 export function talkOf(
-  task: Pick<Task, "id" | "proposed" | "assignee">,
+  task: { id: string; proposed?: boolean | undefined; assignee?: string | undefined },
   known: { work?: Chat | undefined; about?: Chat | undefined; boss?: string | undefined },
 ): { id: string; own: boolean } | undefined {
   const { work, about, boss } = known;
@@ -20,23 +26,23 @@ export function talkOf(
   return boss ? { id: newChatId({ agent: boss, task: task.id }), own: false } : undefined;
 }
 
+export type TalkHint = "plain" | "answer" | "resume" | "begin" | "rework" | "ask" | "proposal" | "about";
+
 /** What the box says before the owner writes: who reads it, and what else those words do. */
-export function talkHint(task: Task, own: boolean): MessageKey {
-  if (!own) return task.proposed && task.state === "open" ? "taskPanel.write.proposal" : "taskPanel.write.about";
-  const does = wordsDo(task);
-  if (does) return `taskPanel.write.${does}`;
-  return task.view === "waiting" ? "taskPanel.write.answer" : "taskPanel.write";
+export function talkHint(task: Parameters<typeof wordsDo>[0], own: boolean): TalkHint {
+  if (!own) return task.proposed && task.state === "open" ? "proposal" : "about";
+  return wordsDo(task) ?? (task.view === "waiting" ? "answer" : "plain");
 }
 
 /**
  * The chats a task has, the one that goes on first: its agents' and, talked in before somebody took it, the
  * super-agent's about it. A chat that hangs from another is reached from that one.
  */
-export function taskChats(known: {
-  sessions: readonly Thread[];
-  primary_session?: Thread | undefined;
-  talk?: Thread | undefined;
-}): Thread[] {
+export function taskChats<T extends Chat>(known: {
+  sessions: readonly T[];
+  primary_session?: T | undefined;
+  talk?: T | undefined;
+}): T[] {
   const own = known.sessions.filter((c) => !c.parent_id && c.id !== known.primary_session?.id);
   return [
     ...(known.primary_session ? [known.primary_session] : []),
@@ -45,16 +51,16 @@ export function taskChats(known: {
   ];
 }
 
-const later = (a: { created_at: string }, b: { created_at: string }) => (a.created_at < b.created_at ? 1 : -1);
+const later = (a: Chat, b: Chat) => ((a.created_at ?? "") < (b.created_at ?? "") ? 1 : -1);
 
 /** The chat a finished stage was done in: the last one begun before it ended. */
-export const chatOfStage = <T extends Chat>(stage: Pick<TaskStage, "done_at">, chats: readonly T[]): T | undefined => {
+export const chatOfStage = <T extends Chat>(stage: Stage, chats: readonly T[]): T | undefined => {
   const own = chats.filter((c) => !c.engine && !c.parent_id).sort(later);
-  return own.find((c) => stage.done_at && c.created_at <= stage.done_at) ?? own.at(-1);
+  return own.find((c) => stage.done_at && (c.created_at ?? "") <= stage.done_at) ?? own.at(-1);
 };
 
 /** Where in it: the last thing said before it ended, or the first one at hand when that is further back. */
 export const messageOfStage = (
-  stage: Pick<TaskStage, "done_at">,
-  messages: readonly Pick<Message, "id" | "created_at">[],
+  stage: Stage,
+  messages: readonly { id: string; created_at: string }[],
 ): string | undefined => (messages.findLast((m) => stage.done_at && m.created_at <= stage.done_at) ?? messages[0])?.id;

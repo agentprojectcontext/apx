@@ -9,8 +9,19 @@ import { loadThread, markRead } from "../data/actions.ts";
 import { isNewChat, useNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import type { TaskDetail } from "../data/task-detail.ts";
-import { useT } from "../i18n/index.ts";
-import { talkHint, talkOf } from "./talkOf.ts";
+import { type MessageKey, useT } from "../i18n/index.ts";
+import { type TalkHint, talkHint, talkOf } from "./talkOf.ts";
+
+const WRITE: Record<TalkHint, MessageKey> = {
+  plain: "taskPanel.write",
+  answer: "taskPanel.write.answer",
+  resume: "taskPanel.write.resume",
+  begin: "taskPanel.write.begin",
+  rework: "taskPanel.write.rework",
+  ask: "taskPanel.write.ask",
+  proposal: "taskPanel.write.proposal",
+  about: "taskPanel.write.about",
+};
 
 export type Talk = { id: string; own: boolean; thread: Thread; agent: Agent };
 
@@ -48,7 +59,7 @@ export function TaskBox({ task, talk, onSent }: { task: Task; talk: Talk; onSent
       thread={talk.thread}
       draftId={draft}
       agent={talk.agent}
-      placeholder={t(talkHint(task, talk.own), { name: talk.agent.name })}
+      placeholder={t(WRITE[talkHint(task, talk.own)], { name: talk.agent.name })}
       {...(onSent ? { onMade: onSent, onSent: () => onSent(talk.id) } : {})}
     />
   );

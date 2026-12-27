@@ -715,7 +715,8 @@ export function taskHandlers(
             bare: ownerDirect && !cur.proposed && !cur.assignee && unbegun,
           });
         return {
-          changed: updated,
+          // Starting it already moved it.
+          changed: store.tasks.get(updated.id) ?? updated,
           forced,
           requestReview:
             !capturing &&

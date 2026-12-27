@@ -8,7 +8,7 @@ import { useData } from "../data/state.ts";
 import { stopWaiting, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { go, openTaskChat } from "../shell/nav.ts";
-import { askedByPerson, toApprove } from "./taskWords.ts";
+import { askedByPerson, toApprove } from "./taskStands.ts";
 
 /**
  * Only when it is the owner's turn: what the work waits on them for, with its card to answer (words go in the box of the

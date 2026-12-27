@@ -223,6 +223,10 @@ export const ofTask = (thread: Thread, data: Office): boolean => workOf(thread, 
 /** The task a chat is the work of, when it is known. */
 export const taskOf = (thread: Thread, data: Office): string | undefined => workOf(thread, data) || undefined;
 
+/** The task a chat is one of the owner's places to talk in: not a teammate's or an outside engine's under it. */
+export const taskTalked = (thread: Thread): string | undefined =>
+  thread.engine || thread.parent_id ? undefined : (thread.task_id ?? thread.about_task);
+
 /** The task's id; "" for a task's chat that does not say whose. */
 function workOf(thread: Thread, data: Office): string | undefined {
   const seen = new Set<string>();

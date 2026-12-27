@@ -45,7 +45,6 @@ export type {
   TaskEvent,
   TaskStage,
   TaskWaiting,
-  TaskWorkEntry,
   Thread,
 } from "../../../packages/protocol/src/index.ts";
 export { MAP_CREDIT, mapFrame } from "../../../packages/protocol/src/inline-map.ts";
@@ -63,14 +62,12 @@ export { noticeChannelChoice, noticeText } from "../../../packages/protocol/src/
 export { isOwnPage } from "../../../packages/protocol/src/own-page.ts";
 export { isRestartNotice, supersededRestarts } from "../../../packages/protocol/src/restart-notice.ts";
 export { type PlanStep, planSteps } from "../../../packages/protocol/src/task-plan.ts";
+export { restOf, type TaskRest } from "../../../packages/protocol/src/task-talk.ts";
 export { answersAlone, failedAnswer, withOthers } from "../../../packages/protocol/src/unanswered.ts";
 
 /** The owner's answer to a pending input: a decision (with how long it lasts) or a text. */
 export type { Result };
 export type Answer = Omit<Params<"runs.respond">, "input">;
-
-/** A page of what was done on a task (tasks.work). */
-export type TaskWorkPage = Result<"tasks.work">;
 
 export class ApxClient extends ProtocolClient {
   constructor(options: ClientOptions) {

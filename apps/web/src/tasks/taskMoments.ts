@@ -1,5 +1,5 @@
 import type { Task, TaskEvent, Thread } from "@apx/protocol";
-import { looksAgain } from "./taskWords.ts";
+import { looksAgain } from "./taskStands.ts";
 
 /** The one time fact beside a task's state: when it was proposed, started, delivered or closed (and how long it took). */
 export type TaskMoment =

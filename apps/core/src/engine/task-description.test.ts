@@ -57,19 +57,18 @@ for (const description of blank) {
     assert.equal(runs(t.id).length, 1, "editing work already begun does not restart it");
   });
 
-  test(`assignment waits for a description (${label}) without losing the pending task`, async () => {
+  test(`an idea with no description (${label}) starts once from its title when the owner gives it to someone`, async () => {
     const t = await env.client.call("tasks.create", { title: "Pending idea", description });
     assert.equal(t.assignee, undefined);
     assert.deepEqual(sessions(t.id), []);
     const assigned = await env.client.call("tasks.update", { task: t.id, assignee: "vera", description });
     assert.equal(assigned.assignee, "vera");
-    assert.deepEqual(sessions(t.id), []);
-    await env.client.call("tasks.update", { task: t.id, assignee: "superagent", description: "\t" });
-    assert.deepEqual(sessions(t.id), []);
-    await env.client.call("tasks.update", { task: t.id, description: "Turn the idea into a plan." });
+    assert.equal(assigned.status, "doing", "the answer says it began");
     await finish(t.id);
     assert.equal(runs(t.id).length, 1);
-    assert.equal(runs(t.id)[0]?.agent_id, "superagent");
+    assert.equal(runs(t.id)[0]?.agent_id, "vera");
+    await env.client.call("tasks.update", { task: t.id, description: "Turn the idea into a plan." });
+    assert.equal(runs(t.id).length, 1, "describing it later does not start it again");
   });
 }
 

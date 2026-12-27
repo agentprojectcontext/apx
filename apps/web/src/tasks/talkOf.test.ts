@@ -39,14 +39,14 @@ test("an outside engine's session, or one that hangs from another, is not where 
 
 test("the box says what the words will do before they are written", () => {
   for (const [more, own, key] of [
-    [{}, true, "taskPanel.write"],
-    [{ view: "waiting", awaits_owner: true }, true, "taskPanel.write.answer"],
-    [{ view: "paused", paused_at: at(8) }, true, "taskPanel.write.resume"],
-    [{ view: "queued", status: "todo", chats: 0 }, true, "taskPanel.write.begin"],
-    [{ view: "waiting", status: "review" }, true, "taskPanel.write.rework"],
-    [{ state: "done", view: "closed" }, true, "taskPanel.write.ask"],
-    [{ proposed: true, view: "waiting" }, false, "taskPanel.write.proposal"],
-    [{ view: "waiting" }, false, "taskPanel.write.about"],
+    [{}, true, "plain"],
+    [{ view: "waiting", awaits_owner: true }, true, "answer"],
+    [{ view: "paused", paused_at: at(8) }, true, "resume"],
+    [{ view: "queued", status: "todo", chats: 0 }, true, "begin"],
+    [{ view: "waiting", status: "review" }, true, "rework"],
+    [{ state: "done", view: "closed" }, true, "ask"],
+    [{ proposed: true, view: "waiting" }, false, "proposal"],
+    [{ view: "waiting" }, false, "about"],
   ] as const)
     assert.equal(talkHint(task(more as Partial<Task>), own), key, JSON.stringify(more));
 });

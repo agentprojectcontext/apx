@@ -4,7 +4,7 @@ import { useState } from "react";
 import { aheadLabel, shortWhen, untilDay } from "../common/format.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
-import { activeNow, looksAgain } from "./taskWords.ts";
+import { activeNow, looksAgain } from "./taskStands.ts";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;

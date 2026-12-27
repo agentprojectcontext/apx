@@ -21,7 +21,6 @@ import {
   type TaskEvent,
   type TaskStage,
   type TaskWaiting,
-  type TaskWorkPage,
 } from "../protocol";
 import { taskComments } from "../tasks/comments";
 import { DEFAULT_COLUMNS, type StartChoice, type TaskColumn, type TaskPatch } from "../tasks/fields";
@@ -149,6 +148,8 @@ export type Task = {
   /** Which of the owner's lists it is in and where it stands, as the core works them out; one from before has none. */
   list?: "tasks" | "ideas" | "errands" | "commitments";
   view?: "waiting" | "working" | "queued" | "scheduled" | "paused" | "closed";
+  /** How many chats its agents worked it in. */
+  chats?: number;
   /** Where it stands, in its agent's words, and what it is about. */
   summary?: string;
   icon?: string;
@@ -642,19 +643,7 @@ export function useWorkspace(creds: Creds) {
       putTask((await rpc<{ task: Task }>(client, "tasks.pause", { task: taskId, paused })).task),
     [client, putTask],
   );
-  /** A page of what was done on it, newest first. */
-  const taskWork = useCallback(
-    (taskId: string, before?: string) =>
-      rpc<TaskWorkPage>(client, "tasks.work", { task: taskId, ...(before ? { before } : {}) }),
-    [client],
-  );
   const taskToChat = useCallback((taskId: string) => takeToChat(client, taskId), [client]);
-  const tellAgent = useCallback(
-    async (thread: string, text: string) => {
-      await client.call("threads.send", { thread, text, mode: "send" });
-    },
-    [client],
-  );
   /** Accepts a proposal as it was read, or turns an idea into a task. */
   const startTask = useCallback(
     async (task: Task, choice: StartChoice) =>
@@ -903,9 +892,7 @@ export function useWorkspace(creds: Creds) {
     updateTask,
     closeTask,
     pauseTask,
-    taskWork,
     taskToChat,
-    tellAgent,
     startTask,
     deleteTask,
     deletedTasks,

@@ -8,7 +8,8 @@ import { CommitmentMeta } from "./Commitments.tsx";
 import { TaskTile } from "./TaskTile.tsx";
 import { rowMenu, type TaskAct, taskActs } from "./taskActs.tsx";
 import { agentKeeps, listOf } from "./taskLists.ts";
-import { standing, stateOf } from "./taskWords.ts";
+import { standing } from "./taskStands.ts";
+import { stateOf } from "./taskWords.ts";
 
 /** One entry of the Tasks lists: a task with where it stands, or an errand, idea or commitment with its one action. */
 export function TaskRow(props: {

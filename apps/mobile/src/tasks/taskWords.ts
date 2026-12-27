@@ -1,43 +1,71 @@
-import { ahead, untilDay } from "../format.ts";
+import { ahead, sinceDay, untilDay } from "../format.ts";
 import type { Task } from "../hooks/useWorkspace";
-import { t } from "../i18n/index.ts";
+import { type Key, t } from "../i18n/index.ts";
+import type { TalkHint } from "./talkOf.ts";
+import { type ActName, type StandName, standsAs } from "./taskStands.ts";
 
-const line = (text: string | undefined) => text?.replace(/\s+/g, " ").trim() ?? "";
+const WORD: Record<Exclude<StandName, "stopped" | "later" | "until">, Key> = {
+  expired: "tkOutcomeExpired",
+  dropped: "tkStateDropped",
+  done: "tkAtDone",
+  proposed: "tkProposed",
+  pending: "tkAtPending",
+  unbegun: "tkAtQueued",
+  toReview: "tkToReview",
+  waiting: "tkAwaitsYou",
+  review: "tkInReview",
+  doing: "tkAtWorking",
+};
 
-/** Where a task is, in a line: what its agent last said, else what it is for. */
-export const standing = (task: Task): string => line(task.summary) || line(task.goal) || line(task.description);
-
-/** What to say before that line when the task is not simply going. */
-export function viewWord(task: Task): string | undefined {
-  if (task.state === "dropped") return t(task.outcome === "expired" ? "tkOutcomeExpired" : "tkStateDropped");
-  if (task.view === "waiting") return t("tkAwaitsYou");
-  if (task.view === "paused") return t("tkStopped");
-  if (task.view === "scheduled" && task.start_at) return t("tkStarts", { when: ahead(task.start_at) });
-  if (task.view === "queued") return t("tkQueued");
-  if (activeNow(task)) return t("tkUntil", { day: untilDay(task.active_until).day });
-  return undefined;
+/** How a task stands, in words, with the color they carry. */
+export function stateOf(task: Task): { word: string; tone: ReturnType<typeof standsAs>["tone"] } {
+  const { stand, tone } = standsAs(task);
+  if (stand === "stopped") {
+    const { ago, day } = sinceDay(task.paused_at ?? task.activity_at);
+    return {
+      word: t(ago === "today" ? "tkStoppedToday" : ago === "yesterday" ? "tkStoppedYesterday" : "tkStoppedDay", {
+        day,
+      }),
+      tone,
+    };
+  }
+  if (stand === "later") return { word: t("tkStarts", { when: ahead(task.start_at) }), tone };
+  if (stand === "until") return { word: t("tkUntil", { day: untilDay(task.active_until ?? "").day }), tone };
+  return { word: t(WORD[stand]), tone };
 }
 
-/** Whether it is following something until a date (DECISIONS.md#d-335). */
-export const activeNow = (task: Task): task is Task & { active_until: string } =>
-  task.state === "open" && Boolean(task.active_until) && !task.paused_at && task.status !== "review";
+/** What each thing done to a task is called. */
+export const ACT_KEY: Record<ActName, Key> = {
+  reopen: "tkReopen",
+  accept: "tkAccept",
+  keepIdea: "tkKeep",
+  start: "tkStart",
+  startNow: "tkStartNow",
+  resume: "tkGoOn",
+  stop: "tkStop",
+  approve: "tkApprove",
+  notWaiting: "tkNotWaiting",
+  weekMore: "tkWeekMore",
+  endNow: "tkEndNow",
+  markDone: "tkFinish",
+  did: "tkMarkDone",
+  kept: "tkKept",
+  missed: "tkMissed",
+  release: "tkRelease",
+  drop: "tkDrop",
+};
 
-/** When it looks again by itself: not while it waits for the owner, nor a time already past. */
-export const looksAgain = (task: Task, now = Date.now()): string | undefined =>
-  activeNow(task) &&
-  task.view !== "waiting" &&
-  task.look_at &&
-  task.look_at < task.active_until &&
-  Date.parse(task.look_at) > now
-    ? task.look_at
-    : undefined;
-
-const DAY = 86_400_000;
-/** A week more than its end now, a month from today at most; undefined when it already lasts that long. */
-export function weekMore(until: string, now = Date.now()): string | undefined {
-  const more = Math.min(Math.max(Date.parse(until), now) + 7 * DAY, now + 31 * DAY);
-  return more - Date.parse(until) < DAY ? undefined : new Date(more).toISOString();
-}
+/** What the box says before the owner writes. */
+export const HINT_KEY: Record<TalkHint, Key> = {
+  plain: "tkWriteTo",
+  answer: "tkWriteAnswer",
+  resume: "tkWriteResume",
+  begin: "tkWriteBegin",
+  rework: "tkWriteRework",
+  ask: "tkWriteAsk",
+  proposal: "tkWriteProposal",
+  about: "tkWriteAbout",
+};
 
 /** What it waits on the owner for: the words that came with the latest "waits for you". */
 export function waitingAsk(events: ReadonlyArray<{ data: Record<string, unknown> }> = []): string {

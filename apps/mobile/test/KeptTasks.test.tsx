@@ -1,12 +1,12 @@
-// The phone's Tasks: its four lists with their filter and search, a task an agent keeps, and the log of its work.
+// The phone's Tasks: its four lists with their filter and search, a task an agent keeps, an idea and a proposal.
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { isNewChat } from "../src/chat/newChat";
 import { emptyWorkspace, type Task, type Thread, type Workspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { TaskDetailPage } from "../src/pages/TaskDetailPage";
 import { TasksPage } from "../src/pages/TasksPage";
-import { TaskWorkPage } from "../src/pages/TaskWorkPage";
 
 jest.mock("../src/chat/mediaFiles", () => ({}));
 
@@ -34,9 +34,7 @@ const api = (more: object = {}) => ({
   close: jest.fn(async (item: Task) => item),
   remove: jest.fn(async () => {}),
   pause: jest.fn(async () => task("one")),
-  work: jest.fn(),
   toChat: jest.fn(),
-  tell: jest.fn(async () => {}),
   start: jest.fn(async () => task("one")),
   ...more,
 });
@@ -57,7 +55,6 @@ const page = (
   item: Task,
   actions = api(),
   openThread = jest.fn(),
-  openWork = jest.fn(),
   { talk = jest.fn(), threads = [] }: { talk?: jest.Mock; threads?: Thread[] } = {},
 ) => (
   <SafeAreaProvider initialMetrics={metrics}>
@@ -68,7 +65,6 @@ const page = (
       back={jest.fn()}
       openThread={openThread}
       talk={talk}
-      openWork={openWork}
     />
   </SafeAreaProvider>
 );
@@ -103,7 +99,8 @@ test("tasks, errands, ideas and commitments are four lists", async () => {
 test("the filter narrows the four lists: to-dos are a status of all, and a chip takes it out", async () => {
   const ui = await render(list(four));
   await fireEvent.press(ui.getByRole("button", { name: t("tkFilter") }));
-  await fireEvent.press(ui.getByText(t("tkStandPending")));
+  // The list has it as a heading too: the sheet is last.
+  await fireEvent.press(ui.getAllByText(t("tkStandPending")).at(-1) as never);
   await waitFor(() => expect(ui.queryByText("Prices")).toBeNull());
   expect(ui.getByText("Trip")).toBeVisible();
   expect(ui.getByRole("tab", tab(t("tasksTasks"), 1))).toBeVisible();
@@ -163,6 +160,9 @@ test("a new entry starts as what the open list holds", async () => {
   await fireEvent.press(ui.getByRole("tab", tab(t("tkErrands"), 1)));
   await fireEvent.press(ui.getByRole("button", { name: t("tkAdd") }));
   expect(create.mock.calls).toEqual([["task"], ["errand"]]);
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkIdeas"), 1)));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkAdd") }));
+  expect(create).toHaveBeenLastCalledWith("idea");
   await ui.unmount();
 });
 
@@ -182,18 +182,32 @@ test("a core from before the lists still shows every task in one of them", async
   await ui.unmount();
 });
 
-test("turning an idea into a task asks what to do and who, and starts nothing before that", async () => {
+test("an idea starts from its title: the super-agent takes it unless another is chosen", async () => {
   const actions = api();
   const idea = task("Idea", { list: "ideas" });
   const ui = await render(list([idea], actions));
   await fireEvent.press(ui.getByRole("tab", tab(t("tkIdeas"), 1)));
-  await fireEvent.press(ui.getByRole("button", { name: t("tkConvert") }));
-  await fireEvent.press(ui.getByText("Nova"));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkStart") }));
   expect(actions.start).not.toHaveBeenCalled();
-  await fireEvent.changeText(ui.getByLabelText(t("tkBrief")), " Find three places ");
-  const buttons = ui.getAllByRole("button", { name: t("tkConvert") });
-  await fireEvent.press(buttons[buttons.length - 1] as never);
-  expect(actions.start).toHaveBeenCalledWith(idea, { assignee: agent.id, description: "Find three places" });
+  await fireEvent.press(ui.getAllByRole("button", { name: t("tkStart") }).at(-1) as never);
+  expect(actions.start).toHaveBeenCalledWith(idea, { assignee: agent.id });
+  await ui.unmount();
+});
+
+test("the tasks go by whose turn it is, and each says how it stands", async () => {
+  const ui = await render(
+    list([
+      task("Prices", { status: "doing" }),
+      task("Visits", { view: "paused", paused_at: AT }),
+      task("Trip", { view: "waiting", awaits_owner: true }),
+    ]),
+  );
+  const order = JSON.stringify(ui.toJSON());
+  const heads = [t("tkStandPending"), "Trip", t("tkStandWorking"), "Prices", t("tkStandPaused"), "Visits"];
+  const at = heads.map((text) => order.indexOf(`"${text}"`));
+  expect(at.every((n) => n >= 0)).toBe(true);
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+  expect(ui.getByText(new RegExp(t("tkAtWorking")))).toBeVisible();
   await ui.unmount();
 });
 
@@ -303,132 +317,182 @@ test("a kept task shows its stages and where it stands, with no field to edit", 
   await ui.unmount();
 });
 
-test("its box opens the chat about it: a new one first, then the same with what was last said", async () => {
+const worked = (more: object = {}) =>
+  api({
+    detail: jest.fn(async () => ({
+      events: [],
+      comments: [],
+      sessions: [],
+      stages: [],
+      primary_session: {
+        id: "th_work",
+        kind: "loose",
+        agent_ids: ["agt_kai"],
+        preview: "Two are left.",
+        created_at: AT,
+      },
+      ...more,
+    })),
+  });
+const kai = { id: "agt_kai", name: "Kai" } as Workspace["agents"][number];
+const kept = (item: Task, actions: ReturnType<typeof api>, more: object = {}) => (
+  <SafeAreaProvider initialMetrics={metrics}>
+    <TaskDetailPage
+      task={item}
+      data={{ ...emptyWorkspace, agents: [agent, kai] }}
+      actions={actions as never}
+      back={jest.fn()}
+      openThread={jest.fn()}
+      talk={jest.fn()}
+      {...more}
+    />
+  </SafeAreaProvider>
+);
+
+test("its box is the chat of who works it, with what was last said; nobody else's is offered", async () => {
   const talk = jest.fn();
-  const box = { name: t("tkReply", { name: "Nova" }) };
-  const ui = await render(page(task("Trip"), api(), jest.fn(), jest.fn(), { talk }));
-  await fireEvent.press(ui.getByRole("button", box));
-  expect(talk).toHaveBeenLastCalledWith(expect.objectContaining({ about_task: "Trip", agent_ids: [agent.id] }));
-  expect(isNewChat(talk.mock.calls[0]?.[0].id)).toBe(true);
-  const made = { id: "th_trip", about_task: "Trip", created_at: AT, preview: "Only direct ones, then." } as Thread;
-  const other = { id: "th_other", about_task: "Prices", created_at: AT, preview: "Not here" } as Thread;
-  await ui.rerender(page(task("Trip"), api(), jest.fn(), jest.fn(), { talk, threads: [other, made] }));
-  expect(ui.getByText(made.preview)).toBeVisible();
-  await fireEvent.press(ui.getByRole("button", box));
-  expect(talk).toHaveBeenLastCalledWith(made);
+  const about = { id: "th_about", about_task: "Trip", agent_ids: [agent.id], created_at: AT } as Thread;
+  const ui = await render(
+    kept(task("Trip", { status: "doing", assignee: "agt_kai" }), worked(), {
+      talk,
+      data: { ...emptyWorkspace, agents: [agent, kai], threads: [about] },
+    }),
+  );
+  await waitFor(() => expect(ui.getByText("Two are left.")).toBeVisible());
+  await fireEvent.press(ui.getByRole("button", { name: t("tkWriteTo", { name: "Kai" }) }));
+  expect(talk).toHaveBeenCalledWith(expect.objectContaining({ id: "th_work" }));
+  expect(ui.queryByRole("button", { name: /Nova/ })).toBeNull();
   await ui.unmount();
 });
 
-test("a stopped task says so and goes on from its page; its menu opens the work", async () => {
-  const actions = api();
-  const openWork = jest.fn();
-  const ui = await render(page(task("Trip", { view: "paused", paused_at: AT }), actions, jest.fn(), openWork));
+test("worked by the super-agent, the box is that same work's chat, not one about it", async () => {
+  const talk = jest.fn();
+  const about = { id: "th_about", about_task: "Trip", agent_ids: [agent.id], created_at: AT } as Thread;
+  const primary_session = { id: "th_work", kind: "loose", agent_ids: [agent.id], created_at: AT };
+  const ui = await render(
+    kept(task("Trip", { status: "doing", assignee: agent.id }), worked({ primary_session }), {
+      talk,
+      data: { ...emptyWorkspace, agents: [agent, kai], threads: [about] },
+    }),
+  );
+  await waitFor(() => expect(ui.queryByText(t("tkRestUnbegun"))).toBeNull());
+  await fireEvent.press(await ui.findByRole("button", { name: t("tkWriteTo", { name: "Nova" }) }));
+  expect(talk).toHaveBeenCalledWith(expect.objectContaining({ id: "th_work" }));
+  await ui.unmount();
+});
+
+test("with no chat yet, the box begins the worker's", async () => {
+  const talk = jest.fn();
+  const ui = await render(kept(task("Trip", { assignee: "agt_kai", view: "queued" }), api(), { talk }));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkWriteBegin", { name: "Kai" }) }));
+  const [chat] = talk.mock.calls[0] ?? [];
+  expect(isNewChat(chat.id)).toBe(true);
+  expect(chat.agent_ids).toEqual(["agt_kai"]);
+  await ui.unmount();
+});
+
+test("a stopped task says so, resumes from its page, and writing to it resumes it too", async () => {
+  const actions = worked();
+  const item = task("Trip", { view: "paused", paused_at: AT, assignee: "agt_kai" });
+  const ui = await render(kept(item, actions));
+  expect(ui.getByText(t("tkRestStopped"))).toBeVisible();
+  expect(ui.getByRole("button", { name: t("tkWriteResume", { name: "Kai" }) })).toBeVisible();
   await fireEvent.press(ui.getByRole("button", { name: t("tkGoOn") }));
   expect(actions.pause).toHaveBeenCalledWith("Trip", false);
-  await fireEvent.press(ui.getByRole("button", { name: t("tkMore") }));
-  await fireEvent.press(ui.getByText(t("tkSeeWork")));
-  expect(openWork).toHaveBeenCalledTimes(1);
   await ui.unmount();
 });
 
-test("the work is a log to read: the newest first, older on request, nothing to write or answer", async () => {
-  const load = jest
-    .fn()
-    .mockResolvedValueOnce({
-      entries: [{ id: "e2", at: "2026-10-18T11:00:00Z", kind: "stage", by: agent.id, text: "Compare", state: "done" }],
-      next: "cur",
-    })
-    .mockResolvedValueOnce({
-      entries: [{ id: "e1", at: AT, kind: "said", by: agent.id, text: "I start with the flights" }],
-    });
-  const ui = await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <TaskWorkPage
-        task={task("Trip")}
-        data={{ ...emptyWorkspace, agents: [agent] }}
-        back={jest.fn()}
-        load={load}
-        take={jest.fn()}
-        openThread={jest.fn()}
-      />
-    </SafeAreaProvider>,
-  );
-  await waitFor(() => expect(ui.getByText("Compare")).toBeVisible());
-  expect(ui.getByText(t("tkWorkStageDone"))).toBeVisible();
-  await fireEvent.press(ui.getByRole("button", { name: t("tkOlder") }));
-  await waitFor(() => expect(ui.getByText("I start with the flights")).toBeVisible());
-  expect(load).toHaveBeenLastCalledWith("Trip", "cur");
-  expect(ui.getByText("Compare")).toBeVisible();
-  expect(ui.queryByRole("button", { name: t("tkOlder") })).toBeNull();
+test("a task under way is stopped with its button; its state opens all that changes it", async () => {
+  const actions = worked();
+  const ui = await render(kept(task("Trip", { status: "doing", assignee: "agt_kai" }), actions));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkStop") }));
+  expect(actions.pause).toHaveBeenCalledWith("Trip", true);
+  await fireEvent.press(ui.getByRole("button", { name: t("tkStateChange", { state: t("tkAtWorking") }) }));
+  await fireEvent.press(ui.getByText(t("tkFinish")));
+  expect(actions.close).toHaveBeenCalledWith(expect.objectContaining({ id: "Trip" }), "done");
   await ui.unmount();
 });
 
-test("a question is answered on its card, in the chat that asked it", async () => {
+test("a finished stage opens the chat where it was done, from when it ended", async () => {
   const openThread = jest.fn();
-  const waiting = [
-    {
-      kind: "question",
-      text: "Table or workshop?",
-      at: AT,
-      input: "inp_1",
-      thread: "th_work",
-      options: ["Table", "Workshop"],
-    },
+  const done = "2026-10-18T12:00:00Z";
+  const stages = [
+    { id: "s1", title: "Look for flights", state: "done", updated_at: done, done_at: done, evidence: [] },
   ];
-  const actions = api({
-    detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting })),
-  });
-  const asking = task("Catalog", { view: "waiting", awaits_owner: true, assignee: "agt_1" });
-  const ui = await render(page(asking, actions, openThread));
+  const ui = await render(
+    kept(task("Trip", { status: "doing", assignee: "agt_kai" }), worked({ stages }), { openThread }),
+  );
+  await fireEvent.press(await ui.findByText(t("tkSeeInChat")));
+  expect(openThread).toHaveBeenCalledWith("th_work", { at: done });
+  await ui.unmount();
+});
+
+test("the menu takes it to a loose chat, and says when it could not", async () => {
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const openThread = jest.fn();
+  const actions = worked();
+  actions.toChat
+    .mockResolvedValueOnce({ ok: false, reason: "busy" })
+    .mockResolvedValueOnce({ ok: true, thread: { id: "th_mine" } });
+  const ui = await render(kept(task("Trip", { status: "doing", assignee: "agt_kai" }), actions, { openThread }));
+  await waitFor(() => expect(ui.getByText("Two are left.")).toBeVisible());
+  const take = async () => {
+    await fireEvent.press(ui.getByRole("button", { name: t("tkMore") }));
+    await fireEvent.press(ui.getByText(t("tkTake")));
+  };
+  await take();
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("Trip", t("tkTakeBusy")));
+  expect(openThread).not.toHaveBeenCalled();
+  await take();
+  await waitFor(() => expect(openThread).toHaveBeenCalledWith("th_mine"));
+  alert.mockRestore();
+  await ui.unmount();
+});
+
+test("a proposal is accepted or talked over with the super-agent, and says it has not begun", async () => {
+  const talk = jest.fn();
+  const item = task("Trip", { list: "ideas", proposed: true, assignee: "agt_kai", description: "Compare three" });
+  const actions = api();
+  const ui = await render(kept(item, actions, { talk }));
+  expect(ui.getByText(t("tkProposalHead"))).toBeVisible();
+  expect(ui.getByText("Compare three")).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkWriteProposal", { name: "Nova" }) }));
+  expect(talk).toHaveBeenCalledWith(expect.objectContaining({ about_task: "Trip", agent_ids: [agent.id] }));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkAccept") }));
+  expect(actions.start).not.toHaveBeenCalled();
+  await fireEvent.press(ui.getAllByRole("button", { name: t("tkAccept") }).at(-1) as never);
+  await waitFor(() => expect(actions.start).toHaveBeenCalledWith(item, expect.anything()));
+  await ui.unmount();
+});
+
+test("what it asks comes first with one way to answer; a question is answered on its card", async () => {
+  const openThread = jest.fn();
+  const talk = jest.fn();
+  const question = {
+    kind: "question",
+    text: "Table or workshop?",
+    at: AT,
+    input: "inp_1",
+    thread: "th_work",
+    options: ["Table", "Workshop"],
+  };
+  const asking = task("Catalog", { view: "waiting", awaits_owner: true, assignee: "agt_kai" });
+  const ui = await render(kept(asking, worked({ waiting: [question] }), { openThread, talk }));
   expect(await ui.findByText("Table or workshop?")).toBeVisible();
   expect(ui.getByText("Table · Workshop")).toBeVisible();
-  expect(ui.queryByRole("button", { name: t("tkAnswer", { name: "Nova" }) })).toBeNull();
-  await fireEvent.press(ui.getByRole("button", { name: t("tkOpenItsChat") }));
+  expect(ui.queryByRole("button", { name: t("tkNotWaiting") })).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkAnswer") }));
   expect(openThread).toHaveBeenLastCalledWith("th_work");
   await ui.unmount();
-});
 
-test("an agent that waits is answered from the task, and its foot writes to who works it", async () => {
-  const openThread = jest.fn();
-  const waiting = [{ kind: "hold", text: "Say when you are there", at: AT, thread: "th_work", agent: "agt_kai" }];
-  const primary_session = { id: "th_work", agent_ids: ["agt_kai"] };
-  const actions = api({
-    detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting, primary_session })),
-  });
-  const kai = { id: "agt_kai", name: "Kai" } as Workspace["agents"][number];
-  const item = task("Publish", { view: "waiting", awaits_owner: true, assignee: "agt_kai" });
-  const ui = await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <TaskDetailPage
-        task={item}
-        data={{ ...emptyWorkspace, agents: [agent, kai] }}
-        actions={actions as never}
-        back={jest.fn()}
-        openThread={openThread}
-        talk={jest.fn()}
-        openWork={jest.fn()}
-      />
-    </SafeAreaProvider>,
-  );
-  await fireEvent.changeText(await ui.findByPlaceholderText(t("tkWriteTo", { name: "Kai" })), "I am here");
-  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  expect(actions.tell).toHaveBeenCalledWith("th_work", "I am here");
-  await fireEvent.press(ui.getByRole("button", { name: t("tkWriteTo", { name: "Kai" }) }));
-  expect(openThread).toHaveBeenLastCalledWith("th_work");
-  expect(ui.getByRole("button", { name: t("tkReply", { name: "Nova" }) })).toBeVisible();
-  await ui.unmount();
-});
-
-test("an approval is only answered on its card, in the task's chat", async () => {
-  const waiting = [{ kind: "card", text: "Delete the old photos?", at: AT, input: "inp_1" }];
-  const actions = api({
-    detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting })),
-  });
-  const ui = await render(page(task("Photos", { view: "waiting", awaits_owner: true }), actions));
-  expect(await ui.findByText("Delete the old photos?")).toBeVisible();
-  expect(ui.queryByRole("button", { name: t("tkAnswer", { name: "Nova" }) })).toBeNull();
-  expect(ui.getByRole("button", { name: t("tkOpenItsChat") })).toBeVisible();
-  await ui.unmount();
+  const hold = { kind: "hold", text: "Say when you are there", at: AT, thread: "th_work", agent: "agt_kai" };
+  const held = await render(kept(asking, worked({ waiting: [hold] }), { openThread, talk }));
+  expect(await held.findByText("Say when you are there")).toBeVisible();
+  await fireEvent.press(held.getByRole("button", { name: t("tkAnswer") }));
+  expect(talk).toHaveBeenLastCalledWith(expect.objectContaining({ id: "th_work" }));
+  expect(held.getByRole("button", { name: t("tkWriteAnswer", { name: "Kai" }) })).toBeVisible();
+  expect(held.queryByRole("button", { name: t("tkSeeWhere") })).toBeNull();
+  await held.unmount();
 });
 
 const asked = task("A quote", {
@@ -470,14 +534,14 @@ test("what a person asked is given to an agent of a project, or answered in thei
   expect(ui.getByText(t("tkRequestHead", { name: "Alex" }))).toBeVisible();
   await fireEvent.press(ui.getByRole("button", { name: t("tkWriteTo", { name: "Alex" }) }));
   expect(openThread).toHaveBeenCalledWith("th_alex");
-  await fireEvent.press(ui.getByRole("button", { name: t("tkConvert") }));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkStart") }));
   expect(ui.queryByText("Nilo")).toBeNull();
   // The sheet's own row: the page has one too, further down.
   await fireEvent.press(ui.getAllByText(t("tkProject"))[0] as never);
   await fireEvent.press(ui.getByText("Acme"));
   await fireEvent.changeText(await ui.findByLabelText(t("tkBrief")), "Send the quote");
   await fireEvent.press(ui.getByText("Nilo"));
-  await fireEvent.press(ui.getAllByRole("button", { name: t("tkConvert") }).at(-1) as never);
+  await fireEvent.press(ui.getAllByRole("button", { name: t("tkStart") }).at(-1) as never);
   await waitFor(() =>
     expect(actions.start).toHaveBeenCalledWith(asked, {
       assignee: "nilo",
@@ -504,7 +568,7 @@ test("its row in Commitments offers the same", async () => {
   );
   await fireEvent.press(ui.getByRole("tab", tab(t("tasksCommitments"), 1)));
   expect(ui.getByText(t("tkAskedBy", { name: "Alex" }))).toBeVisible();
-  expect(ui.getByRole("button", { name: t("tkConvert") })).toBeVisible();
+  expect(ui.getByRole("button", { name: t("tkStart") })).toBeVisible();
   await fireEvent.press(ui.getByRole("button", { name: t("tkWriteTo", { name: "Alex" }) }));
   expect(openThread).toHaveBeenCalledWith("th_alex");
   await ui.unmount();
@@ -529,25 +593,5 @@ test("a task that no longer waits is let go on; what asked for it opens where it
   expect(openThread).toHaveBeenCalledWith("th_routine");
   await fireEvent.press(ui.getByRole("button", { name: t("tkNotWaiting") }));
   expect(actions.update).toHaveBeenCalledWith("Visits", { awaits_owner: false });
-  await ui.unmount();
-});
-
-test("a wait a routine left opens the chat of who works the task, not the routine's", async () => {
-  const item = task("Visits", { view: "waiting", awaits_owner: true, assignee: "agt_nova" });
-  const actions = api({
-    detail: jest.fn(async () => ({
-      events: [],
-      comments: [],
-      sessions: [],
-      stages: [],
-      primary_session: { id: "th_work", kind: "loose", agent_ids: ["agt_nova"] } as never,
-      waiting: [{ kind: "hold", text: "I need your session on Acme.", at: AT, thread: "th_routine" }],
-    })),
-  });
-  const openThread = jest.fn();
-  const ui = await render(page(item, actions, openThread));
-  await fireEvent.press(await ui.findByRole("button", { name: t("tkOpenChatWith", { name: "Nova" }) }));
-  expect(openThread).toHaveBeenCalledWith("th_work");
-  expect(ui.queryByRole("button", { name: t("tkSeeWhere") })).toBeNull();
   await ui.unmount();
 });

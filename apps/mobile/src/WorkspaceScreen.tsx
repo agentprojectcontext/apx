@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, BackHandler, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hasNativeVoice } from "../modules/apx-voice";
-import { ChatScreen } from "./ChatScreen";
+import { ChatScreen, type ChatSpot } from "./ChatScreen";
 import { useCarNative, useCarSync, useCarTrip } from "./car/hooks";
 import { tripSummary } from "./car/model";
 import { DocumentNavigation, type DocumentRef } from "./chat/documents";
@@ -11,12 +11,12 @@ import { isNewChat, newChatThread } from "./chat/newChat";
 import type { Creds } from "./creds";
 import type { HatForm } from "./hats/hats";
 import { useHats } from "./hats/useHats";
-import { inboxThreads, ofTask } from "./hooks/chatSelectors";
+import { inboxThreads, ofTask, taskTalked } from "./hooks/chatSelectors";
 import { inboxItems } from "./hooks/inboxItems";
 import { useCallsReady } from "./hooks/useCallsReady";
 import { useConnection } from "./hooks/useConnection";
 import { useNotifications } from "./hooks/useNotifications";
-import type { Routine, Task, Thread } from "./hooks/useWorkspace";
+import type { Routine, Thread } from "./hooks/useWorkspace";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
 import { AppMenu } from "./nav/AppMenu";
@@ -50,8 +50,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { type SettingsTopic, SettingsTopicPage } from "./pages/SettingsTopicPage";
 import { SharedFilesPage } from "./pages/SharedFilesPage";
 import { TaskDetailPage } from "./pages/TaskDetailPage";
-import { TasksPage } from "./pages/TasksPage";
-import { TaskWorkPage } from "./pages/TaskWorkPage";
+import { type NewEntry, TasksPage } from "./pages/TasksPage";
 import { TripPage } from "./pages/TripPage";
 import { type NoticeRef, noticeRef } from "./pairing";
 import { ApxError, noticeTarget, type Surface } from "./protocol";
@@ -78,14 +77,14 @@ const isKept = (place: Place): place is Kept => (KEPT as readonly Place[]).inclu
 
 /** What opens over a place, with the bar still under it: a chat, an app, a routine, a task, the archived chats. */
 type Page =
-  | { kind: "chat"; thread: Thread; focus?: string; write?: boolean }
+  | { kind: "chat"; thread: Thread; focus?: ChatSpot; write?: boolean }
   | { kind: "surface"; surface: Surface }
   | { kind: "archived" }
   | { kind: "deletedTasks" }
   | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
-  | { kind: "task" | "taskWork"; id: string }
-  | { kind: "newTask"; as?: Task["kind"] }
+  | { kind: "task"; id: string }
+  | { kind: "newTask"; as?: NewEntry }
   | { kind: "newProject" }
   | { kind: "hat"; id: string }
   | { kind: "hatsImport" }
@@ -181,8 +180,6 @@ export function WorkspaceScreen({
       close: workspace.closeTask,
       remove: workspace.deleteTask,
       pause: workspace.pauseTask,
-      work: workspace.taskWork,
-      tell: workspace.tellAgent,
       toChat: workspace.taskToChat,
       start: workspace.startTask,
     }),
@@ -192,8 +189,6 @@ export function WorkspaceScreen({
       workspace.closeTask,
       workspace.deleteTask,
       workspace.pauseTask,
-      workspace.taskWork,
-      workspace.tellAgent,
       workspace.taskToChat,
       workspace.startTask,
     ],
@@ -233,7 +228,7 @@ export function WorkspaceScreen({
   const { opened: chatOpened } = lastChat;
   /** A chat opens over what is on screen; the one already on top stays as it is. */
   const showChat = useCallback(
-    (thread: Thread, how: "push" | "replace" = "push", focus?: string, write = false) => {
+    (thread: Thread, how: "push" | "replace" = "push", focus?: ChatSpot, write = false) => {
       if (viewing === thread.id && !focus) return;
       (how === "replace" ? replace : push)({
         kind: "chat",
@@ -246,20 +241,32 @@ export function WorkspaceScreen({
     },
     [viewing, push, replace, readThreads, chatOpened],
   );
+  /**
+   * Back from the page on top. From a task's own chat it is always to the task, also when a notice opened the chat
+   * (DECISIONS.md#d-355).
+   */
+  const { pages } = stack;
+  const leave = useCallback(() => {
+    const [under, chat] = [pages.at(-2), pages.at(-1)];
+    const task = chat?.kind === "chat" ? taskTalked(chat.thread) : undefined;
+    if (!task || (under?.kind === "task" && under.id === task)) return back();
+    replace({ kind: "task", id: task });
+    return true;
+  }, [pages, back, replace]);
   const { close: closeMenu } = drawer;
   // Android's back button climbs out of the open page before it leaves the app.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (picker) setPicker(undefined);
-      else if (back()) return true;
+      else if (leave()) return true;
       else if (place !== "chats") go("chats", -1);
       else return false;
       return true;
     });
     return () => sub.remove();
-  }, [picker, back, place, go]);
-  /** A chat by id, from the list or asked of the core; `focus` scrolls it to one of its messages. */
-  const openById = (id: string, focus?: string, how: "push" | "replace" = "push") => {
+  }, [picker, leave, place, go]);
+  /** A chat by id, from the list or asked of the core; `focus` scrolls it to one of its messages, or to a moment. */
+  const openById = (id: string, focus?: ChatSpot, how: "push" | "replace" = "push") => {
     const found = workspace.data.threads.find((item) => item.id === id);
     if (found) {
       showChat(found, how, focus);
@@ -354,7 +361,8 @@ export function WorkspaceScreen({
               const routine = workspace.data.routines.find((item) => item.id === id);
               if (routine) push({ kind: "routine", routine });
             }}
-            onBack={back}
+            loadTask={taskActions.detail}
+            onBack={leave}
           />
         );
       case "document":
@@ -392,7 +400,7 @@ export function WorkspaceScreen({
             data={workspace.data}
             back={back}
             create={workspace.createTask}
-            {...(item.as ? { kind: item.as } : {})}
+            {...(item.as === "idea" ? { idea: true } : item.as ? { kind: item.as } : {})}
             created={(created) => replace({ kind: "task", id: created.id })}
           />
         );
@@ -405,18 +413,6 @@ export function WorkspaceScreen({
             actions={taskActions}
             openThread={openById}
             talk={(chat) => showChat(chat, "push", undefined, true)}
-            openWork={() => push({ kind: "taskWork", id: item.id })}
-          />
-        );
-      case "taskWork":
-        return (
-          <TaskWorkPage
-            task={workspace.data.tasks.find((t) => t.id === item.id)}
-            data={workspace.data}
-            back={back}
-            load={taskActions.work}
-            take={taskActions.toChat}
-            openThread={openById}
           />
         );
       case "settings":
@@ -604,7 +600,6 @@ export function WorkspaceScreen({
             open={(item) => on.push({ kind: "task", id: item.id })}
             create={(as) => on.push({ kind: "newTask", as })}
             loadEnded={workspace.loadEndedTasks}
-            openWork={(item) => on.push({ kind: "taskWork", id: item.id })}
             openDeleted={() => on.push({ kind: "deletedTasks" })}
             openThread={on.openById}
             talk={on.talk}

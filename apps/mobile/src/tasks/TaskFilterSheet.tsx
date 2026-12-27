@@ -13,7 +13,7 @@ export const LIST_KEY: Record<TaskListId, Key> = {
   ideas: "tkIdeas",
   commitments: "tasksCommitments",
 };
-const STAND_KEY: Record<TaskFilter["stand"], Key> = {
+export const STAND_KEY: Record<TaskFilter["stand"], Key> = {
   open: "tkStandOpen",
   pending: "tkStandPending",
   working: "tkStandWorking",

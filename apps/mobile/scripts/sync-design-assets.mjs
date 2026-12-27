@@ -283,13 +283,23 @@ for (const file of ["slots.ts", "cron.ts"]) {
   );
 }
 
-// The two halves of Tasks, a task's look and icon, its due dates and the way its history and work read, so the phone and the panel say the same.
+// The lists of Tasks, a task's look and icon, how it stands and what can be done to it, the chat it is talked in, its due
+// dates and the way its history reads, so the phone and the panel say the same.
 mkdirSync(resolve(mobile, "src/tasks"), { recursive: true });
-for (const file of ["when.ts", "history.ts", "taskLists.ts", "taskLook.ts", "taskIcon.ts", "workPages.ts"]) {
-  const code = readFileSync(resolve(mobile, "../web/src/tasks", file), "utf8").replace(
-    'from "@apx/protocol"',
-    'from "../../../../packages/protocol/src/index.ts"',
-  );
+const TASK_FILES = [
+  "when.ts",
+  "history.ts",
+  "taskLists.ts",
+  "taskLook.ts",
+  "taskIcon.ts",
+  "taskStands.ts",
+  "talkOf.ts",
+];
+for (const file of TASK_FILES) {
+  const code = readFileSync(resolve(mobile, "../web/src/tasks", file), "utf8")
+    .replace('from "@apx/protocol"', 'from "../../../../packages/protocol/src/index.ts"')
+    .replace('from "@apx/protocol/task-talk"', 'from "../../../../packages/protocol/src/task-talk.ts"')
+    .replace('from "../data/newChat.ts"', 'from "../chat/newChat.ts"');
   out(
     resolve(mobile, "src/tasks", file),
     `// Synced from apps/web/src/tasks/${file} by scripts/sync-design-assets.mjs.\n${code}`,

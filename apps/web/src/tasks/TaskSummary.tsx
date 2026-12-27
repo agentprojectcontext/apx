@@ -16,7 +16,7 @@ import { TaskDates } from "./TaskDates.tsx";
 import { TaskNotice } from "./TaskNotice.tsx";
 import { TaskProgress } from "./TaskProgress.tsx";
 import { TaskResult } from "./TaskResult.tsx";
-import { activeNow, standing, weekMore } from "./taskWords.ts";
+import { activeNow, standing, weekMore } from "./taskStands.ts";
 
 /**
  * A task an agent keeps, in sight: what it needs from the owner, where it stands, its stages and what was asked. Nothing

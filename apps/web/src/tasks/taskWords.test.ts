@@ -3,7 +3,8 @@ import { test } from "node:test";
 import type { Task } from "@apx/protocol";
 import { untilDay } from "../common/format.ts";
 import type { T } from "../i18n/index.ts";
-import { looksAgain, stateOf, weekMore } from "./taskWords.ts";
+import { looksAgain, weekMore } from "./taskStands.ts";
+import { stateOf } from "./taskWords.ts";
 
 const now = new Date(2026, 9, 5, 15);
 const at = (day: number, hour = 15) => new Date(2026, 9, day, hour);
