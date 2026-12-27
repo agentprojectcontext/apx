@@ -383,6 +383,8 @@ type HandlerDeps = {
   addresses: () => string[];
   /** Who may reach this core (this computer, the network, the tailnet). */
   access: Parameters<typeof accessHandlers>[0];
+  /** This computer's own pages, opened from another device. */
+  pages: Parameters<typeof accessHandlers>[1];
   webhooks: Parameters<typeof webhookHandlers>[0];
   publicCredentials: Parameters<typeof webhookHandlers>[1];
   /** What asks an integration's remote server about the owner's account (tests pass a fake). */
@@ -507,7 +509,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...notificationHandlers(d.store),
     ...clientHandlers(d.store),
     ...deviceHandlers(d.store, { addresses: d.addresses, onRevoke: (id) => d.vm?.revokeDevice(id) }),
-    ...accessHandlers(d.access),
+    ...accessHandlers(d.access, d.pages),
     ...webhookHandlers(d.webhooks, d.publicCredentials),
     ...phoneHandlers(d.broker, d.store, d.app.home, () => d.car.configure({ enabled: false })),
     ...computerHandlers(d.broker, d.store, d.app.home, d.engine, (thread) => Boolean(d.vm?.hasThread(thread)), d.bus),

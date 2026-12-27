@@ -1080,6 +1080,9 @@ export const es: Record<Key, string> = {
   hatsUsedTasksOne: "1 tarea",
   hatsUsedRoutines: "{n} rutinas",
   hatsUsedRoutinesOne: "1 rutina",
+  pageDown: "Esa página no está funcionando ahora. Pedile al agente que la vuelva a abrir.",
+  pageOnlyHere:
+    "Esa página solo se abre en la computadora donde está APX. Para abrirla desde acá, activá Tailscale en Configuración › Dispositivos.",
   hatPlanNew: "Sombrero nuevo",
   hatPlanChange: "Cambios a un sombrero tuyo",
   hatPlanUpdated: "Actualizado",

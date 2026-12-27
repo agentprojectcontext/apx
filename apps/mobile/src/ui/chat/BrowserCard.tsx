@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { t } from "../../i18n";
-import type { ApxClient, Message } from "../../protocol";
+import { type ApxClient, isOwnPage, type Message } from "../../protocol";
 import { Icon } from "../Icon";
 import { Dot } from "../kit";
+import { openLink } from "../openLink";
 import { makeStyles, useTheme } from "../theme";
 import { hostPath, opensOnPhone } from "./blocks";
 import { LiveBrowser } from "./LiveBrowser";
@@ -45,14 +46,14 @@ export function BrowserCard({
             : t("browserFinished", { host });
   const live = !vm && part.state !== "done";
   const enters = client && !part.environment && part.state === "handoff";
-  const opens = enters || (!vm && opensOnPhone(part.url));
+  const opens = enters || (!vm && (opensOnPhone(part.url) || (!!client && isOwnPage(part.url))));
   const card = (
     <Pressable
       accessibilityRole={opens ? "link" : undefined}
       accessibilityLabel={`${title}. ${status}`}
       accessibilityHint={opens ? t(enters ? "liveEnter" : "browserOpenHint") : undefined}
       disabled={!opens}
-      onPress={() => (enters ? setInside(true) : void Linking.openURL(part.url).catch(() => undefined))}
+      onPress={() => (enters ? setInside(true) : void openLink(part.url, client))}
       style={({ pressed }) => [s.card, pressed && { backgroundColor: theme.fill }]}
     >
       <View style={s.tile}>

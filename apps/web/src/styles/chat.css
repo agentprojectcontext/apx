@@ -466,6 +466,18 @@
   box-shadow: inset 0 0 0 1px var(--apx-row-selected-border);
 }
 
+/* A page of this computer: open it beside the chat, or in the owner's browser. */
+.pagelink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.pagelink .applink {
+  min-width: 0;
+}
+
 /* ── A chat with several speakers ─────────────────────────────────────────────── */
 /* A group, a channel's room or contact, agents working together: each speaker's face and name over their words,
    everything at the left, the owner's own words too (no bubble). The face hangs beside the name and the first line. */

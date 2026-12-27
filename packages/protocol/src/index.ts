@@ -39,6 +39,7 @@ export * from "./my-hats.ts";
 export * from "./new-account.ts";
 export * from "./notices.ts";
 export * from "./office.ts";
+export * from "./own-page.ts";
 export * from "./own-tool-methods.ts";
 export * from "./project-hats.ts";
 export * from "./releases.ts";

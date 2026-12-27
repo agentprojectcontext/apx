@@ -925,6 +925,10 @@ export const es: Partial<Record<MessageKey, string>> = {
   "browser.openWindow": "Abrir en una ventana aparte",
   "browser.openMenu": "Abrir en otro lugar",
   "link.openApx": "Abrir en el navegador de APX",
+  "link.openHere": "Abrir acá",
+  "link.pageDown": "Esa página no está funcionando ahora. Pedile al agente que la vuelva a abrir.",
+  "link.pageOnlyHere":
+    "Esa página solo se abre en la computadora donde está APX. Para abrirla desde acá, activá Tailscale en Configuración › Dispositivos.",
   "link.copy": "Copiar link",
   "link.copied": "Link copiado",
   "link.go.settings": "Abrir Configuración",

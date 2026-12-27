@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { type Block, type Inline, parseMarkdown, plainText } from "../chat/markdown";
 import { t } from "../i18n";
 import { EMAIL_LANG, parseEmailBlock, parseInlineBlock } from "../protocol";
@@ -8,6 +8,7 @@ import { InlineAsk } from "./chat/InlineParts";
 import { InlineView } from "./chat/InlineView";
 import { copyText } from "./copy";
 import { Icon } from "./Icon";
+import { useOpenLink } from "./openLink";
 import { makeStyles, useTheme } from "./theme";
 
 /** Whether the words can be selected in place (not in the chat, where a long press opens the message's menu). */
@@ -22,6 +23,7 @@ function Runs({ runs }: { runs: Inline[] }) {
   const s = useStyles();
   const openTask = useContext(OpenTask);
   const openChat = useContext(OpenChat);
+  const openLink = useOpenLink();
   return runs.map((run, i) => {
     // Runs are positions in one line; they never reorder.
     const key = `${run.kind}:${i}`;
@@ -46,7 +48,7 @@ function Runs({ runs }: { runs: Inline[] }) {
         );
       case "link":
         return (
-          <Text key={key} style={s.link} accessibilityRole="link" onPress={() => void Linking.openURL(run.url)}>
+          <Text key={key} style={s.link} accessibilityRole="link" onPress={() => openLink(run.url)}>
             {run.text}
           </Text>
         );
