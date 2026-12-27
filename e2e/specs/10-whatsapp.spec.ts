@@ -108,6 +108,12 @@ test("strangers 'ask me': whoever writes is an unreviewed contact, the owner hea
   await expect(card.getByRole("radio", { name: "No le contesta" })).toBeChecked();
   await card.getByRole("radio", { name: "Solo", exact: true }).click();
   await card.getByRole("button", { name: "Guardar", exact: true }).click();
+  // The button is also off while it saves: written before it is saved, they are still not answered.
+  await until(async () =>
+    (
+      await rpc<{ persons: Array<{ name: string; muted?: boolean; unreviewed?: boolean }> }>("contacts.list")
+    ).persons.some((p) => p.name === "Lucía" && !p.muted && !p.unreviewed),
+  );
   await expect(card.getByRole("button", { name: "Guardar", exact: true })).toBeDisabled();
   await world.whatsapp.message(FRIEND, "¿y a qué hora?");
   await until(async () => (await world.whatsapp.sentTo(FRIEND.phone)).some((t) => t.startsWith("Got it:")));
