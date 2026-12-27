@@ -1,4 +1,4 @@
-import { Button, Icons, Tooltip } from "@apx/ui";
+import { Button, IconButton, Icons, Tooltip } from "@apx/ui";
 import { type ReactNode, useState } from "react";
 import { client } from "../data/client.ts";
 import { coreOnThisComputer } from "../data/files.ts";
@@ -49,17 +49,13 @@ export function LocalPageLink({ href, label }: { href: string; label: ReactNode 
         </Button>
       </Tooltip>
       {here && (
-        <Tooltip content={t("browser.openDefault")}>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="pagelink__out"
-            aria-label={t("browser.openDefault")}
-            leadingIcon={<Icons.ExternalLink size={13} />}
-            disabled={busy}
-            onClick={() => void open(true)}
-          />
-        </Tooltip>
+        <IconButton
+          size="sm"
+          label={t("browser.openDefault")}
+          icon={<Icons.ExternalLink size={13} />}
+          disabled={busy}
+          onClick={() => void open(true)}
+        />
       )}
     </span>
   );
