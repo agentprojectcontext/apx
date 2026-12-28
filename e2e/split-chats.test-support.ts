@@ -43,22 +43,26 @@ async function spot(page: Page, to: string | undefined, zone: Zone) {
   return { target, box, position };
 }
 
+type Marked = { apxDragged?: boolean; apxDropped?: boolean };
+
 /**
- * Does one drag, again when it never began. The list may move the row between the press and the first move (a chat just
- * made sorts itself in), and the browser then starts no drag. A drag that began and came to nothing still fails.
+ * Does one drag, again when no drop reached the page. The list may move the row between the press and the first move (a
+ * chat just made sorts itself in), and the browser then starts no drag; and a browser just opened may lose the first
+ * release. A drop the page received that came to nothing still fails.
  */
 async function dragged(page: Page, drag: () => Promise<void>) {
-  type Marked = { apxDragged?: boolean };
   for (let tries = 3; tries > 0; tries--) {
     await page.evaluate(() => {
       const w = window as unknown as Marked;
       w.apxDragged = false;
+      w.apxDropped = false;
       window.addEventListener("dragstart", () => (w.apxDragged = true), { capture: true, once: true });
+      window.addEventListener("drop", () => (w.apxDropped = true), { capture: true, once: true });
     });
     await drag();
-    if (await page.evaluate(() => (window as unknown as Marked).apxDragged)) return;
+    if (await page.evaluate(() => (window as unknown as Marked).apxDropped)) return;
   }
-  throw new Error("The drag never started");
+  throw new Error("No drop reached the page");
 }
 
 /** Drags a chat from the Inbox onto a window: by default the right edge of the right-most one. */
@@ -79,7 +83,7 @@ export async function dragChat(page: Page, id: string, opts: { to?: string; zone
     await page.mouse.down();
     try {
       await page.mouse.move(source.x + source.width / 2 + 20, source.y + source.height / 2, { steps: 3 });
-      if (!(await page.evaluate(() => (window as unknown as { apxDragged?: boolean }).apxDragged))) return;
+      if (!(await page.evaluate(() => (window as unknown as Marked).apxDragged))) return;
       await page.mouse.move(box.x + position.x, box.y + position.y, { steps: 5 });
       await expect(page.locator(".chatpanes__drop")).toBeVisible();
       await page.screenshot({ path: preview });
