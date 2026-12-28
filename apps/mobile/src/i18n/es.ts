@@ -559,6 +559,7 @@ export const es: Record<Key, string> = {
     "Las alarmas suenan y los avisos llegan aunque no abras la app. Android muestra una notificación fija mientras está activo.",
   alertsBattery: "Permitir en segundo plano",
   alertsBatterySub: "Sin esto, el teléfono puede cortar los avisos para ahorrar batería.",
+  quietNotices: "APX, en silencio",
   setLook: "Apariencia",
   setLookSystem: "Sistema",
   setLookLight: "Claro",

@@ -10,13 +10,9 @@ import { permissionState, shouldAsk } from "./notificationPermission";
 import { ApxClient } from "./protocol";
 import { soundPrefs } from "./sounds";
 
-/**
- * Android fixes a channel's sound and whether it pops up when it is made. What the owner asked to be told pops up; news
- * waits in the status bar, with or without sound. The phone's own link (modules/apx-voice AlertService) uses the same.
- */
+/** Android fixes a channel's sound when it is made: one with APX's sound, one quiet, picked per notice. */
 const SOUND_CHANNEL = "apx-sound";
-const NEWS_SOUND_CHANNEL = "apx-news-sound";
-const NEWS_CHANNEL = "apx-news";
+const QUIET_CHANNEL = "apx-quiet";
 const SOUND_FILE = "message.wav";
 
 export type NotificationStatus = {
@@ -93,19 +89,13 @@ async function permission(request: boolean) {
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#3ec98b",
     });
-    await Notifications.setNotificationChannelAsync(NEWS_SOUND_CHANNEL, {
-      name: t("newsSoundChannel"),
-      sound: SOUND_FILE,
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-    await Notifications.setNotificationChannelAsync(NEWS_CHANNEL, {
-      name: t("newsChannel"),
+    await Notifications.setNotificationChannelAsync(QUIET_CHANNEL, {
+      name: t("quietNotices"),
       sound: null,
       enableVibrate: false,
-      importance: Notifications.AndroidImportance.LOW,
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: "#3ec98b",
     });
-    // The quiet one of before popped up too, and a channel cannot be made calmer.
-    await Notifications.deleteNotificationChannelAsync("apx-quiet");
   }
   const read = (result: Notifications.NotificationPermissionsStatus) =>
     permissionState({
@@ -240,10 +230,7 @@ export async function showLiveNotice(
         sound: sound ? SOUND_FILE : false,
         data: { thread_id: notice.thread_id, kind: notice.kind, ref: notice.ref, source: "apx-live", sound },
       },
-      trigger:
-        Platform.OS === "android"
-          ? { channelId: notice.rings ? SOUND_CHANNEL : sound ? NEWS_SOUND_CHANNEL : NEWS_CHANNEL }
-          : null,
+      trigger: Platform.OS === "android" ? { channelId: sound ? SOUND_CHANNEL : QUIET_CHANNEL } : null,
     });
   } catch (error) {
     delivered.delete(key);
@@ -260,6 +247,6 @@ export function notificationPreview() {
       sound: sound ? SOUND_FILE : false,
       data: { source: "apx-live", sound },
     },
-    trigger: Platform.OS === "android" ? { channelId: sound ? SOUND_CHANNEL : NEWS_CHANNEL } : null,
+    trigger: Platform.OS === "android" ? { channelId: sound ? SOUND_CHANNEL : QUIET_CHANNEL } : null,
   });
 }
