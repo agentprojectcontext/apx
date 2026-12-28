@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -39,6 +40,8 @@ class AlertService : Service() {
   private var socket: WebSocket? = null
   private var attempt = 0
   private val connect = Runnable { open() }
+  /** News on its way to the screen, by its id. Only touched on `work`. */
+  private val waiting = HashMap<String, Runnable>()
   private val network = object : ConnectivityManager.NetworkCallback() {
     // Another network: the old socket may never notice it died.
     override fun onAvailable(network: Network) = work.post { attempt = 0; again(500) }.let { }
@@ -136,11 +139,26 @@ class AlertService : Service() {
     val manager = getSystemService(NotificationManager::class.java)
     val id = n.getString("id")
     val alarm = n.optString("ref").takeIf { it.startsWith("alarm:") }?.removePrefix("alarm:")
+    waiting.remove(id)?.let { work.removeCallbacks(it) }
     if (n.has("read_at")) {
       if (alarm != null) PhoneAlarms.drop(this, alarm)
       return manager.cancel(id, NOTICE)
     }
     if (n.has("rings") || onScreen()) return
+    // The owner may be reading that very chat on the computer: it is read in a moment, and never reaches the phone.
+    val show = Runnable {
+      waiting.remove(id)
+      runCatching { news(n) }.onFailure { Log.w(TAG, "notice: $it") }
+    }
+    waiting[id] = show
+    work.postDelayed(show, if (AlertRules.urgent(n)) 0 else SEEN_MS)
+  }
+
+  /** Ordinary news: the app's own icon in the status bar, never over what they are doing. Only `rings` pops up. */
+  private fun news(n: JSONObject) {
+    if (onScreen()) return
+    val manager = getSystemService(NotificationManager::class.java)
+    val id = n.getString("id")
     if (!AlertRules.urgent(n)) {
       val prefs = core().call("notices.get", JSONObject())
       val now = Calendar.getInstance()
@@ -150,9 +168,8 @@ class AlertService : Service() {
     val link = Uri.Builder().scheme("apx").authority("open")
     n.optString("thread_id").takeIf { it.isNotEmpty() }?.let { link.appendQueryParameter("t", it) }
     n.optString("ref").takeIf { it.isNotEmpty() }?.let { link.appendQueryParameter("k", n.optString("kind")).appendQueryParameter("r", it) }
-    // The app's own two channels (src/notifications.ts), so the system's settings for them hold here too.
-    manager.notify(id, NOTICE, Notification.Builder(this, if (sounds) "apx-sound" else "apx-quiet")
-      .setSmallIcon(R.drawable.apx_alarm)
+    manager.notify(id, NOTICE, Notification.Builder(this, newsChannel(manager, sounds))
+      .setSmallIcon(applicationInfo.icon)
       .setContentTitle(n.optString("title"))
       .setContentText(n.optString("body"))
       .setStyle(Notification.BigTextStyle().bigText(n.optString("body")))
@@ -161,6 +178,17 @@ class AlertService : Service() {
         Intent(Intent.ACTION_VIEW, link.build()).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
       .build())
+  }
+
+  private fun newsChannel(manager: NotificationManager, sounds: Boolean): String {
+    val id = if (sounds) "apx-news-sound" else "apx-news"
+    manager.createNotificationChannel(NotificationChannel(id,
+      if (sounds) settings.label("newsSoundChannel", "Notices, with sound") else settings.label("newsChannel", "Notices"),
+      if (sounds) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW).apply {
+      if (sounds) setSound(Uri.parse("android.resource://$packageName/raw/message"),
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+    })
+    return id
   }
 
   private fun core() = Core(settings.url, settings.token, client)
@@ -173,7 +201,7 @@ class AlertService : Service() {
     getSystemService(NotificationManager::class.java).createNotificationChannel(
       NotificationChannel(CHANNEL, settings.label("alertsChannel", "Connected"), NotificationManager.IMPORTANCE_MIN))
     val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
-    val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.apx_alarm).setOngoing(true).setContentIntent(open)
+    val n = Notification.Builder(this, CHANNEL).setSmallIcon(applicationInfo.icon).setOngoing(true).setContentIntent(open)
       .setContentTitle(settings.label("alertsTitle", "Ready to alert you")).build()
     if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
     else startForeground(ID, n)
@@ -188,6 +216,7 @@ class AlertService : Service() {
     private const val CHANNEL = "apx-alerts"
     private const val ID = 7450
     private const val NOTICE = 7452
+    private const val SEEN_MS = 10_000L
     @Volatile var running = false
       private set
 

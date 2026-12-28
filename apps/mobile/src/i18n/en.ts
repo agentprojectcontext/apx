@@ -541,6 +541,8 @@ export const en = {
   voiceFailed: "Could not complete the call",
   alertsChannel: "Connected",
   alertsTitle: "Ready to alert you",
+  newsChannel: "Notices",
+  newsSoundChannel: "Notices, with sound",
   alarmChannel: "Alarms",
   alarmStop: "Stop",
   alarmSound: "Alarm sound",
