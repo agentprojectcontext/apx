@@ -1,0 +1,15 @@
+/* A ringing alarm: over everything, at the top, where it is seen from any screen. */
+.alarms {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+.alarms__card {
+  box-shadow: var(--apx-shadow-md);
+}

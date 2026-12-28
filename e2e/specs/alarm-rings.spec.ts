@@ -41,12 +41,25 @@ test("an alarm rings again and again on the computer until it is stopped; one fo
     await expect.poll(async () => (await seen()).shown).toEqual(["Sacar el pan"]);
     await expect.poll(async () => (await seen()).beats, { timeout: 8_000 }).toBeGreaterThan(1);
 
+    // Its card is up in the app too, with its own chat or any other open, until it is answered.
+    const card = page.getByRole("alert").filter({ hasText: "Sacar el pan" });
+    await expect(card).toBeVisible();
+    await expect(page.getByText("Solo en el celu")).toHaveCount(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/alarm.png` });
     await env.client.call("alarms.dismiss", { id: alarm.id });
+    await expect(card).toHaveCount(0);
     await expect.poll(async () => (await seen()).closed).toBe(1);
     const { beats } = await seen();
     // Longer than the gap between two beats.
     await page.waitForTimeout(2_500);
     expect((await seen()).beats).toBe(beats);
+
+    await env.client.call("alarms.set", { text: "Llamar al banco", on: "computer" });
+    await page.getByRole("button", { name: "En 10 minutos" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Llamar al banco" })).toHaveCount(0);
+    const [again] = (await env.client.call("alarms.list", {})).alarms;
+    expect(again?.text).toBe("Llamar al banco");
+    expect(again?.on).toBe("computer");
   } finally {
     await page.goto("about:blank");
     await env.core.close();

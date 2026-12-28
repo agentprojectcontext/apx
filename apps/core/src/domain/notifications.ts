@@ -152,7 +152,10 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
         ),
       );
     },
-    /** The owner opened the conversation: its news is seen (a pending question stays until answered). */
+    /**
+     * The owner opened the conversation: its news is seen. A pending question stays until answered, and an alarm until
+     * it is stopped: a chat left open on a screen nobody looks at must not silence it.
+     */
     readThread(threadId: string): void {
       markRead(
         unreadIds(
@@ -161,6 +164,7 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
             .select("id")
             .where("thread_id", "=", threadId)
             .where("kind", "!=", "input")
+            .where("rings", "is", null)
             .where("read_at", "is", null),
         ),
       );

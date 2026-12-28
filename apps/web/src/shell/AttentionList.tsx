@@ -119,7 +119,7 @@ function NoticeButton({ notice: n, onOpen }: { notice: Notification; onOpen: () 
   const projects = useData((s) => s.projects);
   const engine = useEngineLabel(thread?.engine);
   const Icon = KIND_ICON[n.kind];
-  const kind = t(`attention.kind.${n.kind}`);
+  const kind = t(n.ref?.startsWith("alarm:") ? "attention.kind.alarm" : `attention.kind.${n.kind}`);
   // An engine session speaks as its engine, not as the agent that started it.
   const who = engine ?? agent?.name;
   // A notice titled after its agent says what happened instead; the agent's name goes to the foot.

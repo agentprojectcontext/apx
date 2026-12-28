@@ -54,6 +54,9 @@ test("an agent sets an alarm in the owner's chat; it rings once at its time and 
   assert.equal(n?.rings, "all");
   await passTo("2026-12-28T15:11:00Z");
   assert.equal((await tray()).length, 1);
+  // Its chat open on some screen does not stop it.
+  await env.client.call("threads.read", { thread: t.id });
+  assert.equal((await tray())[0]?.read_at, undefined);
 
   await env.client.call("alarms.dismiss", { id: alarm?.id ?? "" });
   assert.ok((await tray())[0]?.read_at);

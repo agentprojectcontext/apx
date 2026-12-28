@@ -9,6 +9,8 @@ import { nav, showsChat } from "./nav.ts";
 import { openNotice } from "./openNotice.ts";
 import { alarmBeat, noticeArrived } from "./sounds.ts";
 
+export { AlarmCards } from "./AlarmCards.tsx";
+
 /** The owner has APX in front with this notice's chat open: the chat itself shows it. */
 const looking = (n: Notice) => {
   if (document.visibilityState !== "visible" || !document.hasFocus()) return false;
@@ -20,7 +22,7 @@ function show(n: Notice): void {
   if (n.rings === "phone") return;
   const alarm = ringsHere(n);
   if (alarm) {
-    ring(n.id, alarmBeat);
+    ring(n, alarmBeat);
     const off = onNoticeRead(n.id, () => {
       off();
       hush(n.id);
