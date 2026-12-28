@@ -1,7 +1,7 @@
 /* ── Chat ──────────────────────────────────────────────────────────────────── */
-/* The chat sits on the page's own background, like the main card around it. */
+/* The chat sits on the page's own background, like the main card around it. Never a query container: Chromium can
+   leave its contents without a size (rules/HISTORY.md#blank-chat-window). */
 .chat {
-  container: chat / inline-size;
   flex: 1;
   min-width: var(--shell-chat-min-w);
   display: flex;
