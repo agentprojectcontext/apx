@@ -3,7 +3,10 @@
 // turn: it goes on without picked skills (the catalog in the system prompt is always there).
 import type { Part } from "@apx/protocol";
 import { parseFrontmatter } from "../apc/frontmatter.ts";
+import { memoryPlain } from "../domain/memory-content.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
+import type { LogEntry } from "../domain/model-log.ts";
+import { ownerOrigin, type RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
@@ -23,6 +26,36 @@ export type SkillPick = {
 };
 
 type Known = { vector: Float32Array; floor: Floor };
+type PickContext = { run: RunRecord; last: LogEntry | undefined; from: number };
+
+const continuation = (text: string) =>
+  text.length <= 100 &&
+  /^(?:(?:y en|and in) \p{L}+|(?:lo mismo|hacelo tambien|hace lo mismo|same|do the same|same thing) (?:en|con|para|in|with|for) [\p{L}\d]+(?: [\p{L}\d]+){0,3})$/u.test(
+    memoryPlain(text),
+  );
+
+// Carry a name, never past text. A continuation cannot seed another one.
+function previousPick(store: Store, ctx: PickContext, text: string) {
+  const { run, last, from } = ctx;
+  if (!ownerOrigin(run.input?.origin) || !continuation(text) || !last?.run_id || last.seq < from) return;
+  const previous = store.runs.get(last.run_id);
+  if (
+    !previous ||
+    previous.thread_id !== run.thread_id ||
+    previous.agent_id !== run.agent_id ||
+    previous.state !== "completed" ||
+    !ownerOrigin(previous.input?.origin) ||
+    continuation(previous.input?.text ?? "")
+  )
+    return;
+  const part = store.messages
+    .ofRun(run.thread_id, previous.id)
+    .flatMap((m) => m.parts)
+    .find((p) => p.type === "skills");
+  if (!part) return;
+  const names = [...part.loaded, ...(part.strong ?? []), ...part.hinted];
+  return names.length === 1 ? names[0] : undefined;
+}
 
 const descOf = (s: Skill) => s.description.slice(0, PICK.descriptionCap);
 const keyOf = (s: Skill) => `${s.name}\n${descOf(s)}`;
@@ -95,7 +128,7 @@ export function createSkillPicker(deps: { store: Store; services: Services; log:
       if (on()) void ready(skills);
     },
     /** The skills this message calls for, or nothing (off, no engine, too short, or the engine too slow). */
-    async pick(text: string, skills: Skill[]): Promise<SkillPick | undefined> {
+    async pick(text: string, skills: Skill[], ctx?: PickContext): Promise<SkillPick | undefined> {
       const prompt = text.trim();
       if (!on() || prompt.length < PICK.minPrompt || !skills.length) return undefined;
       try {
@@ -118,7 +151,10 @@ export function createSkillPicker(deps: { store: Store; services: Services; log:
         if (!scored.length) return undefined;
         const byName = new Map(skills.map((s) => [s.name, s]));
         const { strong, hinted } = choose(scored, input, byName);
-        // A word-supported match may rank below the semantic trace cutoff. Keep its actual score visible.
+        const prior = ctx && !strong.length && !hinted.length ? previousPick(deps.store, ctx, prompt) : undefined;
+        const continued = !!prior && scored.some((s) => s.name === prior);
+        if (continued && prior) hinted.push(prior);
+        // A word-supported or carried match may rank below the cutoff. Keep its actual score visible.
         const picks = [...strong, ...hinted];
         const trace = scored.slice(0, PICK.keep);
         for (const name of picks) {
@@ -132,7 +168,7 @@ export function createSkillPicker(deps: { store: Store; services: Services; log:
           return s ? [{ name, description: s.description, strong: strong.includes(name) }] : [];
         });
         return {
-          block: skillsBlock([], named),
+          block: skillsBlock([], named, continued),
           part: {
             type: "skills",
             engine: model,

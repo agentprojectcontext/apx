@@ -634,7 +634,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
     ? undefined
     : asked
       ? Promise.resolve(askedPick(asked))
-      : deps.skills?.pick(turn.input.text, offered);
+      : deps.skills?.pick(turn.input.text, offered, { run, last: entries.at(-1), from });
   const recalled = remembers
     ? await recallFor(
         store,

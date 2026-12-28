@@ -131,6 +131,26 @@ test("near matches require corroboration and do not displace a regular suggestio
   assert.deepEqual(hints("Review posters", near, { ...print, sim: 0.53 }), ["print"]);
 });
 
+test("a short continuation can reuse a single suggestion once, never across threads or over a new topic", async () => {
+  const follow = async (...texts: string[]) => {
+    const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    for (const text of texts) {
+      await env.client.call("threads.send", { thread: t.id, text });
+      await env.settle(t.id);
+    }
+    return turnInput();
+  };
+  const request = "Review invoices today";
+  assert.match(await follow(request, "¿Y en alemán?"), /billing: Billing for overdue invoices/);
+  assert.match(await follow(request, "Lo mismo en francés"), /billing: Billing for overdue invoices/);
+  assert.match(await follow(request, "And in Spanish?"), /billing: Billing for overdue invoices/);
+  assert.doesNotMatch(await follow("¿Y en alemán?"), /billing/);
+  assert.doesNotMatch(await follow(request, "¿Y en alemán?", "¿Y en inglés?"), /billing/);
+  assert.doesNotMatch(await follow(request, "¿Qué hora es en Alemania?"), /billing/);
+  assert.doesNotMatch(await follow(request, "¿Y en qué año se fundó?"), /billing/);
+  assert.doesNotMatch(await follow(request, "Lo mismo en una imagen"), /billing/);
+});
+
 test("automatic mail is not weighed for skills even when its words strongly resemble one", async () => {
   const run = env.core.engine.admit({
     thread_id: "home",

@@ -38,7 +38,7 @@ function AlarmCard({ alarm: n }: { alarm: Notification }) {
   return (
     <div className="corner__card alarms__card" role="alert">
       <div className="corner__head">
-        <ProjectTile tone="orange" size={24} icon={<Icons.Bell size={14} />} />
+        <ProjectTile tone="warning" size={24} icon={<Icons.Bell size={14} />} />
         <div className="corner__title">{n.title}</div>
       </div>
       <div className="corner__actions">

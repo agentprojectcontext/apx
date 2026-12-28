@@ -9267,3 +9267,14 @@ Rejected: Firebase as a requirement (an outside account to be told by one's own 
 the board with things that are not work); polling every fifteen minutes (late for "in ten minutes").
 
 Docs impact: updated `devices/phone.mdx` and `office/secretary.mdx` in English and Spanish.
+
+<a id="d-358"></a>
+## D-358 — 2026-12-28 — Carry one skill name on a short follow-up with no match
+
+Amends [D-356](#d-356). An elliptical request like “And in German?” loses its subject in isolation. If it has no
+pick of its own, allow a single previous pick as a suggestion only. Use the adjacent visible completed turn by the
+same agent in the same chat, both owner messages. Recheck availability and keep the current raw score. Do not
+chain continuations, re-embed history or insert a body on the strength of the previous turn. A suggestion still
+leaves the agent to read the guide and check the project's current references.
+
+Docs impact: updated `extend/skills.mdx` in English and Spanish.
