@@ -64,6 +64,11 @@ test("a key's value, a variable nobody saved and an app linked by hand are refus
   assert.match(await refused({ type: "email", token: "secret://ACME_BOT" }), /needs the mailbox/);
 });
 
+test("an app and its key are enough for the card: the name comes by itself", async () => {
+  const { detail } = await h.ask(add({ type: "telegram", token: "secret://ACME_BOT" }), "deny");
+  assert.match(detail, /^Connect a new Telegram account\n/);
+});
+
 test("APX's own keys are not the owner's variables", async () => {
   const { answer } = await h.ask(add({ type: "telegram", token: "secret://channel-telegram" }));
   assert.match(answer, /no variable named channel-telegram/);

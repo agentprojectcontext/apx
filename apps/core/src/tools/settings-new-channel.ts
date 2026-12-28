@@ -41,7 +41,7 @@ export const NEW_CHANNEL: Readonly<Record<string, Setting>> = {
   "channels.add": {
     does: "connect a new account of a chat app (type, label, email: its address and servers, token: its sign-in as secret://NAME, a variable the owner saved, never its value; an app that takes several parts has one on each line, in the order Channels › New channel asks for them). Then channels.finish. WhatsApp and iMessage are connected by the owner in Channels › New channel",
     asks: "card",
-    named: ["type", "token"],
+    named: ["token"],
     whole: true,
     says: (p) => {
       const at = inlineName(str((p.email as Params | undefined)?.address) || str(p.label));

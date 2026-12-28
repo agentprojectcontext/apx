@@ -502,7 +502,7 @@ const delegationBlock = (r: DelegationResult, answer: string) =>
 /** How a run's input reaches the model: the owner and their agents speak as theirs; everyone else is untrusted data. */
 /** Said with the owner's words from APX's panel in Chrome, where their own tabs are the browser (DECISIONS.md#d-198). */
 const IN_CHROME =
-  "(Written in APX's panel in the owner's Chrome: browser_ tools work in tabs of its APX group, where they watch and are signed in to their sites. When a site asks to sign in, ask them to.)";
+  "(Written in APX's panel in the owner's Chrome: browser_ tools work in tabs of its APX group, where they watch and are signed in to their sites. At a login form use browser_sign_in; if it cannot, ask them to sign in.)";
 
 /**
  * A turn on the agent's own task, from a teammate (its start, an answer, a review): it works on until the task is
