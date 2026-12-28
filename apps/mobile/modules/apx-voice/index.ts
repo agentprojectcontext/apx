@@ -30,6 +30,10 @@ type Native = {
   state(): VoiceSnapshot;
   canOverlay(): boolean;
   openOverlaySettings(): void;
+  setAlerts(on: boolean, sound: string): void;
+  alerts(): boolean;
+  unrestricted(): boolean;
+  askUnrestricted(): void;
   forget(): void;
   addListener(event: "onState", listener: (s: VoiceSnapshot) => void): EventSubscription;
 };
@@ -51,6 +55,12 @@ export const nativeVoice = {
   state: (): VoiceSnapshot => native?.state() ?? { phase: "off", live: false },
   canOverlay: () => native?.canOverlay() ?? false,
   openOverlaySettings: () => native?.openOverlaySettings(),
+  /** Connected with the app closed, so notices and alarms reach this phone. */
+  setAlerts: (on: boolean, sound: string) => native?.setAlerts(on, sound),
+  alerts: () => native?.alerts() ?? false,
+  /** Whether the system lets it stay connected while the phone sleeps. */
+  unrestricted: () => native?.unrestricted() ?? true,
+  askUnrestricted: () => native?.askUnrestricted(),
   forget: () => native?.forget(),
   onState: (listener: (s: VoiceSnapshot) => void): EventSubscription | undefined =>
     native?.addListener("onState", listener),

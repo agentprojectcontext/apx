@@ -1,5 +1,7 @@
 // The office: tasks and commitments, routines and the attention tray (extensions: extensions.ts).
+
 import { z } from "zod";
+import { AlarmOn } from "./alarms.ts";
 import { ErrandPlace } from "./car.ts";
 import { Autonomy, Id, ModelChoice, RunFailure, RunState } from "./domain.ts";
 import { schemaFields } from "./schema-fields.ts";
@@ -483,6 +485,8 @@ export const Notification = z.object(
     thread_id: () => Id.optional(),
     /** The input, task, run or request it is about. */
     ref: () => z.string().optional(),
+    /** An alarm: these devices ring, whatever the owner chose for other notices; the rest only list it. */
+    rings: () => AlarmOn.optional(),
     created_at: () => z.string(),
     read_at: () => z.string().optional(),
   }),

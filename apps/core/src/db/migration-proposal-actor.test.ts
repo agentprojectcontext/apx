@@ -33,7 +33,11 @@ test("proposal attribution migration preserves legacy proposals and notices with
     .prepare("SELECT * FROM tasks ORDER BY id")
     .all()
     .map((row) => ({ ...row }));
-  const notices = old.prepare("SELECT * FROM notifications").all();
+  // Every notice from before alarms rings nowhere.
+  const notices = old
+    .prepare("SELECT * FROM notifications")
+    .all()
+    .map((n) => Object.assign(n as object, { rings: null }));
   old.close();
   const db = openDb(tmp.path);
   try {

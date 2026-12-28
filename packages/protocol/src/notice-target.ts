@@ -34,6 +34,7 @@ export function noticeTarget(n: Notice): NoticeTarget {
   const task = noticeTask(n);
   if (task) return { open: "task", task };
   if (noticeEvent(n)) return { open: "nothing" };
+  if (after(n.ref, "alarm:")) return n.thread_id ? { open: "thread", thread: n.thread_id } : { open: "nothing" };
   const project = n.kind === "agent" && after(n.ref, "agent-folder:");
   if (project) return { open: "folder", project };
   if (n.kind === "agent" && n.ref && /^phone-link:[a-f0-9]{64}$/.test(n.ref)) return { open: "phone", ref: n.ref };

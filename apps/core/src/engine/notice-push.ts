@@ -15,7 +15,9 @@ export function createNoticePush(deps: { store: Store; bus: Bus; push: Push; now
   function onEvent(e: CoreEvent): void {
     if (e.type !== "notification.updated") return;
     const n = e.notification;
-    if (n.read_at || (!urgent(n) && quietNow(deps.store, deps.now?.()))) return;
+    if (n.read_at || n.rings === "computer") return;
+    // An alarm already minded the quiet hours when it rang (engine/alarms.ts).
+    if (!n.rings && !urgent(n) && quietNow(deps.store, deps.now?.())) return;
     const key = `${n.id}:${n.created_at}`;
     if (pushed.has(key)) return;
     pushed.add(key);

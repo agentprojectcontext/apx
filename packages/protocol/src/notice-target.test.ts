@@ -15,6 +15,11 @@ test("a notice about a task opens that task, whatever it tells of it", () => {
 test("a calendar reminder names the event's series and has nothing to open", () => {
   assert.equal(noticeEvent({ kind: "due", ref: "event:merienda" }), "merienda");
   assert.deepEqual(noticeTarget({ kind: "due", ref: "event:merienda" }), { open: "nothing" });
+  assert.deepEqual(noticeTarget({ kind: "due", ref: "alarm:a1", thread_id: "th_1" }), {
+    open: "thread",
+    thread: "th_1",
+  });
+  assert.deepEqual(noticeTarget({ kind: "due", ref: "alarm:a1" }), { open: "nothing" });
   assert.equal(noticeEvent({ kind: "due", ref: "task_abc" }), undefined);
   assert.equal(noticeEvent({ kind: "agent", ref: "event:merienda" }), undefined);
   assert.equal(noticeEvent({ kind: "due", ref: "event:" }), undefined);

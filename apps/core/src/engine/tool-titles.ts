@@ -78,6 +78,12 @@ export const SPANISH_TITLES: Record<string, (a: Args) => string> = {
   search_chats: (a) => `Buscó «${str(a.query, 60)}» en los chats`,
   read_chat: (a) => `Leyó el chat ${str(a.chat)}`,
   channel_list: () => "Revisó los canales",
+  alarm: (a) =>
+    a.action === "list"
+      ? "Revisó tus alarmas"
+      : a.action === "cancel"
+        ? "Canceló una alarma"
+        : `Puso una alarma: ${str(a.text, 60)}`,
   chat_followup: (a) =>
     a.action === "create"
       ? "Programó una continuación"

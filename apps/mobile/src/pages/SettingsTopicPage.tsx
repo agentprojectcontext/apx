@@ -1,6 +1,8 @@
 import { Alert, ScrollView, Text } from "react-native";
+import { hasNativeVoice, nativeVoice } from "../../modules/apx-voice";
 import type { Creds } from "../creds";
 import { ownerFace } from "../hooks/ownerFace";
+import { useAwayAlerts } from "../hooks/useAwayAlerts";
 import { useNoticePrefs } from "../hooks/useNoticePrefs";
 import { useNotifications } from "../hooks/useNotifications";
 import type { Workspace } from "../hooks/useWorkspace";
@@ -85,9 +87,38 @@ export function SettingsTopicPage({
 function Notifications({ creds, data, load, save }: SettingsProps) {
   const notifications = useNotifications(creds);
   const { prefs, change } = useNoticePrefs(load, save);
+  const away = useAwayAlerts();
+  const allowed = ["local", "push", "registering"].includes(notifications.status.state);
   return (
     <>
-      <NotificationCard status={notifications.status} enable={notifications.enable} />
+      <NotificationCard status={notifications.status} enable={notifications.enable} linked={away.on} />
+      {hasNativeVoice ? (
+        <ListGroup>
+          <ListRow
+            label={t("alertsAway")}
+            sub={t("alertsAwaySub")}
+            leading={<IconTile icon="Bell" />}
+            trailing={
+              <Toggle
+                value={away.on}
+                label={t("alertsAway")}
+                onChange={(on) => {
+                  if (on && !allowed) void notifications.enable();
+                  away.set(on);
+                }}
+              />
+            }
+          />
+          {away.on && !away.unrestricted ? (
+            <ListRow
+              label={t("alertsBattery")}
+              sub={t("alertsBatterySub")}
+              leading={<IconTile icon="Zap" />}
+              onPress={nativeVoice.askUnrestricted}
+            />
+          ) : null}
+        </ListGroup>
+      ) : null}
       {prefs ? (
         <NoticePreferences prefs={prefs} change={change} data={data} status={notifications.status.state} />
       ) : null}

@@ -1,6 +1,7 @@
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { AppState, Platform } from "react-native";
+import { nativeVoice } from "../modules/apx-voice";
 import { APP_CLIENT } from "./appInfo";
 import type { Creds } from "./creds";
 import { t } from "./i18n";
@@ -199,6 +200,7 @@ export async function showLiveNotice(
     body: string;
     read_at?: string;
     thread_id?: string;
+    rings?: string;
   },
   device: string,
 ): Promise<void> {
@@ -207,15 +209,18 @@ export async function showLiveNotice(
     if (delivered.has(key)) await Notifications.dismissNotificationAsync(`apx-${notice.id}`);
     return;
   }
-  if (delivered.has(key) || onScreen(notice.thread_id)) return;
+  if (delivered.has(key) || (!notice.rings && onScreen(notice.thread_id))) return;
   if (remoteDevice === device && AppState.currentState !== "active") return;
+  // The phone's own link (modules/apx-voice AlertService) rings the alarms, and shows the rest while APX is away.
+  if (notice.rings === "computer") return;
+  if (nativeVoice.alerts() && (notice.rings || AppState.currentState !== "active")) return;
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted && permission.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) return;
   if (delivered.has(key)) return;
   delivered.add(key);
   if (delivered.size > 500) delivered.delete(delivered.values().next().value ?? "");
   // Which notices sound is the owner's choice on this phone (Settings › Sounds); the rest arrive quiet.
-  const sound = soundsFor(notice.kind, soundPrefs().notice);
+  const sound = Boolean(notice.rings) || soundsFor(notice.kind, soundPrefs().notice);
   try {
     await Notifications.scheduleNotificationAsync({
       identifier: `apx-${notice.id}`,

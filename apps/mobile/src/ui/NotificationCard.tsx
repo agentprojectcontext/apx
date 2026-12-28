@@ -1,11 +1,21 @@
 import { Alert, Text, View } from "react-native";
+import { hasNativeVoice } from "../../modules/apx-voice";
 import { t as translate } from "../i18n";
 import { type NotificationStatus, notificationPreview, pushBuild } from "../notifications";
 import { Icon } from "./Icon";
 import { Button, Card, Spinner, useType } from "./kit";
 import { makeStyles, useTheme } from "./theme";
 
-export function NotificationCard({ status, enable }: { status: NotificationStatus; enable: () => Promise<void> }) {
+export function NotificationCard({
+  status,
+  enable,
+  linked = false,
+}: {
+  status: NotificationStatus;
+  enable: () => Promise<void>;
+  /** This phone stays connected with the app closed, with no push service. */
+  linked?: boolean;
+}) {
   const type = useType();
   const t = useTheme();
   const s = useStyles();
@@ -31,7 +41,9 @@ export function NotificationCard({ status, enable }: { status: NotificationStatu
             : status.state === "registering"
               ? "pushRegistering"
               : status.state === "local"
-                ? "localActive"
+                ? linked
+                  ? "pushActive"
+                  : "localActive"
                 : status.state === "off"
                   ? "notificationsOff"
                   : status.state === "denied"
@@ -42,7 +54,9 @@ export function NotificationCard({ status, enable }: { status: NotificationStatu
         )}
       </Text>
       {/* Only a build without Firebase needs the ntfy route to reach the phone with APX closed. */}
-      {status.state === "local" && !pushBuild() ? <Text style={type.meta}>{translate("pushPending")}</Text> : null}
+      {status.state === "local" && !pushBuild() && !hasNativeVoice ? (
+        <Text style={type.meta}>{translate("pushPending")}</Text>
+      ) : null}
       {status.state === "error" && status.detail ? (
         <Text selectable style={s.error}>
           {status.detail}

@@ -3,6 +3,7 @@ package dev.apx.voice
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -70,6 +71,30 @@ class ApxVoiceModule : Module() {
 
     Function("state") { snapshot() }
 
+    /** Staying within reach with the app closed: on or off, and which notices sound here. */
+    Function("setAlerts") { on: Boolean, sound: String ->
+      val s = Settings(context)
+      s.noticeSound = sound
+      if (s.alerts != on) s.alerts = on
+      if (on) AlertService.start(context)
+      else {
+        AlertService.stop(context)
+        PhoneAlarms.forget(context)
+      }
+    }
+
+    Function("alerts") { Settings(context).alerts }
+
+    /** Whether the system lets it stay connected while the phone sleeps; asking opens the system's own question. */
+    Function("unrestricted") {
+      context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    Function("askUnrestricted") {
+      context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** Whether it may pop over other apps (and the lock screen) when it hears its name. */
     Function("canOverlay") { Build.VERSION.SDK_INT < 23 || AndroidSettings.canDrawOverlays(context) }
 
@@ -83,6 +108,9 @@ class ApxVoiceModule : Module() {
     Function("forget") {
       val s = Settings(context)
       s.wake = false
+      s.alerts = false
+      AlertService.stop(context)
+      PhoneAlarms.forget(context)
       VoiceService.current?.forget()
       Greeting.forget(context) { s.clear() }
     }

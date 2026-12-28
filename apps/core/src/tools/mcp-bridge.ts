@@ -42,6 +42,7 @@ export const appOf = (name: string): string | undefined => APPS[name.split("_")[
 const OWN_GROUPS: Record<string, string[]> = {
   "AI plan usage and quotas": ["plan_usage"],
   Routines: ["routine_list", "routine_set"],
+  "Alarms and reminders that ring on the owner's phone and computer": ["alarm"],
   "Timers and event follow-ups": ["chat_followup"],
   "Settings and team": ["apx_settings", "apx_flow", "agent_set", "agent_limits", "grant_tool", "voice_replies"],
   "Hats: write or change one": ["hat_write"],

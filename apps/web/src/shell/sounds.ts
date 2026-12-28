@@ -21,6 +21,9 @@ export function noticeArrived(kind: NotificationKind): void {
   if (soundsFor(kind, prefs.get().noticeSound)) play(messageUrl);
 }
 
+/** One beat of an alarm: it sounds whatever the owner chose for other notices, they asked for it. */
+export const alarmBeat = (): void => play(messageUrl);
+
 /** Plays one of them once, as Config › Sounds lets the owner hear it. */
 export function previewSound(which: "audioEnd" | "notice"): void {
   play(which === "audioEnd" ? audioEndUrl : messageUrl);

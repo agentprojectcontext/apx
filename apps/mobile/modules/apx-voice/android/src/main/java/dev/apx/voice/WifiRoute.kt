@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
 import javax.net.ssl.SSLSocketFactory
 import okhttp3.Dns
+import okhttp3.OkHttpClient
 
 // Keep the paired HTTPS name for SNI and certificate validation. Only TCP routing changes.
 internal object WifiRoute {
@@ -23,6 +24,14 @@ internal object WifiRoute {
   private fun after(ms: Long, run: () -> Unit): () -> Unit {
     val timer = timers.schedule(run, ms, TimeUnit.MILLISECONDS)
     return { timer.cancel(false) }
+  }
+
+  @Volatile private var route: ((OkHttpClient.Builder) -> Unit)? = null
+
+  /** A client that reaches the core as the app's own calls do: straight over the home Wi-Fi when it can. */
+  fun client(context: Context, base: OkHttpClient): OkHttpClient {
+    if (route == null) install(context.applicationContext)
+    return base.newBuilder().also { route?.invoke(it) }.build()
   }
 
   fun install(context: Context) {
@@ -79,6 +88,7 @@ internal object WifiRoute {
         response
       }
     }
+    route = { builder.apply(it) }
     OkHttpClientProvider.setOkHttpClientFactory {
       OkHttpClientProvider.createClientBuilder().also { builder.apply(it) }.build()
     }
