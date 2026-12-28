@@ -5,6 +5,7 @@ import type { Part, Thread } from "@apx/protocol";
 import { hatName } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
+import { hatOptions } from "../domain/hat-options.ts";
 import { withOutsider, worksForOwner } from "../domain/owner-work.ts";
 import { ownerSpoke } from "../domain/owner-yes.ts";
 import { kept } from "../domain/project-hats-plan.ts";
@@ -40,6 +41,12 @@ const everyHatFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
  * let it use; no other agent has any, and none is one the owner turned off.
  */
 export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
+  agent.project_id && oneAgent(store, agent)
+    ? hatOptions(store, store.agents.hats([agent.project_id]), store.myHats.usedIn(agent.project_id))
+    : [];
+
+// A saved reference still works even when two identical definitions share one menu entry.
+const addressable = (store: Store, agent: AgentRecord) =>
   everyHatFor(store, agent).filter((h) => !store.myHats.isOff(h.id));
 
 /** The hat a word names among these: its id, short name or name, or the one its agent had. */
@@ -96,7 +103,7 @@ export function hatInWords(store: Store, thread: Thread, text: string): string |
   if (!text.includes("@") || noHatsHere(store, thread)) return undefined;
   const on = store.threads.context(thread.id).hat;
   const agent = agentOf(store, thread);
-  const hats = agent ? hatsFor(store, agent) : [];
+  const hats = agent ? addressable(store, agent) : [];
   for (const [, word = ""] of text.replaceAll(QUOTED, "").matchAll(MENTIONS)) {
     const hat = called(hats, word);
     if (hat) return hat.id === on ? undefined : hat.id;
@@ -197,7 +204,7 @@ export function wearNamed(
   const why = noHatsHere(store, thread);
   if (why) throw badRequest(why);
   const agent = agentOf(store, thread);
-  const hats = agent ? hatsFor(store, agent) : [];
+  const hats = agent ? addressable(store, agent) : [];
   const hat = called(hats, ref);
   if (!hat) throw notFound(`hat ${ref} (here: ${hats.map((h) => h.slug ?? h.id).join(", ")})`);
   if (by && hatOn(store, thread)?.id !== hat.id && !askedFor(store, by.run, hat)) throw badRequest(NOT_ASKED);

@@ -14,6 +14,7 @@ import { hatName } from "@apx/protocol/hat-place";
 import { projectOrchestrator } from "../domain/agent-directory.ts";
 import type { AgentRecord } from "../domain/agents.ts";
 import { hatNames } from "../domain/hat-names.ts";
+import { hatOptions } from "../domain/hat-options.ts";
 import type { Store } from "../domain/store.ts";
 import { wearNamed } from "../engine/hats.ts";
 import { type AllHats, hatsPick } from "../engine/hats-switch.ts";
@@ -147,7 +148,8 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
       const move = store.projectHats.receipt(project);
       const on = store.projectHats.on(project);
       const agent = store.agents.get(store.projects.get(project)?.hats ?? "");
-      const hats = store.agents.hats([project]);
+      const options = hatOptions(store, store.agents.hats([project]), store.myHats.usedIn(project));
+      const hats = options.filter((h) => h.project_id);
       const trimmed = [...(agent ? [agent] : []), ...hats].filter((a) =>
         store.hatWords.shown(a.id, a.prompt).parts.some((p) => p.cut),
       );
@@ -155,7 +157,7 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
         on,
         ...(agent ? { agent: { id: agent.id, name: agent.name } } : {}),
         hats: hats.map(hatOf),
-        mine: store.myHats.usedIn(project).map(hatOf),
+        mine: options.filter((h) => !h.project_id).map(hatOf),
         uses: store.myHats.pick(project) === "all" ? ("all" as const) : ("chosen" as const),
         ...(move ? { move } : {}),
         trimmed: trimmed.map((a) => a.id),

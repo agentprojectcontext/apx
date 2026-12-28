@@ -17,6 +17,7 @@ import { agentDirectory, projectTeam } from "../domain/agent-directory.ts";
 import { acknowledgeAgentReview, agentRevision, pendingAgentReviews } from "../domain/agent-review.ts";
 import { type AgentRecord, publicAgent, rulesText } from "../domain/agents.ts";
 import { attentionGrants } from "../domain/attention-grants.ts";
+import { hatOptions } from "../domain/hat-options.ts";
 import type { EngineIds } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, CallError, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
@@ -112,11 +113,27 @@ export function agentHandlers(
   /** One of the owner's own hats says where it may be put on, so each chat offers its project's. */
   const withPlaces = (former: AgentRecord[]): AgentRecord[] => {
     const places = store.myHats.places();
+    const byProject = Map.groupBy(
+      former.filter((a) => a.is_hat),
+      (a) => a.project_id,
+    );
+    const offered = new Set<string>();
+    const mine = byProject.get(undefined) ?? [];
+    for (const [project, local] of byProject) {
+      if (!project) continue;
+      for (const h of hatOptions(
+        store,
+        local,
+        mine.filter((h) => places.get(h.id)?.includes(project)),
+      ))
+        offered.add(h.id);
+    }
     return former.map((a) => ({
       ...a,
       ...(places.has(a.id) ? { hat_in: places.get(a.id) } : {}),
       // Turned off, only a chat that has it on goes on showing it.
       ...(a.is_hat && store.myHats.isOff(a.id) ? { is_hat: undefined } : {}),
+      ...(a.is_hat && a.project_id && !offered.has(a.id) && !store.myHats.isOff(a.id) ? { hat_duplicate: true } : {}),
     }));
   };
   /** One of the owner's own hats is no agent: it is written from its page alone (rpc/my-hats.ts). */

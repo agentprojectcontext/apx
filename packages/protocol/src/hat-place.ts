@@ -34,12 +34,13 @@ export const atName = (a: { id: string; name: string; slug?: string | undefined;
 type HatAgent = {
   project_id?: string | undefined;
   is_hat?: boolean | undefined;
+  hat_duplicate?: boolean | undefined;
   hat_in?: readonly string[] | undefined;
 };
 /** The hats that can be put on in a project, among the agents on no team: its own, then the owner's it uses. */
 export const hatsOf = <A extends HatAgent>(former: readonly A[], project: string | undefined): A[] => {
   if (!project) return [];
-  const hats = former.filter((a) => a.is_hat);
+  const hats = former.filter((a) => a.is_hat && !a.hat_duplicate);
   return [
     ...hats.filter((a) => a.project_id === project),
     ...hats.filter((a) => !a.project_id && a.hat_in?.includes(project)),

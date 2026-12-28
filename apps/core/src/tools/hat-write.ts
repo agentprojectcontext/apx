@@ -4,6 +4,7 @@ import { HAT_SHAPES, HAT_WORDS_MAX, type HatList, type HatPlan } from "@apx/prot
 import { hatName } from "@apx/protocol/hat-place";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
+import { hatInstructions } from "../domain/hat-options.ts";
 import { hatBase, hatPlans, mayUseHats, planProjects, saveHatPlan, writesHats } from "../domain/hat-plans.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
 import { READY_HATS } from "../domain/ready-hats.ts";
@@ -166,7 +167,7 @@ export function hatWriteTool(store: Store): Tool {
             ...row(kept),
             project: place(kept),
             skills: addedSkills(kept.skills),
-            instructions: kept.prompt,
+            instructions: hatInstructions(kept),
           });
         if (a.projects?.length)
           throw new Error("a project's own hat stays in it: write one of the owner's own to use it elsewhere");
