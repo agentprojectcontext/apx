@@ -338,6 +338,7 @@ export const enOffice = {
   "commitments.due": "Due",
   "attention.kind.due": "Due",
   "attention.kind.alarm": "Alarm",
+  "alarm.stop": "Stop",
   "alarm.again": "In 10 minutes",
   "error.extensions": "Extensions: {error}",
   "ext.folder": "Extension folder",

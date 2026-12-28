@@ -1,6 +1,7 @@
 // Per-device preferences (this browser only): display name, appearance and sounds. Nothing here reaches the core.
 import type { ApxLook } from "@apx/ui";
 import { defaultLanguage, isLanguage, type Language } from "../i18n/messages.ts";
+import { type AlarmSound, alarmSoundOf } from "./alarmSound.ts";
 import { createStore, useSlice } from "./createStore.ts";
 import type { NoticeSound } from "./noticeSound.ts";
 
@@ -71,6 +72,8 @@ export type Prefs = {
   audioEndSound: boolean;
   /** Which notices make a sound as they arrive. */
   noticeSound: NoticeSound;
+  /** What an alarm sounds like. */
+  alarmSound: AlarmSound;
   /** How the top bar shows the AI quotas and the system resources: with their figures, or as a small mark. */
   quotaBar: BarShow;
   resourcesBar: BarShow;
@@ -141,6 +144,7 @@ const DEFAULTS: Prefs = {
   boards: {},
   audioEndSound: true,
   noticeSound: "all",
+  alarmSound: "apx",
   quotaBar: "full",
   resourcesBar: "full",
   panelMode: "simple",
@@ -198,6 +202,7 @@ function load(): Prefs {
         raw.noticeSound === "requests" || raw.noticeSound === "messages" || raw.noticeSound === "off"
           ? raw.noticeSound
           : "all",
+      alarmSound: alarmSoundOf(raw.alarmSound),
       quotaBar: raw.quotaBar === "mini" ? "mini" : "full",
       resourcesBar: raw.resourcesBar === "mini" ? "mini" : "full",
       panelMode: raw.panelMode === "advanced" ? "advanced" : "simple",

@@ -1,4 +1,5 @@
-// Alarms: something an agent (or the owner) has ring on the owner's phone, their computer or both, now or at a time.
+// Alarms: words an agent (or the owner) has shown on the owner's phone, their computer or both, now or at a time. They
+// sound once, like any notice; only one asked for as an alarm goes on until it is stopped (`insist`).
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
 import { schemaFields } from "./schema-fields.ts";
@@ -17,9 +18,11 @@ export const Alarm = z.object(
     thread_id: () => z.string().optional(),
     /** The agent who set it, by name. */
     by: () => z.string().optional(),
-    /** `missed`: its time passed with APX off; it is told in the tray and never rings. */
+    /** Goes on sounding until the owner stops it; without it, it sounds once. */
+    insist: () => z.boolean().optional(),
     /** The owner did not ask for it: it stays silent in their quiet hours, so no device rings it by itself. */
     soft: () => z.boolean().optional(),
+    /** `missed`: its time passed with APX off; it is told in the tray and never rings. */
     state: () => z.enum(["pending", "rung", "missed", "done"]),
     created_at: () => z.string(),
   }),
@@ -31,10 +34,11 @@ export const alarmMethods = {
     params: () =>
       z
         .object({
-          text: z.string().trim().min(1).max(200),
+          text: z.string().trim().min(1).max(500),
           /** When it rings; left out, now. */
           at: z.iso.datetime({ offset: true }).optional(),
           on: AlarmOn.default("all"),
+          insist: z.boolean().default(false),
         })
         .strict(),
     result: () => Alarm,

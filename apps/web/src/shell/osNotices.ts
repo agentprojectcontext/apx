@@ -7,7 +7,7 @@ import { onNewNotice, onNoticeRead } from "../data/notifications.ts";
 import { hush, ring, ringsHere } from "./alarmRing.ts";
 import { nav, showsChat } from "./nav.ts";
 import { openNotice } from "./openNotice.ts";
-import { alarmBeat, noticeArrived } from "./sounds.ts";
+import { alarmBeat, noticeArrived, noticeAsked } from "./sounds.ts";
 
 export { AlarmCards } from "./AlarmCards.tsx";
 
@@ -20,16 +20,14 @@ const looking = (n: Notice) => {
 
 function show(n: Notice): void {
   if (n.rings === "phone") return;
-  const alarm = ringsHere(n);
-  if (alarm) {
-    ring(n, alarmBeat);
-    const off = onNoticeRead(n.id, () => {
-      off();
-      hush(n.id);
-    });
+  const asked = ringsHere(n);
+  const alarm = asked && n.insist === true;
+  if (asked) {
+    card(n, alarm ? alarmBeat : noticeAsked);
+    // Its card is where it is stopped: never left behind a window that is closed or hidden.
+    if (alarm && document.visibilityState !== "visible") window.apxDesktop?.openMain?.();
   } else noticeArrived(n.kind);
-  if (typeof Notification === "undefined" || Notification.permission !== "granted" || (!alarm && looking(n))) return;
-  // An alarm stays up until the owner answers it, here or on another device.
+  if (typeof Notification === "undefined" || Notification.permission !== "granted" || (!asked && looking(n))) return;
   const os = new Notification(n.title, {
     body: n.body,
     tag: `${n.id}:${n.created_at}`,
@@ -50,6 +48,17 @@ function show(n: Notice): void {
     os.close();
   };
 }
+
+function card(n: Notice, play?: () => void): void {
+  ring(n, play);
+  const off = onNoticeRead(n.id, () => {
+    off();
+    hush(n.id);
+  });
+}
+
+/** The cards alone, for a second window (the small chat): the main one makes the sound. */
+export const startCards = (): (() => void) => onNewNotice((n) => ringsHere(n) && card(n));
 
 /** Starts showing new notices as system notifications; returns how to stop. */
 export function startOsNotices(): () => void {

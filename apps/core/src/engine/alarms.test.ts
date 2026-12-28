@@ -9,7 +9,7 @@ const llm = scriptedLlm((_req, { said, afterTool }) => {
   if (afterTool) return say("done");
   if (said.includes("later"))
     return callTool("a1", "alarm", { text: "Take the bread out", at: "2026-12-28T15:10:00Z" });
-  if (said.includes("now")) return callTool("a2", "alarm", { text: "The build ended", on: "phone" });
+  if (said.includes("now")) return callTool("a2", "alarm", { text: "The build ended", on: "phone", insist: true });
   return say("ok");
 });
 
@@ -34,7 +34,7 @@ const passTo = async (at: string) => {
   await env.client.call("alarms.dismiss", { id });
 };
 
-test("an agent sets an alarm in the owner's chat; it rings once at its time and stops everywhere", async () => {
+test("an agent sets a notice in the owner's chat; it is shown once at its time and stops everywhere", async () => {
   await start();
   const seen: string[] = [];
   env.core.bus.on((e) => {
@@ -50,8 +50,11 @@ test("an agent sets an alarm in the owner's chat; it rings once at its time and 
 
   await passTo("2026-12-28T15:10:01Z");
   const [n] = await tray();
-  assert.equal(n?.title, "Take the bread out");
+  // Read like the agent's own message: who, then the words.
+  assert.equal(n?.title, env.core.store.agents.get("superagent")?.name);
+  assert.equal(n?.body, "Take the bread out");
   assert.equal(n?.rings, "all");
+  assert.equal(n?.insist, undefined);
   await passTo("2026-12-28T15:11:00Z");
   assert.equal((await tray()).length, 1);
   // Its chat open on some screen does not stop it.
@@ -63,7 +66,7 @@ test("an agent sets an alarm in the owner's chat; it rings once at its time and 
   assert.deepEqual(seen, ["pending", "rung", "done"]);
 });
 
-test("with no time it rings at once, on the device named", async () => {
+test("an alarm with no time rings at once until stopped, on the device named", async () => {
   await start();
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
   await env.client.call("threads.send", { thread: t.id, text: "alert me now" });
@@ -71,6 +74,7 @@ test("with no time it rings at once, on the device named", async () => {
   const [n] = await tray();
   assert.equal(n?.title, "The build ended");
   assert.equal(n?.rings, "phone");
+  assert.equal(n?.insist, true);
 });
 
 test("the owner's own alarm rings in quiet hours; one an agent set by itself is only listed", async () => {

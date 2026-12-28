@@ -50,7 +50,7 @@ function labels(name: string): Record<string, string> {
     alertsChannel: t("alertsChannel"),
     alertsTitle: t("alertsTitle"),
     alarmChannel: t("alarmChannel"),
-    alarmDone: t("alarmDone"),
+    alarmStop: t("alarmStop"),
     alarmAgain: t("alarmAgain"),
     name,
   };

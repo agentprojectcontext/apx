@@ -487,6 +487,8 @@ export const Notification = z.object(
     ref: () => z.string().optional(),
     /** An alarm: these devices ring, whatever the owner chose for other notices; the rest only list it. */
     rings: () => AlarmOn.optional(),
+    /** An alarm: it goes on sounding until the owner stops it. Without it, `rings` sounds once. */
+    insist: () => z.boolean().optional(),
     created_at: () => z.string(),
     read_at: () => z.string().optional(),
   }),

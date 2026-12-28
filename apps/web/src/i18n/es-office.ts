@@ -341,6 +341,7 @@ export const esOffice: Partial<Record<MessageKey, string>> = {
   "commitments.due": "Vence",
   "attention.kind.due": "Vence",
   "attention.kind.alarm": "Alarma",
+  "alarm.stop": "Parar",
   "alarm.again": "En 10 minutos",
   "error.extensions": "Extensiones: {error}",
   "ext.folder": "Carpeta de la extensión",

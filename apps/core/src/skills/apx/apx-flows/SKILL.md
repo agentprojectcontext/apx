@@ -13,8 +13,8 @@ Never claim a Flow is on or ran until a call said so.
 
 ## A one-time return to the current chat
 
-Only to remind or alert the owner (“remind me in ten minutes”, “wake me at 7”), use `alarm`: it rings on their phone
-and computer with no turn of yours. For “come back in ten minutes and check” or “when this task finishes, check it”, use `chat_followup`, found with
+Only to remind or alert the owner (“remind me in ten minutes”, “wake me at 7”), use `alarm`: a notice on their phone
+and computer with no turn of yours (with `insist`, an alarm that rings until they stop it). For “come back in ten minutes and check” or “when this task finishes, check it”, use `chat_followup`, found with
 `tool_search`, rather than a Flow, shell sleep or an open model turn. This is a one-shot continuation in Home,
 an agent/loose/code chat, or the owner's direct channel chat (not a group or a contact's conversation).
 

@@ -83,7 +83,7 @@ export const SPANISH_TITLES: Record<string, (a: Args) => string> = {
       ? "Revisó tus alarmas"
       : a.action === "cancel"
         ? "Canceló una alarma"
-        : `Puso una alarma: ${str(a.text, 60)}`,
+        : `${a.insist ? "Puso una alarma" : "Puso un aviso"}: ${str(a.text, 60)}`,
   chat_followup: (a) =>
     a.action === "create"
       ? "Programó una continuación"

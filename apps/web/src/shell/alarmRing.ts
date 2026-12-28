@@ -1,10 +1,11 @@
-// An alarm on this computer: its card stays up until the owner answers it, here or on another device, and its sound
-// repeats meanwhile for a minute at most.
+// What the owner asked to be told on this computer. A notice sounds once and its card goes by itself; an alarm
+// (`insist`) keeps its card up until they answer it, here or on another device, and sounds meanwhile for a minute.
 import type { Notification } from "@apx/protocol";
 import { createStore, useSlice } from "../data/createStore.ts";
 
 const EVERY_MS = 2_000;
 const FOR_MS = 60_000;
+const CARD_MS = 12_000;
 const quiet = new Map<string, () => void>();
 const store = createStore<{ alarms: Notification[] }>({ alarms: [] });
 
@@ -12,12 +13,13 @@ export const useAlarms = (): Notification[] => useSlice(store, (s) => s.alarms);
 
 export const ringsHere = (n: Pick<Notification, "rings">): boolean => n.rings === "all" || n.rings === "computer";
 
-export function ring(n: Notification, play: () => void): void {
+/** Shows its card; `play` is left out in a window that must not repeat another one's sound. */
+export function ring(n: Notification, play?: () => void): void {
   if (store.get().alarms.some((a) => a.id === n.id)) return;
   store.set({ alarms: [...store.get().alarms, n] });
-  play();
-  const again = setInterval(play, EVERY_MS);
-  const end = setTimeout(() => quiet.get(n.id)?.(), FOR_MS);
+  play?.();
+  const again = n.insist && play ? setInterval(play, EVERY_MS) : undefined;
+  const end = setTimeout(() => (n.insist ? quiet.get(n.id)?.() : hush(n.id)), n.insist ? FOR_MS : CARD_MS);
   quiet.set(n.id, () => {
     clearInterval(again);
     clearTimeout(end);

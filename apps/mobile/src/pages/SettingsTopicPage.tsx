@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Alert, ScrollView, Text } from "react-native";
 import { hasNativeVoice, nativeVoice } from "../../modules/apx-voice";
 import type { Creds } from "../creds";
@@ -137,6 +138,7 @@ function Sounds() {
   const type = useType();
   const s = useStyles();
   const sounds = useSoundPrefs();
+  const [alarm, setAlarm] = useState(nativeVoice.alarmSound);
   return (
     <>
       <GroupLabel label={t("setNoticeSound")} inset={4} />
@@ -171,6 +173,14 @@ function Sounds() {
           }
           chevron={false}
         />
+        {hasNativeVoice ? (
+          <ListRow
+            label={t("alarmSound")}
+            sub={alarm}
+            leading={<IconTile icon="Bell" />}
+            onPress={() => void nativeVoice.pickAlarmSound().then(setAlarm)}
+          />
+        ) : null}
       </ListGroup>
     </>
   );

@@ -1,7 +1,7 @@
 import "../styles/corner.css";
 import "../styles/alarm.css";
 import type { Notification } from "@apx/protocol";
-import { Button, Icons, ProjectTile } from "@apx/ui";
+import { Button, IconButton, Icons, ProjectTile } from "@apx/ui";
 import { createPortal } from "react-dom";
 import { client } from "../data/client.ts";
 import { readNotifications } from "../data/notifications.ts";
@@ -10,7 +10,7 @@ import { useAlarms } from "./alarmRing.ts";
 
 const AGAIN_MS = 10 * 60_000;
 
-/** The alarms ringing here, over whatever is on screen until each is answered. */
+/** What the owner asked to be told, over whatever is on screen: a notice for a moment, an alarm until it is stopped. */
 export function AlarmCards() {
   const alarms = useAlarms();
   if (!alarms.length) return null;
@@ -32,23 +32,30 @@ function AlarmCard({ alarm: n }: { alarm: Notification }) {
       text: n.title,
       at: new Date(Date.now() + AGAIN_MS).toISOString(),
       on: n.rings ?? "all",
+      insist: true,
     });
     await done();
   };
   return (
     <div className="corner__card alarms__card" role="alert">
       <div className="corner__head">
-        <ProjectTile tone="warning" size={24} icon={<Icons.Bell size={14} />} />
+        <ProjectTile tone={n.insist ? "warning" : "info"} size={24} icon={<Icons.Bell size={14} />} />
         <div className="corner__title">{n.title}</div>
+        {!n.insist && (
+          <IconButton size="sm" label={t("common.close")} icon={<Icons.X size={14} />} onClick={() => void done()} />
+        )}
       </div>
-      <div className="corner__actions">
-        <Button size="sm" variant="secondary" fullWidth onClick={() => void again()}>
-          {t("alarm.again")}
-        </Button>
-        <Button size="sm" fullWidth onClick={() => void done()}>
-          {t("common.done")}
-        </Button>
-      </div>
+      {!n.insist && n.body && <div className="corner__desc">{n.body}</div>}
+      {n.insist && (
+        <div className="corner__actions">
+          <Button size="sm" variant="secondary" fullWidth onClick={() => void again()}>
+            {t("alarm.again")}
+          </Button>
+          <Button size="sm" fullWidth onClick={() => void done()}>
+            {t("alarm.stop")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

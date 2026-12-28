@@ -549,7 +549,8 @@ export const es: Record<Key, string> = {
   alertsChannel: "Conectado",
   alertsTitle: "Lista para avisarte",
   alarmChannel: "Alarmas",
-  alarmDone: "Listo",
+  alarmStop: "Parar",
+  alarmSound: "Sonido de la alarma",
   alarmAgain: "En 10 minutos",
   alertsAway: "Avisarme con APX cerrada",
   alertsAwaySub:

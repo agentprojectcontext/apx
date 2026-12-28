@@ -9247,11 +9247,14 @@ history, skill body, or change in who gets a pick.
 Docs impact: updated `extend/skills.mdx` in English and Spanish for catalog priority. The suggestion remains optional.
 
 <a id="d-357"></a>
-## D-357 — 2026-12-28 — An alarm rings on the owner's devices, and the phone hears the core with no push service
+## D-357 — 2026-12-28 — What the owner asks to be told shows on their devices, and the phone hears the core with no push service
 
 "Remind me in ten minutes" ended as a line in a chat or a tray notice: with the app closed and no Firebase build nothing
 reached the phone, and nothing sounded like an alarm anywhere.
 
+- **It is a notice, with one short sound.** "Tell me" means being told, not woken: only one asked for as an alarm
+  (`insist`) goes on until it is stopped, with a stop button in every window, over the phone's lock screen, and a sound
+  the owner picks per device. The first version rang for all of them and was taken back the same day.
 - **`alarm` is a tool of its own** (`alarms.*`): words, a time or now, and where (`all`, `phone`, `computer`). No model
   runs at that time; `chat_followup` stays for coming back to check or do something. Only chats that work for the owner
   may use it, never a contact's or an outside app's.
@@ -9259,7 +9262,8 @@ reached the phone, and nothing sounded like an alarm anywhere.
   in quiet hours when it follows the owner's word; one an agent set by itself stays silent then. More than an hour late
   (APX was off) it is told and does not ring. Stopping it on one device stops it on every one.
 - **The phone keeps the pending ones in Android's own alarm clock**, so they ring on time asleep or out of reach.
-- **The phone may stay connected with the app closed** (`AlertService`, off until the owner turns it on): one socket to
+- **The phone stays connected with the app closed** (`AlertService`, on until the owner turns it off; it shows nothing
+  without the system's notification permission): one socket to
   the core that carries only the events it names (`events` in the hello frame), never the stream of a turn. It replaces
   neither Expo push nor ntfy.
 

@@ -27,14 +27,18 @@ class Settings(context: Context) {
   var wake: Boolean
     get() = prefs.getBoolean("wake", false)
     set(v) = prefs.edit().putBoolean("wake", v).apply()
-  /** Whether this phone stays connected with the app closed, so notices and alarms reach it. */
+  /** Whether this phone stays connected with the app closed, so notices and alarms reach it: yes until turned off. */
   var alerts: Boolean
-    get() = prefs.getBoolean("alerts", false)
+    get() = prefs.getBoolean("alerts", true)
     set(v) = prefs.edit().putBoolean("alerts", v).apply()
   /** Which notices sound on this phone: all, requests, messages or off. Alarms always do. */
   var noticeSound: String
     get() = prefs.getString("noticeSound", "all") ?: "all"
     set(v) = prefs.edit().putString("noticeSound", v).apply()
+  /** What an alarm sounds like here: one of the system's sounds by its address, empty for the phone's own alarm. */
+  var alarmSound: String
+    get() = prefs.getString("alarmSound", "") ?: ""
+    set(v) = prefs.edit().putString("alarmSound", v).apply()
   /** The alarms waiting on this phone, as JSON by id: they ring by themselves, with no core at hand. */
   var alarms: JSONObject
     get() = try { JSONObject(prefs.getString("alarms", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }

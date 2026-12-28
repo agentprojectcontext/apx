@@ -18,6 +18,7 @@ const toAlarm = (r: Selectable<AlarmsTable>): AlarmRecord => ({
   on: r.rings_on as Alarm["on"],
   ...opt("thread_id", r.thread_id),
   ...opt("by", r.by_name),
+  ...(r.insist ? { insist: true } : {}),
   state: r.state as Alarm["state"],
   created_at: r.created_at,
   asked: r.asked === 1,
@@ -38,7 +39,9 @@ export function alarmsRepo({ one, all, run }: Sql, bus: Bus) {
   };
   return {
     get,
-    create(a: Pick<AlarmRecord, "text" | "at" | "on" | "asked"> & { thread_id?: string; by?: string }): AlarmRecord {
+    create(
+      a: Pick<AlarmRecord, "text" | "at" | "on" | "asked" | "insist"> & { thread_id?: string; by?: string },
+    ): AlarmRecord {
       run(
         qb
           .deleteFrom("alarms")
@@ -55,6 +58,7 @@ export function alarmsRepo({ one, all, run }: Sql, bus: Bus) {
           thread_id: a.thread_id ?? null,
           by_name: a.by ?? null,
           asked: a.asked ? 1 : 0,
+          insist: a.insist ? 1 : 0,
           state: "pending",
           created_at: now(),
         }),

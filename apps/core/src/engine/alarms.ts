@@ -1,5 +1,5 @@
 // Rings the owner's alarms at their time, on a timer of their own: the office clock looks every few seconds, which is
-// late for "tell me in one minute". A ring is a tray notice every device shows as an alarm (`rings`).
+// late for "tell me in one minute". It is a tray notice every device shows (`rings`), sounding once or until stopped (`insist`).
 import type { AlarmRecord } from "../domain/alarms.ts";
 import { quietNow } from "../domain/notices.ts";
 import type { Store } from "../domain/store.ts";
@@ -26,11 +26,11 @@ export function createAlarms(deps: { store: Store; log: Log; now?: (() => Date) 
     store.notifications.add({
       kind: "due",
       level: "warn",
-      title: a.text,
-      body: a.by ?? "",
+      // A notice reads like the agent's message: who, then the words. An alarm is its words.
+      ...(a.insist || !a.by ? { title: a.text, body: a.by ?? "" } : { title: a.by, body: a.text }),
       thread_id: a.thread_id,
       ref: alarmRef(a.id),
-      ...(silent ? {} : { rings: a.on }),
+      ...(silent ? {} : { rings: a.on, insist: a.insist }),
     });
   }
 

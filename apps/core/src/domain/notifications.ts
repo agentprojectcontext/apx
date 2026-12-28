@@ -18,6 +18,7 @@ const toNotification = (r: Selectable<NotificationsTable>): Notification => ({
   ...opt("thread_id", r.thread_id),
   ...opt("ref", r.ref),
   ...(r.rings ? { rings: r.rings as NonNullable<Notification["rings"]> } : {}),
+  ...(r.insist ? { insist: true } : {}),
   created_at: r.created_at,
   ...opt("read_at", r.read_at),
 });
@@ -31,8 +32,10 @@ export type NewNotification = {
   ref?: string | undefined;
   /** While the one about the same thing is unread it changes in place, keeping its time: no device sounds again. */
   quiet?: boolean;
-  /** It is an alarm: where it rings. */
+  /** It was asked for: where it is shown, whatever is open there. */
   rings?: Notification["rings"];
+  /** An alarm: it sounds until it is stopped. */
+  insist?: boolean | undefined;
 };
 
 /** Notices of a kind no longer told, left in the tray by earlier versions: no list or count has them (D-328). */
@@ -77,6 +80,7 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
           body: n.body ?? "",
           thread_id: n.thread_id ?? null,
           rings: n.rings ?? null,
+          insist: n.insist ? 1 : 0,
           created_at: at,
         };
         if (same) {
@@ -153,8 +157,8 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
       );
     },
     /**
-     * The owner opened the conversation: its news is seen. A pending question stays until answered, and an alarm until
-     * it is stopped: a chat left open on a screen nobody looks at must not silence it.
+     * The owner opened the conversation: its news is seen. A pending question stays until answered, and what
+     * they asked to be told until they open or stop it: a chat left open on a screen nobody looks at must not take it.
      */
     readThread(threadId: string): void {
       markRead(

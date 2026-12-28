@@ -49,6 +49,7 @@ export interface AlarmsTable {
   thread_id: string | null;
   by_name: string | null;
   asked: number;
+  insist: Generated<number>;
   state: string;
   created_at: string;
 }
@@ -604,6 +605,7 @@ export interface NotificationsTable {
   created_at: string;
   read_at: string | null;
   rings: string | null;
+  insist: Generated<number>;
 }
 
 export interface NudgesTable {
