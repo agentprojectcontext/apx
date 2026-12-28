@@ -139,6 +139,21 @@ test("a long catalog describes the project's skills and the first ones, and name
   );
   assert.match(catalog, /Also: s029, s030, .*s118\./, "the rest by name");
   assert.match(catalog, /\(11 more not listed; load_skill works with any skill's name\)/);
+
+  const imported = many.map((s) => ({ ...s, source: "claude" as const, own: false }));
+  const mixed = [...imported, skill("z-owner"), skill("zz-project", "project")];
+  const stable = skillCatalog(mixed);
+  assert.deepEqual(
+    stable
+      .split("\n")
+      .filter((l) => l.startsWith("- "))
+      .map((l) => l.split(":")[0])
+      .slice(0, 3),
+    ["- zz-project", "- z-owner", "- s000"],
+  );
+  assert.match(stable, /Also: s028, s029, .*s117\./);
+  assert.equal(skillCatalog(mixed), stable);
+  assert.equal(mixed[0]?.name, "s000");
 });
 
 test("a hat shows the skills it adds: APX's guides and the ones v1 wrote are every agent's; the owner's stay", () => {

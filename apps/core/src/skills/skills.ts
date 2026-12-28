@@ -252,13 +252,15 @@ export function skillCatalog(skills: Skill[]): string {
   const guides = apx.length
     ? `APX guides (${apx.join(", ")}): load_skill the right one first. Change APX via tools or \`apx\`, never its files.`
     : "";
-  const own = skills
-    .filter((s) => !isApx(s))
-    .sort((a, b) => Number(b.scope === "project") - Number(a.scope === "project"));
+  // Keep the prefix independent of usage and the turn. Automatic imports shouldn't crowd out installed skills.
+  const priority = (s: Skill) => (s.scope === "project" ? 0 : s.source === "owner" ? 1 : 2);
+  const own = skills.filter((s) => !isApx(s)).sort((a, b) => priority(a) - priority(b));
   if (!own.length) return guides ? `## Skills\n${guides}` : "";
   const line = (s: Skill) => {
     const first = s.description.split(/(?<=[.!?])\s/)[0] ?? "";
-    return `- ${s.name}: ${first.length > CATALOG_LINE ? `${first.slice(0, CATALOG_LINE - 1)}…` : first}`;
+    if (first.length <= CATALOG_LINE) return `- ${s.name}: ${first}`;
+    const cut = first.lastIndexOf(" ", CATALOG_LINE - 1);
+    return `- ${s.name}: ${first.slice(0, cut >= CATALOG_LINE / 2 ? cut : CATALOG_LINE - 1)}…`;
   };
   const named = own.slice(CATALOG_DESCRIBED, CATALOG_MAX).map((s) => s.name);
   const more = own.length - CATALOG_MAX;
