@@ -113,6 +113,25 @@ for (const [width, scheme] of [
       const task = await open("Tareas");
       expect(Math.abs(task.under - task.edge), "a task's words start under its icon").toBeLessThanOrEqual(1);
       await expect(inbox.locator(".tasklist__state").first()).toContainText("Acme stock");
+      const rows = inbox.locator(".tasklist__item");
+      const [when, more] = [rows.first().locator(".tasklist__when"), rows.first().locator(".tasklist__more")];
+      await expect(when).toBeVisible();
+      if (width > 600) {
+        // The menu takes the time's place under the pointer, never on top of it, and a clicked row gets its time back.
+        await rows.first().hover();
+        await expect(more).toHaveCSS("opacity", "1");
+        await expect(when).toBeHidden();
+        await page.screenshot({ path: info.outputPath(`Tareas-hover-${scheme}.png`) });
+        await rows.first().locator(".tasklist__row").click();
+        await page.mouse.move(width - 20, 400);
+        await expect(when).toBeVisible();
+        await expect(more).toHaveCSS("opacity", "0");
+      }
+      const gap = await inbox
+        .locator(".tasklist")
+        .first()
+        .evaluate((el) => getComputedStyle(el).rowGap);
+      expect(gap, "two rows side by side never touch").toBe("4px");
 
       await open("Chats");
       const says = (title: string) => inbox.locator(".threadrow", { hasText: title }).locator(".threadrow__who");
