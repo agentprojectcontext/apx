@@ -113,11 +113,14 @@ test("GPT-6.2 context limits stop oversized calls before dispatch and Responses 
   }
 });
 
-for (const model of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+for (const [model, codexWindow] of [
+  ["gpt-6.2-astra", 272_000],
+  ["gpt-6.2-sol", 500_000],
+] as const) {
   test(`${model} has documented metadata without inventing other variants`, () => {
     assert.equal(contextWindow(`openai/${model}`), 1_050_000);
     assert.equal(contextWindow(`chatgpt/${model}`), 500_000);
-    assert.equal(contextWindow(`codex/${model}#high`), 500_000);
+    assert.equal(contextWindow(`codex/${model}#high`), codexWindow);
     assert.equal(readsImages(`openai/${model}`), true);
     assert.equal(contextWindow("openai/gpt-6.2-terra"), undefined);
     assert.equal(contextWindow("openai/gpt-6.20-sol"), undefined);

@@ -37,7 +37,18 @@ test("Groq ALLaM uses only its exact documented context fallback", () => {
     assert.equal(contextWindow(model), undefined, model);
 });
 
-test("Astra 6.3 windows apply only to documented API refs, not plans or other gateways", () => {
+test("Codex Astra uses the documented default, independently of the API and ChatGPT plan", () => {
+  for (const ref of ["codex/gpt-6.3-astra", "codex/gpt-6.2-astra#high", "CODEX/GPT-6.3-ASTRA#max"])
+    assert.equal(contextWindow(ref), 272_000, ref);
+  assert.equal(contextWindow("codex/gpt-6.2-astra"), 272_000);
+  assert.equal(contextWindow("chatgpt/gpt-6.2-astra"), 500_000);
+  assert.equal(contextWindow("codex/gpt-6.2-sol"), 500_000);
+  assert.equal(contextWindow("openai/gpt-6.2-astra"), 1_050_000);
+  assert.equal(contextWindow("codex/gpt-6.3-astra-preview"), undefined);
+  assert.equal(contextWindow("codex/acme/gpt-6.3-astra"), undefined);
+});
+
+test("Astra 6.3 API windows apply only to documented API refs, independently of Codex", () => {
   for (const model of [
     "openai/gpt-6.3-astra",
     "openai/gpt-6.3-astra#high",
@@ -49,7 +60,6 @@ test("Astra 6.3 windows apply only to documented API refs, not plans or other ga
     assert.equal(contextWindow(model), 1_050_000, model);
   for (const model of [
     "chatgpt/gpt-6.3-astra",
-    "codex/gpt-6.3-astra#high",
     "zen/gpt-6.3-astra",
     "opencode/opencode/gpt-6.3-astra",
     "acme/gpt-6.3-astra",

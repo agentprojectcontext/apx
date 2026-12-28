@@ -107,7 +107,7 @@ su transporte actual y requieren verificar compatibilidad por separado. Consult�
 
 El botón **Ir a modelos de agentes** de la bienvenida abre **Configuración › Agentes** sin cambiar tus selecciones actuales. Abrí un agente y buscá GPT-6.3 Astra en su selector de modelos. Podés elegirlo si tu conexión lo ofrece. La disponibilidad y los límites dependen de tu cuenta; verlo en el selector no confirma que un turno vaya a funcionar.
 
-Las referencias documentadas de las APIs de OpenAI y OpenRouter usan una ventana de contexto de respaldo de 1.050.000 tokens, reemplazada cuando el motor informa la propia. No promete esa ventana en ChatGPT, Codex ni otros gateways. La variante asíncrona `:batch` de OpenRouter sigue visible para diagnóstico, pero no se ofrece para agentes interactivos. Las selecciones actuales no cambian.
+Las referencias documentadas de las APIs de OpenAI y OpenRouter usan una ventana de contexto de respaldo de 1.050.000 tokens. En Codex, APX usa el [valor predeterminado documentado de 272.000 tokens](https://learn.chatgpt.com/docs/models?surface=cli) tanto para GPT-6.2 Astra como para GPT-6.3 Astra. Si el motor informa su propia ventana, esa tiene prioridad. Estas cifras no establecen los límites del plan de ChatGPT ni de otros gateways. La variante asíncrona `:batch` de OpenRouter sigue visible para diagnóstico, pero no se ofrece para agentes interactivos. Las selecciones actuales no cambian.
 
 ### Gemini Helium
 

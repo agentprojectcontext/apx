@@ -189,7 +189,7 @@ for (const [model, fallback, measured, endpointBound] of [
   ["openai/gpt-6.3-astra", 1_050_000, 262_144],
   ["openrouter/openai/gpt-6.3-astra", 1_050_000, 262_144],
   ["chatgpt/gpt-6.3-astra", undefined, 500_000],
-  ["codex/gpt-6.3-astra", undefined, 500_000],
+  ["codex/gpt-6.3-astra", 272_000, 500_000],
   ["cerebras/qwen-3.8-27b", 65_536, 131_072],
   ["cerebras/inkling-2-small", 65_536, 262_144],
 ] as const) {

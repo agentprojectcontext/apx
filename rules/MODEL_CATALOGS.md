@@ -114,8 +114,11 @@ Image input is already recognized by the existing Gemini vision rule. Discovery,
 The exact `openai/gpt-6.3-astra` and `openrouter/openai/gpt-6.3-astra` refs (including an effort suffix)
 use a 1,050,000-token context fallback. OpenAI documents 922,000 maximum input and 128,000 maximum output
 tokens; the context fallback is the combined window, not an input or output allowance. OpenRouter independently
-reports the same window for the base entry and `:batch`. These values do not establish a subscription window
-or a window on Zen, ACP or other gateways. Native usage and turn accounting still prefer a reported `usage.window`.
+reports the same window for the base entry and `:batch`. Separately, GPT-6.2 Astra and GPT-6.3 Astra default to
+272,000 tokens in [Codex](https://learn.chatgpt.com/docs/models?surface=cli), confirmed by `codex debug models`.
+The configurable Codex maximum is not the default. Neither the Codex value nor the API values establish a
+ChatGPT plan window or a window on Zen, ACP or other gateways. Native usage and turn accounting still prefer a
+reported `usage.window`.
 No new image/audio/video functionality, transport, catalog ID, entitlement or saved selection follows from this metadata.
 Sources: [OpenAI model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra),
 [OpenRouter endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints),
@@ -165,7 +168,8 @@ For an OpenAI service still using the retired `gpt-image-1`, edit its model in S
 generating or editing again. Both operations use the saved model.
 
 Context windows distinguish API models from subscription defaults: GPT-5.6 Sol, GPT-6 Astra, Luna, Sol and GPT-6.1
-Sol/Terra and GPT-6.2 Astra/Sol have a 1,050,000-token API window; GPT-6 `codex/` and `chatgpt/` refs use a 500,000-token fallback.
+Sol/Terra and GPT-6.2 Astra/Sol have a 1,050,000-token API window. For these models, APX uses a 500,000-token
+fallback for `chatgpt/` and `codex/` refs, except GPT-6.2 Astra in Codex, which defaults to 272,000 tokens.
 A window reported by the running provider takes precedence.
 
 The exact `openai/gpt-5.6-luna` and `openai/gpt-5.6-terra` refs (including an effort suffix) also use

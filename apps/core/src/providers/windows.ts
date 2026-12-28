@@ -67,6 +67,7 @@ function fallbackWindow(model: string, endpoint?: EndpointLookup): number | unde
   if (/^gemini\/gemini-helium(?:#|$)/i.test(model) && officialGemini(endpoint?.())) return 1_048_576;
   if (/^openai\/gpt-5\.6-(?:luna|terra)(?:#|$)/i.test(model)) return 1_050_000;
   if (/^(?:openai\/gpt-6\.3-astra|openrouter\/openai\/gpt-6\.3-astra(?::batch)?)(?:#|$)/i.test(model)) return 1_050_000;
+  if (/^codex\/gpt-6\.[23]-astra(?:#|$)/i.test(model)) return 272_000;
   const name = (model.split("/").at(-1) ?? model).toLowerCase();
   const window = WINDOWS.find(([re]) => re.test(name))?.[1];
   // Subscription defaults differ from the API; measured usage windows take precedence at callers.

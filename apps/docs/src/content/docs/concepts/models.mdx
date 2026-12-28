@@ -102,7 +102,7 @@ separate compatibility checks. See the [official migration guide](https://develo
 
 The welcome slide’s **Go to agent models** button opens **Settings › Agents** without changing existing selections. Open an agent and look for GPT-6.3 Astra in its model picker. Choose it only if your connection lists it. Availability and limits depend on your account; seeing it in the picker does not confirm that a turn will succeed.
 
-The documented OpenAI and OpenRouter API references use a 1,050,000-token context fallback, overridden when the engine reports its own window. This is not a promise about ChatGPT, Codex or another gateway. OpenRouter’s asynchronous `:batch` entry stays visible for diagnostics but is not offered for interactive agents. Existing selections are not changed.
+The documented OpenAI and OpenRouter API references use a 1,050,000-token context fallback. In Codex, APX uses the [documented default of 272,000 tokens](https://learn.chatgpt.com/docs/models?surface=cli) for both GPT-6.2 Astra and GPT-6.3 Astra. A window reported by the engine takes precedence. These figures don’t establish limits for the ChatGPT plan or other gateways. OpenRouter’s asynchronous `:batch` entry stays visible for diagnostics but is not offered for interactive agents. Existing selections are not changed.
 
 ### Gemini Helium
 
