@@ -370,17 +370,24 @@ section + section > h2.tasklist__head {
 .tasklist__item:has(.is-stacked) {
   position: relative;
 }
+.tasklist:has(.is-stacked) {
+  display: grid;
+  gap: 4px;
+}
 .tasklist__item:has(.is-stacked) > .tasklist__more {
   position: absolute;
   top: 6px;
   right: 8px;
   margin: 0;
-  background: var(--apx-surface);
   opacity: 0;
 }
-.tasklist__item:has(.is-stacked):is(:hover, :focus-within) > .tasklist__more,
-.tasklist__item > .tasklist__more[data-popup-open] {
+/* Only for the pointer or the keyboard: a row just clicked keeps its time. */
+.tasklist__item:has(.is-stacked):is(:hover, :has(:focus-visible)) > .tasklist__more,
+.tasklist__item > .tasklist__more[aria-expanded="true"] {
   opacity: 1;
+}
+.tasklist__item:is(:hover, :has(:focus-visible), :has(> .tasklist__more[aria-expanded="true"])) .tasklist__when {
+  visibility: hidden;
 }
 /* On a phone the title needs the room: that action is in the menu. */
 @media (max-width: 767px) {
