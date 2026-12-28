@@ -44,19 +44,20 @@ test("a project keeps a group with the super-agent after leaving and reloading t
   await test.info().attach("Project group on phone", { body: await page.screenshot(), contentType: "image/png" });
 });
 
+// Names APX never gives a super-agent nobody named (AGENT_NAMES): the list shows both.
 test("an owner makes a group of two agents and the right one answers", async ({ page }) => {
   await rpc("setup.finish", {});
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Northwind launch" });
-  const theo = await rpc<Agent>("agents.create", {
+  const quentin = await rpc<Agent>("agents.create", {
     project_id: project.id,
-    slug: "theo",
-    name: "Theo",
+    slug: "quentin",
+    name: "Quentin",
     role: "Hosting",
   });
-  const mara = await rpc<Agent>("agents.create", {
+  const odile = await rpc<Agent>("agents.create", {
     project_id: project.id,
-    slug: "mara",
-    name: "Mara",
+    slug: "odile",
+    name: "Odile",
     role: "Pricing",
   });
 
@@ -65,9 +66,9 @@ test("an owner makes a group of two agents and the right one answers", async ({ 
   await page.getByRole("button", { name: "Nuevo grupo" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo grupo" });
   const create = dialog.getByRole("button", { name: "Crear grupo" });
-  await dialog.getByText("Theo", { exact: true }).click();
+  await dialog.getByText("Quentin", { exact: true }).click();
   await expect(create).toBeDisabled();
-  await dialog.getByText("Mara", { exact: true }).click();
+  await dialog.getByText("Odile", { exact: true }).click();
   await expect(dialog.getByText("2 de 5")).toBeVisible();
   await dialog.getByLabel("Nombre").fill("Launch team");
   await create.click();
@@ -75,12 +76,12 @@ test("an owner makes a group of two agents and the right one answers", async ({ 
   await expect(dialog).toBeHidden();
   const header = page.locator(".chat__header");
   await expect(header.locator(".chat__name")).toHaveText("Launch team");
-  await expect(header.locator(".chat__members")).toHaveText("Theo,Mara");
-  await expect(page.getByText("Grupo con Theo, Mara")).toBeVisible();
+  await expect(header.locator(".chat__members")).toHaveText("Quentin,Odile");
+  await expect(page.getByText("Grupo con Quentin, Odile")).toBeVisible();
   const group = (await rpc<{ threads: Thread[] }>("threads.list", { project_id: project.id })).threads.find(
     (t) => t.kind === "group",
   );
-  expect(group?.agent_ids).toEqual([theo.id, mara.id]);
+  expect(group?.agent_ids).toEqual([quentin.id, odile.id]);
   await expect(page).toHaveURL(new RegExp(`thread=${group?.id}`));
 
   const said = async (n: number) => {
@@ -92,24 +93,24 @@ test("an owner makes a group of two agents and the right one answers", async ({ 
     return last?.kind === "agent" ? last.id : last?.kind;
   };
   const box = page.getByRole("textbox", { name: "Escribile a Launch team…" });
-  // Named, the one named answers, though the router would pick Theo first.
-  await box.fill("@Mara what should we charge?");
+  // Named, the one named answers, though the router would pick Quentin first.
+  await box.fill("@Odile what should we charge?");
   await box.press("Enter");
-  await expect(page.locator(".transcript").getByText("Got it: @Mara what should we charge?")).toBeVisible();
-  expect(await said(2)).toBe(mara.id);
+  await expect(page.locator(".transcript").getByText("Got it: @Odile what should we charge?")).toBeVisible();
+  expect(await said(2)).toBe(odile.id);
 
   // Not named: the router picks by what each one does.
   await box.fill("Which pricing tiers?");
   await box.press("Enter");
   await expect(page.locator(".transcript").getByText("Got it: Which pricing tiers?")).toBeVisible();
-  expect(await said(4)).toBe(mara.id);
+  expect(await said(4)).toBe(odile.id);
   await box.fill("And the hosting region?");
   await box.press("Enter");
   await expect(page.locator(".transcript").getByText("Got it: And the hosting region?")).toBeVisible();
-  expect(await said(6)).toBe(theo.id);
+  expect(await said(6)).toBe(quentin.id);
 
   // Each member worked in a chat of its own under the group, opened from its name in the header.
-  await header.getByRole("button", { name: "Mara", exact: true }).click();
+  await header.getByRole("button", { name: "Odile", exact: true }).click();
   await expect(page.locator(".chat__readonly")).toBeVisible();
   await expect(page.locator(".transcript").getByText("Got it: Which pricing tiers?")).toBeVisible();
 });
