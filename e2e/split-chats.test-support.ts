@@ -66,7 +66,12 @@ export async function dragChat(page: Page, id: string, opts: { to?: string; zone
   const row = page.locator(`[data-chat-drag="${id}"] .apx-convrow`);
   const { target, box, position } = await spot(page, opts.to, opts.zone ?? "right");
   const { preview } = opts;
-  if (!preview) return dragged(page, () => row.dragTo(target, { targetPosition: position }));
+  // The next drag is aimed at the windows as this one leaves them, so it waits for its chat to open.
+  const opened = () => expect(chatPane(page, id)).toBeVisible();
+  if (!preview) {
+    await dragged(page, () => row.dragTo(target, { targetPosition: position }));
+    return opened();
+  }
   await dragged(page, async () => {
     const source = await row.boundingBox();
     if (!source) throw new Error("The chat row must be visible before dragging");
@@ -82,6 +87,7 @@ export async function dragChat(page: Page, id: string, opts: { to?: string; zone
       await page.mouse.up();
     }
   });
+  await opened();
 }
 
 /** Drags an open window by its handle onto another window's zone. */
