@@ -33,7 +33,7 @@ class Settings(context: Context) {
     set(v) = prefs.edit().putBoolean("alerts", v).apply()
   /** Which notices sound on this phone: all, requests, messages or off. What the owner asked to be told always does. */
   var noticeSound: String
-    get() = prefs.getString("noticeSound", "requests") ?: "requests"
+    get() = prefs.getString("noticeSound", "all") ?: "all"
     set(v) = prefs.edit().putString("noticeSound", v).apply()
   /** What an alarm sounds like here: one of the system's sounds by its address, empty for the phone's own alarm. */
   var alarmSound: String

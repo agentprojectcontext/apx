@@ -9,7 +9,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -154,7 +153,7 @@ class AlertService : Service() {
     work.postDelayed(show, if (AlertRules.urgent(n)) 0 else SEEN_MS)
   }
 
-  /** Ordinary news: the app's own icon in the status bar, never over what they are doing. Only `rings` pops up. */
+  /** Ordinary news, as the app itself shows it: with its own icon. The bell is only for what the owner asked for. */
   private fun news(n: JSONObject) {
     if (onScreen()) return
     val manager = getSystemService(NotificationManager::class.java)
@@ -168,7 +167,8 @@ class AlertService : Service() {
     val link = Uri.Builder().scheme("apx").authority("open")
     n.optString("thread_id").takeIf { it.isNotEmpty() }?.let { link.appendQueryParameter("t", it) }
     n.optString("ref").takeIf { it.isNotEmpty() }?.let { link.appendQueryParameter("k", n.optString("kind")).appendQueryParameter("r", it) }
-    manager.notify(id, NOTICE, Notification.Builder(this, newsChannel(manager, sounds))
+    // The app's own two channels (src/notifications.ts), so the system's settings for them hold here too.
+    manager.notify(id, NOTICE, Notification.Builder(this, if (sounds) "apx-sound" else "apx-quiet")
       .setSmallIcon(applicationInfo.icon)
       .setContentTitle(n.optString("title"))
       .setContentText(n.optString("body"))
@@ -178,17 +178,6 @@ class AlertService : Service() {
         Intent(Intent.ACTION_VIEW, link.build()).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
       .build())
-  }
-
-  private fun newsChannel(manager: NotificationManager, sounds: Boolean): String {
-    val id = if (sounds) "apx-news-sound" else "apx-news"
-    manager.createNotificationChannel(NotificationChannel(id,
-      if (sounds) settings.label("newsSoundChannel", "Notices, with sound") else settings.label("newsChannel", "Notices"),
-      if (sounds) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW).apply {
-      if (sounds) setSound(Uri.parse("android.resource://$packageName/raw/message"),
-        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
-    })
-    return id
   }
 
   private fun core() = Core(settings.url, settings.token, client)

@@ -49,8 +49,6 @@ function labels(name: string): Record<string, string> {
     failed: t("voiceFailed"),
     alertsChannel: t("alertsChannel"),
     alertsTitle: t("alertsTitle"),
-    newsChannel: t("newsChannel"),
-    newsSoundChannel: t("newsSoundChannel"),
     alarmChannel: t("alarmChannel"),
     alarmStop: t("alarmStop"),
     alarmAgain: t("alarmAgain"),
