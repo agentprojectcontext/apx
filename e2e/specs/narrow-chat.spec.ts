@@ -6,7 +6,7 @@ const webDist = fileURLToPath(new URL("../../apps/web/dist", import.meta.url));
 
 test("a long link button is cut short in a narrow chat, which never scrolls sideways", async ({ page }) => {
   const llm = scriptedLlm(() =>
-    say("Ready: [the separate session that looks into the whole of Northwind planning and its budget](apx://inbox)."),
+    say("Ready: [the separate session that looks into the whole of Northwind planning and its budget](apx:tasks)."),
   );
   const env = await startCore({ llm, webDist });
   try {

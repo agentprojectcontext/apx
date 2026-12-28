@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hush, ring, ringsHere } from "./alarmRing.ts";
+import { hush, ring as ringAlarm, ringsHere } from "./alarmRing.ts";
+
+const ring = (id: string, play: () => void) => ringAlarm({ id } as never, play);
 
 test("an alarm sounds until it is stopped, once per alarm, and never past a minute", (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });

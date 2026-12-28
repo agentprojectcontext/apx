@@ -78,8 +78,10 @@ Además de las guías de APX, cada agente recibe un catálogo corto: primero las
 instalaste en APX y por último las de otras apps y extensiones. Las primeras 30 llevan una descripción breve y las
 90 siguientes, solo el nombre. El agente puede cargar por nombre cualquier skill disponible. Con un motor de embeddings configurado
 (**Configuración › Memoria › Elegir skills por significado**), cada mensaje que mandás además se compara por
-significado con tus skills, y hasta tres que encajan se le sugieren al agente para ese turno. El agente las evalúa y
-carga las que necesita con `load_skill`. La elección se ve como chips sobre la respuesta: cargada, sugerida o
+significado con tus skills, y hasta tres que encajan se le sugieren al agente para ese turno. Si una pregunta breve
+como «¿Y en alemán?» no tiene coincidencias propias y en el turno anterior del mismo chat se eligió una sola skill,
+APX puede volver a sugerirla. El agente evalúa las sugerencias y carga lo que necesita con `load_skill`.
+La elección se ve como chips sobre la respuesta: cargada, sugerida o
 considerada.
 
 Para cargar una vos, nombrala en el compositor: escribí `/` y elegila, o escribí `/weekly-report`. Su texto completo

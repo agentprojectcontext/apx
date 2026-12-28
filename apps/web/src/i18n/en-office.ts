@@ -337,6 +337,8 @@ export const enOffice = {
   "commitments.person": "They owe me",
   "commitments.due": "Due",
   "attention.kind.due": "Due",
+  "attention.kind.alarm": "Alarm",
+  "alarm.again": "In 10 minutes",
   "error.extensions": "Extensions: {error}",
   "ext.folder": "Extension folder",
   "ext.folderHint": "Folder with an apx-extension.json (~/work/northwind-crm)",

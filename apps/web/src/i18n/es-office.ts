@@ -340,6 +340,8 @@ export const esOffice: Partial<Record<MessageKey, string>> = {
   "commitments.person": "Me lo deben",
   "commitments.due": "Vence",
   "attention.kind.due": "Vence",
+  "attention.kind.alarm": "Alarma",
+  "alarm.again": "En 10 minutos",
   "error.extensions": "Extensiones: {error}",
   "ext.folder": "Carpeta de la extensión",
   "ext.folderHint": "Carpeta con un apx-extension.json (~/work/northwind-crm)",

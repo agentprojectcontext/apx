@@ -62,5 +62,3 @@ export function createAlarms(deps: { store: Store; log: Log; now?: (() => Date) 
     },
   };
 }
-
-export type Alarms = ReturnType<typeof createAlarms>;

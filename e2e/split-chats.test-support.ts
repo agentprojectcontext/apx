@@ -43,32 +43,62 @@ async function spot(page: Page, to: string | undefined, zone: Zone) {
   return { target, box, position };
 }
 
+type Marked = { apxDragged?: boolean; apxDropped?: boolean };
+
+/**
+ * Does one drag, again when no drop reached the page. The list may move the row between the press and the first move (a
+ * chat just made sorts itself in), and the browser then starts no drag; and a browser just opened may lose the first
+ * release. A drop the page received that came to nothing still fails.
+ */
+async function dragged(page: Page, drag: () => Promise<void>) {
+  for (let tries = 3; tries > 0; tries--) {
+    await page.evaluate(() => {
+      const w = window as unknown as Marked;
+      w.apxDragged = false;
+      w.apxDropped = false;
+      window.addEventListener("dragstart", () => (w.apxDragged = true), { capture: true, once: true });
+      window.addEventListener("drop", () => (w.apxDropped = true), { capture: true, once: true });
+    });
+    await drag();
+    if (await page.evaluate(() => (window as unknown as Marked).apxDropped)) return;
+  }
+  throw new Error("No drop reached the page");
+}
+
 /** Drags a chat from the Inbox onto a window: by default the right edge of the right-most one. */
 export async function dragChat(page: Page, id: string, opts: { to?: string; zone?: Zone; preview?: string } = {}) {
   const row = page.locator(`[data-chat-drag="${id}"] .apx-convrow`);
   const { target, box, position } = await spot(page, opts.to, opts.zone ?? "right");
-  if (opts.preview) {
+  const { preview } = opts;
+  // The next drag is aimed at the windows as this one leaves them, so it waits for its chat to open.
+  const opened = () => expect(chatPane(page, id)).toBeVisible();
+  if (!preview) {
+    await dragged(page, () => row.dragTo(target, { targetPosition: position }));
+    return opened();
+  }
+  await dragged(page, async () => {
     const source = await row.boundingBox();
     if (!source) throw new Error("The chat row must be visible before dragging");
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
     await page.mouse.down();
     try {
       await page.mouse.move(source.x + source.width / 2 + 20, source.y + source.height / 2, { steps: 3 });
+      if (!(await page.evaluate(() => (window as unknown as Marked).apxDragged))) return;
       await page.mouse.move(box.x + position.x, box.y + position.y, { steps: 5 });
       await expect(page.locator(".chatpanes__drop")).toBeVisible();
-      await page.screenshot({ path: opts.preview });
+      await page.screenshot({ path: preview });
     } finally {
       await page.mouse.up();
     }
-    return;
-  }
-  await row.dragTo(target, { targetPosition: position });
+  });
+  await opened();
 }
 
 /** Drags an open window by its handle onto another window's zone. */
 export async function moveWindow(page: Page, id: string, to: string, zone: Zone) {
   const { target, position } = await spot(page, to, zone);
-  await chatPane(page, id).locator(".chatpane__grip").dragTo(target, { targetPosition: position });
+  const grip = chatPane(page, id).locator(".chatpane__grip");
+  await dragged(page, () => grip.dragTo(target, { targetPosition: position }));
 }
 
 export function chatPane(page: Page, id: string) {

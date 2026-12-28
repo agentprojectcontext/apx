@@ -142,6 +142,7 @@ export function choose(
 export function skillsBlock(
   loaded: Array<{ name: string; body: string }>,
   named: Array<{ name: string; description: string; strong?: boolean }>,
+  continued = false,
 ): string {
   if (!loaded.length && !named.length) return "";
   const lines = ["A skill is a capability you HAVE: it is installed here and its body says how to use it."];
@@ -153,7 +154,11 @@ export function skillsBlock(
   const strong = named.filter((s) => s.strong);
   const rest = named.filter((s) => !s.strong);
   const list = (group: typeof named) => group.map((s) => `- ${s.name}: ${s.description.replace(/\s+/g, " ").trim()}`);
-  if (named.length) lines.push("", "These resemble this message by meaning.");
+  if (named.length)
+    lines.push(
+      "",
+      continued ? "From the previous turn, if this is a follow-up:" : "These resemble this message by meaning.",
+    );
   if (strong.length) lines.push("Very close to it, most likely what it needs:", ...list(strong));
   if (rest.length) lines.push(strong.length ? "Also close:" : "Close to it:", ...list(rest));
   if (named.length) {

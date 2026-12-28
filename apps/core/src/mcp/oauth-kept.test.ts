@@ -3,8 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { projectSecretName } from "../secrets.ts";
-import { tempDir } from "../testkit/platform.ts";
+import { removeDir, tempDir } from "../testkit/platform.ts";
 import { core, oauthServer, signedIn, signIn, status } from "./oauth-server.test-support.ts";
+
+/** Takes a folder elsewhere by copy: Windows refuses to rename one whose `.apx/` the core is watching. */
+async function carry(from: string, to: string): Promise<void> {
+  fs.cpSync(from, to, { recursive: true });
+  await removeDir(from);
+}
 
 const kept = (env: Awaited<ReturnType<typeof core>>) =>
   env.core.secrets.list().filter((s) => s.name.startsWith("mcp-oauth-")).length;
@@ -104,10 +110,10 @@ test("a project's sign-in stays while its folder is away, and goes with the proj
     assert.ok(page);
     await env.client.call("mcp.oauth_finish", remote.approve(page));
     const touch = () => env.client.call("mcp.set", { name: "unrelated", server: null });
-    fs.renameSync(folder.path, away);
+    await carry(folder.path, away);
     await touch();
     assert.equal(kept(env), 1);
-    fs.renameSync(away, folder.path);
+    await carry(away, folder.path);
     await env.client.call("projects.unregister", { project: project.id });
     await touch();
     assert.equal(kept(env), 0);
