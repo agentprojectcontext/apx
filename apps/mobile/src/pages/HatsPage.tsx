@@ -14,11 +14,10 @@ export const fold = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
-/** Which ones the list shows, besides one project's. */
+/** Every hat, instead of one project's. */
 const ALL = "all";
-const MINE = "mine";
 
-/** Hats: every way of working the owner has, theirs first, then a project's own, then the ones turned off. */
+/** Hats: every way of working the owner has in one list, the ones turned off kept aside. */
 export function HatsPage({
   hats,
   open,
@@ -40,6 +39,7 @@ export function HatsPage({
   const [query, setQuery] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [scope, setScope] = useState(ALL);
+  const [showOff, setShowOff] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [starting, setStarting] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -52,16 +52,12 @@ export function HatsPage({
   );
   const shown = useMemo(
     () =>
-      list?.hats.filter(
-        (h) =>
-          found(h) &&
-          (scope === ALL ||
-            (scope === MINE ? !h.project : h.project?.id === scope || h.used_in.some((p) => p.id === scope))),
-      ) ?? [],
+      (list?.hats ?? [])
+        .filter((h) => found(h) && (scope === ALL || h.project?.id === scope || h.used_in.some((p) => p.id === scope)))
+        .sort((a, b) => a.name.localeCompare(b.name)),
     [list, found, scope],
   );
-  const mine = shown.filter((h) => !h.project && !h.off);
-  const theirs = shown.filter((h) => h.project && !h.off);
+  const on = shown.filter((h) => !h.off);
   const off = shown.filter((h) => h.off);
   const places = new Map(
     [...(list?.projects ?? []), ...(list?.hats ?? []).flatMap((h) => h.project ?? [])].map((p) => [p.id, p.name]),
@@ -132,7 +128,7 @@ export function HatsPage({
         </ListGroup>
         {scope === ALL ? null : (
           <Text accessibilityRole="header" style={type.rowTitle}>
-            {scope === MINE ? t("hatsFilterMine") : places.get(scope)}
+            {places.get(scope)}
           </Text>
         )}
         {!list ? (
@@ -147,21 +143,15 @@ export function HatsPage({
           )
         ) : (
           <>
-            {mine.length ? <ListGroup>{mine.map(row)}</ListGroup> : null}
-            {theirs.length ? (
-              <>
-                <Text accessibilityRole="header" style={type.meta}>
-                  {t("hatsOfProjects")}
-                </Text>
-                <ListGroup>{theirs.map(row)}</ListGroup>
-              </>
-            ) : null}
+            {on.length ? <ListGroup>{on.map(row)}</ListGroup> : null}
             {off.length ? (
               <>
-                <Text accessibilityRole="header" style={type.meta}>
-                  {t("hatsOffTitle")}
-                </Text>
-                <ListGroup style={s.off}>{off.map(row)}</ListGroup>
+                <Button
+                  label={t(showOff ? "hatsHideOff" : "hatsShowOff", { n: off.length })}
+                  variant="ghost"
+                  onPress={() => setShowOff(!showOff)}
+                />
+                {showOff ? <ListGroup style={s.off}>{off.map(row)}</ListGroup> : null}
               </>
             ) : null}
             {!shown.length ? (
@@ -178,7 +168,6 @@ export function HatsPage({
           value={scope}
           options={[
             { value: ALL, label: t("hatsFilterAll") },
-            { value: MINE, label: t("hatsFilterMine") },
             ...[...places].map(([value, label]) => ({ value, label })),
           ]}
           onPick={setScope}

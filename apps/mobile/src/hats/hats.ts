@@ -8,6 +8,7 @@ export type HatForm = {
   description: string;
   instructions: string;
   skills: string[];
+  prefer_skills?: boolean | undefined;
   model?: string | undefined;
   shape: string;
 };

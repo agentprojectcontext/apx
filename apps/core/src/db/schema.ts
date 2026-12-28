@@ -49,9 +49,9 @@ export interface AlarmsTable {
   thread_id: string | null;
   by_name: string | null;
   asked: number;
-  insist: Generated<number>;
   state: string;
   created_at: string;
+  insist: Generated<number>;
 }
 
 export interface ApiClientsTable {
