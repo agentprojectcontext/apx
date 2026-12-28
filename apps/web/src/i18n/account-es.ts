@@ -169,8 +169,9 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   // A new channel, and the simple view of an account's settings and a contact's card.
   "new.title": "Nuevo canal",
   "new.lead": "¿Por dónde te escriben?",
-  "new.other": "Otra app",
-  "new.otherHint": "{names} y {n} más",
+  "new.mostUsed": "Los más usados",
+  "new.rest": "Más apps",
+  "new.more": "{n} más",
   "new.how.whatsapp": "Escaneás un código con el teléfono",
   "new.how.telegram": "Con la clave de un bot",
   "new.how.discord": "Con la clave de un bot",

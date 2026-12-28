@@ -29,9 +29,13 @@ after(async () => {
 /** The page as APX drives it, with `out` reading what the page did. */
 async function open(
   ownersBrowser: boolean,
+  url?: string,
 ): Promise<{ cdp: CdpPage; page: Page; ref: (role: string, name: string) => string }> {
   const page = await browser.newPage();
-  await page.setContent(PAGE);
+  if (url) {
+    await page.route("**/*", (route) => route.fulfill({ contentType: "text/html", body: PAGE }));
+    await page.goto(url);
+  } else await page.setContent(PAGE);
   const session = await page.context().newCDPSession(page);
   const send = ((method: string, params?: object) => session.send(method as never, params as never)) as CdpSend;
   const cdp = new CdpPage(send, { selectAllModifiers: 0, ownersBrowser });
@@ -75,6 +79,28 @@ test("in the owner's browser a form holding a password is sent only by them; oth
     assert.equal(await said(page), "sent pin");
     await page.fill("input[aria-label=Pin]", "4321");
     await assert.rejects(cdp.click(ref("button", "Unlock")), /ask the owner to send it themselves/);
+  } finally {
+    await page.close();
+  }
+});
+
+test("in the owner's browser a form is sent by the agent when the password in it is one APX put there", async () => {
+  // A page of a site: a stored secret is filled only on the origin it is for.
+  const { cdp, page, ref } = await open(true, "https://app.acme.test/login");
+  const fill = (name: string, value: string) =>
+    cdp.fillSecret(ref("textbox", name), { kind: "password", origins: ["https://app.acme.test"], value });
+  try {
+    assert.equal((await fill("Password", "northwind-correct-horse")).outcome, "filled");
+    await cdp.click(ref("button", "Sign in"));
+    assert.equal(await said(page), "sent login");
+    // The owner typed another one with no form around it: that button is still theirs, whatever APX filled elsewhere.
+    await page.fill("input[aria-label=Pin]", "4321");
+    await assert.rejects(cdp.click(ref("button", "Unlock")), /ask the owner to send it themselves/);
+    // And the one APX filled, beside one the owner typed in the same form, waits for them too.
+    await page.evaluate(
+      `document.querySelector("#login").insertAdjacentHTML("beforeend", '<input type="password" value="theirs">')`,
+    );
+    await assert.rejects(cdp.click(ref("button", "Sign in")), /ask the owner to send it themselves/);
   } finally {
     await page.close();
   }

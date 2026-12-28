@@ -124,7 +124,7 @@ export function browserHandlers(
       const timer = setTimeout(() => done(false), ms);
     });
   /** Opening a tab with Chrome closed starts Chrome first; its extension connects by itself once it runs. */
-  const reachChrome = async (method: BrowserMethod) => {
+  const reachChrome = async (method: BrowserMethod | "browser.sign_in") => {
     if (await chromeWithin(ownersChrome?.graceMs ?? CHROME_GRACE_MS)) return;
     if (method !== "browser.open" || !ownersChrome)
       throw unavailable(
@@ -260,8 +260,19 @@ export function browserHandlers(
         // The isolated computer's browser is another machine: a stored secret never goes there.
         if (ctx.agent && store.settings.read("computer_chats").includes(ctx.agent.thread_id))
           throw unavailable("signing in with a stored secret works only in the owner's browser");
-        if (chromeTurn(ctx) || chromeTabId(String(params.tab)) !== undefined)
-          throw unavailable("in the owner's Chrome they sign in themselves: ask them to, then go on");
+        // The owner's Chrome is on this computer, and the same page checks run there (DECISIONS.md#d-360).
+        if (chromeTurn(ctx) || chromeTabId(String(params.tab)) !== undefined) {
+          if (!ownersTurn(ctx)) throw unauthorized("only the owner's own work may use their Chrome");
+          await reachChrome("browser.sign_in");
+          const out = await broker.invoke(
+            CHROME_CAP,
+            BROWSER_FILL_SECRET,
+            params,
+            deadlineFor("browser.sign_in", params),
+          );
+          if (ctx.agent) chromeHolds.hold(ctx.agent.run_id, String(params.tab));
+          return out;
+        }
         if (local()) return headless?.handle(BROWSER_FILL_SECRET, params);
         const out = await broker.invoke(
           BROWSER_CAP,

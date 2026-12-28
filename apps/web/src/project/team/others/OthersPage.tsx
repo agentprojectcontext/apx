@@ -1,9 +1,12 @@
 import "../../../styles/others.css";
 import type { Agent, AttentionTool, Result } from "@apx/protocol";
 import { Button, Card, ChannelIcon, Dialog, Icons, Skeleton, Tag, Textarea } from "@apx/ui";
+import type { HatLook } from "@apx/ui/hats";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HatMark } from "../../../common/Hats.tsx";
 import { client } from "../../../data/client.ts";
 import { notify } from "../../../data/notices.ts";
+import { useData } from "../../../data/state.ts";
 import { agentGuide, saveAgentGuide } from "../../../data/team.ts";
 import { usePack, useT } from "../../../i18n/index.ts";
 import { errorText } from "./choice.ts";
@@ -107,11 +110,22 @@ function OthersPageBody({ agent, onCount, ownPlace }: Props) {
 
 type Hat = Result<"attention.hats">["hats"][number];
 
+/** A hat's drawing, and a check when it is on. */
+function ServingMark({ on, look }: { on: boolean; look: HatLook | undefined }) {
+  return (
+    <>
+      {on && <Icons.Check />}
+      {look && <HatMark look={look} size={20} />}
+    </>
+  );
+}
+
 /** The hats it may put on for other people, each read before it is used. */
 function ServingHats({ agent }: { agent: string }) {
   const t = useT();
   const [hats, setHats] = useState<Hat[]>([]);
   const [reading, setReading] = useState<Hat>();
+  const former = useData((s) => s.former);
   const load = useCallback(
     () =>
       client
@@ -142,7 +156,7 @@ function ServingHats({ agent }: { agent: string }) {
             size="sm"
             variant={h.serves ? "primary" : "secondary"}
             aria-pressed={h.serves}
-            leadingIcon={h.serves ? <Icons.Check /> : undefined}
+            leadingIcon={<ServingMark on={h.serves} look={former[h.id]?.look} />}
             onClick={() => (h.serves ? void mark(h, false) : setReading(h))}
           >
             {h.changed ? t("others.hatChanged", { name: h.name }) : h.name}

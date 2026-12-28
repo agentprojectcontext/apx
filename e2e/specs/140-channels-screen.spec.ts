@@ -167,10 +167,16 @@ test("New channel lists every app, the usual ones first; going back or closing l
   await open(page, "#view=channels");
   await page.getByRole("region", { name: "Canales" }).getByRole("button", { name: "Nuevo canal" }).click();
   const pick = page.getByRole("dialog", { name: "Nuevo canal", exact: true });
-  await expect(pick.getByRole("button", { name: /^Slack/ })).toHaveCount(0);
-  await pick.getByRole("button", { name: /^Otra app/ }).click();
-  for (const app of ["WhatsApp", "Telegram", "Discord", "Slack", "Email", "Microsoft Teams"])
-    await expect(pick.getByRole("button", { name: new RegExp(`^${app}`) })).toBeVisible();
+  for (const app of ["WhatsApp", "Telegram", "Email", "Discord"])
+    await expect(pick.getByRole("button", { name: new RegExp(`^${app}`) })).toBeInViewport();
+  // The rest go on under the edge: how many are left is said, and going down brings them.
+  const more = pick.getByRole("button", { name: /^\d+ más$/ });
+  await expect(more).toBeVisible();
+  const last = pick.getByRole("button", { name: /^LINE/ });
+  await expect(last).not.toBeInViewport();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await expect(more).toHaveCount(0);
   await pick.getByRole("button", { name: /^Telegram/ }).click();
   const dialog = page.getByRole("dialog", { name: "Conectar Telegram" });
   await expect(dialog.getByRole("button", { name: "Conectar", exact: true })).toBeDisabled();

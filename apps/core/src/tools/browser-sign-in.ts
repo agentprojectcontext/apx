@@ -1,7 +1,7 @@
 // browser_sign_in: the agent names a stored secret and a field; the browser fills it and the agent never sees the
 // value (DECISIONS.md#d-193). On a site the owner did not mark for that secret, the owner is asked in the app.
 // Without a name, APX finds the owner's sign-in for the site, asks which one, or has them type one (DECISIONS.md#d-264).
-import { BROWSER_CAP, SecretFieldKind, siteOrigin } from "@apx/protocol";
+import { BROWSER_CAP, chromeTabId, SecretFieldKind, siteOrigin } from "@apx/protocol";
 import { z } from "zod";
 import { markOwnerSessions, profileOf } from "../domain/browser-sessions.ts";
 import { lineage } from "../domain/projects.ts";
@@ -108,7 +108,7 @@ export function browserSignInTool(
     needsCap: BROWSER_CAP,
     name: "browser_sign_in",
     description:
-      "Fill a sign-in field by ref with the owner's sign-in: a username, a password or a one-time code. You never see the value and get back filled or refused. Without `secret`, APX finds the owner's sign-in for this site: one set for it, one they confirm, or one they type on a card (once or saved). Give `secret` (a Variables name) only when you know it. Use it on every login form before browser_handoff; never type passwords or codes with browser_type.",
+      "Fill a sign-in field by ref with the owner's sign-in: a username, a password or a one-time code. You never see the value and get back filled or refused. Without `secret`, APX finds the owner's sign-in for this site: one set for it, one they confirm, or one they type on a card (once or saved). Give `secret` (a Variables name) only when you know it. Works in the owner's Chrome too. Use it on every login form before browser_handoff; never type passwords or codes with browser_type.",
     args: z.object({
       tab: z.string().min(1).describe("tab id"),
       ref: z
@@ -134,8 +134,8 @@ export function browserSignInTool(
       const url = (await ctx.call("browser.tabs", {})).tabs.find((t) => t.tab === tab)?.url ?? "";
       const origin = siteOrigin(url);
       if (!origin) return "refused: this tab is not on a website";
-      // A sign-in leaves the owner's session in this profile (DECISIONS.md#d-283).
-      markOwnerSessions(store, profileOf(ctx.agent));
+      // A sign-in leaves the owner's session in this profile (DECISIONS.md#d-283); their Chrome has them already.
+      if (chromeTabId(tab) === undefined) markOwnerSessions(store, profileOf(ctx.agent));
       let pick: Found;
       if (a.secret) {
         const key = signIn.keyFor(lineage(store.projects, ctx.thread.project_id ?? undefined), a.secret);

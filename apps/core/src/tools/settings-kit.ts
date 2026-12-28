@@ -20,6 +20,8 @@ export type SettingsDeps = {
   profiles: readonly ProfileRoot[];
   templates: TemplateRoot[];
   publications?: ReturnType<typeof createPublicationDrafts> | undefined;
+  /** Whether the owner saved a variable by this name, for every project or one of them. */
+  variable?: ((name: string) => boolean) | undefined;
 };
 
 export type Setting = {

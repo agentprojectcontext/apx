@@ -15,6 +15,7 @@ import type { Asks, Params, Setting, SettingsDeps } from "./settings-kit.ts";
 import { MCP } from "./settings-mcp.ts";
 import { MEDIA } from "./settings-media.ts";
 import { MODELS } from "./settings-models.ts";
+import { NEW_CHANNEL } from "./settings-new-channel.ts";
 import { PEOPLE } from "./settings-people.ts";
 import { PUBLIC_ARTIFACTS } from "./settings-public-artifacts.ts";
 import { TEAM } from "./settings-team.ts";
@@ -24,6 +25,7 @@ import { defineTool, type Tool } from "./types.ts";
 /** What the super-agent may read and change, by method. */
 export const SETTINGS: Readonly<Record<string, Setting>> = {
   ...PEOPLE,
+  ...NEW_CHANNEL,
   ...CONTACT_SOURCES,
   ...TEAM,
   ...WORK,
@@ -293,6 +295,7 @@ export function settingsTools(
     profiles?: readonly ProfileRoot[];
     templates?: TemplateRoot[];
     publications?: SettingsDeps["publications"];
+    variable?: SettingsDeps["variable"];
   } = {},
 ): Tool[] {
   const deps: SettingsDeps = {
@@ -300,6 +303,7 @@ export function settingsTools(
     profiles: roots.profiles ?? [],
     templates: roots.templates ?? [],
     publications: roots.publications,
+    variable: roots.variable,
   };
   return [
     areaTool(

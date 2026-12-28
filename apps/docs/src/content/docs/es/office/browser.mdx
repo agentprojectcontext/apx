@@ -322,10 +322,12 @@ sesión.
   llegue la imagen de una pestaña que está detrás de otras.
 - **Cancelar** en la barra de Chrome frena a APX en esa pestaña al instante; sigue siendo tuya hasta que la saques del
   grupo y la vuelvas a meter. Si el agente todavía necesita una, abre otra.
-- Las contraseñas, los códigos de un solo uso y los datos de tarjeta los escribís vos: los agentes rechazan esos campos
-  y te piden que inicies sesión. Un formulario con una contraseña (la que Chrome completó con tus inicios de sesión
-  guardados, o la que escribiste) también lo enviás vos: los agentes te piden que toques **Iniciar sesión** y después
-  siguen. El JavaScript de página y la importación de sesiones quedan en el navegador de APX.
+- Un agente puede iniciar sesión con una clave que guardaste en **Recursos › Variables**: elige el campo, APX pone el
+  valor y el agente no lo ve. La primera vez en un sitio te pregunta con una tarjeta: **Una vez**, **Siempre en este
+  sitio** o **No**. Después envía el formulario él mismo. Si la contraseña la completó Chrome con las que tenés
+  guardadas, o la escribiste vos, enviarlo es tuyo: te pide que hagas clic en **Iniciar sesión** y sigue. Los datos de
+  tarjetas siempre los escribís vos. El JavaScript en páginas y traer sesiones quedan en el navegador de APX.
+- El botón para abrir Chrome, en la tarjeta del chat, trae esa pestaña al frente, y a Chrome delante de las otras apps.
 - APX tiene que estar abierto en la misma computadora: conecta la extensión solo, en Chrome, Brave, Edge, Arc y
   Chromium en macOS y Linux. `APX_CHROME_HOST=off` lo apaga.
 - No hace falta abrir el panel lateral para que los agentes usen tu Chrome: la extensión se conecta apenas arranca

@@ -311,9 +311,13 @@ With APX's extension for Chrome, agents can also work in your own Chrome, where 
   not come.
 - **Cancel** on Chrome's bar stops APX in that tab at once; it stays yours until you drag it out of the group and back
   in. The agent opens a new tab if it still needs one.
-- Passwords, one-time codes and card details are yours to type: agents refuse those fields and ask you to sign in.
-  A form holding a password (filled by Chrome from your saved logins, or typed by you) is yours to send too: agents
-  ask you to click **Sign in** and then go on. Page JavaScript and importing logins stay in APX's own browser.
+- An agent can sign in with a key you saved in **Resources › Variables**: it picks the field, APX puts the value in and
+  the agent does not see it. The first time on a site you are asked on a card: **Once**, **Always on this site** or
+  **No**. Then it sends the form itself. When Chrome filled the password from your saved logins, or you typed it,
+  sending it is yours: the agent asks you to click **Sign in** and goes on. Card details are always yours to type. Page
+  JavaScript and importing logins stay in APX's own browser.
+- The button that opens Chrome, on the chat's card, brings that tab to the front, and Chrome in front of your other
+  apps.
 - APX must be running on the same computer: it connects the extension by itself, in Chrome, Brave, Edge, Arc and
   Chromium on macOS and Linux. `APX_CHROME_HOST=off` turns that off.
 - You do not need to open the side panel for agents to use your Chrome: the extension connects as soon as Chrome

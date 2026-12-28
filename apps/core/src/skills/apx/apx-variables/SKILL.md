@@ -18,6 +18,17 @@ APX does not read), a note, a memory, a task or your answer.
 Letters, digits, `_`, `.` and `-`, starting with a letter or digit, at most 64. UPPER_SNAKE reads best
 (`GITHUB_TOKEN`, `MAGIC_API_KEY`). If the owner gave a name, use exactly that one.
 
+## Using one without seeing it
+
+- A login form, in APX's browser or the owner's own Chrome: `browser_sign_in` with `secret: NAME` and the field; then you
+  send the form.
+- A new channel (a mailbox, a bot): `apx_settings`, method `channels.add`, with `token: secret://NAME`; then
+  `channels.finish`. The owner approves both on a card.
+- An MCP server or an engine: `secret://NAME` in its env or header.
+
+If the owner says the key is saved, do not ask them to paste it: name it. If none has that name, `apx secrets list`
+shows the names there are.
+
 ## Commands
 
 ```bash

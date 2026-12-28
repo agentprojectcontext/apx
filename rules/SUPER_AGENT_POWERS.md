@@ -76,6 +76,7 @@ read-only for every caller; there is no `task_tidy` tool or approval path to rew
 - Keys and commands reaching somewhere: MCP servers (`mcp.set`, D-141, `hermes.import`, which adds them, and
   `mcp.trust` starting a project's server), a service change that sends a saved key to another address
   or deletes it (`services.set`, D-267).
+- A new channel account, with a variable named as its key (`channels.add`, `channels.finish`, D-360).
 - Who reaches the owner and who is the owner: channels (`channels.set`), an address with no person, claiming one, the
   owner role (`contacts.address`, `contacts.claim`, `contacts.set`), contact sources (D-144, D-203), letting a contact
   in (`answer_contact_request`).
@@ -109,7 +110,7 @@ Rule 10 and 11 limits, whatever the mode or the owner's word:
 - Typing or storing a secret's value: `secrets.set:44`, `providers.set:62`, `extensions.set_secret:77`,
   `extensions.settings:78`, a service's `api_key` (refused in `services.set`), an MCP server's key pasted as a value
   (refused in `mcp.set`).
-- Signing in for the owner: `account.start:45`, `channels.add:52`, `chatgpt.connect:68`, `openrouter.connect:70`,
+- Signing in for the owner: `account.start:45`, `chatgpt.connect:68`, `openrouter.connect:70`,
   `integrations.connect:72`, `integrations.oauth_start:74`, `mcp.signIn:76`.
 - Seeing a secret's value: keys never come back from any method; `secret://` references resolve only in the handler.
 - Where a stored secret may be typed (`secrets.set_sites:60`, `secrets.move:59`): D-193, the owner marks it; an agent

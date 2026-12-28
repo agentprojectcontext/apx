@@ -6,13 +6,90 @@
   min-height: 0;
 }
 
-/* A new channel: the apps in one list, the code beside how to scan it, and who answers. */
+/* A new channel: the apps as tiles that go on under the edge, the code beside how to scan it, and who answers. */
 .chpick {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  margin: 0 -8px;
 }
-.chpick__kind .apx-pickrow__trail {
-  color: var(--apx-fg-subtle);
+.chpick__scroll {
+  max-height: min(456px, 58vh);
+  padding: 0 8px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chpick__head {
+  margin: 18px 0 10px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: 500;
+}
+.chpick__head:first-child {
+  margin-top: 0;
+}
+.chpick__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.chpick__app.apx-pickrow {
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 118px;
+  padding: 14px 8px;
+  border: 1px solid var(--apx-border);
+  border-radius: var(--apx-radius-lg);
+  text-align: center;
+  transition:
+    transform 140ms ease,
+    background-color 140ms ease;
+}
+.chpick__app.is-big.apx-pickrow {
+  min-height: 146px;
+  background: var(--apx-fill);
+}
+.chpick__app.apx-pickrow:hover {
+  background: var(--apx-fill-hover);
+  transform: translateY(-2px);
+}
+.chpick__app .apx-pickrow__main {
+  flex: none;
+  align-items: center;
+  width: 100%;
+}
+.chpick__app .apx-pickrow__title {
+  font-weight: 500;
+}
+.chpick__app .apx-pickrow__desc {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* The list fades out under the count of what is left, so it is plain that it goes on. */
+.chpick__more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 44px 0 6px;
+  background: linear-gradient(to top, var(--apx-surface-raised) 35%, transparent);
+  pointer-events: none;
+}
+.chpick__more .apx-btn {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chpick__app.apx-pickrow {
+    transition: none;
+  }
+  .chpick__app.apx-pickrow:hover {
+    transform: none;
+  }
 }
 .chnew__scan {
   display: flex;
@@ -149,7 +226,9 @@
 }
 
 @media (max-width: 640px) {
-  .chpick__kind,
+  .chpick__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .chnew__list .apx-pickrow {
     min-height: 50px;
   }
