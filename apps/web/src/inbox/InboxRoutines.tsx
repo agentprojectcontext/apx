@@ -17,6 +17,7 @@ import { ProjectBadge } from "./ProjectBadge.tsx";
 import { ROUTINE_FACE } from "./rowFace.ts";
 import { splitMenuItems } from "./splitMenu.tsx";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
+import { useBeside } from "./useBeside.ts";
 
 export function InboxRoutines({ entries }: { entries: Extract<ListEntry, { kind: "routine" }>[] }) {
   useEffect(() => {
@@ -45,6 +46,7 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
   // What its runs did, not whether it is on: the latest run's outcome, or running now.
   const state = working ? "is-running" : failed ? "is-failed" : "";
   const pane = routinePane(routineId);
+  const beside = useBeside(pane);
   // Read when the row renders: these change what the menu offers.
   useSlice(splitChats, (s) => s.panes.join("\n"));
   useNav(activeChatPane);
@@ -55,6 +57,7 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
         <ConversationRow
           className="threadrow routinerow"
           selected={current === routineId || runs.some((th) => th.id === openThread)}
+          beside={beside}
           onClick={() => go.routine(routineId)}
           avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} {...ROUTINE_FACE} />}
           title={routine?.name ?? routineName(latest)}

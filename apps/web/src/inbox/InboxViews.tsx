@@ -15,6 +15,7 @@ import { go } from "../shell/nav.ts";
 import { chatDrag } from "./chatDrag.ts";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
 import { PinMark } from "./ThreadRow.tsx";
+import { useBeside } from "./useBeside.ts";
 import { usePrefetch } from "./usePrefetch.ts";
 import { useThreadChannel } from "./useThreadChannel.ts";
 import { useThreadMenu } from "./useThreadMenu.ts";
@@ -56,6 +57,7 @@ export function SessionRow({
   const preview = useThreadPreview(thread);
   const channel = useThreadChannel(thread);
   const prefetch = usePrefetch(thread.id);
+  const beside = useBeside(thread.id);
   return (
     <ContextMenu items={actions.items}>
       <button
@@ -69,7 +71,11 @@ export function SessionRow({
         onPointerDown={prefetch.onPointerDown}
         onFocus={actions.load}
         onContextMenu={actions.load}
-        className={cx("tree__session", selected && "is-selected", thread.unread > 0 && "is-unread")}
+        className={cx(
+          "tree__session",
+          selected ? "is-selected" : beside && "is-beside",
+          thread.unread > 0 && "is-unread",
+        )}
         onClick={onOpen ?? (() => go.thread(thread.id))}
       >
         {isWorking(thread.state) && <Spinner size={12} />}
