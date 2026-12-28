@@ -77,7 +77,8 @@
 .chat__scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  /* Only up and down: what is wide (a table, code) scrolls inside its own box. */
+  overflow: hidden auto;
 }
 /* Over the box the words dissolve into the ground, with no line to cut them; the way back to the latest stays above. */
 :is(.chat, .quick, .drawer.is-chat) > .chat__scroll::after {
@@ -475,7 +476,15 @@
 /* An agent's link into the panel reads as an action, not as plain text: a raised fill at rest, and on hover the
    sidebar's selected row (same fill and hairline), so it stays calm inside the chat. */
 .apx-btn.applink {
+  /* A long name is cut short: it never widens the chat. */
+  max-width: 100%;
   background: var(--apx-fill-hover);
+}
+.applink .apx-cap {
+  min-width: 0;
+  overflow: clip visible;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .apx-btn.applink:hover:not(:disabled) {
   background: var(--apx-row-selected-bg);
