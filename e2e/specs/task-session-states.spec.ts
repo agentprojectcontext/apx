@@ -38,7 +38,7 @@ test("a failed summary save keeps the draft until a successful retry", async ({ 
   await drawer.getByRole("button", { name: "Editar la descripción" }).click();
   const editor = drawer.getByRole("textbox", { name: "Resumen de trabajo", exact: true });
   await editor.fill("The unsaved working summary");
-  await drawer.locator(".taskpanel__status").click({ position: { x: 2, y: 2 } });
+  await drawer.locator(".taskpanel__body > .taskpanel__status").click({ position: { x: 2, y: 2 } });
   await expect(drawer.getByRole("alert")).toHaveText(
     "No se guardó el resumen. Tu borrador sigue acá; intentá de nuevo.",
   );
@@ -49,7 +49,7 @@ test("a failed summary save keeps the draft until a successful retry", async ({ 
   );
   await page.unroute("**/rpc/tasks.update");
   await editor.focus();
-  await drawer.locator(".taskpanel__status").click({ position: { x: 2, y: 2 } });
+  await drawer.locator(".taskpanel__body > .taskpanel__status").click({ position: { x: 2, y: 2 } });
   await expect(editor).toHaveCount(0);
   await expect(drawer.getByText("The unsaved working summary", { exact: true })).toBeVisible();
   expect((await rpc<{ task: { description: string } }>("tasks.get", { task: task.id })).task.description).toBe(

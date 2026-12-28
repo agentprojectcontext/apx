@@ -87,7 +87,10 @@ test("teammates asked from a task's working chat are the task's, and their limit
       location.hash = `thread=${id}`;
     }, build.id);
     await expect(page.locator(".chat__header")).toContainText("Fausto");
-    await expect(list).not.toContainText("hat continuations");
+    // It turns to Tasks, where the task is one row and that chat none.
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(list).toContainText("Chat continuations");
+    await expect(list).not.toContainText("Fausto");
   } finally {
     await page.goto("about:blank");
     await env.core.close();
