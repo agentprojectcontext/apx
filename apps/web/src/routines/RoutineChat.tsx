@@ -234,7 +234,9 @@ function RoutineRuns({
             <RunBlock key={run.run_id} run={run} index={first + k} routine={routine} previous={runs[first + k - 1]} />
           ))}
         </StickyScroll>
-        <RunRail runs={runs} action={routine.action} active={active} onJump={jump} />
+        <div className="rtchat__side">
+          <RunRail runs={runs} action={routine.action} active={active} onJump={jump} />
+        </div>
       </div>
       {latestThread && (
         <ChatComposer

@@ -1,10 +1,17 @@
 /* A routine's runs as one chat: runs one after the other in one scroll, a timeline of runs on the left edge. */
 .rtchat__body {
-  container-type: inline-size;
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
+}
+/* The rail measures the chat from a layer of its own: the messages are never inside a query container, whose contents
+   Chromium can leave without a size (rules/HISTORY.md#blank-chat-window). */
+.rtchat__side {
+  container-type: inline-size;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .rtchat__scroll {
   flex: 1;

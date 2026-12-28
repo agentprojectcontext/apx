@@ -862,7 +862,8 @@ skip that when only what is around it changed. With both earlier fixes taken out
 the container and passed every time without it. The third case was seen in the desktop app and never reproduced in a
 test, so its cause is inferred from the other two.
 
-The chat is not a query container any more; what depends on its width uses the window or the split.
+The chat is not a query container any more; what depends on its width uses the window or the split. A routine's chat
+had the same defect waiting: only its rail of runs is measured now, in a layer apart from the messages.
 `e2e/specs/split-return.spec.ts` keeps it so.
 
 ## Decisions merged into a later one
