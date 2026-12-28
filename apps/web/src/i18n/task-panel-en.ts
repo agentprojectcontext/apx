@@ -47,8 +47,6 @@ export const enTaskPanel = {
   "taskPanel.sessions.working": "{count} working",
   "taskPanel.sessions.usage": "{tokens} tokens · {runs} turns",
   "taskPanel.sessions.open": "Open",
-  "taskPanel.sessions.proposed": "No sessions yet. Accepting it opens its main session.",
-  "taskPanel.sessions.nobody": "Choose a hat in Details for it to start.",
   "taskPanel.session.working": "Working",
   "taskPanel.session.waiting": "Needs you",
   "taskPanel.session.queued": "Queued",

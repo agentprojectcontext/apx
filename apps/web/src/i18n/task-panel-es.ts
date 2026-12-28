@@ -48,8 +48,6 @@ export const esTaskPanel: Record<keyof typeof enTaskPanel, string> = {
   "taskPanel.sessions.working": "{count} trabajando",
   "taskPanel.sessions.usage": "{tokens} tokens · {runs} turnos",
   "taskPanel.sessions.open": "Abrir",
-  "taskPanel.sessions.proposed": "Todavía no tiene sesiones. Al aceptarla se abre su sesión principal.",
-  "taskPanel.sessions.nobody": "Elegí un sombrero en Detalles para que empiece.",
   "taskPanel.session.working": "Trabajando",
   "taskPanel.session.waiting": "Te necesita",
   "taskPanel.session.queued": "En cola",

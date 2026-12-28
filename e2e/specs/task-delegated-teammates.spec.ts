@@ -75,7 +75,12 @@ test("teammates asked from a task's working chat are the task's, and their limit
     await expect(notice).not.toContainText("**");
 
     // Neither the working chat nor what it asked is a row of the Inbox, even with one of them open.
+    // The working chat is the task's, which the Inbox has in Tasks.
     const list = page.locator(".inbox__list");
+    await page
+      .getByRole("region", { name: "Inbox" })
+      .getByRole("radio", { name: /^Chats/ })
+      .click();
     await expect(list).toContainText("Planning");
     await expect(list).not.toContainText("hat continuations");
     await page.evaluate((id) => {
