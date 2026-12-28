@@ -21,6 +21,8 @@ export interface ConversationRowProps {
   /** Replace the preview with a typing line. */
   typing?: ReactNode;
   selected?: boolean;
+  /** Open in another window beside the selected one: the same frame, softer. */
+  beside?: boolean;
   /** The avatar goes in the title's line and everything under it starts at the row's edge. */
   stacked?: boolean;
   /** Marking rows to act on several: a round check takes the avatar's place, on or off. Absent, the avatar shows. */
@@ -41,6 +43,7 @@ export function ConversationRow({
   unread = 0,
   typing,
   selected = false,
+  beside = false,
   stacked = false,
   picked,
   onClick,
@@ -66,6 +69,7 @@ export function ConversationRow({
         "apx-convrow",
         stacked && "is-stacked",
         selected && "is-selected",
+        beside && !selected && "is-beside",
         picked && "is-picked",
         unread > 0 && "is-unread",
         className,

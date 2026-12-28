@@ -22,6 +22,7 @@ import { ProjectBadge } from "./ProjectBadge.tsx";
 import { useRowFold } from "./RowFold.tsx";
 import { ROW_FACE } from "./rowFace.ts";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
+import { useBeside } from "./useBeside.ts";
 import { usePrefetch } from "./usePrefetch.ts";
 import { useThreadChannel } from "./useThreadChannel.ts";
 import { useThreadMenu } from "./useThreadMenu.ts";
@@ -66,6 +67,7 @@ export function ThreadRow({ thread, agent, selected, bundled = false, onOpen }: 
   const who = members || (engine ?? agent?.name ?? thread.title);
   const picking = usePicking() && canPick(thread);
   const picked = usePicked(thread.id);
+  const beside = useBeside(thread.id);
   const own = Boolean(thread.channel);
   const said = useThreadPreview(thread).replace(/\s+/g, " ").trim();
   const face = <ThreadAvatar thread={thread} agent={agent} {...ROW_FACE} />;
@@ -109,6 +111,7 @@ export function ThreadRow({ thread, agent, selected, bundled = false, onOpen }: 
           stacked
           className={`threadrow${own ? " threadrow--account" : ""}${own && channel === "email" ? " threadrow--mail" : ""}`}
           selected={selected}
+          beside={beside}
           picked={picking ? picked : undefined}
           onClick={picking ? () => togglePick(thread.id) : onOpen}
           avatar={
