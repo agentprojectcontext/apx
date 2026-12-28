@@ -1,6 +1,9 @@
 // Skills by meaning: each message is compared with every skill's description, and the ones that clearly match are named
 // in that turn's input for the agent to load. Only "/name" puts a body in whole. The numbers live here.
 
+import { sharedWords } from "../domain/memories.ts";
+import { memoryPlain } from "../domain/memory-content.ts";
+
 /**
  * Bars on relevance: how far a skill stands above its own floor (its similarity to ordinary, subject-less prompts), in
  * units of its own spread. Raw similarity is not comparable across skills: a long, chatty description scores high
@@ -9,8 +12,14 @@
 export const PICK = {
   /** At or above: named, with its one-line description, for the agent to load. */
   hint: 2.2,
-  /** Under this raw similarity a skill is not named, however far above its floor: skills about APX itself reach 0.5. */
+  /** Regular semantic match. Below this require independent word evidence. */
   suggest: 0.5,
+  near: 0.44,
+  nearRel: 3,
+  shortTerm: 0.45,
+  descriptionCap: 600,
+  isolated: 0.35,
+  lead: 0.05,
   /** At or above this raw similarity a named skill is recommended strongly; the agent still decides. */
   strong: 0.65,
   maxHints: 3,
@@ -82,12 +91,44 @@ export function floorOf(desc: Float32Array, corpus: Float32Array[]): Floor {
 
 export const relevance = (sim: number, f: Floor) => (sim - f.mu) / f.sd;
 
+// For a near miss, favor the subject of the request over a later mention of a format or destination.
+function nearMatch(scored: Scored[], prompt: string, skills: ReadonlyMap<string, { description: string }>) {
+  const top = scored[0];
+  if (!top || top.rel < PICK.hint) return;
+  const near = scored.filter((s) => s.sim >= PICK.near && s.rel >= PICK.nearRel).sort((a, b) => b.sim - a.sim);
+  const words = memoryPlain(prompt).split(" ");
+  const description = (s: Scored) => skills.get(s.name)?.description.slice(0, PICK.descriptionCap) ?? "";
+  if (near.length) {
+    const topic = words.filter((w) => w.length >= 5).slice(0, 2);
+    const subject = topic.join(" ");
+    const named = near.find((s) => sharedWords(subject, s.name));
+    if (named) return named;
+    for (const word of topic) {
+      const match = near.find((s) => (word.length > 5 || s.sim >= PICK.shortTerm) && sharedWords(description(s), word));
+      if (match) return match;
+    }
+  }
+  // A short term alone is weak. Require a repeated subject and a clear winner by both measures.
+  if (top.sim < PICK.isolated || scored.some((s) => s !== top && s.sim > top.sim - PICK.lead)) return;
+  const terms = memoryPlain(description(top)).split(" ");
+  const repeated = terms.filter((w, i) => w.length >= 3 && terms.indexOf(w) < i);
+  if (sharedWords(repeated.join(" "), prompt)) return top;
+}
+
 /**
  * Which skills are named: `strong` ones first, then `hinted`. None goes in whole: a match by meaning is a guess, and a
- * wrong body costs context and misleads. `scored` comes sorted by relevance, best first. See DECISIONS.md#d-051
+ * wrong body costs context and misleads. `scored` comes sorted by relevance, best first. See DECISIONS.md#d-356
  */
-export function choose(scored: Scored[]): { strong: string[]; hinted: string[] } {
+export function choose(
+  scored: Scored[],
+  prompt = "",
+  skills?: ReadonlyMap<string, { description: string }>,
+): { strong: string[]; hinted: string[] } {
   const named = scored.filter((s) => s.sim >= PICK.suggest && s.rel >= PICK.hint).slice(0, PICK.maxHints);
+  if (!named.length && prompt && skills) {
+    const match = nearMatch(scored, prompt, skills);
+    if (match) named.push(match);
+  }
   return {
     strong: named.filter((s) => s.sim >= PICK.strong).map((s) => s.name),
     hinted: named.filter((s) => s.sim < PICK.strong).map((s) => s.name),

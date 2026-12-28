@@ -8,6 +8,8 @@ import { say, scriptedLlm, startCore } from "./testkit.ts";
 
 /** A fake Ollama: images point one way, golf another; anything else (the bland baseline) a third, each a bit apart. */
 function vectorOf(text: string): number[] {
+  if (/billing/i.test(text)) return [1, 0, 0, 0];
+  if (/invoices|groceries/i.test(text)) return [0.48, 0, 0, -0.88];
   if (/image|imagen|picture|dibujo/i.test(text)) return [1, 0, 0, 0.2];
   if (/golf/i.test(text)) return [0, 1, 0, 0.2];
   return [0.05 * (text.length % 5), 0.05 * (text.length % 3), 1, 0];
@@ -88,6 +90,45 @@ test("a message that matches a skill gets it named for the agent to load, and th
   assert.deepEqual([...(part?.strong ?? []), ...(part?.hinted ?? [])], ["image-gen"]);
   assert.equal(part?.engine, "local/embeddinggemma");
   assert.equal(part?.scored[0]?.name, "image-gen");
+});
+
+test("a near miss needs a topic word, suggests just one description and never loads it", async (t) => {
+  t.diagnostic(`Isolated core: ${(await env.client.call("system.health", {})).code_sha}`);
+  for (let i = 0; i < 6; i++) await skill(`account-${i}`, `Billing export ${i}.`, "Export reports.");
+  await skill("billing", "Billing for overdue invoices.", "Private billing steps.");
+  const send = async (text: string) => {
+    const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    await env.client.call("threads.send", { thread: t.id, text });
+    return skillsPart((await env.settle(t.id)).messages);
+  };
+  const part = await send("Review invoices today");
+  assert.deepEqual(part?.hinted, ["billing"]);
+  assert.deepEqual(part?.loaded, []);
+  assert.deepEqual(part?.strong, []);
+  assert.equal(part?.scored.length, 5);
+  assert.equal(part?.scored.find((s) => s.name === "billing")?.sim, 0.479);
+  assert.match(turnInput(), /billing: Billing for overdue invoices/);
+  assert.doesNotMatch(turnInput(), /Private billing steps/);
+  assert.deepEqual((await send("Buy groceries today"))?.hinted, []);
+  assert.doesNotMatch(turnInput(), /skills for this message/);
+});
+
+test("near matches require corroboration and do not displace a regular suggestion", () => {
+  const skills = new Map([
+    ["copy", { description: "Draft a brief and review the brief before delivery." }],
+    ["print", { description: "Print posters." }],
+  ]);
+  const copy = { name: "copy", sim: 0.37, rel: 2.5 };
+  const print = { name: "print", sim: 0.29, rel: 2.4 };
+  const hints = (prompt: string, a = copy, b = print) => choose([a, b], prompt, skills).hinted;
+  assert.deepEqual(hints("Which brief did we use?"), ["copy"]);
+  assert.deepEqual(hints("Which brief did we use?", copy, { ...print, sim: 0.35 }), []);
+  assert.deepEqual(hints("Which draft did we use?"), []);
+  assert.deepEqual(hints("Review draft", { ...copy, sim: 0.49, rel: 2 }), []);
+  assert.deepEqual(hints("Order draft supplies", { ...copy, sim: 0.44, rel: 4 }, { ...print, sim: 0.43 }), []);
+  const near = { ...copy, sim: 0.48, rel: 4 };
+  assert.deepEqual(hints("Review posters", near, { ...print, sim: 0.47, rel: 3 }), ["copy"]);
+  assert.deepEqual(hints("Review posters", near, { ...print, sim: 0.53 }), ["print"]);
 });
 
 test("automatic mail is not weighed for skills even when its words strongly resemble one", async () => {

@@ -24,7 +24,7 @@ export type SkillPick = {
 
 type Known = { vector: Float32Array; floor: Floor };
 
-const descOf = (s: Skill) => s.description.slice(0, 600);
+const descOf = (s: Skill) => s.description.slice(0, PICK.descriptionCap);
 const keyOf = (s: Skill) => `${s.name}\n${descOf(s)}`;
 
 /** The skill the owner named with "/name": its body goes in whole; the chat shows it loaded, with no engine. */
@@ -102,7 +102,8 @@ export function createSkillPicker(deps: { store: Store; services: Services; log:
         const deadline = AbortSignal.timeout(WAIT_MS);
         const timeout = new Promise<void>((resolve) => deadline.addEventListener("abort", () => resolve()));
         await Promise.race([ready(skills), timeout]);
-        const { vectors, model } = await services.embed([prompt.slice(0, 2000)], deadline);
+        const input = prompt.slice(0, 2000);
+        const { vectors, model } = await services.embed([input], deadline);
         const query = vectors[0];
         const space = spaces.get(model);
         if (!query || !space) return undefined;
@@ -115,9 +116,18 @@ export function createSkillPicker(deps: { store: Store; services: Services; log:
           })
           .sort((a, b) => b.rel - a.rel);
         if (!scored.length) return undefined;
-        const { strong, hinted } = choose(scored);
         const byName = new Map(skills.map((s) => [s.name, s]));
-        const named = [...strong, ...hinted].flatMap((name) => {
+        const { strong, hinted } = choose(scored, input, byName);
+        // A word-supported match may rank below the semantic trace cutoff. Keep its actual score visible.
+        const picks = [...strong, ...hinted];
+        const trace = scored.slice(0, PICK.keep);
+        for (const name of picks) {
+          if (trace.some((s) => s.name === name)) continue;
+          const match = scored.find((s) => s.name === name);
+          const index = trace.findLastIndex((s) => !picks.includes(s.name));
+          if (match && index >= 0) trace[index] = match;
+        }
+        const named = picks.flatMap((name) => {
           const s = byName.get(name);
           return s ? [{ name, description: s.description, strong: strong.includes(name) }] : [];
         });
@@ -129,7 +139,7 @@ export function createSkillPicker(deps: { store: Store; services: Services; log:
             loaded: [],
             strong,
             hinted,
-            scored: scored.slice(0, PICK.keep).map((s) => ({ name: s.name, sim: Math.round(s.sim * 1000) / 1000 })),
+            scored: trace.map((s) => ({ name: s.name, sim: Math.round(s.sim * 1000) / 1000 })),
           },
         };
       } catch (err) {

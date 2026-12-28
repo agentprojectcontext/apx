@@ -9229,3 +9229,19 @@ thank-you would start work).
 
 Docs impact: updated `office/tasks.mdx`, `office/chat.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in
 English and Spanish.
+
+<a id="d-356"></a>
+## D-356 — 2026-12-28 — A word can confirm one near miss when no skill clears the semantic bars
+
+Amends [D-051](#d-051). An automatically discovered collection can fill the 30 catalog lines before an installed
+skill gets a description. Give project skills and then skills installed in APX first claim, without changing the
+limits or using recent activity in the cached prefix.
+
+On a short request the right description can fall just below 0.50. Lowering that bar for everyone also surfaced
+unrelated guides sharing a format. Keep regular matches unchanged. Only on an empty pick, allow one suggestion
+with both semantic evidence and a matching topic word in the name or description. At lower similarities require
+agreement between the two rankings, a raw lead and a repeated term. See `skills/picker.ts` for the bars. These are
+heuristics, not calibrated probabilities. Keep the actual similarity in the trace. No extra embedding call, chat
+history, skill body, or change in who gets a pick.
+
+Docs impact: updated `extend/skills.mdx` in English and Spanish for catalog priority. The suggestion remains optional.
