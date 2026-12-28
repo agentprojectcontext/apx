@@ -1,6 +1,6 @@
 import "../styles/quick.css";
 import { AgentAvatar, Button, IconButton, Icons, Skeleton } from "@apx/ui";
-import { useEffect, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import { ChatComposer } from "../chat/composer/ChatComposer.tsx";
 import { Transcript } from "../chat/Transcript.tsx";
 import { loadThread, markRead } from "../data/actions.ts";
@@ -10,6 +10,7 @@ import { isNewChat, useNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { NewChatMenu } from "../inbox/NewChatMenu.tsx";
+import { loadOsNotices } from "../lazy.ts";
 
 /**
  * A compact chat for the desktop menu bar and Chrome side panel. Starts at Home; new conversations use the same
@@ -33,6 +34,20 @@ export function QuickChat() {
   useEffect(() => {
     if (ready && load == null && !isNewChat(threadId)) void loadThread(threadId);
   }, [ready, load, threadId]);
+  const [Alarms, setAlarms] = useState<ComponentType>();
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void loadOsNotices().then((m) => {
+      if (gone) return;
+      stop = m.startCards();
+      setAlarms(() => m.AlarmCards);
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
   const unread = thread?.unread ?? 0;
   useEffect(() => {
     if (unread > 0 && load === "ready") void markRead(threadId);
@@ -40,6 +55,7 @@ export function QuickChat() {
 
   return (
     <section className="quick" aria-label={t("quick.title")}>
+      {Alarms && <Alarms />}
       <header className="quick__head">
         <AgentAvatar
           name={agent?.name ?? "APX"}

@@ -32,6 +32,8 @@ type Native = {
   openOverlaySettings(): void;
   setAlerts(on: boolean, sound: string): void;
   alerts(): boolean;
+  alarmSound(): string;
+  pickAlarmSound(): Promise<string>;
   unrestricted(): boolean;
   askUnrestricted(): void;
   forget(): void;
@@ -58,6 +60,9 @@ export const nativeVoice = {
   /** Connected with the app closed, so notices and alarms reach this phone. */
   setAlerts: (on: boolean, sound: string) => native?.setAlerts(on, sound),
   alerts: () => native?.alerts() ?? false,
+  /** The name of the sound an alarm has on this phone, and the system's own list to choose another. */
+  alarmSound: () => native?.alarmSound() ?? "",
+  pickAlarmSound: () => native?.pickAlarmSound() ?? Promise.resolve(""),
   /** Whether the system lets it stay connected while the phone sleeps. */
   unrestricted: () => native?.unrestricted() ?? true,
   askUnrestricted: () => native?.askUnrestricted(),

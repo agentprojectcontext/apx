@@ -1658,4 +1658,7 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX alarms_state ON alarms(state, at);
    CREATE INDEX alarms_thread ON alarms(thread_id) WHERE thread_id IS NOT NULL;
    ALTER TABLE notifications ADD COLUMN rings TEXT;`,
+  // Which of them go on until they are stopped; the rest sound once.
+  `ALTER TABLE alarms ADD COLUMN insist INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE notifications ADD COLUMN insist INTEGER NOT NULL DEFAULT 0;`,
 ];

@@ -42,5 +42,14 @@
       android:turnScreenOn="true"
       android:screenOrientation="portrait"
       android:theme="@style/ApxVoiceOverlay" />
+    <activity
+      android:name="dev.apx.voice.AlarmActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleTask"
+      android:taskAffinity="dev.apx.voice.alarm"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
   </application>
 </manifest>

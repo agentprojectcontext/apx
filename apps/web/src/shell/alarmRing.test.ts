@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hush, ring as ringAlarm, ringsHere } from "./alarmRing.ts";
 
-const ring = (id: string, play: () => void) => ringAlarm({ id } as never, play);
+const ring = (id: string, play: () => void) => ringAlarm({ id, insist: true } as never, play);
 
 test("an alarm sounds until it is stopped, once per alarm, and never past a minute", (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
@@ -28,4 +28,15 @@ test("only one meant for this computer rings here", () => {
     [{ rings: "all" }, { rings: "computer" }, { rings: "phone" }, {}].map((n) => ringsHere(n as never)),
     [true, true, false, false],
   );
+});
+
+test("a notice sounds once, and its card goes by itself", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  let plays = 0;
+  ringAlarm({ id: "once" } as never, () => void plays++);
+  t.mock.timers.tick(60_000);
+  assert.equal(plays, 1);
+  // Gone: the same one may be told again.
+  ringAlarm({ id: "once" } as never, () => void plays++);
+  assert.equal(plays, 2);
 });

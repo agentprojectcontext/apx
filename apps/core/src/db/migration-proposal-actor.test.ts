@@ -37,7 +37,7 @@ test("proposal attribution migration preserves legacy proposals and notices with
   const notices = old
     .prepare("SELECT * FROM notifications")
     .all()
-    .map((n) => Object.assign(n as object, { rings: null }));
+    .map((n) => Object.assign(n as object, { rings: null, insist: 0 }));
   old.close();
   const db = openDb(tmp.path);
   try {

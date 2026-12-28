@@ -542,7 +542,8 @@ export const en = {
   alertsChannel: "Connected",
   alertsTitle: "Ready to alert you",
   alarmChannel: "Alarms",
-  alarmDone: "Done",
+  alarmStop: "Stop",
+  alarmSound: "Alarm sound",
   alarmAgain: "In 10 minutes",
   alertsAway: "Alert me with APX closed",
   alertsAwaySub:

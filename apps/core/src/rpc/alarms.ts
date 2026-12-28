@@ -23,7 +23,7 @@ export function alarmHandlers(store: Store, alarms: { tick(): void }, clock: () 
     return { thread, name: store.agents.get(ctx.agent.id)?.name, run: store.runs.get(ctx.agent.run_id) };
   }
   return {
-    "alarms.set": ({ text, at, on }, ctx) => {
+    "alarms.set": ({ text, at, on, insist }, ctx) => {
       const by = caller(ctx);
       const now = clock();
       const when = at ? new Date(at) : now;
@@ -34,6 +34,7 @@ export function alarmHandlers(store: Store, alarms: { tick(): void }, clock: () 
         text,
         at: when.toISOString(),
         on,
+        insist,
         asked: !by || followsOwner(by.run?.input?.origin),
         ...(by ? { thread_id: by.thread.id } : {}),
         ...(by?.name ? { by: by.name } : {}),

@@ -36,8 +36,8 @@ test("an alarm rings again and again on the computer until it is stopped; one fo
     // The listener loads after the first paint.
     await page.waitForLoadState("networkidle");
 
-    await env.client.call("alarms.set", { text: "Solo en el celu", on: "phone" });
-    const alarm = await env.client.call("alarms.set", { text: "Sacar el pan", on: "all" });
+    await env.client.call("alarms.set", { text: "Solo en el celu", on: "phone", insist: true });
+    const alarm = await env.client.call("alarms.set", { text: "Sacar el pan", on: "all", insist: true });
     await expect.poll(async () => (await seen()).shown).toEqual(["Sacar el pan"]);
     await expect.poll(async () => (await seen()).beats, { timeout: 8_000 }).toBeGreaterThan(1);
 
@@ -54,12 +54,48 @@ test("an alarm rings again and again on the computer until it is stopped; one fo
     await page.waitForTimeout(2_500);
     expect((await seen()).beats).toBe(beats);
 
-    await env.client.call("alarms.set", { text: "Llamar al banco", on: "computer" });
+    await env.client.call("alarms.set", { text: "Llamar al banco", on: "computer", insist: true });
     await page.getByRole("button", { name: "En 10 minutos" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Llamar al banco" })).toHaveCount(0);
     const [again] = (await env.client.call("alarms.list", {})).alarms;
     expect(again?.text).toBe("Llamar al banco");
     expect(again?.on).toBe("computer");
+
+    // A notice sounds once, with nothing to stop; its words stay in the bell.
+    const before = (await seen()).beats;
+    await env.client.call("alarms.set", { text: "Terminé el informe", on: "computer" });
+    const notice = page.getByRole("alert").filter({ hasText: "Terminé el informe" });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole("button", { name: "Parar" })).toHaveCount(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notice.png` });
+    await page.waitForTimeout(2_500);
+    expect((await seen()).beats).toBe(before + 1);
+    await expect(notice).toHaveCount(0, { timeout: 15_000 });
+    await page
+      .getByRole("button", { name: /avisos|notific/i })
+      .first()
+      .click();
+    await expect(page.getByText("Terminé el informe")).toBeVisible();
+  } finally {
+    await page.goto("about:blank");
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("the small chat window shows an alarm and stops it", async ({ page }) => {
+  const env = await startCore({ llm: scriptedLlm(() => say("ok")), webDist });
+  try {
+    await env.client.call("setup.finish", {});
+    await page.goto(`${env.core.url}/?quick`);
+    await expect(page.getByRole("region", { name: /chat/i }).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await env.client.call("alarms.set", { text: "Sacar el pan", on: "computer", insist: true });
+    const card = page.getByRole("alert").filter({ hasText: "Sacar el pan" });
+    await card.getByRole("button", { name: "Parar" }).click();
+    await expect(card).toHaveCount(0);
+    const { notifications } = await env.client.call("notifications.list", {});
+    expect(notifications.find((n) => n.title === "Sacar el pan")?.read_at).toBeTruthy();
   } finally {
     await page.goto("about:blank");
     await env.core.close();
