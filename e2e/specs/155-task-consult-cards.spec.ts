@@ -154,7 +154,9 @@ test("a teammate asked on a task is one row where the asker asked, unfolding its
     await page.goto(`${env.core.url}/#view=inbox`);
     store.threads.patch(bruno, { unread: 1 }, false);
     const inbox = page.getByRole("region", { name: "Inbox", exact: true });
-    await expect(inbox.getByRole("radio", { name: /^Chats/ })).toBeChecked();
+    // Ramiro's chat is the task's, so the Inbox was left on Tasks.
+    await expect(inbox.getByRole("radio", { name: /^Tareas/ })).toBeChecked();
+    await inbox.getByRole("radio", { name: /^Chats/ }).click();
     await expect(inbox.locator(".inbox__list")).toContainText("Planning");
     await expect(inbox.locator(".inbox__list")).not.toContainText("review the finished diff");
     // By link it opens as the chat, named without his own @mention, and is read.
@@ -174,10 +176,10 @@ test("a teammate asked on a task is one row where the asker asked, unfolding its
 
     // The task's conversation is Ramiro's task, under its current title.
     await page.goto(`${env.core.url}/#thread=${detail.primary_session?.id}`);
-    const header = page.locator(".chat__header");
-    await expect(header).toContainText("Lead cards ignore disabled attributes");
-    await expect(header).toContainText("Ramiro");
-    await expect(header).not.toContainText("Super-agente");
+    const taskHead = page.locator(".taskhead");
+    await expect(taskHead.getByRole("heading", { name: "Lead cards ignore disabled attributes" })).toBeVisible();
+    await expect(page.locator(".chat__header")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: /^Escribile a Ramiro/ })).toBeVisible();
     // There too, the teammate's card is its row.
     const taskCard = page.locator(".transcript .apx-subthread");
     await expect(taskCard).toHaveCount(1);

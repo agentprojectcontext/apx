@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { waitFor } from "../testkit/platform.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
-// Vera plans and closes with no task_update: her plan moves the card to doing, her close finishes the step she was on.
+// Vera plans and closes with no task_update: her task is under way once it is hers, her close finishes the step she was on.
 const taskOf = (s: string) => /(task_\w+)/.exec(s)?.[1] ?? "";
 const firstInputs: string[] = [];
 const llm = scriptedLlm(async (req, { system }) => {
@@ -26,13 +26,13 @@ after(async () => {
   await env.cleanup();
 });
 
-test("an agent's first plan moves its task to doing, and closing it done finishes the step it was on", async () => {
+test("a task is under way from the moment its agent has it, and closing it done finishes the step it was on", async () => {
   const task = await env.client.call("tasks.create", {
     title: "Answer the brief",
     description: "Write a short answer.",
     assignee: "vera",
   });
-  assert.equal(task.status, "backlog");
+  assert.equal(task.status, "doing");
   await waitFor(() => env.core.store.tasks.get(task.id)?.state === "done", "closed");
   const done = env.core.store.tasks.get(task.id);
   assert.equal(done?.status, "doing");

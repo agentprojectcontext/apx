@@ -16,7 +16,6 @@ test("task attachments persist as same-size tiles that open, download, and detac
   await rpc("setup.finish", {});
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openTaskList(page, "ideas");
   const view = page.getByRole("region", { name: "Tareas" });
   await view.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -89,7 +88,6 @@ test("task uploads show size errors and enforce the attachment count before crea
   await rpc("setup.finish", {});
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openTaskList(page, "ideas");
   await page.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Título" }).fill("Northwind upload validation");

@@ -46,7 +46,7 @@ test("an agent's task shows how it stands, stops, resumes and is written to with
   await expect.poll(paused).toBeTruthy();
   const { primary_session } = await rpc<{ primary_session?: { id: string } }>("tasks.get", { task: plain.id });
   const sent = page.waitForRequest((r) => r.url().endsWith("/rpc/threads.send"));
-  await drawer.getByRole("textbox", { name: "Escribile a Roby y la reanuda" }).fill("Use the short version");
+  await drawer.getByRole("textbox", { name: /^Escribile a \S+ y la reanuda$/ }).fill("Use the short version");
   await page.keyboard.press("Enter");
   expect((await sent).postDataJSON()).toMatchObject({ thread: primary_session?.id });
   await expect(drawer.locator(".transcript").getByText("Use the short version", { exact: true })).toBeVisible();
@@ -71,8 +71,8 @@ test("words about a task sent again after a lost answer are said once", async ({
     await route.fetch();
     await route.abort("aborted");
   });
-  const box = page.getByRole("textbox", { name: /^Escribile a Roby/ });
-  await expect(box).toHaveAccessibleName("Escribile a Roby y la empieza");
+  const box = page.getByRole("textbox", { name: /^Escribile a / });
+  await expect(box).toHaveAccessibleName(/^Escribile a \S+ y la empieza$/);
   await box.fill("Use the old price");
   await box.press("Enter");
   await expect.poll(() => keys.length).toBeGreaterThan(0);
