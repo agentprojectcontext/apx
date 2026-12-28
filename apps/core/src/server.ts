@@ -47,6 +47,7 @@ import { TERMINAL } from "./domain/runs.ts";
 import { seed } from "./domain/seed.ts";
 import { createStore } from "./domain/store.ts";
 import { announceRelease } from "./domain/whats-new.ts";
+import { createAlarms } from "./engine/alarms.ts";
 import { createAside } from "./engine/aside.ts";
 import { createAttention } from "./engine/attention.ts";
 import { keepAwake, sleepWatch } from "./engine/awake.ts";
@@ -674,6 +675,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     ...(opts.unseenAfterMs !== undefined ? { unseenAfterMs: opts.unseenAfterMs } : {}),
   });
   const noticePush = createNoticePush({ store, bus, push });
+  const alarms = createAlarms({ store, log, now: opts.clock });
   let hooksPort = config.hooksPort;
   const webhooks = createPublicTunnel({
     store,
@@ -1131,6 +1133,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       channels,
       services,
       scheduler,
+      alarms,
       clock: opts.clock,
       nudges: scheduler.nudges,
       extensions,
@@ -1232,6 +1235,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       .atBoot(previousRelease)
       .catch((err) => log.warn({ err: errorMessage(err, 200) }, "release news not told; the next start tries again"));
   scheduler.start();
+  alarms.tick();
   flows.kick();
   updates.start();
   telemetry.start();
@@ -1300,6 +1304,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       await news.stop();
       attention.stop();
       noticePush.stop();
+      alarms.stop();
       plugins.close();
       await channels.stop();
       webhooks.close();

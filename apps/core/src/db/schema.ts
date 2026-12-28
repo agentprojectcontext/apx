@@ -41,6 +41,18 @@ export interface AgentsTable {
   archived: Generated<number>;
 }
 
+export interface AlarmsTable {
+  id: string;
+  text: string;
+  at: string;
+  rings_on: string;
+  thread_id: string | null;
+  by_name: string | null;
+  asked: number;
+  state: string;
+  created_at: string;
+}
+
 export interface ApiClientsTable {
   id: string;
   name: string;
@@ -591,6 +603,7 @@ export interface NotificationsTable {
   ref: string | null;
   created_at: string;
   read_at: string | null;
+  rings: string | null;
 }
 
 export interface NudgesTable {
@@ -992,6 +1005,7 @@ export interface Database {
   activity_review_runs: ActivityReviewRunsTable;
   addresses: AddressesTable;
   agents: AgentsTable;
+  alarms: AlarmsTable;
   api_clients: ApiClientsTable;
   auto_decisions: AutoDecisionsTable;
   aux_calls: AuxCallsTable;

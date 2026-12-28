@@ -19,6 +19,7 @@ const ICON: Record<ToolKind, ReactNode> = {
   message: <Icons.MessageCircle />,
   mail: <Icons.Mail />,
   calendar: <Icons.Calendar />,
+  alarm: <Icons.Bell />,
   agents: <Icons.Users />,
   task: <Icons.ListChecks />,
   widget: <Icons.LayoutGrid />,

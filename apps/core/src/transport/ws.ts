@@ -71,12 +71,12 @@ export function attachWs(
     }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
   });
-  const operators = new Map<WebSocket, (frame: string) => void>();
+  const operators = new Map<WebSocket, { send: (frame: string) => void; events?: readonly string[] | undefined }>();
   let seq = 0;
   // One stream for core events; a client that sees a seq gap refetches instead of expecting a replay.
   bus.on((event) => {
     const frame = JSON.stringify({ t: "event", stream: "core", seq: ++seq, type: event.type, payload: event });
-    for (const send of operators.values()) send(frame);
+    for (const o of operators.values()) if (!o.events || o.events.includes(event.type)) o.send(frame);
   });
 
   wss.on("connection", (ws, req) => {
@@ -130,7 +130,7 @@ export function attachWs(
         }
         // An outside app is a model, whatever its hello says it is.
         hello = clientFor(key) ? { ...frame, actor: "agent" } : frame;
-        if (frame.role === "operator") operators.set(ws, send);
+        if (frame.role === "operator") operators.set(ws, { send, events: frame.events });
         if (frame.role === "node") {
           broker.attach({
             session,

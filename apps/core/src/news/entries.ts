@@ -10,6 +10,7 @@ import { AGENT_MIGRATION_NEWS } from "./agent-migration.ts";
 import { AGENT_PROMPTS_NEWS } from "./agent-prompts.ts";
 import { AGENT_REVIEW_NEWS } from "./agent-review.ts";
 import { AGENTS_REACH_NEWS } from "./agents-reach.ts";
+import { ALARMS_NEWS } from "./alarms.ts";
 import { APX_ACCOUNT_NEWS } from "./apx-account.ts";
 import { ARTIFACT_APP_ICONS_NEWS } from "./artifact-app-icons.ts";
 import { ATTENTION_TOOLS_NEWS } from "./attention-tools.ts";
@@ -213,6 +214,7 @@ export const NEWS: readonly NewsEntry[] = [
   SERVER_BROWSER_CONTROL_NEWS,
   AUTO_JUDGE_NEWS,
   EXTENSION_SESSIONS_NEWS,
+  ALARMS_NEWS,
   ACTIVE_TASKS_NEWS,
   STALLED_TASKS_NEWS,
   MCP_OPEN_NEWS,

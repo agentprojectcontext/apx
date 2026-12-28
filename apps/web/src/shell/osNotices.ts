@@ -3,10 +3,11 @@
 // browser asks on the owner's first click, as browsers require.
 
 import type { Notification as Notice } from "@apx/protocol";
-import { onNewNotice } from "../data/notifications.ts";
+import { onNewNotice, onNoticeRead } from "../data/notifications.ts";
+import { hush, ring, ringsHere } from "./alarmRing.ts";
 import { nav, showsChat } from "./nav.ts";
 import { openNotice } from "./openNotice.ts";
-import { noticeArrived } from "./sounds.ts";
+import { alarmBeat, noticeArrived } from "./sounds.ts";
 
 /** The owner has APX in front with this notice's chat open: the chat itself shows it. */
 const looking = (n: Notice) => {
@@ -16,9 +17,29 @@ const looking = (n: Notice) => {
 };
 
 function show(n: Notice): void {
-  noticeArrived(n.kind);
-  if (typeof Notification === "undefined" || Notification.permission !== "granted" || looking(n)) return;
-  const os = new Notification(n.title, { body: n.body, tag: `${n.id}:${n.created_at}`, silent: true });
+  if (n.rings === "phone") return;
+  const alarm = ringsHere(n);
+  if (alarm) {
+    ring(n.id, alarmBeat);
+    const off = onNoticeRead(n.id, () => {
+      off();
+      hush(n.id);
+    });
+  } else noticeArrived(n.kind);
+  if (typeof Notification === "undefined" || Notification.permission !== "granted" || (!alarm && looking(n))) return;
+  // An alarm stays up until the owner answers it, here or on another device.
+  const os = new Notification(n.title, {
+    body: n.body,
+    tag: `${n.id}:${n.created_at}`,
+    silent: true,
+    requireInteraction: alarm,
+  });
+  if (alarm) {
+    const off = onNoticeRead(n.id, () => {
+      off();
+      os.close();
+    });
+  }
   os.onclick = () => {
     // The desktop app's window may be closed (it only hides) or minimized: a page cannot bring it back by itself.
     window.apxDesktop?.openMain?.();

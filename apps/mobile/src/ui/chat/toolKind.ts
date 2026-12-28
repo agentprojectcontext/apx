@@ -12,6 +12,7 @@ export type ToolKind =
   | "message"
   | "mail"
   | "calendar"
+  | "alarm"
   | "agents"
   | "task"
   | "widget"
@@ -45,6 +46,7 @@ const EXACT: Record<string, ToolKind> = {
   make_image: "image",
   ask_owner: "ask",
   notify_owner: "ask",
+  alarm: "alarm",
   apx_flow: "flow",
   apx_settings: "settings",
   grant_tool: "settings",

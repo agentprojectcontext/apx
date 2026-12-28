@@ -31,6 +31,13 @@ export function onNewNotice(listener: NewNoticeListener): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Calls once this notice is read, here or on another device. */
+export function onNoticeRead(id: string, then: () => void): () => void {
+  return store.subscribe(() => {
+    if (store.get().items[id]?.read_at) then();
+  });
+}
+
 /** A notification.updated event. */
 export function notificationChanged(n: Notification): void {
   const prev = store.get().items[n.id];

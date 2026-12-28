@@ -36,6 +36,10 @@ test("every tray notice reaches the owner's phones; in quiet hours only question
     store.notifications.add({ kind: "input", title: "Roby asks" });
     store.notifications.add({ kind: "channel", level: "error", title: "Telegram failed" });
     assert.deepEqual(sent.slice(2), ["Roby asks", "Telegram failed"]);
+    // An alarm that rings is pushed at any hour, but never to the phone when it is for the computer.
+    store.notifications.add({ kind: "due", title: "Take the pill", rings: "all" });
+    store.notifications.add({ kind: "due", title: "Stand up", rings: "computer" });
+    assert.deepEqual(sent.slice(4), ["Take the pill"]);
   } finally {
     pusher.stop();
     // Windows cannot remove a database file that is still open.

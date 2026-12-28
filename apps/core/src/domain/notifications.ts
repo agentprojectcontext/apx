@@ -17,6 +17,7 @@ const toNotification = (r: Selectable<NotificationsTable>): Notification => ({
   body: r.body,
   ...opt("thread_id", r.thread_id),
   ...opt("ref", r.ref),
+  ...(r.rings ? { rings: r.rings as NonNullable<Notification["rings"]> } : {}),
   created_at: r.created_at,
   ...opt("read_at", r.read_at),
 });
@@ -30,6 +31,8 @@ export type NewNotification = {
   ref?: string | undefined;
   /** While the one about the same thing is unread it changes in place, keeping its time: no device sounds again. */
   quiet?: boolean;
+  /** It is an alarm: where it rings. */
+  rings?: Notification["rings"];
 };
 
 /** Notices of a kind no longer told, left in the tray by earlier versions: no list or count has them (D-328). */
@@ -73,6 +76,7 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
           title: n.title,
           body: n.body ?? "",
           thread_id: n.thread_id ?? null,
+          rings: n.rings ?? null,
           created_at: at,
         };
         if (same) {

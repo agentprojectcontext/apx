@@ -9,6 +9,7 @@ import { pendingMigrationsRepo } from "./agent-migration-pending.ts";
 import { checkedMigrationRecovery, restoreAgentMigration } from "./agent-migration-restore.ts";
 import { sealAgentMigration } from "./agent-migration-seal.ts";
 import { agentsRepo } from "./agents.ts";
+import { alarmsRepo } from "./alarms.ts";
 import { approvalsRepo } from "./approvals.ts";
 import { attentionLogRepo } from "./attention-log.ts";
 import { autoDecisionsRepo } from "./auto-decisions.ts";
@@ -88,6 +89,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
   const agents = agentsRepo(q, settingsRepo(q), teamChanged);
   return {
     tx: q.tx,
+    alarms: alarmsRepo(q, bus),
     continuations: continuationsRepo(q),
     agentMigrationPending: pendingMigrationsRepo(q),
     agentMigration: {
