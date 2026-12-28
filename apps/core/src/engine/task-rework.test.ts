@@ -102,11 +102,14 @@ test("a coordinator explicitly requests corrections from the same assignee and g
   assert.equal(detail.primary_session?.id, session.id);
 });
 
-test("plain reopening and ordinary updates never request work; unassigned tasks may still be reopened", async () => {
+test("a task the owner opens again goes on once with its agent, ordinary updates never; one with nobody only opens", async () => {
   const { task, session } = await closedTask();
-  await env.client.call("tasks.close", { task: task.id, state: "open", note: "Administrative reopen" });
+  const runs = async () => (await env.client.call("threads.get", { thread: session.id })).runs.length;
+  await env.client.call("tasks.close", { task: task.id, state: "open", note: "One more pass" });
+  assert.equal(await runs(), 2);
   await env.client.call("tasks.update", { task: task.id, description: "Updated", assignee: "vera" });
-  assert.equal((await env.client.call("threads.get", { thread: session.id })).runs.length, 1);
+  assert.equal(await runs(), 2);
+  await env.settle(session.id);
   const unassigned = await env.client.call("tasks.create", { title: "Unassigned" });
   await env.client.call("tasks.close", { task: unassigned.id, state: "done" });
   const reopened = await env.client.call("tasks.close", { task: unassigned.id, state: "open" });

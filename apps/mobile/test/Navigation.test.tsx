@@ -353,7 +353,7 @@ test("a card in the inbox leads to its task or its section, and stays while its 
   await inbox();
   // Newest first and all at once: the task's is the first.
   await act(async () => fireEvent.press(ui.getAllByRole("button", { name: t("view") })[0] as never));
-  await seen(() => ui.getByRole("button", { name: `${t("tkEdit")}: ${t("tkTitle")}` }));
+  await seen(() => ui.getByRole("button", { name: t("tkStateChange", { state: t("tkAtWorking") }) }));
   await press("button", t("back"));
   await inbox();
   await act(async () => fireEvent.press(ui.getByRole("button", { name: t("view") })));

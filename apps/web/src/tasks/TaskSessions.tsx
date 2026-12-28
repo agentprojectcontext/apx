@@ -121,21 +121,7 @@ export function TaskSessions({
           </span>
         )}
       </h3>
-      {all.length || detail.consults.length ? (
-        card
-      ) : (
-        <p className="taskwork__none">
-          {t(
-            task.state !== "open"
-              ? "tasks.noSession"
-              : task.proposed
-                ? "taskPanel.sessions.proposed"
-                : task.assignee
-                  ? "tasks.sessionPending"
-                  : "taskPanel.sessions.nobody",
-          )}
-        </p>
-      )}
+      {card}
     </section>
   );
 }

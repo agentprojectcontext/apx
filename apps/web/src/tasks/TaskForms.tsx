@@ -55,12 +55,15 @@ export function KindHelp() {
 export function NewTask({
   projectId,
   kind: first = "task",
+  idea,
   onCreated,
   onClose,
 }: {
   projectId?: string | undefined;
   /** The type it starts as: the one of the list it is added from. */
   kind?: TaskKind;
+  /** An idea is a title and a line: the rest comes when it starts. */
+  idea?: boolean;
   onCreated?: (task: Task) => void;
   onClose: () => void;
 }) {
@@ -121,14 +124,14 @@ export function NewTask({
       open
       size="lg"
       onOpenChange={(o) => !o && !saving && onClose()}
-      title={t("tasks.new")}
+      title={t(idea ? "taskPanel.newIdea" : "tasks.new")}
       footer={
         <>
           <Button variant="secondary" disabled={saving} onClick={onClose}>
             {t("common.cancel")}
           </Button>
           <Button disabled={!title.trim() || uploading || saving} loading={saving} onClick={() => void save()}>
-            {t("tasks.create")}
+            {t(idea ? "taskPanel.saveIdea" : "tasks.create")}
           </Button>
         </>
       }
@@ -139,93 +142,100 @@ export function NewTask({
             <Input
               id={id}
               autoFocus
-              placeholder={t("tasks.titleHint")}
+              placeholder={t(idea ? "taskPanel.ideaHint" : "tasks.titleHint")}
               value={title}
               onChange={(e) => setTitle(e.currentTarget.value)}
             />
           )}
         </Field>
-        <Field label={t("tasks.description")} hint={t("tasks.descriptionHelp")}>
+        <Field
+          label={t(idea ? "taskPanel.idea" : "tasks.description")}
+          hint={idea ? undefined : t("tasks.descriptionHelp")}
+        >
           {(id) => (
             <Textarea
               id={id}
-              placeholder={t("tasks.descriptionHint")}
-              rows={3}
+              placeholder={t(idea ? "taskPanel.ideaLine" : "tasks.descriptionHint")}
+              rows={idea ? 2 : 3}
               value={description}
               onChange={(e) => setDescription(e.currentTarget.value)}
             />
           )}
         </Field>
-        <TaskAttachments value={attachments} onChange={setAttachments} onBusy={setUploading} disabled={saving} />
-        <Field label={t("tasks.type")} hint={t(KIND_HINT[kind])}>
-          <KindControl value={kind} onChange={setKind} />
-        </Field>
-        {kind === "commitment" && (
-          <div className="taskform__row">
-            <Field label={t("commitments.person.label")}>
-              <PersonSelect value={person} onChange={setPerson} />
+        {!idea && (
+          <>
+            <TaskAttachments value={attachments} onChange={setAttachments} onBusy={setUploading} disabled={saving} />
+            <Field label={t("tasks.type")} hint={t(KIND_HINT[kind])}>
+              <KindControl value={kind} onChange={setKind} />
             </Field>
-            <Field label={t("commitments.who")}>
-              <OwedByControl value={owedBy} onChange={setOwedBy} />
-            </Field>
-          </div>
+            {kind === "commitment" && (
+              <div className="taskform__row">
+                <Field label={t("commitments.person.label")}>
+                  <PersonSelect value={person} onChange={setPerson} />
+                </Field>
+                <Field label={t("commitments.who")}>
+                  <OwedByControl value={owedBy} onChange={setOwedBy} />
+                </Field>
+              </div>
+            )}
+            {kind === "errand" && (
+              <Field label={t("tasks.errandWhere")} hint={t("tasks.errandWhereHint")}>
+                <ErrandPlaceField value={place} onChange={setPlace} />
+              </Field>
+            )}
+            <div className="taskform__row">
+              {global && (
+                <Field label={t("pickers.project")}>
+                  <ProjectSelect value={project} onChange={pickProject} />
+                </Field>
+              )}
+              <Field label={t("tasks.assignee")} hint={global ? t("tasks.assigneeHint") : undefined}>
+                <AgentSelect
+                  value={assignee}
+                  projectId={project}
+                  all={global && !project}
+                  globalAgents={project ? "secretary" : "all"}
+                  none={t("tasks.nobody")}
+                  onChange={(id, agentProject) => {
+                    setAssignee(id);
+                    // Picking a project's agent puts the task in that project.
+                    if (agentProject) setProject(agentProject);
+                  }}
+                />
+              </Field>
+            </div>
+            <div className="taskform__row">
+              <Field label={t("commitments.due")}>
+                <DueField value={due} onChange={setDue} />
+              </Field>
+              <Field label={t("tasks.reminder")}>
+                <ReminderField
+                  due={due}
+                  choice={reminder}
+                  custom={customRemind}
+                  onChange={(c, v) => {
+                    setReminder(c);
+                    setCustomRemind(v);
+                  }}
+                />
+              </Field>
+            </div>
+            <div className="taskform__row">
+              <Field label={t("tasks.priority")}>
+                <PrioritySelect value={priority} onChange={setPriority} />
+              </Field>
+              <Field label={t("tasks.tags")} hint={t("tasks.tagsHint")}>
+                <TagInput
+                  label={t("tasks.tags")}
+                  removeLabel={t("tasks.tagRemove")}
+                  placeholder={t("tasks.tagsPlaceholder")}
+                  value={tags}
+                  onValueChange={setTags}
+                />
+              </Field>
+            </div>
+          </>
         )}
-        {kind === "errand" && (
-          <Field label={t("tasks.errandWhere")} hint={t("tasks.errandWhereHint")}>
-            <ErrandPlaceField value={place} onChange={setPlace} />
-          </Field>
-        )}
-        <div className="taskform__row">
-          {global && (
-            <Field label={t("pickers.project")}>
-              <ProjectSelect value={project} onChange={pickProject} />
-            </Field>
-          )}
-          <Field label={t("tasks.assignee")} hint={global ? t("tasks.assigneeHint") : undefined}>
-            <AgentSelect
-              value={assignee}
-              projectId={project}
-              all={global && !project}
-              globalAgents={project ? "secretary" : "all"}
-              none={t("tasks.nobody")}
-              onChange={(id, agentProject) => {
-                setAssignee(id);
-                // Picking a project's agent puts the task in that project.
-                if (agentProject) setProject(agentProject);
-              }}
-            />
-          </Field>
-        </div>
-        <div className="taskform__row">
-          <Field label={t("commitments.due")}>
-            <DueField value={due} onChange={setDue} />
-          </Field>
-          <Field label={t("tasks.reminder")}>
-            <ReminderField
-              due={due}
-              choice={reminder}
-              custom={customRemind}
-              onChange={(c, v) => {
-                setReminder(c);
-                setCustomRemind(v);
-              }}
-            />
-          </Field>
-        </div>
-        <div className="taskform__row">
-          <Field label={t("tasks.priority")}>
-            <PrioritySelect value={priority} onChange={setPriority} />
-          </Field>
-          <Field label={t("tasks.tags")} hint={t("tasks.tagsHint")}>
-            <TagInput
-              label={t("tasks.tags")}
-              removeLabel={t("tasks.tagRemove")}
-              placeholder={t("tasks.tagsPlaceholder")}
-              value={tags}
-              onValueChange={setTags}
-            />
-          </Field>
-        </div>
       </div>
     </Dialog>
   );

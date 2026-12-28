@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Task } from "../../packages/protocol/src/index.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { changeTask, expect, open, rpc, taskView, test } from "./kit.ts";
 
 const later = new Date(Date.now() + 9 * 86_400_000).toISOString();
 
@@ -39,7 +39,7 @@ test("a task pushes its page aside and gives the room back; a narrow window is c
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "#view=tasks");
   const whole = await box(page, ".page--tasks");
-  await page.getByRole("list", { name: "Tareas" }).getByText(task.title).click();
+  await page.locator(".tasks__main").getByText(task.title).click();
   const drawer = page.getByRole("complementary", { name: task.title });
   await expect(drawer).toBeVisible();
   // The whole page moves, its title row too, not only the list under it.
@@ -76,76 +76,53 @@ test("a routine pushes the page it is opened from, the list or its chat", async 
   expect((await box(page, ".chat")).width).toBeGreaterThanOrEqual(360);
 });
 
-test("a task's work is a pane between its page and the task, resizable, that closes on its own or with the task", async ({
-  page,
-}) => {
+test("a task's chat takes the task's own window, beside its page, and never leaves it", async ({ page }) => {
   const task = await worked("Northwind winter catalog");
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `#view=tasks&task=${task.id}`);
   const drawer = page.getByRole("complementary", { name: task.title });
-  const see = drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true });
-  const work = page.getByRole("complementary", { name: "El trabajo", exact: true });
-  await see.click();
-  await expect(see).toHaveAttribute("aria-pressed", "true");
-  // It says which task it is of and how that stands.
-  await expect(work).toContainText(task.title);
-  await expect(work.locator(".taskstate")).toHaveText("Detenida");
-  await expect(drawer).toBeVisible();
-  await apart(page, ".page--tasks", ".sidepane");
-  await apart(page, ".sidepane", ".drawer");
-
-  const before = (await box(page, ".sidepane")).width;
-  const grip = await work.getByRole("separator").boundingBox();
-  if (!grip) throw new Error("The work has no edge to drag");
-  await page.mouse.move(grip.x + grip.width / 2, 400);
-  await page.mouse.down();
-  await page.mouse.move(grip.x + grip.width / 2 - 60, 400, { steps: 6 });
-  await page.mouse.up();
-  await expect.poll(async () => (await box(page, ".sidepane")).width).toBeGreaterThan(before + 30);
-  await apart(page, ".page--tasks", ".sidepane");
-
-  // Escape closes the work first, then the task.
-  await page.keyboard.press("Escape");
-  await expect(work).toBeHidden();
-  await expect(drawer).toBeVisible();
-  await see.click();
-  await expect(work).toBeVisible();
+  await expect(drawer.locator(".taskstate")).toHaveText("Detenida desde hoy");
+  await taskView(drawer, "Chat").click();
+  await expect(drawer.locator(".transcript")).toBeVisible();
+  await expect(drawer.locator(".taskstate")).toHaveText("Detenida desde hoy");
+  await apart(page, ".page--tasks", ".drawer");
+  await expect(page).toHaveURL(new RegExp(`task=${task.id}`));
+  // What was being written stays from one view to the other: it is the same box.
+  await drawer.getByRole("textbox", { name: /^Escribile a / }).fill("Use the big photos");
+  await taskView(drawer, "Resumen").click();
+  await expect(drawer.getByRole("region", { name: "Progreso" })).toBeVisible();
+  await expect(drawer.getByRole("textbox", { name: /^Escribile a / })).toHaveValue("Use the big photos");
   await drawer.getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(drawer).toBeHidden();
-  await expect(work).toBeHidden();
 });
 
-test("beside a chat the task and its work both fit, and on a phone the work takes the task's place", async ({
+test("a task opened large is the page, with its list beside it; on a phone it is the whole screen", async ({
   page,
 }) => {
   const task = await worked("Northwind spring catalog");
   const { primary_session: session } = await rpc<{ primary_session?: { id: string } }>("tasks.get", { task: task.id });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, `#thread=${session?.id}`);
-  await page.locator(".chat__header .chat__taskbtn").click();
-  const drawer = page.getByRole("complementary", { name: task.title });
-  const see = drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true });
-  await expect(drawer).toBeVisible();
-  await apart(page, ".chat", ".drawer");
+  await open(page, `#view=tasks&task=${task.id}`);
+  const opened = page.getByRole("complementary", { name: task.title });
+  await opened.getByRole("button", { name: "Ver en grande", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`inbox_task=${task.id}`));
   await expect(page.locator(".listcol")).toBeVisible();
-  await see.click();
-  await apart(page, ".chat", ".sidepane");
-  await apart(page, ".sidepane", ".drawer");
-  expect((await box(page, ".chat")).width).toBeGreaterThanOrEqual(360);
+  await taskView(opened, "Chat").click();
+  await expect(page).toHaveURL(new RegExp(`thread=${session?.id}`));
+  await expect(page.locator(".listcol")).toBeVisible();
+  await expect(page.locator(".taskhead")).toHaveCount(1);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const work = page.getByRole("complementary", { name: "El trabajo", exact: true });
-  await expect.poll(async () => (await box(page, ".sidepane")).width).toBe(390);
-  await expect(work.locator(".taskstate")).toHaveText("Detenida");
-  await work.getByRole("button", { name: "Volver a la tarea", exact: true }).click();
-  await expect(work).toBeHidden();
-  await expect(drawer).toBeVisible();
+  await expect(page.locator(".taskhead .taskstate")).toHaveText("Detenida desde hoy");
+  await taskView(page, "Resumen").click();
+  await expect(opened.getByRole("region", { name: "Progreso" })).toBeVisible();
+  await expect.poll(async () => (await box(page, ".taskhead")).width).toBeGreaterThan(320);
 });
 
 test("a task that says what it is about has its icon, though its agent gave it none", async ({ page }) => {
   const icons = async (title: string) => {
     await rpc("tasks.create", { title, assignee: "superagent", start_at: later });
-    const row = page.getByRole("list", { name: "Tareas" }).getByRole("listitem").filter({ hasText: title });
+    const row = page.locator(".tasks__main").getByRole("listitem").filter({ hasText: title });
     return row.getByRole("button", { name: new RegExp(`^${title}`) }).locator("svg");
   };
   await open(page, "#view=tasks");
@@ -154,13 +131,13 @@ test("a task that says what it is about has its icon, though its agent gave it n
   await expect(await icons("The usual thing")).toHaveClass(/lucide-list-checks|lucide-list-todo/);
 });
 
-test("an idea is dropped from its foot, in sight", async ({ page }) => {
+test("an idea is dropped from its state, in sight", async ({ page }) => {
   const idea = await rpc<Task>("tasks.create", { title: "Film the workshop" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `#view=tasks&task=${idea.id}`);
   const drawer = page.getByRole("complementary", { name: idea.title });
-  await expect(drawer.locator(".drawer__bar").getByRole("combobox").first()).toBeInViewport();
-  await drawer.locator(".drawer__foot").getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(drawer.getByRole("button", { name: "Empezar", exact: true })).toBeInViewport();
+  await changeTask(page, drawer, "Descartar");
   await expect
     .poll(async () => (await rpc<{ task: { state: string } }>("tasks.get", { task: idea.id })).task.state)
     .toBe("dropped");

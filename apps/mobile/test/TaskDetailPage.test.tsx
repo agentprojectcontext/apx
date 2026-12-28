@@ -14,7 +14,7 @@ const task: Task = {
   id: "tsk_one",
   title: "Review",
   description: "Read changes",
-  kind: "task",
+  kind: "commitment",
   priority: "normal",
   status: "todo",
   state: "open",
@@ -29,8 +29,6 @@ const actions = () => ({
   close: jest.fn(async () => task),
   remove: jest.fn(async () => {}),
   pause: jest.fn(async () => task),
-  work: jest.fn(async () => ({ entries: [] })),
-  tell: jest.fn(async () => {}),
   toChat: jest.fn(),
   start: jest.fn(async () => task),
 });

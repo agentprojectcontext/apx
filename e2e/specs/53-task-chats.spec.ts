@@ -1,6 +1,6 @@
-// The chats agents keep for one task are not among the project's chats: a link opens one, its header leads to the
-// task's other sessions, and the task opens from inside its chat.
-import { expect, open, rpc, test } from "./kit.ts";
+// The chats agents keep for one task are not among the project's chats: a link opens the task on one, its top leads to
+// the others, and its summary is the task's other view.
+import { expect, open, rpc, taskView, test } from "./kit.ts";
 
 type Session = { id: string; agent_ids: string[] };
 
@@ -33,18 +33,17 @@ test("a task's chats stay out of the project's Chats, and each leads to the othe
   await expect(page.locator(".inbox .apx-empty__title")).toHaveText("No hay chats todavía");
 
   await open(page, `#project=${project.id}&tab=chats&thread=${chatOf("Bea")}`);
-  const header = page.locator(".chat__header");
+  const header = page.locator(".taskhead");
   await expect(header).toContainText("Build the stats panel");
   await expect(page.locator(".inbox__list .threadrow")).toHaveCount(0);
   // Whose session this is; the others are one pick away.
-  await header.getByRole("button", { name: "Sesión de Bea", exact: true }).click();
+  await header.getByRole("button", { name: "Bea", exact: true }).click();
   await page
     .getByRole("menuitem")
     .filter({ has: page.locator(".tasksess__name", { hasText: "Quinn" }) })
     .click();
   await expect(page).toHaveURL(new RegExp(`thread=${chatOf("Quinn")}`));
-  await expect(header.getByRole("button", { name: "Sesión de Quinn", exact: true })).toBeVisible();
-  // The task opens from inside its chat.
-  await page.locator(".chat__taskbtn").click();
+  await expect(header.getByRole("button", { name: "Quinn", exact: true })).toBeVisible();
+  await taskView(page, "Resumen").click();
   await expect(page.getByRole("complementary", { name: "Build the stats panel" })).toBeVisible();
 });

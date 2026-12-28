@@ -1,7 +1,7 @@
-// The tasks agents are on are also in the Inbox, each opened in the chat's place; from its work the owner goes on in a
-// chat of theirs (DECISIONS.md#d-331). The Tasks screen keeps its own list and panel.
+// The tasks agents are on are also in the Inbox, each opened in the chat's place with its two views; whoever wants it
+// takes the work to a chat of theirs (DECISIONS.md#d-355). The Tasks screen keeps its own list and panel.
 import { say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
-import { expect, test } from "./kit.ts";
+import { expect, taskView, test } from "./kit.ts";
 
 for (const width of [1280, 390]) {
   test(`a task is read in the Inbox and followed in a chat at ${width}px`, async ({ page }, info) => {
@@ -23,7 +23,7 @@ for (const width of [1280, 390]) {
       if (width < 600) await page.getByRole("button", { name: "Volver a los chats", exact: true }).click();
       const inbox = page.getByRole("region", { name: "Inbox" });
       await inbox.getByRole("radio", { name: /^Tareas/ }).click();
-      const list = inbox.getByRole("list", { name: "Tareas" });
+      const list = inbox.locator(".inbox__list");
       await expect(list).toContainText("Renew the Acme catalog");
       await expect(list).not.toContainText("Buy batteries");
       await page.screenshot({ path: info.outputPath("list.png") });
@@ -38,28 +38,35 @@ for (const width of [1280, 390]) {
       await expect(opened).toBeVisible();
       await page.screenshot({ path: info.outputPath("task.png") });
       if (width < 600) {
-        await opened.getByRole("button", { name: "Cerrar", exact: true }).click();
+        await opened.getByRole("button", { name: "Volver a las tareas", exact: true }).click();
         await expect(list).toBeVisible();
         await list.getByText("Renew the Acme catalog").click();
       } else await expect(list.locator("[aria-current]")).toContainText("Renew the Acme catalog");
 
-      await opened.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
-      const work = page.getByRole("complementary", { name: "El trabajo", exact: true });
-      await expect(work).toContainText("Fourteen photos are blurry.");
-      await work.getByRole("button", { name: "Seguir en Chats", exact: true }).click();
+      await taskView(opened, "Chat").click();
+      await expect(page).toHaveURL(new RegExp(`thread=${primary_session.id}`));
+      await expect(page.locator(".transcript")).toContainText("Fourteen photos are blurry.");
+      await expect(page.getByRole("textbox", { name: "Escribile a Vera", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^En curso/ })).toBeVisible();
+      await taskView(page, "Resumen").click();
+      await expect(opened.getByRole("region", { name: "Progreso" })).toBeVisible();
+
+      await opened.getByRole("button", { name: "Más", exact: true }).click();
+      await page.getByRole("menuitem", { name: /^Sacar a un chat suelto/ }).click();
+      await expect(page.locator(".taskhead")).toHaveCount(0);
       await expect(page.getByRole("textbox", { name: /^Escribile a Vera/ })).toBeVisible();
       await expect(page.locator(".transcript")).toContainText("Fourteen photos are blurry.");
       await page.screenshot({ path: info.outputPath("chat.png") });
       expect((await client.call("tasks.get", { task: task.id })).task.paused_at).toBeTruthy();
       await page.getByRole("button", { name: /^Viene de la tarea/ }).click();
-      await expect(page.getByRole("button", { name: "Abrir el chat", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Abrir ese chat", exact: true })).toBeVisible();
 
-      // Gone on and stopped again, that chat no longer has all the task did: its work offers a new one.
+      // Gone on and stopped again, that chat no longer has all the task did.
       const session = (await client.call("tasks.get", { task: task.id })).primary_session?.id ?? "";
       await client.call("tasks.pause", { task: task.id, paused: false });
       await env.settle(session);
       await client.call("tasks.pause", { task: task.id, paused: true });
-      await expect(page.getByRole("button", { name: "Abrir el chat", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Abrir ese chat", exact: true })).toHaveCount(0);
 
       // A task that is gone leaves a way to the list, where the list is not in sight.
       if (width < 600) {

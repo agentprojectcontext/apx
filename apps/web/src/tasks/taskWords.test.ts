@@ -3,7 +3,8 @@ import { test } from "node:test";
 import type { Task } from "@apx/protocol";
 import { untilDay } from "../common/format.ts";
 import type { T } from "../i18n/index.ts";
-import { looksAgain, stateOf, weekMore } from "./taskWords.ts";
+import { looksAgain, weekMore } from "./taskStands.ts";
+import { stateOf } from "./taskWords.ts";
 
 const now = new Date(2026, 9, 5, 15);
 const at = (day: number, hour = 15) => new Date(2026, 9, day, hour);
@@ -40,9 +41,20 @@ test("a task always says how it stands, whatever that is", () => {
   for (const [fields, word, tone] of [
     [{ ...open, view: "working" }, "taskPanel.stage.doing", "info"],
     [{ ...open, view: "waiting", awaits_owner: true }, "tasks.awaitsYou", "warning"],
-    [{ ...open, view: "paused", paused_at: at(1).toISOString() }, "taskPanel.view.paused", "neutral"],
-    [{ ...open, status: "todo", view: "queued" }, "taskPanel.view.queued", "neutral"],
-    [{ ...open, status: "review", view: "working" }, "taskPanel.view.review", "violet"],
+    [{ ...open, view: "paused", paused_at: at(1).toISOString() }, "taskPanel.stopped.day", "neutral"],
+    [{ ...open, status: "todo", view: "queued" }, "taskPanel.view.unbegun", "neutral"],
+    // Begun, and nobody on it: as stopped as one the owner stopped.
+    [
+      { ...open, status: "todo", view: "queued", chats: 1, activity_at: at(1).toISOString() },
+      "taskPanel.stopped.day",
+      "neutral",
+    ],
+    [{ ...open, view: "scheduled", start_at: at(12).toISOString() }, "tasks.row.starts", "neutral"],
+    [{ ...open, status: "review", view: "waiting" }, "taskPanel.view.toReview", "violet"],
+    [{ ...open, status: "review", reviewer: "vera", view: "working" }, "taskPanel.view.review", "violet"],
+    [{ ...open, proposed: true, view: "waiting" }, "tasks.row.proposed", "violet"],
+    // An errand is only the owner's to do.
+    [{ ...open, kind: "errand", list: "errands", view: "queued" }, "tasks.mark.pending", "neutral"],
     [{ ...open, view: "working", active_until: at(9).toISOString() }, "taskPanel.until", "brand"],
     // From a core before it said the view.
     [open, "taskPanel.stage.doing", "info"],

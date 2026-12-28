@@ -38,7 +38,7 @@ for (const width of [1280, 850, 390]) {
     await last.click();
     const drawer = page.getByRole("complementary", { name: "Prepare item 0" });
     await expect(drawer).toBeInViewport();
-    await expect(drawer.getByRole("button", { name: "Marcar como hecha", exact: true })).toBeInViewport();
+    await expect(drawer.getByRole("button", { name: "Empezar", exact: true })).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await expect(last).toBeInViewport();

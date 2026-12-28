@@ -16,6 +16,7 @@ const WIDTH = { usual: 560, peek: 440 };
  *
  * - `title`, `actions`: its first row, then the ×. `back` steps out of a nested view (a routine's run → the routine).
  * - `bar`: a row under the title for the thing's state and what is done to it.
+ * - `head`: in place of those two rows, for a thing with a top of its own (a task's); it stays in sight, and closes itself.
  * - `footer`: stays at the bottom edge while the body scrolls.
  * - `peek`: a narrower one, for a thing opened from a chat; covering, it stays under the chat's header.
  *
@@ -25,7 +26,8 @@ const WIDTH = { usual: 560, peek: 440 };
  */
 export function Drawer(props: {
   label: string;
-  title: ReactNode;
+  title?: ReactNode;
+  head?: ReactNode;
   onClose: () => void;
   back?: { label: string; onClick: () => void };
   actions?: ReactNode;
@@ -60,25 +62,27 @@ export function Drawer(props: {
         .join(" ")}
       aria-label={props.label}
     >
-      <header className="drawer__head">
-        {props.back && (
+      {props.head ?? (
+        <header className="drawer__head">
+          {props.back && (
+            <IconButton
+              size="sm"
+              label={props.back.label}
+              icon={<Icons.ArrowLeft size={14} />}
+              onClick={props.back.onClick}
+            />
+          )}
+          <h2 className="drawer__title">{props.title}</h2>
+          {props.actions}
           <IconButton
             size="sm"
-            label={props.back.label}
-            icon={<Icons.ArrowLeft size={14} />}
-            onClick={props.back.onClick}
+            className="drawer__close"
+            label={t("common.close")}
+            icon={<Icons.X size={14} />}
+            onClick={props.onClose}
           />
-        )}
-        <h2 className="drawer__title">{props.title}</h2>
-        {props.actions}
-        <IconButton
-          size="sm"
-          className="drawer__close"
-          label={t("common.close")}
-          icon={<Icons.X size={14} />}
-          onClick={props.onClose}
-        />
-      </header>
+        </header>
+      )}
       {props.bar && <div className="drawer__bar">{props.bar}</div>}
       {props.children}
       {props.footer && <footer className="drawer__foot">{props.footer}</footer>}

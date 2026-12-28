@@ -431,7 +431,10 @@ export const appWorkspaceMethods = {
             .optional(),
           /** An agent opening a session the owner asked for, engine or not: their chat, not hung from the agent's. */
           for_owner: z.literal(true).optional(),
-          /** The owner's chat about this task (DECISIONS.md#d-332): each message there is, with no `about_task` of its own. */
+          /**
+           * The owner's chat about this task (DECISIONS.md#d-332): each message there is, with no `about_task` of its own.
+           * With the agent that has it, the chat it works it in (DECISIONS.md#d-355).
+           */
           about_task: Id.optional(),
         })
         .strict(),

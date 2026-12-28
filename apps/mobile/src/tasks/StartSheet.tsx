@@ -41,13 +41,16 @@ export function StartSheet({
   const [project, setProject] = useState(task.project_id);
   const [placing, setPlacing] = useState(false);
   const agents = assignableAgents(data.agents, project).filter((agent) => agent.id !== task.reviewer);
-  const [picked, setPicked] = useState(agents.find((agent) => agent.id === task.assignee)?.id);
+  // One the owner starts asks only for a yes: the super-agent does it unless they pick somebody else.
+  const usual = task.proposed ? undefined : agents.find((agent) => agent.kind === "secretary");
+  const [picked, setPicked] = useState((agents.find((agent) => agent.id === task.assignee) ?? usual)?.id);
   const [text, setText] = useState("");
   const [day, setDay] = useState<string>();
   const [picking, setPicking] = useState(later);
   const [busy, setBusy] = useState(false);
   const described = Boolean(task.description?.trim());
-  const ready = keeps || Boolean(picked && (described || text.trim()));
+  // The owner's own idea is often a title and a line: that is enough to start it.
+  const ready = keeps || Boolean(picked && (!task.proposed || described || text.trim()));
   const go = () => {
     setBusy(true);
     start(
@@ -57,7 +60,7 @@ export function StartSheet({
         : {
             ...(picked && picked !== task.assignee ? { assignee: picked } : {}),
             ...(asks && project ? { project } : {}),
-            ...(described ? {} : { description: text.trim() }),
+            ...(!described && text.trim() ? { description: text.trim() } : {}),
             ...(day ? { start_at: momentOf(day).toISOString() } : {}),
           },
     )
@@ -135,7 +138,7 @@ export function StartSheet({
           </>
         )}
         <Button
-          label={t(keeps ? "tkKeep" : day ? "tkSchedule" : "tkConvert")}
+          label={t(keeps ? "tkKeep" : day ? "tkSchedule" : task.proposed ? "tkAccept" : "tkStart")}
           busy={busy}
           disabled={!ready}
           onPress={go}

@@ -120,6 +120,21 @@ export function untilDay(iso: string, now = new Date(), language: Lang = lang): 
   return { day: words.format(at), left };
 }
 
+/** The day something stopped, in words ("October 22"), and whether it was today or yesterday, which are said apart. */
+export function sinceDay(
+  iso: string,
+  now = new Date(),
+  language: Lang = lang,
+): { ago: "today" | "yesterday" | "day"; day: string } {
+  const at = parse(iso) ?? now;
+  const days = -dayOffset(at, now);
+  const year = at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" as const };
+  return {
+    ago: days <= 0 ? "today" : days === 1 ? "yesterday" : "day",
+    day: format(language, { day: "numeric", month: "long", ...year }).format(at),
+  };
+}
+
 /** How long something has been running: "12 min", "1 h 5 min". */
 export function elapsed(iso?: string, now = new Date(), language: Lang = lang): string {
   const at = parse(iso);

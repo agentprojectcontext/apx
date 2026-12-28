@@ -22,6 +22,7 @@ export function ChatComposer({
   busy,
   stopping,
   agentName,
+  hint,
   model,
   usage,
 }: {
@@ -48,6 +49,8 @@ export function ChatComposer({
   busy: boolean;
   stopping: boolean;
   agentName: string;
+  /** What the box says before it is written in, when the chat asks for something of its own (a task's). */
+  hint?: string | undefined;
   model: string;
   usage?: string;
 }) {
@@ -96,7 +99,7 @@ export function ChatComposer({
             multiline
             value={text}
             onChangeText={onChangeText}
-            placeholder={t("writeToAgent", { name: agentName })}
+            placeholder={hint ?? t("writeToAgent", { name: agentName })}
             placeholderTextColor={theme.fgSubtle}
             style={s.input}
           />

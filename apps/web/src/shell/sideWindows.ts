@@ -1,13 +1,7 @@
 import { createStore } from "../data/createStore.ts";
 
-/**
- * What stands beside the page, for the shell to give it room: the widest floating window open (common/Drawer.tsx) and
- * the task whose work is open as a pane (tasks/TaskLog.tsx).
- */
-export const sideWindows = createStore<{ floatW: number; work: { task: string; stage?: string } | undefined }>({
-  floatW: 0,
-  work: undefined,
-});
+/** The widest floating window open (common/Drawer.tsx), for the shell to give it room beside the page. */
+export const sideWindows = createStore<{ floatW: number }>({ floatW: 0 });
 
 const open = new Map<object, number>();
 const measure = () => sideWindows.set({ floatW: Math.max(0, ...open.values()) });
@@ -22,8 +16,3 @@ export function floatWindow(width: number): () => void {
     measure();
   };
 }
-
-/** Closes a task's work, if it is the one open. */
-export const closeWork = (task: string) => {
-  if (sideWindows.get().work?.task === task) sideWindows.set({ work: undefined });
-};

@@ -30,7 +30,7 @@ export function RequestCard({
       <Text style={type.rowTitle}>{t("tkRequestHead", { name })}</Text>
       <Text style={type.body}>{t("tkRequestBody")}</Text>
       <View style={s.acts}>
-        <Button label={t("tkConvert")} icon="Play" size="sm" onPress={() => setStarting(true)} />
+        <Button label={t("tkStart")} icon="Play" size="sm" onPress={() => setStarting(true)} />
         {chat ? (
           <Button
             label={t("tkWriteTo", { name })}

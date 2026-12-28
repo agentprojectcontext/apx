@@ -7,7 +7,7 @@ import type { TaskStage } from "../protocol";
 import { Icon } from "../ui/Icon";
 import { Button, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
-import { activeNow, looksAgain } from "./taskWords";
+import { activeNow, looksAgain } from "./taskStands";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;
@@ -18,14 +18,14 @@ export function TaskProgress({
   task,
   stages,
   waits,
-  onWork,
+  onStage,
 }: {
   task: Task;
   stages: TaskStage[];
   /** Since when it waits for the owner. */
   waits?: string | undefined;
-  /** Shows what was done; none while nothing was. */
-  onWork?: (() => void) | undefined;
+  /** Opens the chat where a finished stage was done. */
+  onStage?: ((stage: TaskStage) => void) | undefined;
 }) {
   const type = useType();
   const s = useStyles();
@@ -60,7 +60,7 @@ export function TaskProgress({
           when={stage.state === "done" ? (stage.done_at ?? stage.updated_at) : stage.updated_at}
           links={stage.evidence}
           {...(stage.state === "doing" && waits ? { waits } : {})}
-          {...(stage.state === "done" && onWork ? { onWork } : {})}
+          {...(stage.state === "done" && onStage ? { onOpen: () => onStage(stage) } : {})}
           last={i === shown.length - 1 && !active}
         />
       ))}
@@ -81,7 +81,7 @@ function Line({
   when,
   links = [],
   waits,
-  onWork,
+  onOpen,
   last,
 }: {
   state: TaskStage["state"];
@@ -92,7 +92,7 @@ function Line({
   when?: string | undefined;
   links?: TaskStage["evidence"];
   waits?: string;
-  onWork?: () => void;
+  onOpen?: () => void;
   last: boolean;
 }) {
   const type = useType();
@@ -133,11 +133,11 @@ function Line({
         ) : state === "pending" || !when ? null : (
           <View style={s.when}>
             <Text style={type.meta}>{ago(when)}</Text>
-            {onWork ? (
+            {onOpen ? (
               <>
                 <Text style={type.meta}>·</Text>
-                <Text accessibilityRole="button" suppressHighlighting style={s.work} onPress={onWork}>
-                  {t("tkSeeWork")}
+                <Text accessibilityRole="button" suppressHighlighting style={s.work} onPress={onOpen}>
+                  {t("tkSeeInChat")}
                 </Text>
               </>
             ) : null}

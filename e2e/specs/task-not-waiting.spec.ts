@@ -39,7 +39,7 @@ for (const width of [1280, 390])
       await panel.getByRole("button", { name: "Principal" }).click();
       await expect.poll(() => store.inputs.pending(chat.id).length).toBe(0);
 
-      await expect(panel.getByRole("button", { name: "Abrir el chat con Vera" }).first()).toBeVisible();
+      await expect(panel.getByRole("textbox", { name: "Respondele a Vera" })).toBeVisible();
       await page.screenshot({ path: info.outputPath(`espera-${width}.png`) });
       await panel.getByRole("button", { name: "Ya no me espera" }).click();
       await expect(panel.getByText("Necesita tu respuesta para seguir")).toHaveCount(0);
@@ -66,15 +66,16 @@ test("a contact's request is given to an agent, or answered in their chat", asyn
     await page.setViewportSize({ width: 1280, height: 844 });
     await page.goto(`${h.env.core.url}/?lang=es#view=tasks&task=${id}`);
     const notice = page.getByRole("region", { name: / te pidió esto$/ });
+    const head = page.locator(".taskhead");
     await expect(notice.getByRole("button", { name: /^Escribirle a / })).toBeVisible();
     await page.waitForTimeout(400);
     await page.screenshot({ path: info.outputPath("pedido.png") });
-    await notice.getByRole("button", { name: "Convertir en tarea" }).click();
-    const dialog = page.getByRole("dialog", { name: "¿Convertir este pedido en tarea?" });
+    await head.getByRole("button", { name: "Empezar", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "¿Quién se ocupa de esto?" });
     await dialog.getByRole("combobox", { name: "Responsable" }).click();
     await page.getByRole("option").first().click();
     await page.screenshot({ path: info.outputPath("convertir.png") });
-    await dialog.getByRole("button", { name: "Convertir en tarea" }).click();
+    await dialog.getByRole("button", { name: "Empezar", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => h.store.tasks.get(id)?.kind).toBe("task");
     expect(h.store.tasks.get(id)?.assignee).toBeTruthy();

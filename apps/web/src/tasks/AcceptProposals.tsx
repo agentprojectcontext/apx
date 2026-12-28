@@ -40,7 +40,9 @@ export function AcceptProposals({
       (agent) => agent.id !== task.reviewer,
     );
     const existing = options.find((a) => a.id === task.assignee);
-    const assignee = options.find((a) => a.id === choice.assignee) ?? existing;
+    // One the owner starts asks only for a yes: the super-agent does it unless they pick somebody else.
+    const usual = task.proposed ? undefined : options.find((a) => a.kind === "secretary");
+    const assignee = options.find((a) => a.id === choice.assignee) ?? existing ?? usual;
     const legacy =
       task.proposed &&
       !task.proposal_intent &&
@@ -51,8 +53,10 @@ export function AcceptProposals({
     const capture = Boolean(task.proposed && (task.proposal_intent === "capture" || (legacy && choice.save_proposal)));
     return { task, choice, options, existing, assignee, legacy, capture };
   });
+  // The owner's own idea is often a title and a line: that is enough to start it.
   const ready = rows.every(
-    ({ task, choice, assignee, capture }) => capture || (assignee && (choice.description ?? task.description).trim()),
+    ({ task, choice, assignee, capture }) =>
+      capture || (assignee && (!task.proposed || (choice.description ?? task.description).trim())),
   );
   const allCaptures = rows.every((r) => r.capture);
   const one = tasks.length === 1;
@@ -160,7 +164,7 @@ export function AcceptProposals({
                 ) : (
                   <p>{t("tasks.proposal.noAgents")}</p>
                 )}
-                {!task.description.trim() && (
+                {task.proposed && !task.description.trim() && (
                   <Field label={t("tasks.proposal.brief")}>
                     {(id) => (
                       <Textarea

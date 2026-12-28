@@ -17,6 +17,7 @@ export function NewTaskPage({
   create,
   created,
   kind = "task",
+  idea = false,
 }: {
   data: Workspace;
   back: () => void;
@@ -25,6 +26,8 @@ export function NewTaskPage({
   created: (task: Task) => void;
   /** The type it starts as: the one of the list it is added from. */
   kind?: Task["kind"];
+  /** An idea is a title and a line: the rest comes when it starts. */
+  idea?: boolean;
 }) {
   const theme = useTheme();
   const s = useStyles();
@@ -63,7 +66,7 @@ export function NewTaskPage({
   return (
     <Page>
       <TopBar
-        title={t("tkNew")}
+        title={t(idea ? "tkNewIdea" : "tkNew")}
         back={back}
         right={<Button label={t("tkCreate")} size="sm" busy={busy} disabled={!title.trim()} onPress={submit} />}
       />
@@ -73,7 +76,7 @@ export function NewTaskPage({
             autoFocus
             value={title}
             onChangeText={setTitle}
-            placeholder={t("tkTitleHint")}
+            placeholder={t(idea ? "tkIdeaHint" : "tkTitleHint")}
             placeholderTextColor={theme.fgSubtle}
             accessibilityLabel={t("tkTitle")}
             maxLength={200}
@@ -84,7 +87,7 @@ export function NewTaskPage({
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder={t("tkDescriptionHint")}
+            placeholder={t(idea ? "tkIdeaLine" : "tkDescriptionHint")}
             placeholderTextColor={theme.fgSubtle}
             accessibilityLabel={t("tkDescription")}
             maxLength={10_000}
@@ -92,7 +95,7 @@ export function NewTaskPage({
             style={s.description}
           />
         </Card>
-        <TaskFields data={data} value={values} onChange={change} />
+        {idea ? null : <TaskFields data={data} value={values} onChange={change} />}
         {values.kind === "errand" ? <ErrandPlaceFields value={place} onChange={setPlace} /> : null}
       </Screen>
     </Page>

@@ -1,23 +1,11 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Task } from "../hooks/useWorkspace";
-import { type Key, t } from "../i18n";
+import { t } from "../i18n";
 import { Icon } from "../ui/Icon";
 import { makeStyles, useTheme } from "../ui/theme";
 import { TaskTile } from "./TaskTile";
-import { markOf, type TaskMark } from "./taskLists";
-
-const MARK: Record<TaskMark, Key> = {
-  waiting: "tkAtWaiting",
-  paused: "tkAtPaused",
-  scheduled: "tkAtScheduled",
-  queued: "tkAtQueued",
-  working: "tkAtWorking",
-  pending: "tkAtPending",
-  done: "tkAtDone",
-  dropped: "tkAtDropped",
-  expired: "tkOutcomeExpired",
-};
+import { stateOf } from "./taskWords";
 
 /** An answer that went through many tasks shows the first ones; the rest on a tap. */
 const SHOWN = 3;
@@ -33,8 +21,7 @@ export function TaskChips({ ids, tasks, open }: { ids: string[]; tasks: readonly
   return (
     <View style={s.chips}>
       {shown.map((task) => {
-        const mark = markOf(task);
-        const word = t(MARK[mark]);
+        const { word, tone } = stateOf(task);
         return (
           <Pressable
             key={task.id}
@@ -48,7 +35,9 @@ export function TaskChips({ ids, tasks, open }: { ids: string[]; tasks: readonly
             <Text numberOfLines={1} style={s.title}>
               {task.title}
             </Text>
-            <Text style={[s.mark, mark === "waiting" ? s.waiting : mark === "done" && s.done]}>{word}</Text>
+            <Text style={[s.mark, tone !== "neutral" && { color: theme.tones[tone].fg, fontWeight: "600" }]}>
+              {word}
+            </Text>
             <Icon name="ChevronRight" size={14} color={theme.fgMuted} />
           </Pressable>
         );
@@ -100,6 +89,4 @@ const useStyles = makeStyles((theme) => ({
   more: { minHeight: 32, justifyContent: "center", paddingHorizontal: 12 },
   title: { flexShrink: 1, color: theme.fg, fontSize: 14 },
   mark: { color: theme.fgMuted, fontSize: 13 },
-  waiting: { color: theme.warningSoftFg, fontWeight: "600" },
-  done: { color: theme.brandSoftFg, fontWeight: "600" },
 }));

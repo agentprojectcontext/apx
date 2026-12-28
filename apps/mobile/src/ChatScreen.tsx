@@ -14,7 +14,8 @@ import type { Creds } from "./creds";
 import { dayLabel } from "./format";
 import { channelIdentity, engineName, isWorking, routineName, threadContext } from "./hooks/chatSelectors";
 import { continueSession, sessionState } from "./hooks/continueSession";
-import { takeToChat } from "./hooks/taskChat";
+import { taskTalk } from "./hooks/taskTalk";
+import { type TaskDetail, useTaskDetail } from "./hooks/useTaskDetail";
 import { useThread } from "./hooks/useThread";
 import type { Thread, Workspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
@@ -30,8 +31,9 @@ import {
   supersededRestarts,
   withOthers,
 } from "./protocol";
-import { FromTask, TaskToChat } from "./tasks/TaskToChat";
-import { takesWords } from "./tasks/takesWords";
+import { FromTask } from "./tasks/FromTask";
+import { messageOfStage, talkHint } from "./tasks/talkOf";
+import { HINT_KEY } from "./tasks/taskWords";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
@@ -49,6 +51,7 @@ import {
   ActivityPill,
   AgentAvatar,
   BottomSheet,
+  Button,
   EmptyState,
   Fade,
   HatMark,
@@ -64,6 +67,11 @@ import { ModelSheet } from "./ui/ModelSheet";
 import { MediaClient } from "./ui/media/context";
 import { PersonAvatar } from "./ui/PersonAvatar";
 import { makeStyles, useTheme } from "./ui/theme";
+
+/** Where to show a chat from: one of its messages, or a moment. */
+export type ChatSpot = string | { at: string };
+
+const UNREAD = () => Promise.reject(new Error("no task to read"));
 
 export function ChatScreen({
   creds,
@@ -82,14 +90,15 @@ export function ChatScreen({
   onOpenRun,
   onRoutine,
   refreshInputs,
+  loadTask = UNREAD,
   write,
 }: {
   creds: Creds;
   onUnpair: () => void;
   /** The chat as the list knows it, until the live one loads. */
   base: Thread;
-  /** A message to scroll to and light for a moment once it is loaded (a shared file's). */
-  focus?: string;
+  /** A message to scroll to and light for a moment once it is loaded (a shared file's), or the moment to show it from. */
+  focus?: ChatSpot;
   data: Workspace;
   onBack: () => void;
   onSwitch: () => void;
@@ -103,25 +112,30 @@ export function ChatScreen({
   onOpenTask?: (id: string) => void;
   /** A routine's runs, newest first, for the picker of a routine's chat. */
   routineRuns?: (routineId: string, limit?: number) => Promise<RoutineRun[]>;
-  /** Shows another run of the same routine in this chat's place. */
+  /** Shows another chat in this one's place: a routine's other run, the one its task goes on in. */
   onOpenRun?: (id: string) => void;
   /** Opens a routine's page. */
   onRoutine?: (routineId: string) => void;
   refreshInputs?: () => Promise<void>;
+  /** Reads a task, to know which of its chats goes on. */
+  loadTask?: (id: string) => Promise<TaskDetail>;
   /** Opened to write in it, from a task. */
   write?: boolean | undefined;
 }) {
   const theme = useTheme();
   const s = useStyles();
   const live = useThread(creds, base.id, onUnpair, refreshInputs);
-  const client = live.client;
   const thread = (live.thread as Thread | undefined) ?? base;
-  // A task's work, or its old conversation: to look at, or to go on with (DECISIONS.md#d-331).
-  const work = data.tasks.find((item) => item.id === thread.task_id || item.thread_id === thread.id);
-  // While it goes on the owner writes to who works it, right there (DECISIONS.md#d-348).
-  const talks =
-    work && thread.task_id === work.id && !thread.engine && !thread.parent_id && takesWords(work) ? work : undefined;
-  const from = data.tasks.find((item) => item.id === (thread.from_task ?? thread.about_task));
+  // One of a task's chats: the one it is written in now has the box, an earlier one leads there (DECISIONS.md#d-355).
+  const work = data.tasks.find(
+    (item) => item.id === (thread.task_id ?? thread.about_task) || item.thread_id === thread.id,
+  );
+  const { detail } = useTaskDetail(work?.id, work?.activity_at, loadTask);
+  const talk = work && taskTalk(work, data, detail);
+  const here = talk?.thread.id === thread.id;
+  const earlier = talk && detail && !here && !thread.engine && !thread.parent_id ? talk : undefined;
+  const writes = here || (!earlier && thread.owner_writes !== false);
+  const from = data.tasks.find((item) => item.id === thread.from_task);
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   // Kept to read: it still shows who answered there, a hat now, and goes on with its project's one agent.
   const were = thread.former ? data.former.filter((item) => thread.agent_ids.includes(item.id)) : [];
@@ -138,7 +152,9 @@ export function ChatScreen({
   // A routine's chat is one of its runs: its header names the routine and which run, and switches to another.
   const routineId = thread.kind === "routine" ? thread.routine_id : undefined;
   const routine = routineId ? data.routines.find((item) => item.id === routineId) : undefined;
-  const title = routineId ? (routine?.name ?? routineName(thread)) : thread.title || name;
+  // Its task is the page behind: the chat says who it is with, and under it which task.
+  const ofWork = work && !thread.engine && !thread.parent_id ? work : undefined;
+  const title = routineId ? (routine?.name ?? routineName(thread)) : ofWork ? name : thread.title || name;
   const fresh = isNewChat(base.id);
   // What is typed stays as the chat's draft until it is sent.
   const [text, setTextNow] = useState(() => draftOf(base.id));
@@ -166,10 +182,7 @@ export function ChatScreen({
   }, []);
   // What waits for the agent's next turn sits below the chat, in the order it will run, not where it was written.
   const line = useMemo(() => inLine(live.messages), [live.messages]);
-  const { pending, transcript } = useMemo(
-    () => pendingChat(live.messages, thread.owner_writes !== false),
-    [live.messages, thread.owner_writes],
-  );
+  const { pending, transcript } = useMemo(() => pendingChat(live.messages, writes), [live.messages, writes]);
   const rows = useMemo(() => withDays(transcript).reverse(), [transcript]);
   const queue = useMemo(() => ({ actions: live.waiting }), [live.waiting]);
   // Someone else waits for an answer that failed; the notice about it leads here.
@@ -196,12 +209,13 @@ export function ChatScreen({
   const focused = useRef(false);
   useEffect(() => {
     if (!focus || focused.current || !settled) return;
-    const index = rows.findIndex((row) => row.kind !== "day" && row.message.id === focus);
+    const spot = typeof focus === "string" ? focus : messageOfStage({ done_at: focus.at }, live.messages);
+    const index = rows.findIndex((row) => row.kind !== "day" && row.message.id === spot);
     if (index < 0) return;
     focused.current = true;
-    setFlash(focus);
+    setFlash(spot);
     requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0.5 }));
-  }, [focus, rows, settled]);
+  }, [focus, rows, settled, live.messages]);
   useEffect(() => {
     if (!flash) return;
     const off = setTimeout(() => setFlash(undefined), 2000);
@@ -291,8 +305,8 @@ export function ChatScreen({
         ? t("waitsForYourAnswer")
         : routineId
           ? runWhen(thread.updated_at)
-          : // A stage's chat is named after it: which task it is goes here. Else a hat says enough of where it is.
-            (thread.stage && work?.title) ||
+          : // A hat says enough of where it is.
+            work?.title ||
             (hats.length && data.projects.find((item) => item.id === thread.project_id)?.name) ||
             threadContext(thread, data);
   const avatar = engine ? (
@@ -301,9 +315,13 @@ export function ChatScreen({
     <AgentAvatar name={name} blob={face?.blob} id={face?.id} size={30} hat={hat?.look} />
   );
   const actions: TopAction[] = [
-    routineId
-      ? { icon: "History", label: t("rtPickRun", { name: title }), onPress: () => setSheet("runs") }
-      : { icon: "SquarePen", label: t("newChat"), onPress: onNewChat },
+    ...(ofWork
+      ? []
+      : [
+          routineId
+            ? { icon: "History" as const, label: t("rtPickRun", { name: title }), onPress: () => setSheet("runs") }
+            : { icon: "SquarePen" as const, label: t("newChat"), onPress: onNewChat },
+        ]),
     // A new chat has nothing to rename, archive or delete until its first message makes it.
     ...(fresh ? [] : [{ icon: "MoreHorizontal" as const, label: t("chatOptions"), onPress: () => setSheet("menu") }]),
   ];
@@ -319,9 +337,15 @@ export function ChatScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            routineId ? t("rtPickRun", { name: title }) : hat ? t("agentInHat", { name, hat: hatName(hat) }) : name
+            ofWork
+              ? t("tkSeeTask")
+              : routineId
+                ? t("rtPickRun", { name: title })
+                : hat
+                  ? t("agentInHat", { name, hat: hatName(hat) })
+                  : name
           }
-          onPress={routineId ? () => setSheet("runs") : onSwitch}
+          onPress={ofWork ? onBack : routineId ? () => setSheet("runs") : onSwitch}
           style={s.who}
         >
           <View>
@@ -383,7 +407,7 @@ export function ChatScreen({
           </View>
         </Pressable>
       </TopBar>
-      {from ? <FromTask task={from} about={Boolean(thread.about_task)} open={onOpenTask} /> : null}
+      {from ? <FromTask task={from} open={onOpenTask} /> : null}
       {!settled ? (
         <View style={s.empty} />
       ) : showsStartHint({ rows: rows.length, working, fresh, loaded: Boolean(live.thread) }) ? (
@@ -454,13 +478,13 @@ export function ChatScreen({
                           last={item.message.id === live.messages.at(-1)?.id}
                           client={live.client}
                           // A card in a chat the owner only looks at has no buttons to write with.
-                          {...(thread.owner_writes !== false && { send: (words: string) => live.send(words) })}
+                          {...(writes && { send: (words: string) => live.send(words) })}
                           respond={live.respond}
                           goOn={(thread, mode) => live.client.call("threads.go_on", { thread, mode })}
                           continueSession={(session) => continueSession(live.client, session)}
                           sessionState={(session) => sessionState(live.client, session)}
                           {...(onOpenThread ? { openThread: onOpenThread } : {})}
-                          {...(onOpenThread && thread.owner_writes !== false
+                          {...(onOpenThread && writes
                             ? { hatChat: { thread, projects: data.projects, agents, openThread: onOpenThread } }
                             : {})}
                           {...(onOpenTask ? { tasks: data.tasks, openTask: onOpenTask } : {})}
@@ -487,14 +511,17 @@ export function ChatScreen({
       {live.computer ? <ComputerProgress stage={live.computer} /> : null}
       {live.error ? <Text style={s.error}>{live.error}</Text> : null}
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
-      {thread.owner_writes === false && work && !talks ? (
-        <TaskToChat
-          task={work}
-          data={data}
-          take={client && ((id) => takeToChat(client, id))}
-          openThread={(id) => onOpenThread?.(id)}
-        />
-      ) : thread.owner_writes === false && !talks ? (
+      {earlier ? (
+        <View style={s.readOnly}>
+          <Text style={s.readOnlyText}>{t("tkEarlierChat")}</Text>
+          <Button
+            label={t("tkEarlierChatNow", { name: earlier.name })}
+            size="sm"
+            variant="secondary"
+            onPress={() => onOpenRun?.(earlier.thread.id)}
+          />
+        </View>
+      ) : !writes ? (
         // The core decides where the owner writes (DECISIONS.md#d-311).
         <View style={s.readOnly}>
           <View style={s.readOnlyLine}>
@@ -545,6 +572,7 @@ export function ChatScreen({
             busy={working}
             stopping={live.stopping}
             agentName={name}
+            {...(work && talk && here ? { hint: t(HINT_KEY[talkHint(work, talk.own)], { name }) } : {})}
             model={engine ? engineName(engine) : choiceLabel(effective, [], t, t("router"))}
             usage={usageText(live.usage)}
           />

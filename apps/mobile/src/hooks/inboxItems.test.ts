@@ -169,7 +169,7 @@ test("what a person asked goes to an agent or is answered in their chat, not in 
   const notices = [notice("n1", { kind: "task", ref: "task_1", thread_id: "work" })];
   const [item] = inboxItems(data({ notices, tasks: [asked], threads: [thread("work"), ...chats] }));
   assert.equal(item?.label, "inboxRequest");
-  assert.deepEqual(item?.primary, { label: "tkConvert", action: { kind: "start", task: "task_1" } });
+  assert.deepEqual(item?.primary, { label: "tkStart", action: { kind: "start", task: "task_1" } });
   assert.deepEqual(item?.secondary, { label: "writeThem", action: { kind: "open", thread: "chat1" } });
   assert.deepEqual(item?.more, [{ label: "view", action: { kind: "task", task: "task_1" } }]);
   // Nobody to write to here: it can still be seen. Once an agent has it, it is a task like any other.

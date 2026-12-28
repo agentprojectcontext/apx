@@ -39,7 +39,7 @@ test("existing tasks regroup and detach over HTTP/WS without losing history or s
     assert.equal(linked.thread_id, child.thread_id);
     assert.equal(linked.assignee, child.assignee);
     assert.equal(linked.state, child.state);
-    assert.equal(linked.status, child.status);
+    assert.equal(linked.status, before.task.status);
     const after = await env.client.call("tasks.get", { task: child.id });
     assert.deepEqual(after.sessions, before.sessions);
     assert.deepEqual(after.comments, before.comments);

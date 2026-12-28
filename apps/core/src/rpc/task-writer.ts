@@ -1,7 +1,8 @@
 // Who may change a task, and what its agent keeping its plan or stages says about it: shared by tasks.* handlers.
 import type { Task } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
-import { boardScope, columnsOf, visibleTask } from "../domain/tasks.ts";
+import { beforeDoing } from "../domain/task-session.ts";
+import { boardScope, visibleTask } from "../domain/tasks.ts";
 import { ancestors } from "../engine/ancestry.ts";
 import { unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
@@ -24,11 +25,5 @@ export function writableTask(store: Store, id: string, ctx: CallContext, get?: (
 
 /** Its agent writing the plan or the stages is working on it: the card moves to doing without a call of its own. */
 export function startsDoing(store: Store, task: Task, ctx: CallContext): boolean {
-  const columns = columnsOf(store).map((c) => c.id);
-  return (
-    Boolean(ctx.agent) &&
-    ctx.agent?.id === task.assignee &&
-    task.state === "open" &&
-    columns.indexOf(task.status) < columns.indexOf("doing")
-  );
+  return Boolean(ctx.agent) && ctx.agent?.id === task.assignee && beforeDoing(store, task);
 }

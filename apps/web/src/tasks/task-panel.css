@@ -1,15 +1,10 @@
 /* A task's panel: project chip over its title, a state line, what waits on the owner, the request, the result, the
    sessions card, folded details and history, and its actions at the foot (Drawer `footer`). */
-.taskpanel .drawer__title {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
 .taskpanel .taskpanel__project {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
   height: 22px;
   padding: 0 8px;
   border: 0;
@@ -38,16 +33,9 @@
   align-items: center;
   gap: 6px 8px;
 }
-.taskpanel__column {
-  width: auto;
-  min-width: 132px;
-}
 .taskpanel__due .apx-datewrap,
 .taskpanel__due .apx-datefield {
   width: auto;
-}
-.taskpanel__ended {
-  gap: 4px;
 }
 .taskpanel__since {
   color: var(--apx-fg-muted);
@@ -91,17 +79,6 @@
   margin-top: 2px;
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
-}
-
-.taskpanel__answer {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-}
-.taskpanel__answer > :first-child {
-  flex: 1;
-  min-width: 0;
 }
 
 .taskpanel__noticeacts {
@@ -185,14 +162,7 @@
   background: var(--apx-surface);
   min-width: 0;
 }
-.taskpanel__ask {
-  display: grid;
-  gap: 4px;
-  justify-items: end;
-  min-width: 0;
-}
 .taskpanel__ask > :first-child {
-  justify-self: stretch;
   min-width: 0;
 }
 .taskpanel__error {

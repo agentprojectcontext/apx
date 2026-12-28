@@ -1,18 +1,6 @@
 /* A task an agent keeps: where it stands, and its stages as a line of time. */
-.taskview__title {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  overflow-wrap: anywhere;
-}
-.drawer--page .taskview__title {
-  gap: 16px;
-  font-size: var(--apx-text-xl);
-  line-height: 1.25;
-}
 .taskview__standing {
-  display: block;
-  margin-top: 4px;
+  margin: 0;
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-md);
   font-weight: var(--apx-weight-regular);
@@ -42,7 +30,7 @@
   -webkit-line-clamp: 2;
 }
 /* Its progress, and beside it, where there is room, what was asked and what it keeps. */
-.taskview > .taskpanel__body {
+.taskpanel__body.taskview {
   container: taskview / inline-size;
 }
 .taskview__cols,
@@ -71,39 +59,6 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-/* Under a task's work: nobody writes there, and the owner may take it to a chat of theirs. */
-.tasktake {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  min-width: 0;
-}
-.tasktake > div {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-/* Too narrow for both in a row, the button takes the whole one. */
-.tasktake > .apx-btn {
-  flex: 0 1 auto;
-}
-@media (max-width: 767px) {
-  .tasktake > .apx-btn {
-    flex-basis: 100%;
-  }
-}
-.tasktake p {
-  margin: 2px 0 0;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-sm);
-}
-.chat > .tasktake {
-  flex: none;
-  padding: 12px 20px;
-  border-top: 1px solid var(--apx-border);
-}
 .fromtask {
   display: grid;
   gap: 10px;
@@ -124,16 +79,11 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
 }
-/* What is done to the task, in sight: at the end of its state's row, and in the notice of an active one. */
+/* What an active one offers: lasting longer, or ending now. */
 .taskview__acts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.taskview__acts [aria-pressed="true"] {
-  background: var(--apx-fill-strong);
-  color: var(--apx-fg);
-  box-shadow: inset 0 0 0 1px var(--apx-border-strong);
 }
 .taskview__active .taskview__acts {
   margin-top: 10px;
@@ -163,16 +113,24 @@
 .taskview__active p {
   margin: 2px 0 0;
 }
-.taskview__paused {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--apx-radius-md);
+/* Nobody is on it now, or it could not be read: what happens, and what can be done. */
+.taskview__note {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 12px 14px;
+  border-radius: var(--apx-radius-lg);
   background: var(--apx-fill);
-  font-size: var(--apx-text-sm);
+}
+.taskview__note strong {
+  font-weight: var(--apx-weight-semibold);
+}
+.taskview__note p {
+  margin: 0;
+  color: var(--apx-fg-muted);
+}
+.taskview__note > .apx-btn {
+  margin-top: 6px;
 }
 .progress__head {
   margin: 0 0 12px;
@@ -344,19 +302,11 @@
 }
 .tasklist__line b {
   margin-right: 6px;
-  color: var(--apx-fg);
   font-weight: var(--apx-weight-medium);
 }
 .tasklist__state b {
   flex: none;
-  color: var(--apx-fg);
   font-weight: var(--apx-weight-medium);
-}
-:is(.tasklist__line, .tasklist__state) b.is-waiting {
-  color: var(--apx-warning-soft-fg);
-}
-:is(.tasklist__line, .tasklist__state) b.is-active {
-  color: var(--apx-brand-soft-fg);
 }
 .tasklist__meta {
   display: flex;
@@ -374,6 +324,13 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
   font-weight: var(--apx-weight-semibold);
+}
+/* Whose turn it is, over each part of the list: in line with the rows' own text. */
+section > h2.tasklist__head {
+  padding: 0 10px;
+}
+section + section > h2.tasklist__head {
+  margin-top: 16px;
 }
 .tasklist__row.is-stacked {
   flex-wrap: wrap;

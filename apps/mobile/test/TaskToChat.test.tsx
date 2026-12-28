@@ -1,5 +1,6 @@
-// A task's work is there to look at; the owner may go on with it in a chat of theirs, and finds the way back.
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+// A task's chat is written in from the phone however the task stands; an earlier one leads to the one that goes on, and
+// a loose one finds the way back (DECISIONS.md#d-355).
+import { fireEvent, render } from "@testing-library/react-native";
 import * as Crypto from "expo-crypto";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ChatScreen } from "../src/ChatScreen";
@@ -7,8 +8,6 @@ import { takeToChat } from "../src/hooks/taskChat";
 import { useThread } from "../src/hooks/useThread";
 import { emptyWorkspace, type Task, type Thread, type Workspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
-import { TaskDetailPage } from "../src/pages/TaskDetailPage";
-import { TaskWorkPage } from "../src/pages/TaskWorkPage";
 import { type ApxClient, ApxError } from "../src/protocol";
 
 jest.mock("../src/chat/mediaFiles", () => ({}));
@@ -18,7 +17,7 @@ jest.mock("../src/hooks/useThread");
 jest.mock("../src/chat/useVoiceNote", () => ({ useVoiceNote: () => ({ state: "idle" }) }));
 jest.mock("../src/ui/ChatComposer", () => {
   const { Text } = jest.requireActual("react-native");
-  return { ChatComposer: () => <Text>composer</Text> };
+  return { ChatComposer: ({ hint }: { hint?: string }) => <Text>{hint ?? "composer"}</Text> };
 });
 
 const AT = "2026-12-23T10:00:00Z";
@@ -54,18 +53,6 @@ const data = (tasks: Task[], threads: Thread[] = []) =>
 let keys = 0;
 beforeEach(() => jest.mocked(Crypto.randomUUID).mockImplementation(() => `key-${++keys}`));
 
-const work = (item: Task, more: { threads?: Thread[]; take?: jest.Mock; openThread?: jest.Mock } = {}) => (
-  <SafeAreaProvider initialMetrics={metrics}>
-    <TaskWorkPage
-      task={item}
-      data={data([item], more.threads)}
-      back={jest.fn()}
-      load={async () => ({ entries: [{ id: "e1", at: AT, kind: "said", by: "vera", text: "14 are blurry" }] })}
-      take={more.take ?? jest.fn()}
-      openThread={more.openThread ?? jest.fn()}
-    />
-  </SafeAreaProvider>
-);
 const openChat = (thread: Thread, workspace: Workspace, more: object = {}) => {
   jest.mocked(useThread).mockReturnValue({
     thread,
@@ -89,78 +76,54 @@ const openChat = (thread: Thread, workspace: Workspace, more: object = {}) => {
   );
 };
 
-test("under the work, the button opens the owner's chat, or says why it could not", async () => {
-  const openThread = jest.fn();
-  const take = jest
-    .fn()
-    .mockResolvedValueOnce({ ok: false, reason: "busy" })
-    .mockResolvedValueOnce({ ok: true, thread: chat("th_mine") });
-  const ui = await render(work(task(), { take, openThread }));
-  await waitFor(() => expect(ui.getByText(t("tkTakeGoesHint"))).toBeVisible());
-  await fireEvent.press(ui.getByRole("button", { name: t("tkTake") }));
-  await waitFor(() => expect(ui.getByText(t("tkTakeBusy"))).toBeVisible());
-  expect(openThread).not.toHaveBeenCalled();
-  await fireEvent.press(ui.getByRole("button", { name: t("tkTake") }));
-  await waitFor(() => expect(openThread).toHaveBeenCalledWith("th_mine"));
+const detail = (primary_session?: Thread) => ({
+  loadTask: async () => ({ events: [], comments: [], sessions: [], stages: [], primary_session }),
+});
+const worker = chat("th_work", { task_id: "task_1", owner_writes: false });
+
+test("the chat of who works it has the box, stopped, delivered or ended too, and says what the words do", async () => {
+  const name = "Vera";
+  for (const [more, hint] of [
+    [{}, t("tkWriteTo", { name })],
+    [{ paused_at: AT, view: "paused" }, t("tkWriteResume", { name })],
+    [{ status: "review" }, t("tkWriteRework", { name })],
+    [{ state: "done", view: "closed" }, t("tkWriteAsk", { name })],
+  ] as const) {
+    const item = task({ assignee: "vera", ...more } as Partial<Task>);
+    const ui = await openChat(worker, data([item], [worker]), detail(worker));
+    expect(ui.getByText(hint)).toBeVisible();
+    await ui.unmount();
+  }
+});
+
+test("its header says who it is with and which task, and leads back to it", async () => {
+  const onBack = jest.fn();
+  const ui = await openChat(worker, data([task({ assignee: "vera" })], [worker]), { ...detail(worker), onBack });
+  expect(ui.getByText("Vera")).toBeVisible();
+  expect(ui.getByText("Renew the catalog")).toBeVisible();
+  expect(ui.queryByRole("button", { name: t("newChat") })).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkSeeTask") }));
+  expect(onBack).toHaveBeenCalledTimes(1);
   await ui.unmount();
 });
 
-test("once in a chat, the task and its work lead to the latest one, until the task goes on", async () => {
-  const threads = [
-    chat("th_old", { from_task: "task_1", created_at: "2026-12-20T10:00:00Z" }),
-    chat("th_new", { from_task: "task_1" }),
-  ];
-  const stopped = task({ paused_at: AT, view: "paused" });
-  const openThread = jest.fn();
-  const take = jest.fn().mockResolvedValue({ ok: true, thread: chat("th_new") });
-  const ui = await render(work(stopped, { threads, take, openThread }));
-  await waitFor(() => expect(ui.getByText(t("tkTakeYours"))).toBeVisible());
-  await fireEvent.press(ui.getByRole("button", { name: t("tkOpenChat") }));
-  await waitFor(() => expect(openThread).toHaveBeenCalledWith("th_new"));
-  // Worked on since: that chat does not know it, so a new one is offered.
-  const since = [...threads, chat("th_work", { task_id: "task_1", updated_at: "2026-12-23T11:00:00Z" })];
-  await ui.rerender(work(stopped, { threads: since, take, openThread }));
-  expect(ui.getByRole("button", { name: t("tkTake") })).toBeVisible();
-  await ui.rerender(work(task(), { threads, take, openThread }));
-  expect(ui.getByRole("button", { name: t("tkTake") })).toBeVisible();
-  await ui.unmount();
-
-  const page = await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <TaskDetailPage
-        task={stopped}
-        data={data([stopped], threads)}
-        actions={{ detail: async () => ({ events: [], comments: [], sessions: [], stages: [] }) } as never}
-        back={jest.fn()}
-        openThread={openThread}
-        talk={jest.fn()}
-      />
-    </SafeAreaProvider>,
-  );
-  expect(page.getByText(t("tkStoppedChat"))).toBeVisible();
-  await fireEvent.press(page.getByRole("button", { name: t("tkOpenChat") }));
-  expect(openThread).toHaveBeenCalledTimes(2);
-  await page.unmount();
-});
-
-test("while a task goes on, the chat where it is worked has the box", async () => {
-  const ui = await openChat(chat("th_work", { task_id: "task_1", owner_writes: false }), data([task()]));
-  expect(ui.getByText("composer")).toBeVisible();
+test("an earlier part of the work is read, and leads to the chat that goes on", async () => {
+  const onOpenRun = jest.fn();
+  const old = chat("th_old", { task_id: "task_1", owner_writes: false, created_at: "2026-12-20T10:00:00Z" });
+  const ui = await openChat(old, data([task({ assignee: "vera" })], [old, worker]), { ...detail(worker), onOpenRun });
+  expect(await ui.findByText(t("tkEarlierChat"))).toBeVisible();
+  expect(ui.queryByText(t("tkWriteTo", { name: "Vera" }))).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkEarlierChatNow", { name: "Vera" }) }));
+  expect(onOpenRun).toHaveBeenCalledWith("th_work");
   await ui.unmount();
 });
 
-test("a delivered task's work opened as a chat has the button and no box; the owner's chat has the box and the way back", async () => {
-  const item = task({ status: "review" });
-  const ui = await openChat(chat("th_work", { task_id: "task_1", owner_writes: false }), data([item]));
-  expect(ui.getByRole("button", { name: t("tkTake") })).toBeVisible();
-  expect(ui.queryByText("composer")).toBeNull();
-  await ui.unmount();
-
+test("a loose chat of the owner's has its box and the way back to the task", async () => {
   const onOpenTask = jest.fn();
   const mine = chat("th_mine", { from_task: "task_1", promoted_from: "th_work", owner_writes: true });
-  const own = await openChat(mine, data([task({ paused_at: AT })]), { onOpenTask });
+  const item = task({ paused_at: AT });
+  const own = await openChat(mine, data([item]), { onOpenTask });
   expect(own.getByText("composer")).toBeVisible();
-  expect(own.getByText(t("tkTakeLeft"))).toBeVisible();
   expect(own.queryByText(t("sessionCameFrom"))).toBeNull();
   await fireEvent.press(own.getByRole("button", { name: t("tkTakeFrom", { title: item.title }) }));
   expect(onOpenTask).toHaveBeenCalledWith("task_1");

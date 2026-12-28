@@ -119,6 +119,8 @@ export const noticeEn = {
   "notice.hat.on": "{agent} put on the {hat} hat",
   "notice.hat.changed": "{agent} changed to the {hat} hat",
   "notice.hat.off": "{agent} took the hat off",
+  "notice.task.resumed": "You resumed the task",
+  "notice.task.reopened": "You reopened the task",
   "notice.task.stalled": "Nothing was running on this task: APX asked the agent to go on or say what it waits for.",
   "notice.pairing.request": "Someone new wants to talk on a channel: approve them in Channels.",
 };

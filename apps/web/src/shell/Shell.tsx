@@ -37,7 +37,6 @@ import {
   ProjectScreen,
   ResourcesScreen,
   RoutinesScreen,
-  TaskLog,
   TaskPeek,
   TasksScreen,
   ThreadDialogs,
@@ -96,7 +95,6 @@ export function Shell() {
   const layout = computeLayout(width, panelOpen, chat && threadId != null, transcript, {
     ...own,
     floatW: beside.floatW,
-    work: beside.work != null,
     page: !chat,
   });
   // The notices are a deck of cards at the sidebar's foot, or over the list beside its rail; APX's own updates, a strip
@@ -167,11 +165,6 @@ export function Shell() {
                     <ChatWorkspace layout={layout} />
                   )}
                 </Suspense>
-                {beside.work && (
-                  <Suspense fallback={null}>
-                    <TaskLog />
-                  </Suspense>
-                )}
               </ShellLayout.Provider>
             </div>
           </main>

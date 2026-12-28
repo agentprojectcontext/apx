@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import net, { type AddressInfo } from "node:net";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import type { Task, Thread } from "../../packages/protocol/src/index.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, rpc, taskView, test } from "./kit.ts";
 
 test("a task's chat keeps the task's status live, and archived it remains readable", async ({ page }) => {
   const health = await rpc<{ code_sha: string }>("system.health", {});
@@ -32,19 +32,19 @@ test("a task's chat keeps the task's status live, and archived it remains readab
     .toBe(1);
   const session = (await rpc<{ sessions: Thread[] }>("tasks.get", { task: task.id })).sessions[0]?.id ?? "";
   await open(page, `#thread=${session}`);
-  const header = page.locator(".chat__header");
-  const status = header.locator(".chat__taskbtn .routinerow__state");
+  const header = page.locator(".taskhead");
+  const status = header.locator(".taskstate");
   await expect(status).toHaveText("En curso");
   await rpc("tasks.update", { task: task.id, awaits_owner: true });
-  await expect(status).toHaveText("Te espera");
-  await expect(status).toHaveClass(/is-waiting/);
+  await expect(status).toHaveText("Te necesita");
+  await expect(status).toHaveClass(/apx-tone--warning/);
   await rpc("tasks.update", { task: task.id, status: "review", awaits_owner: false });
-  await expect(status).not.toHaveText("Te espera");
+  await expect(status).toHaveText("Para revisar");
   await rpc("tasks.close", { task: task.id, state: "done" });
-  await expect(status).toHaveText("Listo");
-  await expect(status).toHaveClass(/is-done/);
+  await expect(status).toHaveText("Hecha");
+  await expect(status).toHaveClass(/apx-tone--brand/);
   await rpc("tasks.close", { task: task.id, state: "open" });
-  await expect(status).not.toHaveText("Listo");
+  await expect(status).not.toHaveText("Hecha");
   // Reopened, its agent may take it up again: archived once it is quiet.
   await expect
     .poll(async () => (await rpc<{ thread: Thread }>("threads.get", { thread: session })).thread.state)
@@ -55,14 +55,15 @@ test("a task's chat keeps the task's status live, and archived it remains readab
   expect(detail.sessions.every((s) => s.archived)).toBe(true);
   expect((await rpc<{ thread: Thread }>("threads.get", { thread: unrelated.id })).thread.archived).toBeFalsy();
   const before = await rpc<{ runs: unknown[] }>("runs.list", { agent: agent.id });
-  await status.click();
+  await taskView(page, "Resumen").click();
   const panel = page.getByRole("complementary", { name: task.title });
-  await panel.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "El trabajo", exact: true })).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Progreso" })).toBeVisible();
+  await taskView(panel, "Chat").click();
+  await expect(page.locator(".transcript")).toBeVisible();
   await page.evaluate((id) => {
     location.hash = `thread=${id}`;
   }, detail.sessions[0]?.id);
-  await expect(header).toContainText("Builder");
+  await expect(page.getByRole("textbox", { name: /Builder/ })).toBeVisible();
   await expect(page.locator(".chat__scroll").first()).toBeVisible();
   expect((await rpc<{ thread: Thread }>("threads.get", { thread: detail.sessions[0]?.id })).thread.archived).toBe(true);
   expect(await rpc("runs.list", { agent: agent.id })).toEqual(before);
@@ -81,7 +82,7 @@ test("a task's chat keeps the task's status live, and archived it remains readab
   expect(bounds).not.toBeNull();
   expect(bounds && bounds.x + bounds.width).toBeLessThanOrEqual(390);
   // Back on the list, the task's chat is not among the project's, archived ones included.
-  await header.getByRole("button", { name: "Volver a los chats" }).click();
+  await header.getByRole("button", { name: "Volver a las tareas" }).click();
   await expect(page.locator(".inbox__list")).toContainText("Unrelated chat");
   await expect(page.locator(".inbox__list")).not.toContainText(task.title);
   await expect(page.locator(".inboxsec__toggle")).toHaveCount(0);

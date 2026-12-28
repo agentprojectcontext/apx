@@ -2,7 +2,8 @@ import { noticeTarget } from "../../../../packages/protocol/src/notice-target.ts
 import { needsComputerReview } from "../approvalReview.ts";
 import { textOrder } from "../format.ts";
 import type { Key } from "../i18n/index.ts";
-import { askedByPerson, personChat } from "../tasks/requests.ts";
+import { personChat } from "../tasks/requests.ts";
+import { askedByPerson } from "../tasks/taskStands.ts";
 import type { IconName } from "../ui/Icon";
 import type { Tone } from "../ui/tone.ts";
 import { channelName } from "./chatSelectors.ts";
@@ -206,7 +207,7 @@ function noticeItem(
         tone: "info",
         context: ctx(name, task.person_name),
         icon: "MessageCircle",
-        primary: { label: "tkConvert", action: { kind: "start", task: task.id } },
+        primary: { label: "tkStart", action: { kind: "start", task: task.id } },
         secondary: write ?? view,
         ...(write ? { more: [view] } : {}),
       };

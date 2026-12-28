@@ -47,6 +47,7 @@ export function ChatComposer({
   thread,
   agent,
   onMade = (id) => go.madeThread(thread.id, id),
+  onSent,
   onNew = go.thread,
   prepare,
   offlineHint = true,
@@ -56,6 +57,8 @@ export function ChatComposer({
   thread: Thread;
   agent: Agent | undefined;
   onMade?: (id: string) => void;
+  /** Told once words reached a chat already made, for a box that stands outside it. */
+  onSent?: () => void;
   /** Embedded chats handle /new without navigating the full panel. */
   onNew?: (id: string) => void;
   /** Hide the repeated placeholder notice when the surrounding screen already explains the offline state. */
@@ -202,7 +205,7 @@ export function ChatComposer({
     }
     const sending = { attachments, queue };
     const deliver = (said: string) => {
-      if (!fresh) return void send(thread.id, said, { ...sending, key }).catch(giveBack);
+      if (!fresh) return void send(thread.id, said, { ...sending, key }).then(() => onSent?.(), giveBack);
       making.current = true;
       void (async () => {
         try {

@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { Thread } from "@apx/protocol";
+import { takesWords } from "@apx/protocol/task-talk";
 import type { AgentRecord } from "../domain/agents.ts";
 import { ownerActsOn } from "../domain/channels.ts";
 import { canReadChat, canReadOwnScope } from "../domain/chat-access.ts";
@@ -12,6 +13,7 @@ import { type Attachment, type Origin, publicRun, TERMINAL } from "../domain/run
 import type { Store } from "../domain/store.ts";
 import { ownerSaid } from "../domain/task-asked.ts";
 import { ownerTalksTo } from "../domain/task-input-wait.ts";
+import { toWork } from "../domain/task-session.ts";
 import { boardScope, visibleTask } from "../domain/tasks.ts";
 import { trimMessage } from "../domain/trim-parts.ts";
 import type { Aside } from "../engine/aside.ts";
@@ -23,7 +25,7 @@ import { checkWorker, HAT_RECORD, isHatRecord, wearNamed, workerFor } from "../e
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
 import { answersOwner } from "../engine/task-inbox.ts";
-import { startHeld } from "../engine/task-work.ts";
+import { sessionFor, startHeld } from "../engine/task-work.ts";
 import type { Upkeep } from "../engine/upkeep.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import { engineLabel } from "../harness/labels.ts";
@@ -32,10 +34,11 @@ import { folderInProject } from "../tools/folders.ts";
 import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
 import { attachedFiles, postWords } from "./post-words.ts";
+import { fitsAnswer, questionOf } from "./question-answer.ts";
 
-/** Said to the owner who writes where a task is worked (DECISIONS.md#d-331). */
+/** Said to the owner who writes in a task's chat that no longer goes on (DECISIONS.md#d-355). */
 const TASK_WORK =
-  "This is the work of a task, and it is not going on now: it is here to look at. Write about the task from your main chat, or go on with it in a chat of yours.";
+  "This is an earlier part of a task's work: it is here to look at. Write in the chat of who works the task now.";
 
 type SendMode = "queue" | "interrupt" | "steer" | "send";
 type ChannelSender = NonNullable<CallContext["channel"]>;
@@ -425,6 +428,13 @@ export function threadHandlers(
     "threads.create": ({ about_task, ...params }, ctx) => {
       if (!about_task) return createThread(store, params, ctx);
       return store.tx(() => {
+        // With who works it, it is that chat: the first words of the owner may come before any work (DECISIONS.md#d-355).
+        const task = store.tasks.get(about_task);
+        if (task?.assignee === params.agent_id && takesWords(task)) {
+          if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
+            throw unauthorized("only the owner writes to who works a task");
+          return sessionFor(store, task, task.assignee);
+        }
         // One per task: made meanwhile from another window or device, or its answer lost, that one goes on.
         const known = store.threads.aboutTask(about_task);
         if (known) {
@@ -432,7 +442,7 @@ export function threadHandlers(
           if (known.archived) store.threads.arrange(known.id, { archived: false });
           return store.threads.get(known.id) ?? known;
         }
-        const title = store.tasks.get(about_task)?.title;
+        const title = task?.title;
         const chat = createThread(store, { ...params, ...(title ? { title } : {}) }, ctx);
         checkAboutTask(chat.id, about_task, ctx);
         store.threads.mergeContext(chat.id, { about_task, titled: true });
@@ -538,7 +548,14 @@ export function threadHandlers(
         return channelSend(thread, agent.id, text, mode === "send" ? "queue" : mode, ctx.channel, files);
       }
       if (store.tasks.byThread(thread)) throw badRequest("task history is read-only; continue in its primary session");
-      if (mode === "interrupt") engine.interrupt(thread);
+      const question = work && mode !== "interrupt" ? questionOf(store, thread) : undefined;
+      if (question && fitsAnswer(text, attachments?.length ?? 0)) {
+        engine.respond(question.input.id, { text });
+        // They show on its card, as its answer: that is the message they became.
+        const message = store.messages.get(question.message.id) ?? question.message;
+        return { message, run: publicRun(store.runs.get(question.run.id) ?? question.run), steered: true };
+      }
+      if (mode === "interrupt" || question) engine.interrupt(thread);
       // The agent that opened an owner's session gives it its first words, then it is the owner's (DECISIONS.md#d-311).
       const opener =
         target.parent_id ??
@@ -605,6 +622,8 @@ export function threadHandlers(
       const chrome = via === "chrome" && ctx.actor === "human" && !ctx.client && !ctx.channel && !ctx.agent;
       // One commit for the words and where answers go (DECISIONS.md#d-251).
       const sent = store.tx(() => {
+        // Their words put it to work: what was left, scheduled or delivered goes on with them (DECISIONS.md#d-355).
+        if (work) toWork(store, work, "owner");
         store.threads.mergeContext(thread, {
           reply_to: contact ? { channel: contact.id, conversation: contact.conversation } : undefined,
         });
@@ -622,7 +641,7 @@ export function threadHandlers(
         });
       });
       // The task keeps what they said to who works it, as it keeps what they say about it: no agent misses it.
-      if (work) {
+      if (work?.state === "open") {
         if (text.trim())
           store.tasks.heard(work.id, [
             { text, at: sent.message.created_at, by: agent.id, message_id: sent.message.id, thread_id: thread },

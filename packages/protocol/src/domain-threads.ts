@@ -114,8 +114,8 @@ export const Thread = z.object(
     auto_title: () => z.string().optional(),
     /**
      * Whether the owner may write in this chat; the core decides and refuses their words where it is false (an
-     * agent's sub-thread, a task's work, a consult record, a chat whose agent is a hat now). See DECISIONS.md#d-311
-     * and #d-331.
+     * agent's sub-thread, a consult record, a chat whose agent is a hat now). A task's chats all say false: the one
+     * that goes on takes them all the same. See DECISIONS.md#d-311 and #d-355.
      */
     owner_writes: () => z.boolean().optional(),
     /** Someone besides the owner speaks here (an outside app, a Flow's bot): its agent puts on no hat. */

@@ -3,7 +3,7 @@ import { client } from "./client.ts";
 import { data } from "./state.ts";
 
 /** A task's history, chats, consults, subtasks and usage, loaded with its panel. */
-export type TaskDetail = Omit<Result<"tasks.get">, "task" | "comments" | "comments_truncated" | "waiting" | "talk"> & {
+export type TaskDetail = Omit<Result<"tasks.get">, "task" | "comments" | "comments_truncated" | "waiting"> & {
   /** What it waits on the owner for; left out when it could not be read, which is not the same as nothing. */
   waiting?: TaskWaiting[];
   load_error?: boolean;
@@ -23,6 +23,7 @@ export async function taskDetail(task: string): Promise<TaskDetail> {
     if (talk) data.set((s) => (s.threads[talk.id] ? {} : { threads: { ...s.threads, [talk.id]: talk } }));
     return {
       ...detail,
+      ...(talk ? { talk } : {}),
       ...(_t?.asked?.length ? { original_requests: _t.asked } : {}),
       stages: detail.stages ?? [],
       contact_updates: detail.contact_updates ?? [],

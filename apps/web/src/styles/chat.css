@@ -79,6 +79,23 @@
   min-height: 0;
   overflow-y: auto;
 }
+/* Over the box the words dissolve into the ground, with no line to cut them; the way back to the latest stays above. */
+:is(.chat, .quick, .drawer.is-chat) > .chat__scroll::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 32px;
+  margin-top: -32px;
+  background: linear-gradient(transparent, var(--chat-ground, var(--apx-bg)));
+  pointer-events: none;
+}
+:is(.chat, .quick, .drawer.is-chat) > .chat__scroll > .transcript {
+  padding-bottom: 32px;
+}
+.chat__scroll > .apx-stickyscroll__tobottom {
+  z-index: 1;
+}
 .transcript {
   display: flex;
   flex-direction: column;
@@ -292,7 +309,6 @@
   justify-content: center;
   gap: 8px;
   padding: 12px;
-  border-top: 1px solid var(--apx-border);
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-sm);
 }
@@ -565,7 +581,7 @@
   background: var(--apx-fill-strong);
 }
 
-/* A task chat: the task's state as a pill beside the title (it shows the task), and under it whose session this is. */
+/* What a routine's chat shows beside it, as a pill in its header. */
 .chat__taskbtn.apx-btn {
   flex: none;
   margin-right: 4px;
@@ -574,45 +590,16 @@
   border-radius: var(--apx-radius-pill);
   font-size: 12px;
 }
-.chat__taskbtn .apx-btn__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-/* In a narrow chat its title needs the room more. */
-.chatpanes.is-split .chat__tasksee {
-  display: none;
-}
-@media (max-width: 1240px) {
-  .chat__tasksee {
-    display: none;
-  }
-}
 .chat__taskbtn.is-on {
   background: var(--apx-fill-strong);
 }
+
+/* The line under a title that says more than who answers: its parts, dotted apart. */
 .chat__crumb.is-task > * + *::before {
   margin-right: 6px;
   color: var(--apx-fg-subtle);
   content: "·";
 }
-/* Whose session this is: a bordered button at the end of the line, the task's other sessions one pick away. */
-.chat__crumb.is-task > .chat__sessions.apx-btn {
-  height: 22px;
-  gap: 4px;
-  padding: 0 8px;
-  border-radius: var(--apx-radius-pill);
-  font-size: 11.5px;
-}
-.chat__crumb.is-task > .chat__sessions::before {
-  content: none;
-}
-.chat__crumbtask,
-.chat__taskwho {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* On a phone the header keeps the call's name: a call's "Call again" is the phone alone. */
 @media (max-width: 639px) {
   .callagain__label {

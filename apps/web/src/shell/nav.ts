@@ -794,7 +794,7 @@ export const go = {
     nav.set((s) => ({
       panel: "browser",
       browserTab: tab ?? s.browserTab,
-      ...(showsChat(s) ? {} : { view: "inbox" as const }),
+      ...(showsChat(s) ? {} : { view: "inbox" as const, ...besideTask(s) }),
     }));
   },
   toggleTools() {
@@ -813,6 +813,12 @@ export const go = {
     go.setMode(nav.get().mode === "dark" ? "light" : "dark");
   },
 };
+
+/** What the panel opens beside when it was asked for from a task open over another screen: that task. */
+const besideTask = (s: NavState): Partial<NavState> =>
+  s.taskId && (s.view === "tasks" || s.view === "project")
+    ? { inboxTaskId: s.taskId, threadId: undefined, routineId: undefined, listInFront: false }
+    : {};
 
 /** The whole chat of a task, with its panels: the task shown over the screen gives it its place. */
 export const openTaskChat = (thread: string): void => {

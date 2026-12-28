@@ -58,7 +58,6 @@ export function WorkSheet({
         [...sessions].reverse().map((session) => (
           <WorkRow
             key={session.id}
-            task={task}
             session={session}
             data={data}
             onPress={() => {
@@ -79,17 +78,7 @@ export function WorkSheet({
   );
 }
 
-function WorkRow({
-  task,
-  session,
-  data,
-  onPress,
-}: {
-  task: Task;
-  session: Thread;
-  data: Workspace;
-  onPress: () => void;
-}) {
+function WorkRow({ session, data, onPress }: { session: Thread; data: Workspace; onPress: () => void }) {
   const type = useType();
   // The live list knows if it is working now; the task's copy is from when the page was read.
   const chat = data.threads.find((item) => item.id === session.id) ?? session;

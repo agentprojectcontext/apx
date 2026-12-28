@@ -8262,8 +8262,8 @@ what is in the code and grows with each.
   description. A new request waits for the owner from its first write.
 - **The owner stops a task, and it stays stopped.** `tasks.pause` ends what runs in its chats, background commands too,
   and nothing starts there again (no helper, clock, nudge or other agent) until the owner says so: with the same method,
-  through an agent they asked in that turn, or by writing in the task's chat. What arrives meanwhile is kept and read
-  first. The task's own chat cannot stop or resume itself.
+  through an agent they asked in that turn, or by writing to who works it in the task's chat ([D-355](#d-355)). What
+  arrives meanwhile is kept and read first. The task's own chat cannot stop or resume itself.
 - **Letting it go on is stricter than an order.** An agent does it only when the owner's own message in that turn asks
   for it in words, short and theirs (not several lines, what they quote or what follows a colon), and nothing from
   outside is in what the turn read. A routine, a Flow step, a relay between agents or a message about something else is
@@ -8297,21 +8297,20 @@ what is in the code and grows with each.
   for a wait older than that message. A question is settled through the same door as its card, which delivers it once; a
   hold set by hand gives the words to the task's agent. The step carries what was sent (`passed`), set by the core, and
   the answer shows it. Approvals, sign-ins and several waits at once, a hold beside a question included, stay in the
-  task's chat; a task stopped, in review or for later does not start. "Send now" gives such a message a turn of its
+  task's chat; a message about a task stopped, in review or for later, written elsewhere, does not start it. "Send now" gives such a message a turn of its
   own, stopping the one at work as a message with files does, except a turn that is answering a task, which ends first.
   A message written again takes the place of the first in `asked`.
 - **The panel's Tasks screen has four lists** (tasks, errands, ideas, commitments), one filter and one search for all of
   them. To-dos are a state of the four, not a place: what waits for the owner. A search looks in the four at once and
-  reads older finished ones too. Tasks an agent keeps read as their progress, with a box that writes about
-  them from Home; seeing the work, stopping and deleting are all that is done by hand. The work is a log by day (`tasks.work`): the steps
-  its agents ran, by title and never their output, what they wrote and the stages that moved; nothing is answered there. Ideas, errands and commitments
-  have one action each in their row. State groups and dragging between groups are gone.
+  reads older finished ones too. Tasks an agent keeps read as their progress, with the chat of
+  who works them beside it and one button that changes how they stand ([D-355](#d-355)). `tasks.work` still gives the log by
+  day to the CLI. Ideas, errands and commitments have one action each in their row. State groups and dragging between groups are gone.
 - **A task's chats are in the task, not among the chats.** Neither the panel's Inbox and project chats nor the phone's
   Chats, menu and unread count list them; the owner follows the task. An answer whose steps read or changed a task says
   so (`task` on the step, set by the core from the call that touched it) and shows it as a chip with where it stands now.
   A proposal has its own card and a task's own chat does not point at itself, so neither gets one.
-- **The phone shows the same, simpler.** The four lists with their filter, a task as its progress and its work's log read the panel's own
-  rules for lists, looks and log pages (synced by `sync:design`). The pages that edit by hand stay for what no agent keeps, and for
+- **The phone shows the same, simpler.** The four lists with their filter and a task as its progress read the panel's own
+  rules for lists, looks, states and chats (synced by `sync:design`). The pages that edit by hand stay for what no agent keeps, and for
   every task of a core that does not say `list` yet. The car's errands and their banner are as they were.
 
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
@@ -8468,21 +8467,22 @@ Docs impact: updated `channels/overview.mdx` and `concepts/projects.mdx` under `
 and Spanish.
 
 <a id="d-331"></a>
-## D-331 — 2026-12-23 — A task's work is there to look at; the owner goes on with it in a chat of theirs
+## D-331 — 2026-12-23 — The owner may take a task's work to a chat of theirs, and the task stops
 
-The owner sees the sessions inside a task as a log. Writing in one steered the work behind the task's back: the task did
-not know, its super-agent neither. Amends [D-101](#d-101), [D-308](#d-308), [D-311](#d-311) and [D-326](#d-326), where
-the owner could write in a task's session.
+The owner writes to who works a task in its own chat, however the task stands ([D-355](#d-355)); this entry is what is
+left of the time when that chat was only to look at. Amends [D-101](#d-101), [D-308](#d-308), [D-311](#d-311) and
+[D-326](#d-326).
 
-- **The owner does not write in a task's threads.** `threads.get` says `owner_writes: false` and `threads.send`, a
-  rewind and the like refuse it. Cards there are still answered there. What the owner wants of a task they write from
-  Home about it (`about_task`), and it reaches who works it, waiting or not; on a delivery in review it is the changes
-  they ask for, and the task goes back to work with them. A stopped one keeps the words until it goes on. One message
-  reaches a task once. `apx tasks say` does the same.
-- **One way to take it over: `tasks.to_chat`.** The task stops, with all it did, and a chat of the owner's opens with the
+- **Only the chat that goes on takes the owner's words.** The chats of earlier stages, a helper's or an engine's say
+  `owner_writes: false` and `threads.send`, a rewind and the like refuse it. Cards there are still answered there. What
+  the owner writes about a task from Home (`about_task`, `apx tasks say`) reaches who works it once, waiting or not; on a
+  delivery in review it is the changes they ask for, and the task goes back to work with them. A stopped one keeps those
+  words until it goes on.
+- **One way to take it to a chat apart: `tasks.to_chat`.** The task stops, with all it did, and a chat of the owner's opens with the
   same agent and its last words (`from_task` names the task). Pressed again it is the same chat, until the task works
   again. A finished task stays finished. The work is never moved nor copied whole: the agent reads the task.
-- **A stopped task goes on with its button, or when the owner asks for it.** The chat never ends the task by itself.
+- **A stopped task goes on with its button, when the owner asks for it, or when they write to who works it.** The loose
+  chat never ends the task by itself.
 - **The Inbox has a Tasks tab** with the open tasks agents keep, each opened in the chat's place (`#inbox_task=`). The
   Tasks screen keeps its four lists and the panel at the side: both show the same task view.
 
@@ -8493,18 +8493,19 @@ Docs impact: updated `office/tasks.mdx`, `office/chat.mdx`, `devices/phone.mdx` 
 `apps/docs/src/content/docs/` in English and Spanish.
 
 <a id="d-332"></a>
-## D-332 — 2026-12-23 — What the owner writes on a task is a chat of its own, in the task
+## D-332 — 2026-12-23 — Until somebody takes a task, what the owner writes on it is a chat with their super-agent
 
 The box at the foot of a task sent to Home and took the owner there. It had none of the chat's box (files, dictation,
-model), and picking a model for one question would have changed Home's. Amends [D-326](#d-326) and [D-331](#d-331).
+model), and picking a model for one question would have changed Home's. Once somebody works the task, its chat is theirs
+and this one is no longer offered ([D-355](#d-355)). Amends [D-326](#d-326) and [D-331](#d-331).
 
-- **A task has the owner's chat with their super-agent about it**, made with its first message
+- **An idea, a proposal or anything nobody took has the owner's chat with their super-agent about it**, made with its first message
   (`threads.create` with `about_task`, kept in the chat). Each message there is about the task with nothing to add: the
   core sets it, so no app has to. It keeps the task's title. There is
   one per task: asked for again (another device, an answer that got lost) the same one comes back. It goes with the task
   when the task is deleted for good.
-- **The panel shows it in the task**, wherever a task opens: the chat's own box, its messages over it, folded to a line.
-  The phone's box opens it as a chat. It is out of the chat lists, as the task's work is.
+- **It shows as the task's chat**, wherever a task opens; the phone's box opens it as a chat. It is out of the chat
+  lists, as the task's work is.
 - **Its model is its own**, as in any chat.
 - **Answering is the same as before**: `tasks.answer` hands over the owner's own words. `threads.send` still takes an
   `about_task` for one message (`apx tasks say`, from Home). The chip that set it over Home's box is gone.
@@ -8549,6 +8550,8 @@ Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in E
 A task worked in one session carried its whole history into every turn: long tasks cost more at each step, were
 summarized over and over, and read to the owner as a pile of sessions. Amends [D-308](#d-308) and [D-162](#d-162).
 
+- **The owner sees one chat that goes on**: the box is always in the latest, an earlier one leads to it, and each done
+  stage opens where it was worked ([D-355](#d-355)).
 - **A stage's end is its session's end** (`engine/task-next-stage.ts`). When a turn ends having marked a stage done, with
   nothing worked after it and a stage left, the next part starts in a new session named after that stage, and that one
   is the task's main session from then on. What still comes back to a session (a helper, a subtask, a command left
@@ -9054,15 +9057,11 @@ and Spanish.
 
 The owner's words: an agent asked them into a browser tab and there was no way in, only a link to `127.0.0.1` that their
 phone cannot open; a task said "answer Roby" when the one waiting was another agent; the notice stayed after they had
-answered. Amends [D-331](#d-331) (nobody writes in a task's work), [D-326](#d-326) and [D-332](#d-332) (the box in a task
-is the super-agent's) and [D-345](#d-345).
+answered. Amends [D-331](#d-331), [D-326](#d-326), [D-332](#d-332) and [D-345](#d-345).
 
-- **The owner writes to who works a task, in its own chat, while the work goes on.** The core decides it
-  (`ownerTalksTo`); the task keeps their words under what they asked, so neither it nor the super-agent misses them,
-  which is what D-331 guarded against. Stopped, delivered, for later or ended, the work is only to look at, as before.
-- **The task's notice has a box for the agent that waits**, sent to its chat without opening it, and a way into that
-  chat. The box at the foot is for who works the task, with the super-agent one press away. Where nobody at work waits
-  (set by hand, asked from another place) it is still the super-agent's.
+- **The owner writes to who works a task, in its own chat**, however the task stands ([D-355](#d-355)). The core decides
+  it (`ownerTalksTo`); the task keeps their words under what they asked, so neither it nor the super-agent misses them.
+- **The task's notice says what the agent that waits asks**, with one button that goes to answer it in the task's chat.
 - **Words in the chat a hold was left from end that hold**, from any screen. A card is still answered on the card.
 - **`browser_handoff` leaves a durable card with its tab**, like a question: it outlives a restart, waits 20 minutes and
   shows in the chat, the task, the Inbox and the phone. `browser.enter` takes the owner to the tab, and opens it again in
@@ -9152,13 +9151,12 @@ beside the chat, and from the phone at a remote link, without the agent having t
 - **One that is not running says so** instead of an error page.
 
 <a id="d-352"></a>
-## D-352 — 2026-12-27 — From a task, the whole chat of who works it
+## D-352 — 2026-12-27 — From a task, the whole chat of who works it, never another's
 
 The owner's words: the box in a task shows the answer but not the browser its agent asks them into; "see where it asked"
 led to a routine that had nothing to do with it. Amends [D-332](#d-332) and [D-348](#d-348).
 
-- **The box says who it is for, the last thing said and "Open chat"**, on one tab over it. Quick words are written there;
-  anything done together (a sign-in, a browser, a file) is in the chat itself, whole, with "See task" in its header.
+- **The chat of who works it is in the task, whole**, its browser and files included ([D-355](#d-355)).
 - **A wait left from another chat leads to the chat of who works the task.** The chat it was left from is offered only
   when nobody works the task yet.
 
@@ -9194,3 +9192,40 @@ agent was working it elsewhere. Amends [D-162](#d-162).
   close a task whose release was still running.
 
 Docs impact: none; the guides already say a task is worked in its own chat.
+
+<a id="d-355"></a>
+## D-355 — 2026-12-27 — A task is one screen, its summary and its chat, and its state is a button
+
+The owner's words: "it is a mess: I open the task, it says go on, I press it and it gets stuck; below there is a chat I do
+not understand and it also says open chat"; "it is one thing: I create a task, I manage it, and the chats run behind";
+"there is no button to do something and change its state". A task had four doors to three chats: its work, a chat about
+it, a loose one, and a log. Amends [D-326](#d-326), [D-331](#d-331), [D-332](#d-332), [D-334](#d-334),
+[D-348](#d-348) and [D-352](#d-352).
+
+- **One screen, two views: Summary and Chat.** The chat is the one of who works the task; the super-agent's until
+  somebody takes it, or while it is a proposal. One rule says which (`talkOf`), the same for the panel and the phone.
+- **Its box can always be written in, and says what the words will do.** The core lets the owner write in that one chat
+  however the task stands: stopped, it resumes; not begun or for later, it starts; delivered, it goes back to work with
+  the changes; ended, it is answered and stays ended. Their own words there are the "go on" that [D-326](#d-326) asks for.
+- **How it stands is always said, in the same words everywhere**, and grouped by whose turn it is: your turn (needs you,
+  to review, proposal), under way (in progress, until a date), not moving (starts on a date, stopped since, not started).
+  One rule decides it (`standsAs`) for rows, head, chips and phone. "In progress" and not "working": a task may be active
+  only to take what comes each day.
+- **The state is the button that changes it**, with the likeliest step beside it (Stop, Resume, Start, Accept, Approve,
+  Reopen). `actsOf` lists them for both apps.
+- **The owner's yes starts it.** Starting an idea takes its title when it has no more: an idea is a title and a line, and
+  is added so. An ended task they open again goes on with its agent, however it ended. An agent or an outside app doing
+  either starts nothing by itself, as before.
+- **What waits for them comes first, with one box to answer in.** Words written there while who works the task waits on
+  one question are its answer, as its card's are, and the same turn goes on; with files or too long for an answer, they
+  take that turn's place. An approval is given on its card, and several questions open are answered each on its own.
+- **Going to a loose chat is in the "…" menu**, for whoever wants it. The log screen and "See the work" are gone: each done
+  stage opens the chat where it was done.
+- **On the phone, back from a task's chat is always to the task**, also when a notice opened the chat.
+- **The chat's box has no line over it**: what is behind fades out, as on the phone.
+
+Rejected: a sixth list by state (whose turn it is says more in three groups); writing to an ended task opening it again (a
+thank-you would start work).
+
+Docs impact: updated `office/tasks.mdx`, `office/chat.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in
+English and Spanish.

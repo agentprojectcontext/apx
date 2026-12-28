@@ -34,6 +34,7 @@ import {
   MediaGroup,
   NoticePart,
   OlderMessages,
+  TaskBlank,
   TaskDescription,
   WornHat,
 } from "../lazy.ts";
@@ -149,6 +150,7 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   const answered = useMemo(() => answerCards(messages), [messages]);
   const restarted = useMemo(() => supersededRestarts(messages), [messages]);
   const working = isWorking(thread.state);
+  const ofTask = Boolean(thread.about_task || thread.task_id);
   return (
     <ViaFilter.Provider value={via}>
       <StickyScroll
@@ -163,7 +165,7 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             <GroupPart part="empty" thread={thread} />
           </Suspense>
         )}
-        {rows.length === 0 && !working && !(thread.from_task || thread.about_task) && thread.kind !== "group" && (
+        {rows.length === 0 && !working && !(thread.from_task || ofTask) && thread.kind !== "group" && (
           <EmptyState
             icon={<Icons.MessageCircle />}
             title={t("chat.with", { name: engineLabel ?? agent?.name ?? thread.title })}
@@ -171,7 +173,12 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             {t("chat.startHint")}
           </EmptyState>
         )}
-        {(thread.from_task || thread.about_task) && !older && (
+        {rows.length === 0 && !working && ofTask && (
+          <Suspense fallback={null}>
+            <TaskBlank thread={thread} />
+          </Suspense>
+        )}
+        {thread.from_task && !older && (
           <Suspense fallback={null}>
             <FromTask thread={thread} />
           </Suspense>

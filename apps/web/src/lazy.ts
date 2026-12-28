@@ -124,11 +124,11 @@ export const ConfigModal = lazy(
 export const McpPeek = lazy(
   withPacks(["resources"], () => import("./resources/McpPeek.tsx").then((m) => ({ default: m.McpPeek }))),
 );
-export const TaskWorkFoot = lazy(() => import("./tasks/TaskToChat.tsx").then((m) => ({ default: m.TaskWorkFoot })));
-export const FromTask = lazy(() => import("./tasks/TaskToChat.tsx").then((m) => ({ default: m.FromTask })));
-export const TaskLog = lazy(
-  withPacks(["taskPanel"], () => import("./tasks/TaskLog.tsx").then((m) => ({ default: m.TaskLog }))),
+export const TaskChat = lazy(
+  withPacks(["taskPanel"], () => import("./tasks/TaskChat.tsx").then((m) => ({ default: m.TaskChat }))),
 );
+export const FromTask = lazy(() => import("./tasks/FromTask.tsx").then((m) => ({ default: m.FromTask })));
+export const TaskBlank = lazy(() => import("./tasks/FromTask.tsx").then((m) => ({ default: m.TaskBlank })));
 export const TaskPeek = lazy(() => import("./tasks/TaskPeek.tsx").then((m) => ({ default: m.TaskPeek })));
 // Shown on hover or click over the first screen, loaded when first needed: the super-agent's card, what fills a chat's
 // context, a side question, a channel account's header, and the tooltips that replace native titles.
@@ -156,7 +156,7 @@ export const RewindConfirm = lazy(() => import("./chat/RewindParts.tsx").then((m
 export const RewindEditor = lazy(() => import("./chat/RewindParts.tsx").then((m) => ({ default: m.RewindEditor })));
 // A message link's right-click menu, or an app link's button.
 export const MessageLink = lazy(() => import("./chat/LinkMenu.tsx").then((m) => ({ default: m.MessageLink })));
-// Parts only some messages carry and a task chat's header pieces.
+// Parts only some messages carry, and the way to the task from a chat that helped on it.
 export const NoticePart = lazy(() => import("./chat/parts/NoticePart.tsx").then((m) => ({ default: m.NoticePart })));
 export const InlineView = lazy(() => import("./chat/InlineView.tsx").then((m) => ({ default: m.InlineView })));
 export const ChangesPart = lazy(() => import("./chat/parts/ChangesPart.tsx").then((m) => ({ default: m.ChangesPart })));
@@ -166,9 +166,8 @@ export const SkillsPart = lazy(
 export const ImageGenerationPreview = lazy(() =>
   import("./chat/parts/ImageGenerationPreview.tsx").then((m) => ({ default: m.ImageGenerationPreview })),
 );
-export const TaskCrumb = lazy(() => import("./chat/TaskHeader.tsx").then((m) => ({ default: m.TaskCrumb })));
-export const TaskStateButton = lazy(() =>
-  import("./chat/TaskHeader.tsx").then((m) => ({ default: m.TaskStateButton })),
+export const TaskOfChat = lazy(
+  withPacks(["taskPanel"], () => import("./chat/TaskHeader.tsx").then((m) => ({ default: m.TaskOfChat }))),
 );
 export const FolderChip = lazy(() => import("./chat/composer/FolderChip.tsx").then((m) => ({ default: m.FolderChip })));
 export const PlusMenu = lazy(

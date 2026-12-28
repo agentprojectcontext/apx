@@ -1,23 +1,27 @@
 import { useMemo, useState } from "react";
-import { Pressable, type StyleProp, Text, TextInput, type TextStyle, View } from "react-native";
+import { Text, View } from "react-native";
 import { ago, dueWhen } from "../format";
+import { taskTalk } from "../hooks/taskTalk";
 import { type TaskDetail, useTaskDetail } from "../hooks/useTaskDetail";
-import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
+import type { Task, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import { planSteps, type TaskEvent } from "../protocol";
+import { Description, EditableText } from "../tasks/EditableText";
 import { ErrandPlaceEditor } from "../tasks/ErrandPlaceFields";
 import { columnName, KIND_KEY, PRIORITY_KEY, type TaskPatch, type TaskPriority, taskValues } from "../tasks/fields";
 import { type HistoryLine, historyLines } from "../tasks/history";
-import { KeptTask } from "../tasks/KeptTask";
+import { IdeaPage } from "../tasks/IdeaPage";
+import { KeptTask, type TaskPageProps } from "../tasks/KeptTask";
 import { RequestCard } from "../tasks/RequestCard";
-import { askedByPerson } from "../tasks/requests";
 import { TaskAsked, TaskContactUpdates } from "../tasks/TaskAsked";
 import { Comments } from "../tasks/TaskComments";
 import { TaskFields } from "../tasks/TaskFields";
-import { type CloseState, closeChoices, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
+import { TaskFoot } from "../tasks/TaskFoot";
+import { type CloseState, closeChoices, confirmClose, failAlert, TaskMenu } from "../tasks/TaskMenu";
 import { TaskSessionSummary } from "../tasks/TaskSessionSummary";
-import { TaskTalk } from "../tasks/TaskTalk";
 import { WorkSheet } from "../tasks/TaskWork";
+import { agentKeeps, listOf } from "../tasks/taskLists";
+import { askedByPerson } from "../tasks/taskStands";
 import { PlanCard } from "../ui/chat/PlanCard";
 import { Icon } from "../ui/Icon";
 import {
@@ -25,7 +29,6 @@ import {
   Button,
   Card,
   EmptyState,
-  IconButton,
   ListGroup,
   ListRow,
   OwnerAvatar,
@@ -71,19 +74,13 @@ const OUTCOME_KEY: Record<NonNullable<Task["outcome"]>, Key> = {
   expired: "tkOutcomeExpired",
 };
 
-type DetailProps = {
-  task?: Task;
-  data: Workspace;
-  back: () => void;
-  actions: TaskActions;
-  openThread: (id: string, message?: string) => void;
-  talk: (chat: Thread) => void;
-};
+type DetailProps = Omit<TaskPageProps, "task"> & { task?: Task };
 
-/** A task an agent keeps is read as its progress; the owner's own entries (and an older core's tasks) by their fields. */
-export function TaskDetailPage({ openWork, ...props }: DetailProps & { openWork?: () => void }) {
+/** A task an agent keeps, an idea or a proposal have their own page; errands and commitments are read by their fields. */
+export function TaskDetailPage(props: DetailProps) {
   const { task } = props;
-  if (task?.list === "tasks") return <KeptTask key={task.id} {...props} task={task} openWork={openWork} />;
+  if (task && agentKeeps(task)) return <KeptTask key={task.id} {...props} task={task} />;
+  if (task && listOf(task) === "ideas") return <IdeaPage key={task.id} {...props} task={task} />;
   return <EntryPage {...props} />;
 }
 
@@ -170,7 +167,12 @@ function EntryPage({ task, data, back, actions, openThread, talk }: DetailProps)
           agentName={(id) => data.agents.find((agent) => agent.id === id)?.name ?? ""}
         />
         <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail?.contact_updates ?? []} />
-        <Description key={`description-${task.id}`} task={task} save={(description) => update({ description })} />
+        <Description
+          title={t("tkSummary")}
+          key={`description-${task.id}`}
+          task={task}
+          save={(description) => update({ description })}
+        />
         <TaskProperties task={task} data={data} update={update} />
         {hasRelated && (
           <ListGroup>
@@ -201,7 +203,7 @@ function EntryPage({ task, data, back, actions, openThread, talk }: DetailProps)
         </ListGroup>
         <TaskHistory key={task.id} detail={detail} data={data} />
       </Screen>
-      <TaskTalk task={task} data={data} talk={talk} session={detail?.primary_session} openThread={openThread} />
+      <TaskFoot task={task} talk={taskTalk(task, data, detail)} onOpen={({ thread }) => talk(thread)} />
       {work ? (
         <WorkSheet
           task={task}
@@ -295,135 +297,6 @@ function TaskHistory({ detail, data }: { detail?: TaskDetail; data: Workspace })
   );
 }
 
-/** Text reads normally until edited; Save keeps the change and Cancel restores it. */
-function EditableText({
-  value,
-  label,
-  placeholder,
-  maxLength,
-  textStyle,
-  multiline,
-  save,
-  editing: forced,
-  onDone,
-  children,
-}: {
-  value: string;
-  label: string;
-  placeholder: string;
-  maxLength: number;
-  textStyle?: StyleProp<TextStyle>;
-  multiline?: boolean;
-  save: (text: string) => void;
-  editing?: boolean;
-  onDone?: () => void;
-  /** What shows at rest instead of the plain text (the description's markdown). */
-  children?: React.ReactNode;
-}) {
-  const theme = useTheme();
-  const s = useStyles();
-  const [own, setOwn] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const editing = own || Boolean(forced);
-  const stop = () => {
-    setOwn(false);
-    onDone?.();
-  };
-  if (!editing)
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${t("tkEdit")}: ${label}`}
-        onPress={() => {
-          setDraft(value);
-          setOwn(true);
-        }}
-        style={s.inset}
-      >
-        {children ?? <Text style={[textStyle, !value && s.placeholder]}>{value || placeholder}</Text>}
-      </Pressable>
-    );
-  return (
-    <View style={s.editing}>
-      <TextInput
-        autoFocus
-        value={draft}
-        onChangeText={setDraft}
-        placeholder={placeholder}
-        placeholderTextColor={theme.fgSubtle}
-        accessibilityLabel={label}
-        maxLength={maxLength}
-        multiline
-        submitBehavior={multiline ? "newline" : "blurAndSubmit"}
-        onSubmitEditing={
-          multiline
-            ? undefined
-            : () => {
-                save(draft);
-                stop();
-              }
-        }
-        style={[textStyle, s.input, multiline && s.inputTall]}
-      />
-      <View style={s.editActions}>
-        <Button label={t("cancel")} variant="secondary" size="sm" onPress={stop} />
-        <Button
-          label={t("save")}
-          size="sm"
-          disabled={draft === value}
-          onPress={() => {
-            save(draft);
-            stop();
-          }}
-        />
-      </View>
-    </View>
-  );
-}
-
-/** The description as markdown, with a pencil; empty, a tap adds one. */
-function Description({ task, save }: { task: Task; save: (text: string) => void }) {
-  const type = useType();
-  const theme = useTheme();
-  const s = useStyles();
-  const [editing, setEditing] = useState(false);
-  const text = task.description?.trim() ?? "";
-  return (
-    <Card style={s.descriptionCard}>
-      <View style={s.descriptionHead}>
-        <Text style={[type.meta, { flex: 1 }]}>{t("tkSummary")}</Text>
-        {editing ? null : (
-          <IconButton
-            icon="Pencil"
-            label={t("tkEdit")}
-            size={16}
-            color={theme.fgMuted}
-            onPress={() => setEditing(true)}
-            style={s.pencil}
-          />
-        )}
-      </View>
-      <EditableText
-        // A fresh draft each time the pencil opens it.
-        key={editing ? "editing" : "reading"}
-        value={task.description ?? ""}
-        label={t("tkSummary")}
-        placeholder={t("tkAddDescription")}
-        maxLength={10_000}
-        textStyle={s.description}
-        multiline
-        editing={editing}
-        onDone={() => setEditing(false)}
-        save={(next) => {
-          if (next !== (task.description ?? "")) save(next);
-        }}
-      >
-        {text ? <Markdown text={text} /> : <Text style={[s.description, s.placeholder]}>{t("tkAddDescription")}</Text>}
-      </EditableText>
-    </Card>
-  );
-}
-
 /** Where the work must arrive, one line the owner can change; empty, a tap sets it. */
 function Goal({ task, save }: { task: Task; save: (text: string) => void }) {
   const type = useType();
@@ -511,26 +384,13 @@ function History({ events, data }: { events?: TaskEvent[]; data: Workspace }) {
 
 const useStyles = makeStyles((theme) => ({
   inset: { paddingHorizontal: 4 },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 2 },
   title: { color: theme.fg, fontSize: 22, fontWeight: "600", lineHeight: 28 },
   closedTitle: { color: theme.fgMuted, textDecorationLine: "line-through" },
-  placeholder: { color: theme.fgSubtle },
   bar: { flexDirection: "row", gap: 8 },
   barButton: { flex: 1, alignSelf: "stretch", paddingHorizontal: 8 },
-  editing: { gap: 8 },
-  input: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: theme.fill,
-    textAlignVertical: "top",
-  },
-  inputTall: { minHeight: 120 },
-  editActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
   descriptionCard: { gap: 2, paddingTop: 4 },
   descriptionHead: { flexDirection: "row", alignItems: "center", paddingLeft: 4 },
   goalHead: { gap: 6, minHeight: 32 },
-  pencil: { width: 36, height: 36, marginRight: -8 },
   description: { color: theme.fg, fontSize: 14, lineHeight: 20 },
   toggleRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 14 },
   event: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14 },

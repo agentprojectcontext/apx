@@ -527,7 +527,7 @@ export const en = {
   "tasks.header.hide": "Hide the task",
   "tasks.header.task": "Task",
   "tasks.header.session": "{name}'s session",
-  "tasks.header.sessions": "The task's sessions",
+  "tasks.header.sessions": "The task's chats",
   "tasks.header.noWords": "Nothing said yet",
   "inbox.delegated.open": "Show the chats it delegated",
   "inbox.delegated.close": "Hide the chats it delegated",

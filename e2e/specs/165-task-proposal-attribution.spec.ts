@@ -48,7 +48,7 @@ for (const language of ["en", "es"] as const) {
         );
         for (const task of [legacy, unknown]) {
           await expect(row(task.title).locator(".tasklist__meta")).toHaveText(
-            language === "es" ? /^Propuesta · Creada hoy \d\d:\d\d$/ : /^Proposed · Created today \d\d:\d\d [ap]m$/i,
+            language === "es" ? /^Propuesta · Creada hoy \d\d:\d\d$/ : /^Proposal · Created today \d\d:\d\d [ap]m$/i,
           );
         }
         await expect(row(handoff.title)).not.toContainText("Creator");

@@ -76,33 +76,17 @@ export type Layout = {
   compact: boolean;
   /** The floating window's width while it pushes the page aside; 0 when it covers it, or none is open. */
   floatW: number;
-  /** The pane beside the page (common/SidePane.tsx) and how wide it may be dragged; 0 when it has no room. */
-  workW: number;
-  workMaxW: number;
 };
 
 /** What is open at the page's side (shell/sideWindows.ts), and whether that page is a chat with its list. */
-export type AtSide = { floatW?: number; work?: boolean; page?: boolean };
+export type AtSide = { floatW?: number; page?: boolean };
 
-/**
- * How the room beside the sidebar is shared with what is open at its side: the pane first, then the floating window,
- * each only while the page keeps its minimum. A chat's list may fold for the pane, never for the window alone.
- */
-function atSide(width: number, room: number, listW: number, panelOpen: boolean, own: AtSide & { panelW?: number }) {
-  const none = { floatW: 0, workW: 0, workMaxW: 0 };
-  if (width < BREAKPOINTS.floatFull || (panelOpen && width < BREAKPOINTS.panelFloat)) return none;
+/** What the page gives the floating window at its side: nothing when it would be left under its own minimum. */
+function floatRoom(width: number, room: number, listW: number, panelOpen: boolean, own: AtSide): number {
+  if (!own.floatW || width < BREAKPOINTS.floatFull || (panelOpen && width < BREAKPOINTS.panelFloat)) return 0;
   const folded = own.page ? LAYOUT.pageMinW : LAYOUT.chatMinW + (panelOpen ? LAYOUT.panelMinW : 0);
-  const float = own.floatW ? LAYOUT.floatMinW + LAYOUT.floatGap : 0;
-  const workMaxW = own.work ? Math.max(0, room - folded - float) : 0;
-  const wantsW = own.panelW || Math.min(LAYOUT.panelW, workMaxW - LAYOUT.comfort);
-  const workW = workMaxW < LAYOUT.panelMinW ? 0 : Math.min(workMaxW, Math.max(LAYOUT.panelMinW, wantsW));
-  const least = own.page || panelOpen || workW ? folded : folded + listW;
-  const left = room - workW - least - LAYOUT.floatGap;
-  const floatW =
-    own.floatW && left >= LAYOUT.floatMinW
-      ? Math.min(own.floatW, Math.max(LAYOUT.floatMinW, left - LAYOUT.comfort))
-      : 0;
-  return { floatW, workW, workMaxW: workW ? workMaxW : 0 };
+  const left = room - (own.page || panelOpen ? folded : folded + listW) - LAYOUT.floatGap;
+  return left >= LAYOUT.floatMinW ? Math.min(own.floatW, Math.max(LAYOUT.floatMinW, left - LAYOUT.comfort)) : 0;
 }
 
 /** Column widths for a viewport width, following the design's breakpoints. */
@@ -131,8 +115,8 @@ export function computeLayout(
   const ownListW = own.listW ? clamp(own.listW, LAYOUT.listMinW, LAYOUT.listMaxW) : 0;
   const defaultListW = width >= BREAKPOINTS.listWide ? LAYOUT.listW : LAYOUT.listWNarrow;
   const whole = width - sidebarW - LAYOUT.mainInset;
-  const side = atSide(width, whole, ownListW || defaultListW, panelOpen, own);
-  const taken = side.workW + (side.floatW && side.floatW + LAYOUT.floatGap);
+  const floatW = floatRoom(width, whole, ownListW || defaultListW, panelOpen, own);
+  const taken = floatW && floatW + LAYOUT.floatGap;
   // What the columns beside the sidebar share.
   const room = whole - taken;
   const narrow = width - taken < BREAKPOINTS.panelWide;
@@ -159,14 +143,12 @@ export function computeLayout(
       panelFloat,
       wideHeader: room - listW >= BREAKPOINTS.chatHeaderWide,
       compact,
-      ...side,
+      floatW,
     };
   }
   // A panel dragged wide enough to squeeze the chat under its minimum folds the list away.
   const crowded = room - panelW - (ownListW || defaultListW) < LAYOUT.chatMinW;
-  const hideList = panelOpen
-    ? (narrow || (Boolean(own.panelW) && crowded)) && chatShown
-    : side.workW > 0 && room - (ownListW || defaultListW) < LAYOUT.chatMinW;
+  const hideList = panelOpen && (narrow || (Boolean(own.panelW) && crowded)) && chatShown;
   const listW = compact ? room : hideList ? 0 : ownListW || defaultListW;
   const chatW = room - listW - (panelOpen ? panelW : 0);
   return {
@@ -179,7 +161,7 @@ export function computeLayout(
     panelFloat: false,
     wideHeader: !compact && chatW >= BREAKPOINTS.chatHeaderWide,
     compact,
-    ...side,
+    floatW,
   };
 }
 
@@ -192,7 +174,6 @@ export function layoutVars(l: Layout): Record<string, string> {
     "--shell-main-inset": `${LAYOUT.mainInset}px`,
     "--shell-list-w": `${l.listW}px`,
     "--shell-panel-w": `${l.panelW}px`,
-    "--shell-work-w": `${l.workW}px`,
     ...(l.floatW && {
       "--shell-float-w": `${l.floatW}px`,
       "--shell-pushed-w": `${l.floatW + LAYOUT.floatGap}px`,

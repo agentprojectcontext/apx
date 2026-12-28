@@ -1,151 +1,106 @@
 import "./task-talk.css";
-import type { Task, Thread } from "@apx/protocol";
-import { takesWords } from "@apx/protocol/task-talk";
-import { Button, Icons, SegmentedControl, Skeleton } from "@apx/ui";
-import { useEffect, useRef, useState } from "react";
+import type { Agent, Task, Thread } from "@apx/protocol";
+import { Button, Icons } from "@apx/ui";
+import { useEffect } from "react";
 import { ChatComposer } from "../chat/composer/ChatComposer.tsx";
 import { Transcript } from "../chat/Transcript.tsx";
 import { usePageVisible } from "../common/useInView.ts";
 import { loadThread, markRead } from "../data/actions.ts";
-import { createStore, useSlice } from "../data/createStore.ts";
-import { isWorking } from "../data/identity.ts";
-import { newChatId, useNewChat } from "../data/newChat.ts";
+import { isNewChat, useNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
-import { useT } from "../i18n/index.ts";
-import { openTaskChat } from "../shell/nav.ts";
+import type { TaskDetail } from "../data/task-detail.ts";
+import { type MessageKey, useT } from "../i18n/index.ts";
+import { type TalkHint, talkHint, talkOf } from "./talkOf.ts";
 
-/** A task whose box was asked for ("Answer Roby"), until it takes the focus. */
-const asked = createStore<{ task?: string | undefined }>({});
-export const talkAbout = (task: string): void => asked.set({ task });
+const WRITE: Record<TalkHint, MessageKey> = {
+  plain: "taskPanel.write",
+  answer: "taskPanel.write.answer",
+  resume: "taskPanel.write.resume",
+  begin: "taskPanel.write.begin",
+  rework: "taskPanel.write.rework",
+  ask: "taskPanel.write.ask",
+  proposal: "taskPanel.write.proposal",
+  about: "taskPanel.write.about",
+};
 
-const chatOf = (threads: Record<string, Thread>, task: string): Thread | undefined => {
+export type Talk = { id: string; own: boolean; thread: Thread; agent: Agent };
+
+const aboutOf = (threads: Record<string, Thread>, task: string): Thread | undefined => {
   let last: Thread | undefined;
   for (const th of Object.values(threads))
     if (th.about_task === task && (!last || th.created_at > last.created_at)) last = th;
   return last;
 };
 
+/** The chat the task is written in now (talkOf.ts), as the panel has it: not made yet, it is only shown here. */
+export function useTaskTalk(task: Task, detail: TaskDetail | undefined): Talk | undefined {
+  const boss = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary")?.id);
+  const about = useData((s) => aboutOf(s.threads, task.id));
+  const work = detail?.primary_session;
+  // Until it is read, whether its agent already has a chat is not known.
+  const at = detail || task.proposed || !task.chats ? talkOf(task, { work, about, boss }) : undefined;
+  const fresh = useNewChat(at?.id);
+  const stored = useData((s) => (at ? s.threads[at.id] : undefined));
+  const thread = stored ?? fresh ?? (work?.id === at?.id ? work : undefined);
+  const agent = useData((s) => s.agents[thread?.agent_ids[0] ?? ""]);
+  return at && thread && agent ? { ...at, thread, agent } : undefined;
+}
+
 /**
- * The owner and their super-agent about this task, in the task itself: the same box as any chat, with a model of its
- * own, and the answers over it. Its chat is made with the first message (DECISIONS.md#d-332).
+ * The box of a task, the same over its summary and in its chat, with what was typed kept between them. `onSent`: the
+ * chat those words went to.
  */
-export function TaskTalk({ task, session }: { task: Task; session: Thread | undefined }) {
+export function TaskBox({ task, talk, onSent }: { task: Task; talk: Talk; onSent?(chat: string): void }) {
   const t = useT();
-  const boss = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary"));
-  const about = useData((s) => chatOf(s.threads, task.id));
-  // Who works it, in its own chat: the box is for them while the work goes on; the super-agent is one press away.
-  const work = useData((s) => (session && (s.threads[session.id] ?? session)) || undefined);
-  const worker = useData((s) => (work && !work.engine ? s.agents[work.agent_ids[0] ?? ""] : undefined));
-  const [picked, setPicked] = useState<"work" | "boss">();
-  const going = takesWords(task);
-  const both = Boolean(going && work && worker && worker.id !== boss?.id);
-  const toWork = both && picked !== "boss";
-  const agent = toWork ? worker : boss;
-  const chat = toWork ? work : about;
-  const load = useData((s) => (chat ? s.threadLoad[chat.id] : undefined));
-  // What is not sent stays under this id also once the chat is made: neither the words nor the focus are lost.
-  const made = boss && newChatId({ agent: boss.id, task: task.id });
-  const draft = toWork ? work?.id : made;
-  const fresh = useNewChat(made);
-  const visible = usePageVisible();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  // Its agent is at work most of the time: only an answer of the super-agent opens by itself.
-  const news = !toWork && chat && (isWorking(chat.state) || chat.unread > 0);
-  useEffect(() => {
-    if (news) setOpen(true);
-  }, [news]);
-  useEffect(() => {
-    if (open && chat && load == null) void loadThread(chat.id);
-  }, [open, chat, load]);
-  const seen = open && visible && load === "ready" ? chat : undefined;
-  useEffect(() => {
-    if (seen?.unread) void markRead(seen.id);
-  }, [seen]);
-  const wanted = useSlice(asked, (s) => s.task === task.id);
-  useEffect(() => {
-    if (!wanted) return;
-    if (toWork) return setPicked("boss");
-    asked.set({ task: undefined });
-    box.current?.querySelector<HTMLElement>(".chat__composer textarea")?.focus();
-  }, [wanted, toWork]);
-  const thread = chat ?? fresh;
-  if (!agent || !draft || !thread) return null;
+  const draft = `task:${task.id}:${talk.own ? "work" : "about"}`;
   return (
-    <div className="tasktalk" ref={box}>
-      {(both || chat) && (
-        <div className="tasktalk__tray">
-          <div className="tasktalk__bar">
-            {both && boss && worker && (
-              <SegmentedControl
-                size="sm"
-                label={t("taskPanel.talk.to")}
-                value={toWork ? "work" : "boss"}
-                options={[
-                  { value: "work", label: worker.name },
-                  { value: "boss", label: boss.name },
-                ]}
-                onValueChange={(to) => {
-                  setOpen(false);
-                  setPicked(to === "work" ? "work" : "boss");
-                }}
-              />
-            )}
-            {chat && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="tasktalk__head"
-                aria-expanded={open}
-                aria-label={[t("taskPanel.talk", { name: agent.name }), !open && chat.preview]
-                  .filter(Boolean)
-                  .join(": ")}
-                leadingIcon={both ? undefined : <Icons.MessageCircle size={14} />}
-                trailingIcon={open ? <Icons.ChevronDown size={14} /> : <Icons.ChevronUp size={14} />}
-                onClick={() => setOpen(!open)}
-              >
-                {/* Beside the choice of who, their name is already said. */}
-                {!both && <b>{t("taskPanel.talk", { name: agent.name })}</b>}
-                {!open && <span>{chat.preview}</span>}
-              </Button>
-            )}
-            {/* What the box cannot show, as the browser its agent asks them into, is in the whole chat. */}
-            {chat && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="tasktalk__open"
-                aria-label={t("taskPanel.talk.openWith", { name: agent.name })}
-                leadingIcon={<Icons.Maximize2 size={13} />}
-                onClick={() => openTaskChat(chat.id)}
-              >
-                {t("taskPanel.talk.open")}
-              </Button>
-            )}
-          </div>
-          {chat && open && (
-            <div className="tasktalk__chat">
-              {load === "ready" ? (
-                <Transcript thread={chat} />
-              ) : load === "error" ? (
-                <Button variant="ghost" size="sm" onClick={() => void loadThread(chat.id)}>
-                  {t("common.retry")}
-                </Button>
-              ) : (
-                <Skeleton height={80} />
-              )}
-            </div>
-          )}
-        </div>
+    <ChatComposer
+      key={draft}
+      thread={talk.thread}
+      draftId={draft}
+      agent={talk.agent}
+      placeholder={t(WRITE[talkHint(task, talk.own)], { name: talk.agent.name })}
+      {...(onSent ? { onMade: onSent, onSent: () => onSent(talk.id) } : {})}
+    />
+  );
+}
+
+/** A chat of the task read inside it, where the task is a window over another screen. */
+export function TaskChatPane({ thread }: { thread: Thread }) {
+  const t = useT();
+  const fresh = isNewChat(thread.id);
+  const load = useData((s) => s.threadLoad[thread.id]);
+  const visible = usePageVisible();
+  useEffect(() => {
+    if (!fresh && load == null) void loadThread(thread.id);
+  }, [fresh, load, thread.id]);
+  const unread = visible && load === "ready" && thread.unread > 0;
+  useEffect(() => {
+    if (unread) void markRead(thread.id);
+  }, [unread, thread.id]);
+  if (load === "error")
+    return (
+      <div className="tasktalk__error" role="alert">
+        <Button size="sm" variant="secondary" onClick={() => void loadThread(thread.id)}>
+          {t("common.retry")}
+        </Button>
+      </div>
+    );
+  return <Transcript thread={thread} />;
+}
+
+/** Under a chat of the task nobody writes in any more: what it is, and the way to the one that goes on. */
+export function TaskOldChat({ name, onCurrent }: { name: string | undefined; onCurrent: (() => void) | undefined }) {
+  const t = useT();
+  return (
+    <div className="chat__readonly">
+      <Icons.Clock size={14} />
+      {t("taskPanel.earlierChat")}
+      {onCurrent && (
+        <Button size="sm" variant="secondary" onClick={onCurrent}>
+          {t("taskPanel.earlierChat.now", { name: name ?? t("chat.theAgent") })}
+        </Button>
       )}
-      <ChatComposer
-        key={draft}
-        thread={thread}
-        draftId={draft}
-        agent={agent}
-        placeholder={t(toWork ? "taskPanel.talk.agent" : "taskPanel.reply", { name: agent.name })}
-        onMade={() => setOpen(true)}
-      />
     </div>
   );
 }

@@ -175,17 +175,17 @@ export function answerChat(store: Store, task: Task) {
 }
 
 /**
- * The owner writes to who works a task in its own chat while the work goes on, or where it waits for them; stopped,
- * delivered, for later or ended it is to look at (DECISIONS.md#d-348). The task whose work it is, else undefined.
+ * The owner writes to who works a task in its own chat, however the task stands, or where it waits for them; an earlier
+ * stage's chat is to look at (DECISIONS.md#d-355). The task whose work it is, else undefined.
  */
-export function ownerTalksTo(store: Store, thread: Thread, now = new Date()): Task | undefined {
+export function ownerTalksTo(store: Store, thread: Thread): Task | undefined {
   const task = thread.task_id ? store.tasks.get(thread.task_id) : undefined;
-  if (!task || !takesWords(task, now)) return undefined;
+  if (!task || !takesWords(task)) return undefined;
   const there = [primaryTaskSession(store, task)?.id, answerChat(store, task)?.id].includes(thread.id);
   return there && !thread.engine && !thread.parent_id && !thread.archived ? task : undefined;
 }
 
-/** The owner wrote in the chat a hold was left from: that is its answer. A card is still answered on the card. */
+/** The owner wrote in the chat a hold was left from: that is its answer. A question on a card is answered in rpc/question-answer.ts. */
 export function answeredInChat(store: Store, threadId: string): string | undefined {
   const id = store.threads.get(threadId)?.task_id;
   const task = id ? store.tasks.get(id) : undefined;

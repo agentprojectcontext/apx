@@ -8,6 +8,8 @@ const LABELS = {
     back: "Volver a los chats",
     chats: /^Chats/,
     routines: /^Rutinas/,
+    tasks: /^Tareas/,
+    toTasks: "Volver a las tareas",
     unread: "1 sin leer",
     search: "Buscar chats",
     empty: "No hay chats todavía",
@@ -18,6 +20,8 @@ const LABELS = {
     back: "Back to the chats",
     chats: /^Chats/,
     routines: /^Routines/,
+    tasks: /^Tasks/,
+    toTasks: "Back to the tasks",
     unread: "1 unread",
     search: "Search chats",
     empty: "No chats yet",
@@ -105,18 +109,20 @@ for (const [width, lang] of [
       await expect.poll(() => threads.get(mine.id)?.unread).toBe(0);
       expect(unread()).toEqual([1, 1, 1]);
 
-      // A task's chat opened by link leaves the tab where the owner had it; one of theirs turns it to Chats.
-      const openChat = async (id: string, title: string) => {
-        await page.evaluate((thread) => {
+      // A task's chat opened by link is its task, and the Inbox turns to Tasks; one of theirs turns it to Chats.
+      const goTo = (id: string) =>
+        page.evaluate((thread) => {
           location.hash = `thread=${thread}`;
         }, id);
-        await expect(page.locator(".chat__header")).toContainText(title);
-        if (width < 600) await toList.click();
-      };
       await tab(labels.routines).click();
-      await openChat(work.id, "Inventory");
-      await expect(tab(labels.routines)).toBeChecked();
-      await openChat(mine.id, "Inventory by hand");
+      await goTo(work.id);
+      await expect(page.locator(".taskhead").getByRole("heading", { name: "Inventory", exact: true })).toBeVisible();
+      await expect(page.locator(".chat__header")).toHaveCount(0);
+      if (width < 600) await page.getByRole("button", { name: labels.toTasks, exact: true }).click();
+      await expect(tab(labels.tasks)).toBeChecked();
+      await goTo(mine.id);
+      await expect(page.locator(".chat__header")).toContainText("Inventory by hand");
+      if (width < 600) await toList.click();
       await expect(tab(labels.chats)).toBeChecked();
       await expect(rows).toHaveCount(1);
 

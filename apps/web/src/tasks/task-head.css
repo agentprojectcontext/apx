@@ -1,0 +1,117 @@
+/* The top of a task, the same over its summary and its chat, in the page and in a window (TaskHead.tsx). */
+.taskhead {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 92px;
+  padding: 12px 24px 10px;
+}
+.taskhead__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+}
+.taskhead__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--apx-text-lg);
+  font-weight: var(--apx-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.taskhead__row--state {
+  flex-wrap: wrap;
+}
+/* How it stands and what it asks for now stay together at the end. */
+.taskhead__acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+}
+.taskhead__icon {
+  display: contents;
+}
+.taskhead__icon > svg {
+  width: 13px;
+  height: 13px;
+}
+.taskhead .chat__sessions.apx-btn {
+  min-width: 0;
+  max-width: 180px;
+  color: var(--apx-fg-muted);
+}
+/* A window keeps it in sight while its body scrolls, over the window's own margins. */
+.drawer > .taskhead {
+  position: sticky;
+  top: -16px;
+  z-index: 3;
+  margin: -16px -16px 0;
+  padding: 14px 16px 10px;
+  background: var(--apx-surface-raised);
+}
+.drawer.drawer--page.taskpanel {
+  padding: 0 24px;
+}
+.drawer.drawer--page > .taskhead {
+  top: 0;
+  margin: 0 -24px;
+  padding: 12px 24px 10px;
+  background: var(--apx-bg);
+}
+@media (max-width: 639px) {
+  .taskhead,
+  .drawer.drawer--page > .taskhead {
+    padding: 10px 14px 8px;
+  }
+  .drawer.drawer--page.taskpanel {
+    padding: 0 14px;
+  }
+  .drawer.drawer--page > .taskhead {
+    margin: 0 -14px;
+  }
+}
+
+/* Here it already takes the whole screen (layout.ts floatFull). */
+@media (max-width: 767px) {
+  .taskhead__larger {
+    display: none;
+  }
+}
+
+/* How a task stands, in its tone: a pill that opens what changes it, or plain words in a row. */
+.taskstate {
+  color: var(--apx-tone-soft-fg);
+}
+.taskstate.apx-btn {
+  min-width: 0;
+  background: var(--apx-tone-soft);
+  color: var(--apx-tone-soft-fg);
+}
+/* Cut short to the side only: the words are trimmed to their capitals, so a clip below would cut their tails. */
+.taskstate .apx-cap,
+.taskhead .chat__sessions .apx-cap,
+.taskpanel__project .apx-cap {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+.taskstate.apx-btn:hover,
+.taskstate.apx-btn[data-popup-open] {
+  box-shadow: inset 0 0 0 1px var(--apx-tone);
+}
+.taskblank {
+  margin: 24px auto;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+  text-align: center;
+}

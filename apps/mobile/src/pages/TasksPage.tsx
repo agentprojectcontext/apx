@@ -3,18 +3,28 @@ import { type AccessibilityActionEvent, Pressable, Text, View } from "react-nati
 import { CATEGORY_KEY } from "../car/model";
 import { TripBanner } from "../car/TripBanner";
 import { dueWhen, madeDay } from "../format";
+import { taskTalk } from "../hooks/taskTalk";
 import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { KeptMenu } from "../tasks/KeptMenu";
-import { askedByPerson, personChat } from "../tasks/requests";
+import { personChat } from "../tasks/requests";
 import { ScheduleSheet } from "../tasks/ScheduleSheet";
 import { onlyKeeps, StartSheet } from "../tasks/StartSheet";
-import { FilterChips, LIST_KEY, narrowed, TaskFilterSheet } from "../tasks/TaskFilterSheet";
+import { FilterChips, LIST_KEY, narrowed, STAND_KEY, TaskFilterSheet } from "../tasks/TaskFilterSheet";
 import { type CloseChoice, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
-import { talkOf } from "../tasks/TaskTalk";
+import { TaskRowMenu } from "../tasks/TaskMore";
 import { TaskTile } from "../tasks/TaskTile";
-import { agentKeeps, NO_FILTER, sortLists, TASK_LISTS, type TaskFilter, type TaskListId } from "../tasks/taskLists";
-import { activeNow, standing, viewWord } from "../tasks/taskWords";
+import {
+  agentKeeps,
+  byStand,
+  listOf,
+  NO_FILTER,
+  sortLists,
+  TASK_LISTS,
+  type TaskFilter,
+  type TaskListId,
+} from "../tasks/taskLists";
+import { askedByPerson, standing } from "../tasks/taskStands";
+import { stateOf } from "../tasks/taskWords";
 import { Icon } from "../ui/Icon";
 import {
   Button,
@@ -35,11 +45,12 @@ import { makeStyles, useTheme } from "../ui/theme";
 
 const DONE: CloseChoice = { state: "done", label: "tkMarkDone", icon: "CircleCheck" };
 
-/** What a new entry starts as in each list. An idea is a task nobody works on yet. */
-const NEW_KIND: Record<TaskListId, Task["kind"]> = {
+/** What a new entry starts as: an idea is a task nobody works on yet, written as a title and a line. */
+export type NewEntry = Task["kind"] | "idea";
+const NEW_KIND: Record<TaskListId, NewEntry> = {
   tasks: "task",
   errands: "errand",
-  ideas: "task",
+  ideas: "idea",
   commitments: "commitment",
 };
 const EMPTY = {
@@ -61,7 +72,6 @@ export function TasksPage({
   create,
   openThread,
   talk,
-  openWork,
   openDeleted,
   loadEnded,
   trip,
@@ -70,11 +80,10 @@ export function TasksPage({
   actions: TaskActions;
   open: (task: Task) => void;
   /** A new entry, of the type the open list holds. */
-  create: (kind: Task["kind"]) => void;
+  create: (kind: NewEntry) => void;
   openThread: (id: string) => void;
   /** The chat with the super-agent about one of them. */
   talk?: (chat: Thread) => void;
-  openWork?: (task: Task) => void;
   openDeleted: () => void;
   /** Reads older ended ones, once the owner looks for them. */
   loadEnded?: () => Promise<void>;
@@ -128,8 +137,8 @@ export function TasksPage({
         onTalk={() => {
           const person = askedByPerson(task) && personChat(data.threads, task.person_id);
           if (person) return openThread(person.id);
-          const chat = talkOf(task, data);
-          if (chat) talk?.(chat);
+          const chat = taskTalk(task, data);
+          if (chat) talk?.(chat.thread);
         }}
         onDrop={() => void actions.close(task, "dropped").then(() => setDropped(task), failAlert(task.title))}
         slid={slid === task.id}
@@ -169,7 +178,14 @@ export function TasksPage({
         {found.map((id) => (
           <View key={id}>
             {words ? <GroupLabel label={t(LIST_KEY[id])} /> : null}
-            {shown[id].map(row)}
+            {id === "tasks" && !words
+              ? byStand(shown.tasks).map(({ stand, tasks }) => (
+                  <View key={stand}>
+                    <GroupLabel label={t(STAND_KEY[stand])} />
+                    {tasks.map(row)}
+                  </View>
+                ))
+              : shown[id].map(row)}
           </View>
         ))}
         {onlyEnded || found.some((id) => shown[id].length) ? null : words || hides ? (
@@ -214,13 +230,13 @@ export function TasksPage({
           onClose={() => setFiltering(false)}
         />
       ) : null}
-      {menuTask && agentKeeps(menuTask) ? (
-        <KeptMenu
+      {menuTask && (agentKeeps(menuTask) || listOf(menuTask) === "ideas") ? (
+        <TaskRowMenu
           task={menuTask}
           actions={actions}
           onClose={() => setMenu(undefined)}
           onOpen={() => open(menuTask)}
-          {...(openWork && menuTask.list ? { onWork: () => openWork(menuTask) } : {})}
+          onStart={() => setStarting({ task: menuTask })}
         />
       ) : menuTask ? (
         <TaskMenu
@@ -280,7 +296,7 @@ export function KeptRow(props: RowProps) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
-  const word = viewWord(task);
+  const { word, tone } = stateOf(task);
   const line = standing(task);
   const project = projectOf(task, data);
   return (
@@ -290,16 +306,10 @@ export function KeptRow(props: RowProps) {
         <Text numberOfLines={2} style={[type.rowTitle, task.state !== "open" && s.closedTitle]}>
           {task.title}
         </Text>
-        {word || line ? (
-          <Text numberOfLines={2} style={type.muted}>
-            {word ? (
-              <Text
-                style={[s.word, task.view === "waiting" ? s.waiting : activeNow(task) && s.active]}
-              >{`${word}  `}</Text>
-            ) : null}
-            {line}
-          </Text>
-        ) : null}
+        <Text numberOfLines={2} style={type.muted}>
+          <Text style={[s.word, tone !== "neutral" && { color: theme.tones[tone].fg }]}>{`${word}  `}</Text>
+          {line}
+        </Text>
         {project ? (
           <Text numberOfLines={1} style={type.meta}>
             {project}
@@ -368,6 +378,11 @@ function IdeaRow(props: PendingProps) {
         <TaskTile task={task} />
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text style={[type.rowTitle, task.state !== "open" && s.closedTitle]}>{task.title}</Text>
+          {standing(task) ? (
+            <Text numberOfLines={2} style={type.muted}>
+              {standing(task)}
+            </Text>
+          ) : null}
           <View style={s.about}>
             <Icon name="Folder" size={13} color={theme.fgSubtle} />
             <Text numberOfLines={1} style={[type.meta, s.project]}>
@@ -383,8 +398,8 @@ function IdeaRow(props: PendingProps) {
       {task.state === "open" ? (
         <View style={s.quick}>
           <Button
-            label={t(onlyKeeps(task) ? "tkKeep" : "tkConvert")}
-            icon={onlyKeeps(task) ? "Check" : "Play"}
+            label={t(onlyKeeps(task) ? "tkKeep" : task.proposed ? "tkAccept" : "tkStart")}
+            icon={task.proposed ? "Check" : "Play"}
             size="sm"
             variant="secondary"
             onPress={onStart}
@@ -459,6 +474,4 @@ const useStyles = makeStyles((theme) => ({
   quick: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 74, paddingRight: 20, paddingBottom: 12 },
   quickIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.fill },
   word: { color: theme.fg, fontWeight: "600" },
-  waiting: { color: theme.warningSoftFg },
-  active: { color: theme.brandSoftFg },
 }));

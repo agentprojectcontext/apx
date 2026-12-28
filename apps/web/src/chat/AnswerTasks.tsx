@@ -3,22 +3,11 @@ import type { Thread } from "@apx/protocol";
 import { Button, Icons } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { ensureTask, useTasks } from "../data/tasks.ts";
-import { type MessageKey, useT } from "../i18n/index.ts";
+import { usePack, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { TaskTile } from "../tasks/TaskTile.tsx";
-import { markOf, type TaskMark } from "../tasks/taskLists.ts";
-
-const MARK = {
-  waiting: "tasks.mark.waiting",
-  paused: "tasks.mark.paused",
-  scheduled: "tasks.mark.scheduled",
-  queued: "tasks.mark.queued",
-  working: "tasks.mark.working",
-  pending: "tasks.mark.pending",
-  done: "tasks.mark.done",
-  dropped: "tasks.mark.dropped",
-  expired: "tasks.outcome.expired",
-} as const satisfies Record<TaskMark, MessageKey>;
+import { type StandName, standsAs } from "../tasks/taskStands.ts";
+import { stateOf } from "../tasks/taskWords.ts";
 
 /** An answer that went through many tasks shows the first ones; the rest on a click. */
 const SHOWN = 3;
@@ -55,10 +44,11 @@ export function PassedWords({ words }: { words: string[] }) {
 
 function StepTask({ id }: { id: string }) {
   const t = useT();
+  const packed = usePack("taskPanel");
   const task = useTasks((s) => s.tasks[id]);
   useEffect(() => ensureTask(id), [id]);
   if (!task) return null;
-  const mark = markOf(task);
+  const { word, tone } = stateOf(task, t);
   return (
     <Button
       size="sm"
@@ -69,20 +59,21 @@ function StepTask({ id }: { id: string }) {
       onClick={() => go.task(id)}
     >
       <span className="steptask__title">{task.title}</span>
-      <span className={`steptask__mark is-${mark}`}>{t(MARK[mark])}</span>
+      {packed && <span className={`steptask__mark is-${tone}`}>{word}</span>}
     </Button>
   );
 }
 
 /** Said beside a task named in a message: how it is now, when it is not simply going. */
-const TELLS: ReadonlySet<TaskMark> = new Set(["waiting", "paused", "done", "dropped", "expired"]);
+const TELLS: ReadonlySet<StandName> = new Set(["waiting", "toReview", "stopped", "done", "dropped", "expired"]);
 
 /** A task named in a message, by a link or by its id: what it is about, its name and how it is now. */
 export function TaskLink({ id, label, code }: { id: string; label?: ReactNode; code?: ReactNode }) {
   const t = useT();
   const task = useTasks((s) => s.tasks[id]);
   useEffect(() => ensureTask(id), [id]);
-  const mark = task && markOf(task);
+  const packed = usePack("taskPanel");
+  const says = packed && task && TELLS.has(standsAs(task).stand) ? stateOf(task, t) : undefined;
   if (!task && code) return code;
   return (
     <Button
@@ -95,7 +86,7 @@ export function TaskLink({ id, label, code }: { id: string; label?: ReactNode; c
       onClick={() => go.task(id)}
     >
       <span className="steptask__title">{label ?? task?.title}</span>
-      {mark && TELLS.has(mark) && <span className={`steptask__mark is-${mark}`}>{t(MARK[mark])}</span>}
+      {says && <span className={`steptask__mark is-${says.tone}`}>{says.word}</span>}
     </Button>
   );
 }

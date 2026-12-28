@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Task } from "@apx/protocol";
-import { listOf, markOf, matchesWords, sortLists, standOf, stepTasks } from "./taskLists.ts";
+import { byStand, listOf, matchesWords, sortLists, standOf, stepTasks } from "./taskLists.ts";
 
 const task = (id: string, more: Partial<Task> = {}): Task =>
   ({ id, title: id, state: "open", kind: "task", activity_at: "2026-01-01T00:00:00Z", ...more }) as Task;
@@ -22,7 +22,7 @@ test("each entry is in its own list; one with no list from an older core goes by
   assert.equal(listOf(task("old", { kind: "commitment" })), "commitments");
 });
 
-test("what waits for the owner goes first among the tasks; what has a date goes in its order", () => {
+test("tasks go by whose turn it is: the owner's, an agent's, nobody's; what has a date goes in its order", () => {
   const { shown } = sortLists([
     task("old", { list: "tasks", view: "working" }),
     task("new", { list: "tasks", view: "queued", activity_at: "2026-01-03T00:00:00Z" }),
@@ -31,7 +31,15 @@ test("what waits for the owner goes first among the tasks; what has a date goes 
     task("later", { list: "commitments", due_at: "2026-02-02T00:00:00Z" }),
     task("sooner", { list: "commitments", remind_at: "2026-02-01T00:00:00Z" }),
   ]);
-  assert.deepEqual(ids(shown.tasks), ["asks", "new", "old"]);
+  assert.deepEqual(ids(shown.tasks), ["asks", "old", "new"]);
+  assert.deepEqual(
+    byStand(shown.tasks).map((g) => [g.stand, ids(g.tasks)]),
+    [
+      ["pending", ["asks"]],
+      ["working", ["old"]],
+      ["paused", ["new"]],
+    ],
+  );
   assert.deepEqual(ids(shown.commitments), ["sooner", "later", "undated"]);
 });
 
@@ -41,6 +49,7 @@ test("pending is a state of the four lists: the tasks that wait, and every open 
     task("works", { list: "tasks", view: "working" }),
     task("later", { list: "tasks", view: "scheduled" }),
     task("stopped", { list: "tasks", view: "paused" }),
+    task("unbegun", { list: "tasks", view: "queued" }),
     task("milk", { list: "errands", kind: "errand", view: "queued" }),
     task("video", { list: "ideas", view: "waiting" }),
     task("ended", { list: "tasks", state: "done", view: "closed" }),
@@ -51,7 +60,8 @@ test("pending is a state of the four lists: the tasks that wait, and every open 
   assert.deepEqual(all.map(standOf), [
     "pending",
     "working",
-    "working",
+    "paused",
+    "paused",
     "paused",
     "pending",
     "pending",
@@ -65,8 +75,8 @@ test("pending is a state of the four lists: the tasks that wait, and every open 
     [["asks"], ["milk", "back"], ["video"], []],
   );
   // The counts say what each state would show, whichever is picked.
-  assert.deepEqual(pending.counts, { open: 7, pending: 4, working: 2, paused: 1, closed: 2 });
-  assert.deepEqual(ids(sortLists(all, { stand: "paused" }).shown.tasks), ["stopped"]);
+  assert.deepEqual(pending.counts, { open: 8, pending: 4, working: 1, paused: 3, closed: 2 });
+  assert.deepEqual(ids(sortLists(all, { stand: "paused" }).shown.tasks), ["later", "stopped", "unbegun"]);
 });
 
 test("a core from before the views says where a task stands by what it had", () => {
@@ -123,16 +133,6 @@ test("the search reads the four lists by any of their words, in any order, with 
     [ids(shown.tasks), ids(shown.commitments), ids(shown.ideas), ids(folded.tasks)],
     [["Renovar el catálogo"], ["Mandar el catálogo"], [], ["Catálogo viejo"]],
   );
-});
-
-test("a task's chip says where it stands; an errand, idea or commitment is only pending or closed", () => {
-  const kept = (more: Partial<Task>) => markOf(task("t", { list: "tasks", ...more }));
-  assert.deepEqual(
-    (["waiting", "paused", "scheduled", "queued", "working"] as const).map((view) => kept({ view })),
-    ["waiting", "paused", "scheduled", "queued", "working"],
-  );
-  assert.equal(markOf(task("milk", { list: "errands", kind: "errand", view: "paused" })), "pending");
-  assert.deepEqual([kept({ state: "done" }), kept({ state: "dropped" })], ["done", "dropped"]);
 });
 
 test("an answer shows each task its steps touched once, in the order it got to them", () => {

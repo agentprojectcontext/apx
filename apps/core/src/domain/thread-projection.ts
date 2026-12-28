@@ -53,8 +53,9 @@ function fromContext(
 
 /**
  * Whether the owner writes in this chat: not in an agent's sub-thread (it answers the chat that opened it), where a
- * task is worked (DECISIONS.md#d-331), in a consult record, nor where who answered is a hat now. The core refuses
- * their words elsewhere and the apps show the chat read-only (DECISIONS.md#d-311).
+ * task is worked, in a consult record, nor where who answered is a hat now. The core refuses their words elsewhere and
+ * the apps show the chat read-only (DECISIONS.md#d-311). Which of a task's chats does take them depends on the task:
+ * `ownerTalksTo`, and `talkOf` in the apps (DECISIONS.md#d-355).
  */
 const ownerWrites = (t: Pick<Thread, "kind" | "parent_id" | "task_id">, record = false): boolean =>
   !record && t.kind !== "a2a" && t.kind !== "task" && !t.parent_id && !t.task_id;

@@ -234,7 +234,7 @@ test("a lost response after acceptance reports uncertainty instead of failure", 
     expect(response.ok()).toBe(true);
     await route.abort("aborted");
   });
-  await page.getByRole("listitem").getByRole("button", { name: "Guardar en el tablero", exact: true }).click();
+  await page.getByRole("listitem").getByRole("button", { name: "Guardar en el tablero: Review proposal" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Guardar en el tablero", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(
@@ -268,8 +268,13 @@ for (const language of ["en", "es"] as const) {
       );
       await open(page, "#view=tasks");
       await openTaskList(page, "ideas");
+      // At phone width a row keeps its room for the title: its button is in its menu.
+      if (width < 600) await page.getByRole("button", { name: /: Review the draft$/ }).click();
       await page
-        .getByRole("button", { name: language === "es" ? "Convertir en tarea" : "Turn into a task", exact: true })
+        .getByRole(width < 600 ? "menuitem" : "button", {
+          name: `${language === "es" ? "Aceptar" : "Accept"}${width < 600 ? "" : ": Review the draft"}`,
+          exact: true,
+        })
         .click();
       const dialog = page.getByRole("dialog", {
         name: language === "es" ? "¿Aceptar esta propuesta?" : "Accept this proposal?",
@@ -302,8 +307,13 @@ for (const language of ["en", "es"] as const) {
       await page.route("**/rpc/tasks.update", (route) =>
         route.fulfill({ json: { ok: false, error: { code: "unavailable", message: "Proposal acceptance refused" } } }),
       );
+      // At phone width a row keeps its room for the title: its button is in its menu.
+      if (width < 600) await page.getByRole("button", { name: /: Review the draft$/ }).click();
       await page
-        .getByRole("button", { name: language === "es" ? "Convertir en tarea" : "Turn into a task", exact: true })
+        .getByRole(width < 600 ? "menuitem" : "button", {
+          name: `${language === "es" ? "Aceptar" : "Accept"}${width < 600 ? "" : ": Review the draft"}`,
+          exact: true,
+        })
         .click();
       await fill();
       await finish.click();
@@ -325,7 +335,7 @@ for (const language of ["en", "es"] as const) {
       await expect(failure).toHaveCount(0);
       await rpc("tasks.delete", { task: proposal.id });
       await expect(
-        page.getByRole("button", { name: language === "es" ? "Convertir en tarea" : "Turn into a task", exact: true }),
+        page.getByRole("button", { name: `${language === "es" ? "Aceptar" : "Accept"}: Review the draft` }),
       ).toBeHidden();
       await page.screenshot({ path: info.outputPath(`empty-${language}-${width}.png`) });
     });
