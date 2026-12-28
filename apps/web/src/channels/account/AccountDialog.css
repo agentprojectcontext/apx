@@ -35,9 +35,8 @@
   flex-direction: column;
   gap: 10px;
   align-items: center;
-  justify-content: center;
   min-height: 118px;
-  padding: 14px 8px;
+  padding: 16px 8px 12px;
   border: 1px solid var(--apx-border);
   border-radius: var(--apx-radius-lg);
   text-align: center;
@@ -47,6 +46,7 @@
 }
 .chpick__app.is-big.apx-pickrow {
   min-height: 146px;
+  padding-top: 22px;
   background: var(--apx-fill);
 }
 .chpick__app.apx-pickrow:hover {

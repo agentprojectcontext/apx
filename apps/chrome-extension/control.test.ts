@@ -148,7 +148,18 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
         await page.bringToFront();
         await frame.locator("textarea").fill("Sign in to Northwind");
         await frame.locator("textarea").press("Enter");
-        await expect(frame.getByText(/Signed: .*Welcome in/)).toBeVisible({ timeout: 30_000 });
+        // Acting on a page after reading it waits for the owner's OK, as on any page.
+        const signed = frame.getByText(/Signed: .*Welcome in/);
+        await expect
+          .poll(
+            async () => {
+              for (const i of (await client.call("runs.pending", {})).inputs)
+                await client.call("runs.respond", { input: i.id, decision: "approve" });
+              return signed.count();
+            },
+            { timeout: 30_000 },
+          )
+          .toBeGreaterThan(0);
         assert.ok(!toldTheModel.includes(KEPT), "the model never had the value");
       },
       {

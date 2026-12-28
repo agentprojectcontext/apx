@@ -28,12 +28,11 @@ const REST = CHANNEL_KIND_IDS.filter((k) => !(MOST_USED as readonly string[]).in
 export function KindPicker() {
   const t = useT();
   const channels = useChannels((s) => s.channels);
-  const list = useRef<HTMLDivElement>(null);
+  // Kept as state: the dialog puts its content in the page a moment after this first runs.
+  const [list, setList] = useState<HTMLDivElement | null>(null);
   const [below, setBelow] = useState(0);
   // How many apps are still out of sight under the edge, so nobody takes the first ones for all there are.
-  const count = () => {
-    const el = list.current;
-    if (!el) return;
+  const count = (el: HTMLDivElement) => {
     const edge = el.getBoundingClientRect().bottom;
     setBelow(
       [...el.querySelectorAll(".chpick__app")].filter((x) => x.getBoundingClientRect().bottom > edge + 8).length,
@@ -41,13 +40,11 @@ export function KindPicker() {
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: it only reads the list, watched once it is there
   useEffect(() => {
-    count();
-    const el = list.current;
-    if (!el) return;
-    const seen = new ResizeObserver(count);
-    seen.observe(el);
+    if (!list) return;
+    const seen = new ResizeObserver(() => count(list));
+    seen.observe(list);
     return () => seen.disconnect();
-  }, []);
+  }, [list]);
   const pick = (kind: ChannelKind) => {
     const only = kind === "imessage" ? channels.find((c) => c.type === kind) : undefined;
     if (only) go.channelSettings(kind, only.id);
@@ -74,7 +71,7 @@ export function KindPicker() {
       onOpenChange={(open) => !open && go.closeChannelDialogs()}
     >
       <div className="chpick">
-        <div className="chpick__scroll" ref={list} onScroll={count}>
+        <div className="chpick__scroll" ref={setList} onScroll={(e) => count(e.currentTarget)}>
           <h3 className="chpick__head">{t("new.mostUsed")}</h3>
           <div className="chpick__grid">{MOST_USED.map((kind) => app(kind, t(`new.how.${kind}`), true))}</div>
           <h3 className="chpick__head">{t("new.rest")}</h3>
@@ -86,7 +83,7 @@ export function KindPicker() {
               size="sm"
               variant="secondary"
               trailingIcon={<Icons.ChevronDown size={14} />}
-              onClick={() => list.current?.scrollBy({ top: list.current.clientHeight * 0.7, behavior: "smooth" })}
+              onClick={() => list?.scrollBy({ top: list.clientHeight * 0.7, behavior: "smooth" })}
             >
               {t("new.more", { n: below })}
             </Button>
