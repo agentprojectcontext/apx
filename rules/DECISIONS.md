@@ -9291,3 +9291,29 @@ Docs impact: updated `extend/skills.mdx` in English and Spanish.
 Avoid repeating full CI on a branch, its PR and the merge. Require local affected checks before the PR.
 Only pushes to main (including merges) automatically run verify. Windows diagnostics remain available manually.
 Cross-platform failures may surface after merge; never tag until verify passes for that exact commit.
+
+<a id="d-360"></a>
+## D-360 — 2026-12-28 — A saved key is used by its name in the owner's Chrome and for a new channel
+Amends D-193, D-226 and D-138. The owner keeps keys in Variables and asks an agent to do the whole job: sign in to a
+site, connect a mailbox. In their own Chrome `browser_sign_in` refused, and a new account was theirs to connect, so the
+agent stopped with the key one step away. They asked that an agent use a variable anywhere without reading it.
+
+- **In the owner's Chrome.** `browser.fill_secret` also goes to the Chrome node, only for the owner's own work
+  (D-265), with every check D-193 makes: exact origin, frame, field kind, leak scan, and the owner's card on a site not
+  marked for that variable. The chat stops the tab's screencast and shows stills with the field covered.
+- **Sending the form.** D-226 stands for a password Chrome filled or the owner typed. A field APX filled from a variable
+  in that document does not count, so the agent sends that form; another password in it still leaves it to the owner.
+- **A new channel.** `channels.add` and `channels.finish` are offered in `apx_settings`, each on the owner's card in
+  every mode. The sign-in is `secret://NAME`, one part a line; the core puts the values in, and a `login` variable
+  gives a mailbox its user too. The card names the variables and where they go. A pasted value is refused before the
+  card, as are APX's own keys, and WhatsApp and iMessage, which the owner links by hand. An account that does not
+  connect is taken out. Until it is finished only the owner is answered there.
+- **Going to Chrome.** On macOS an extension that focuses its window leaves Chrome behind the app in front. The Chrome
+  host opens the browser that started it, only when the owner asks for the tab. The host ends when the core comes back
+  with other code, so Chrome starts it again with what is installed.
+
+Rejected: showing the value to the agent to paste (it would reach the model and the transcript); typing it key by key
+(the page may move the focus). Known limit: a sign-in window a page opens outside the APX group is not reached.
+
+Docs impact: updated office/browser, reference on variables and channels/overview in English and Spanish, the
+extension's text, the variables skill and the news entry.

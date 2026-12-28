@@ -1,8 +1,10 @@
 // The browser.* methods on the owner's Chrome: the tabs of its "APX" group, driven with the same CdpPage as APX's own
 // browsers, through APX's extension. The owner shares a tab by moving it into the group; their other tabs are never
-// seen. What needs APX's own browser (its profiles, stored logins, page JavaScript) is refused with a reason.
+// seen. What needs APX's own browser (its profiles, page JavaScript) is refused with a reason.
 import {
+  BROWSER_FILL_SECRET,
   BROWSER_HOLD,
+  BrowserFillSecret,
   browserMethods,
   ChromeTabRow,
   chromeTab,
@@ -86,6 +88,8 @@ export function createChromeTabs(deps: {
   blockedPorts: ReadonlySet<string>;
   selectAllModifiers: number;
   timers?: Timers;
+  /** Brings Chrome in front of the other apps, where focusing its window does not. */
+  toFront?: () => Promise<void>;
 }) {
   const timers = deps.timers ?? realTimers;
   const tabs = new Map<number, Tab>();
@@ -356,7 +360,9 @@ export function createChromeTabs(deps: {
       metadata?: { deviceWidth?: number; deviceHeight?: number };
     };
     if (!t.cast || typeof p.data !== "string") return;
-    publish(t, { data: p.data, width: p.metadata?.deviceWidth ?? 0, height: p.metadata?.deviceHeight ?? 0 });
+    // A frame painted as a stored secret went in could show it: only masked stills do from then on.
+    if (!t.page.holdsSecret)
+      publish(t, { data: p.data, width: p.metadata?.deviceWidth ?? 0, height: p.metadata?.deviceHeight ?? 0 });
     const ack = () => {
       t.lastAck = timers.now();
       if (t.cast) void sendTo(t.chrome)("Page.screencastFrameAck", { sessionId: p.sessionId }).catch(() => {});
@@ -553,6 +559,18 @@ export function createChromeTabs(deps: {
         else await refresh(t);
         return { ok: true, url: t.url, ...(dialog ? { dialog } : {}) };
       }
+      case BROWSER_FILL_SECRET: {
+        const p = BrowserFillSecret.parse(raw);
+        const t = await drive(p.tab, p.by);
+        stopCast(t);
+        t.typed = true;
+        try {
+          return await t.page.fillSecret(p.ref, p);
+        } finally {
+          // Whoever watched meanwhile asks again and gets stills with the field covered.
+          if (t.cast && !t.cast.plain) stopCast(t);
+        }
+      }
       case "browser.screenshot": {
         const p = browserMethods["browser.screenshot"].params.parse(raw);
         const t = await read(p.tab);
@@ -618,6 +636,7 @@ export function createChromeTabs(deps: {
         const p = browserMethods["browser.show"].params.parse(raw);
         const t = await get(p.tab);
         await deps.link.request({ t: "show", tab: t.chrome, focus: true });
+        await deps.toFront?.().catch(() => {});
         return { ok: true };
       }
       case "browser.handoff":

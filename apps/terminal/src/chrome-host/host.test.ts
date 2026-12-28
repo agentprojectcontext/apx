@@ -486,3 +486,28 @@ test("the owner opening a tab from its card brings it to the front with its wind
   );
   await assert.rejects(tabs.handle("browser.show", { tab: "c9" }), /no tab c9/);
 });
+
+test("Chrome itself comes in front of the other apps once its tab is, and a computer that cannot is no failure", async () => {
+  const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
+  const order: string[] = [];
+  const at = (toFront: () => Promise<void>) =>
+    createChromeTabs({
+      link: chrome.link,
+      blockedPorts: new Set(["7440"]),
+      selectAllModifiers: 4,
+      timers: manualTimers(),
+      toFront,
+    });
+  await at(async () => {
+    order.push(chrome.sent.at(-1)?.t ?? "", "front");
+  }).handle("browser.show", { tab: "c7" });
+  assert.deepEqual(order, ["show", "front"]);
+  const failing = at(() => Promise.reject(new Error("no such app")));
+  assert.deepEqual(await failing.handle("browser.show", { tab: "c7" }), { ok: true });
+  // An agent's screenshot of a tab never takes the owner away from what they are in.
+  order.length = 0;
+  await at(async () => {
+    order.push("front");
+  }).handle("browser.screenshot", { tab: "c7" });
+  assert.deepEqual(order, []);
+});

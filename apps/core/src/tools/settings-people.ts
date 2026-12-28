@@ -289,7 +289,7 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
     },
     refuse: (p, { store }) => {
       const now = channelNow(store, p.id);
-      if (!now) return `no channel "${str(p.id)}": setting up a new one needs its sign-in, in Channels › New channel`;
+      if (!now) return `no channel "${str(p.id)}": a new one is connected with channels.add`;
       if (p.token !== undefined) return `token stays the owner's: ${SIGN_IN}`;
       if (p.channel === null)
         return "removing a channel stays the owner's (its sign-in goes with it): enabled: false turns it off";

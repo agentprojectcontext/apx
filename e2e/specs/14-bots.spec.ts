@@ -252,7 +252,6 @@ test("new channels are offered; Google Chat takes its subscription and whole JSO
   await open(page);
   await newChannel(page);
   const pick = page.getByRole("dialog", { name: "Nuevo canal" });
-  await pick.getByRole("button", { name: /^Otra app/ }).click();
   for (const name of ["Google Chat", "SMS", "ntfy", "Nextcloud Talk", "IRC", "Twitch", "Microsoft Teams", "LINE"])
     await expect(pick.getByRole("button", { name: new RegExp(`^${name}`) })).toBeEnabled();
   await pick.getByRole("button", { name: /^Google Chat/ }).click();

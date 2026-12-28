@@ -118,35 +118,60 @@ const FOCUSED = `function () {
 
 /**
  * Whether acting on this node would send a password the browser holds: its form (or its document, with no form) has a
- * password field the browser filled from saved logins or that has a value. Read from an isolated world (a frame of
- * another process from its own); a node that cannot be read counts as one that would.
+ * password field the browser filled from saved logins or that has a value. `ours` are the fields APX filled from a
+ * stored secret, which an agent may send. Read from an isolated world (a frame of another process from its own); a node
+ * that cannot be read counts as one that would.
  */
-export async function sendsPassword(send: CdpSend, backendNodeId: number): Promise<boolean> {
+export async function sendsPassword(
+  send: CdpSend,
+  backendNodeId: number,
+  ours: readonly number[] = [],
+): Promise<boolean> {
   const at = await nodeFrame(send, backendNodeId).catch(() => undefined);
-  const objectId = at?.frameId
-    ? await resolveIn(send, backendNodeId, at.frameId).catch(() => undefined)
-    : (await send<{ object: { objectId?: string } }>("DOM.resolveNode", { backendNodeId }).catch(() => undefined))
-        ?.object.objectId;
+  const nodes = at?.frameId
+    ? await resolveTogether(send, [backendNodeId, ...ours], at.frameId).catch(() => undefined)
+    : [
+        (await send<{ object: { objectId?: string } }>("DOM.resolveNode", { backendNodeId }).catch(() => undefined))
+          ?.object.objectId,
+      ];
+  const objectId = nodes?.[0];
   if (!objectId) return true;
   const r = await send<{ result: { value?: unknown }; exceptionDetails?: unknown }>("Runtime.callFunctionOn", {
     objectId,
     functionDeclaration: SENDS_PASSWORD,
+    arguments: nodes.slice(1).flatMap((id) => (id ? [{ objectId: id }] : [])),
     returnByValue: true,
   });
   return Boolean(r.exceptionDetails) || r.result.value !== false;
 }
 
-const SENDS_PASSWORD = `function () {
+const SENDS_PASSWORD = `function (...ours) {
   const form = this.form || (this.closest ? this.closest("form") : null);
   const fields = form ? Array.from(form.elements) : Array.from(this.ownerDocument.querySelectorAll("input"));
   const filled = (f) => {
     for (const sel of [":autofill", ":-webkit-autofill"]) {
       try { if (f.matches(sel)) return true; } catch {}
     }
-    return Boolean(f.value);
+    return Boolean(f.value) && !ours.includes(f);
   };
   return fields.some((f) => f.localName === "input" && String(f.type).toLowerCase() === "password" && filled(f));
 }`;
+
+/** Several nodes in one isolated world of a frame, so a function may take them together; one that is gone is left out. */
+async function resolveTogether(send: CdpSend, ids: number[], frameId: string): Promise<Array<string | undefined>> {
+  const { executionContextId } = await send<{ executionContextId: number }>("Page.createIsolatedWorld", {
+    frameId,
+    worldName: WORLD,
+  });
+  return Promise.all(
+    ids.map((backendNodeId) =>
+      send<{ object: { objectId?: string } }>("DOM.resolveNode", { backendNodeId, executionContextId }).then(
+        (r) => r.object.objectId,
+        () => undefined,
+      ),
+    ),
+  );
+}
 
 async function resolveIn(send: CdpSend, backendNodeId: number, frameId: string): Promise<string> {
   const { executionContextId } = await send<{ executionContextId: number }>("Page.createIsolatedWorld", {
@@ -279,6 +304,11 @@ export class SecretFields {
 
   isFilled(backendNodeId: number): boolean {
     return this.#filled.has(backendNodeId);
+  }
+
+  /** The fields of this document filled from a stored secret. */
+  get fields(): number[] {
+    return [...this.#filled.keys()];
   }
 
   /** Text the agent reads, with any value filled in this tab taken out. */

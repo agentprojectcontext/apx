@@ -20,66 +20,77 @@ import { ScanSteps } from "./WhatsAppAccount.tsx";
 import { type Answer, FIRST_ANSWER, WhoAnswers } from "./WhoAnswers.tsx";
 import { addChannel, finishChannel } from "./writes.ts";
 
-/** The apps offered at first; the rest are one tap away. */
-const FIRST = ["whatsapp", "telegram", "discord", "email"] as const;
-const REST = CHANNEL_KIND_IDS.filter((k) => !(FIRST as readonly string[]).includes(k));
-/** Those named under "Another app". */
-const NAMED = ["slack", "signal", "sms"] as const;
+/** The apps people use most, first and larger; the rest follow, a scroll away. */
+const MOST_USED = ["whatsapp", "telegram", "email", "discord"] as const;
+const REST = CHANNEL_KIND_IDS.filter((k) => !(MOST_USED as readonly string[]).includes(k));
 
 /** Which app people write on; iMessage, one per Mac, opens its settings when it is on. */
 export function KindPicker() {
   const t = useT();
   const channels = useChannels((s) => s.channels);
-  const [all, setAll] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const [below, setBelow] = useState(0);
+  // How many apps are still out of sight under the edge, so nobody takes the first ones for all there are.
+  const count = () => {
+    const el = list.current;
+    if (!el) return;
+    const edge = el.getBoundingClientRect().bottom;
+    setBelow(
+      [...el.querySelectorAll(".chpick__app")].filter((x) => x.getBoundingClientRect().bottom > edge + 8).length,
+    );
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it only reads the list, watched once it is there
+  useEffect(() => {
+    count();
+    const el = list.current;
+    if (!el) return;
+    const seen = new ResizeObserver(count);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
   const pick = (kind: ChannelKind) => {
     const only = kind === "imessage" ? channels.find((c) => c.type === kind) : undefined;
     if (only) go.channelSettings(kind, only.id);
     else go.newChannel(kind);
   };
+  const app = (kind: ChannelKind, how: string, big = false) => (
+    <PickRow
+      key={kind}
+      className={`chpick__app${big ? " is-big" : ""}`}
+      leading={<KindTile kind={kind} size={big ? 44 : 30} />}
+      title={t(CHANNEL_KINDS[kind].name)}
+      description={how}
+      onClick={() => pick(kind)}
+    />
+  );
   return (
     <Dialog
+      size="lg"
       title={t("new.title")}
       description={t("new.lead")}
       closeLabel={t("common.close")}
       open
+      className="chpickdlg"
       onOpenChange={(open) => !open && go.closeChannelDialogs()}
     >
       <div className="chpick">
-        {FIRST.map((kind) => (
-          <PickRow
-            key={kind}
-            className="chpick__kind"
-            leading={<KindTile kind={kind} size={24} />}
-            title={t(CHANNEL_KINDS[kind].name)}
-            description={t(`new.how.${kind}`)}
-            trailing={<Icons.ChevronRight size={16} />}
-            onClick={() => pick(kind)}
-          />
-        ))}
-        {all ? (
-          REST.map((kind) => (
-            <PickRow
-              key={kind}
-              className="chpick__kind"
-              leading={<KindTile kind={kind} size={24} />}
-              title={t(CHANNEL_KINDS[kind].name)}
-              description={t(`chs.how.${kind}`)}
-              trailing={<Icons.ChevronRight size={16} />}
-              onClick={() => pick(kind)}
-            />
-          ))
-        ) : (
-          <PickRow
-            className="chpick__kind"
-            leading={<Icons.Plus size={18} />}
-            title={t("new.other")}
-            description={t("new.otherHint", {
-              names: NAMED.map((k) => t(CHANNEL_KINDS[k].name)).join(", "),
-              n: REST.length - NAMED.length,
-            })}
-            trailing={<Icons.ChevronDown size={16} />}
-            onClick={() => setAll(true)}
-          />
+        <div className="chpick__scroll" ref={list} onScroll={count}>
+          <h3 className="chpick__head">{t("new.mostUsed")}</h3>
+          <div className="chpick__grid">{MOST_USED.map((kind) => app(kind, t(`new.how.${kind}`), true))}</div>
+          <h3 className="chpick__head">{t("new.rest")}</h3>
+          <div className="chpick__grid">{REST.map((kind) => app(kind, t(`chs.how.${kind}`)))}</div>
+        </div>
+        {below > 0 && (
+          <div className="chpick__more">
+            <Button
+              size="sm"
+              variant="secondary"
+              trailingIcon={<Icons.ChevronDown size={14} />}
+              onClick={() => list.current?.scrollBy({ top: list.current.clientHeight * 0.7, behavior: "smooth" })}
+            >
+              {t("new.more", { n: below })}
+            </Button>
+          </div>
         )}
       </div>
     </Dialog>

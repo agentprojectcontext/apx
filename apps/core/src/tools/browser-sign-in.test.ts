@@ -15,8 +15,8 @@ const SEED = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
 const llm = scriptedLlm((req, { said, afterTool }) => {
   if (afterTool) return say(`Done: ${String(req.messages.findLast((m) => m.role === "tool")?.content)}`);
-  const m = /^sign in with (\w+) as (\w+)/.exec(said);
-  if (m) return callTool("s1", "browser_sign_in", { tab: "t1", ref: "e2", secret: m[1], kind: m[2] });
+  const m = /^sign in with (\w+) as (\w+)(?: in (\w+))?/.exec(said);
+  if (m) return callTool("s1", "browser_sign_in", { tab: m[3] ?? "t1", ref: "e2", secret: m[1], kind: m[2] });
   return say("ok");
 });
 
@@ -191,4 +191,36 @@ test("the owner marks exact sites or every site; a new value keeps them, and rem
   await env.client.call("secrets.set", { name: "ACME_PASSWORD", value: PASSWORD });
   const fresh = (await env.client.call("secrets.list", {})).secrets.find((s) => s.name === "ACME_PASSWORD");
   assert.deepEqual(fresh?.sites, []);
+});
+
+test("in the owner's Chrome the value goes to that browser, for their own turn only", async () => {
+  const chrome = await new ApxClient({ url: env.core.url }).connect("node", ["chrome"]);
+  const filled: BrowserFillSecret[] = [];
+  const page = "https://app.acme.com/login";
+  chrome.onRequest(async (method, params) => {
+    if (method === "browser.tabs")
+      return { tabs: [{ tab: "c5", url: page, title: "Sign in", profile: "shared", control: { kind: "idle" } }] };
+    if (method === "browser.hold") return { ok: true };
+    if (method === "browser.fill_secret") {
+      filled.push(params as BrowserFillSecret);
+      return { outcome: "filled", origin: "https://app.acme.com" };
+    }
+    throw new Error(`unknown ${method}`);
+  });
+  try {
+    await env.client.call("secrets.set_sites", {
+      name: "ACME_PASSWORD",
+      sites: [{ origin: "https://app.acme.com", kind: "password" }],
+    });
+    const before = fills.length;
+    const thread = await ask("sign in with ACME_PASSWORD as password in c5");
+    await env.settle(thread);
+    assert.match(await answer(thread), /filled e2 on https:\/\/app\.acme\.com with ACME_PASSWORD/);
+    assert.equal(filled.length, 1);
+    assert.equal(filled[0]?.value, PASSWORD);
+    assert.equal(fills.length, before, "APX's own browser had no part in it");
+    assertNowhere(PASSWORD);
+  } finally {
+    chrome.close();
+  }
 });

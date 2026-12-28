@@ -11,15 +11,23 @@ import { capture, withPanel } from "./testkit.ts";
 
 const ORDERS = `<!doctype html><html lang="en"><head><title>Northwind orders</title></head>
 <body><h1>Orders</h1><button type="button">Ship order 42</button></body></html>`;
+const LOGIN = `<!doctype html><html lang="en"><head><title>Northwind sign in</title></head><body>
+<form onsubmit="event.preventDefault(); out.textContent = pass.value === 'northwind-correct-horse' ? 'Welcome in' : 'Wrong'">
+<input id="pass" type="password" aria-label="Password"><button>Sign in</button></form><p id="out"></p></body></html>`;
+const KEPT = "northwind-correct-horse";
 
 test("a turn written in the panel opens and reads a tab of Chrome's APX group, and only that turn", async () => {
   // Windows finds native hosts through the registry, which APX does not write yet (DECISIONS.md#d-198).
   if (process.platform === "win32") return;
-  const site = http.createServer((_, res) => res.writeHead(200, { "content-type": "text/html" }).end(ORDERS));
+  const site = http.createServer((req, res) =>
+    res.writeHead(200, { "content-type": "text/html" }).end(req.url === "/login" ? LOGIN : ORDERS),
+  );
   await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
   const orders = `http://127.0.0.1:${(site.address() as AddressInfo).port}/orders`;
   /** The tab the next scripted read goes to (the test sets it). */
   let target = "";
+  /** Everything the last model call carried. */
+  let toldTheModel = "";
   /** The first turn waits after its read, so the chat can be seen while the agent is still in the tab. */
   let goOn: () => void = () => {};
   const looked = new Promise<void>((resolve) => {
@@ -130,11 +138,42 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
         assert.equal(await worker.evaluate(`chrome.tabs.get(${ordersTab}).then((t) => t.active)`), false);
         await client.call("browser.show", { tab: `c${ordersTab}` });
         assert.equal(await worker.evaluate(`chrome.tabs.get(${ordersTab}).then((t) => t.active)`), true);
+
+        // A key the owner saved for the site signs in there: the agent sends the form and never has the value.
+        await client.call("secrets.set", { name: "NORTHWIND_PASS", value: KEPT });
+        await client.call("secrets.set_sites", {
+          name: "NORTHWIND_PASS",
+          sites: [{ origin: new URL(orders).origin, kind: "password" }],
+        });
+        await page.bringToFront();
+        await frame.locator("textarea").fill("Sign in to Northwind");
+        await frame.locator("textarea").press("Enter");
+        await expect(frame.getByText(/Signed: .*Welcome in/)).toBeVisible({ timeout: 30_000 });
+        assert.ok(!toldTheModel.includes(KEPT), "the model never had the value");
       },
       {
         nativeHost: true,
         script: async (req, { said }) => {
           const results = req.messages.filter((m) => m.role === "tool").map((m) => String(m.content));
+          toldTheModel = JSON.stringify(req.messages);
+          if (said.includes("Sign in to")) {
+            const asked = req.messages.slice(req.messages.findLastIndex((m) => m.role === "user"));
+            const got = asked.filter((m) => m.role === "tool").map((m) => String(m.content));
+            const tab = /tab (c\d+)/.exec(got[0] ?? "")?.[1];
+            const ref = (name: string) => new RegExp(`${name}.*?\\b(e\\d+)\\b`).exec(got[1] ?? "")?.[1];
+            if (!got.length) return callTool("l1", "browser_open", { url: orders.replace("/orders", "/login") });
+            if (got.length === 1) return callTool("l2", "browser_snapshot", { tab });
+            if (got.length === 2)
+              return callTool("l3", "browser_sign_in", {
+                tab,
+                ref: ref('textbox "Password"'),
+                secret: "NORTHWIND_PASS",
+                kind: "password",
+              });
+            if (got.length === 3) return callTool("l4", "browser_click", { tab, ref: ref('button "Sign in"') });
+            if (got.length === 4) return callTool("l5", "browser_snapshot", { tab });
+            return say(`Signed: ${got.at(-1)?.replace(/\s+/g, " ").slice(0, 600)}`);
+          }
           if (said.includes("tab again"))
             return results.length && req.messages.at(-1)?.role === "tool"
               ? say(`Again: ${results.at(-1)?.replace(/\s+/g, " ").slice(0, 600)}`)

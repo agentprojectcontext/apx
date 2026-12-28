@@ -76,7 +76,7 @@ export class CdpPage {
    * `selectAllModifiers`: the modifier bits for "select all" on the machine the page runs on (Meta=4 on a Mac).
    * `dialogAnswered`: called after the agent answered a JavaScript dialog.
    * `ownersBrowser`: the owner's own browser, which fills their saved logins: a form holding a password is sent only
-   * by them (DECISIONS.md#d-226).
+   * by them (DECISIONS.md#d-226), unless the password in it is one APX put there from a stored secret (#d-360).
    */
   constructor(
     send: CdpSend,
@@ -461,7 +461,7 @@ export class CdpPage {
   }
 
   async #assertNotSendingPassword(backendNodeId: number): Promise<void> {
-    if (this.#ownersBrowser && (await sendsPassword(this.#send, backendNodeId)))
+    if (this.#ownersBrowser && (await sendsPassword(this.#send, backendNodeId, this.#secrets.fields)))
       throw new ApxError({
         code: "credential_field",
         message:

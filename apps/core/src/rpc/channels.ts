@@ -196,7 +196,8 @@ export function channelHandlers(
       return { id, channels: await channels.add(id, config, token) };
     },
     "channels.finish": (p, ctx) => {
-      ownerOnly(ctx, "only the owner says who answers a new account");
+      // An agent's call acts as the human only once they approved its card, which names the account and who answers.
+      if (!(ctx.agent && ctx.actor === "human")) ownerOnly(ctx, "only the owner says who answers a new account");
       return finishChannel(store, channels, p);
     },
     "channels.answerer": (p, ctx) => {

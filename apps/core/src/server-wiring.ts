@@ -9,9 +9,11 @@ import { BROWSER_CAP } from "@apx/protocol";
 import { loopbackHost } from "@apx/protocol/browser-urls";
 import type { AttentionOffers } from "./attention-offers.ts";
 import type { Bus } from "./bus.ts";
+import { storedSignIn } from "./channels/stored-sign-in.ts";
 import type { CoreConfig } from "./config.ts";
 import { MARKETPLACE_INDEX } from "./config.ts";
 import { nativeApproval } from "./domain/approvals.ts";
+import { lineage } from "./domain/projects.ts";
 import type { Store } from "./domain/store.ts";
 import { type Added, tellAdded } from "./engine/added.ts";
 import { audienceOf, sealedSites } from "./engine/audience.ts";
@@ -477,7 +479,22 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...channelsH,
     ...contactSourceHandlers(d.store),
     "channels.add": async (p: Parameters<(typeof channelsH)["channels.add"]>[0], ctx: CallContext) => {
-      const r = await channelsH["channels.add"](p);
+      // A sign-in may name the owner's saved variables: their values go in here, never back to who asked.
+      const project = ctx.agent && d.store.threads.get(ctx.agent.thread_id)?.project_id;
+      const kept =
+        p.token && d.signIn
+          ? storedSignIn(
+              { secrets: d.secrets, signIn: d.signIn },
+              lineage(d.store.projects, project ?? undefined),
+              p.token,
+            )
+          : undefined;
+      const email = p.email && kept?.username && !p.email.username ? { ...p.email, username: kept.username } : p.email;
+      const r = await channelsH["channels.add"]({
+        ...p,
+        ...(kept ? { token: kept.token } : {}),
+        ...(email ? { email } : {}),
+      });
       connected(ctx, "channel", [p.type]);
       return r;
     },

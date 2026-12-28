@@ -324,12 +324,10 @@ async function showAllChannelSettings(page: Page) {
   await page.addLocatorHandler(off, () => off.click({ timeout: 1_000 }).catch(() => {}), { noWaitAfter: true });
 }
 
-/** In New channel: the app, named after "Another app" when it is not one of the first. */
+/** In New channel: the app, among the most used or further down the list. */
 export async function pickApp(page: Page, name: string) {
   const pick = page.getByRole("dialog", { name: "Nuevo canal", exact: true });
   const app = pick.getByRole("button", { name: new RegExp(`^${name}`) });
-  if (!["WhatsApp", "Telegram", "Discord", "Email"].includes(name))
-    await pick.getByRole("button", { name: /^Otra app/ }).click();
   await app.click();
 }
 

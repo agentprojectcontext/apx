@@ -1,7 +1,9 @@
 import { hatName } from "@apx/protocol/hat-place";
 import { Button, Icons, Menu, SettingRow, Textarea } from "@apx/ui";
+import type { HatLook } from "@apx/ui/hats";
 import { useEffect, useMemo, useState } from "react";
 import { About } from "../../common/About.tsx";
+import { HatMark } from "../../common/Hats.tsx";
 import { useData } from "../../data/state.ts";
 import { agentGuide, getAgent, saveAgentGuide } from "../../data/team.ts";
 import { useT } from "../../i18n/index.ts";
@@ -10,13 +12,13 @@ import { useT } from "../../i18n/index.ts";
 const MAX = 12_000;
 
 /** The owner's hats, by name, and what one says: read when it is picked, never before. */
-function useHats(): { id: string; name: string }[] {
+function useHats(): { id: string; name: string; look: HatLook | undefined }[] {
   const former = useData((s) => s.former);
   return useMemo(
     () =>
       Object.values(former)
         .filter((a) => a.is_hat)
-        .map((a) => ({ id: a.id, name: hatName(a) }))
+        .map((a) => ({ id: a.id, name: hatName(a), look: a.look }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     [former],
   );
@@ -102,7 +104,11 @@ export function Personality({
               align="end"
               items={[
                 { type: "label" as const, label: t("who.fromHatHint") },
-                ...hats.map((h) => ({ label: h.name, onSelect: () => void bring(h.id) })),
+                ...hats.map((h) => ({
+                  label: h.name,
+                  icon: h.look && <HatMark look={h.look} size={24} />,
+                  onSelect: () => void bring(h.id),
+                })),
               ]}
               trigger={
                 <Button size="sm" variant="ghost" trailingIcon={<Icons.ChevronDown size={14} />}>

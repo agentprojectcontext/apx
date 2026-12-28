@@ -165,8 +165,9 @@ export const enAccount = {
   // A new channel, and the simple view of an account's settings and a contact's card.
   "new.title": "New channel",
   "new.lead": "Where do people write to you?",
-  "new.other": "Another app",
-  "new.otherHint": "{names} and {n} more",
+  "new.mostUsed": "Most used",
+  "new.rest": "More apps",
+  "new.more": "{n} more",
   "new.how.whatsapp": "Scan a code with your phone",
   "new.how.telegram": "With a bot's token",
   "new.how.discord": "With a bot's token",
