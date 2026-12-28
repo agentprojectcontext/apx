@@ -133,6 +133,7 @@ import { createRouter, type Dispatch } from "./rpc/router.ts";
 import { taskAssets } from "./rpc/task-assets.ts";
 import { PURGE_EVERY_MS, purgeDeletedTasks } from "./rpc/task-hold.ts";
 import { useLocalModel } from "./rpc/transcription.ts";
+import { systemSecretOwner } from "./secret-names.ts";
 import { createSecrets, splitSecretName } from "./secrets.ts";
 import {
   appPorts,
@@ -585,7 +586,9 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       profiles: profileRoots,
       templates: templateRoots,
       publications,
-      variable: (name) => secrets.list().some((s) => splitSecretName(s.name).name === name),
+      variable: (name) =>
+        !systemSecretOwner(name, { providers: [], integrations: [] }) &&
+        secrets.list().some((s) => splitSecretName(s.name).name === name),
     },
     vm,
     signIn,
