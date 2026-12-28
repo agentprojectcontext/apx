@@ -9255,6 +9255,9 @@ reached the phone, and nothing sounded like an alarm anywhere.
 - **It is a notice, with one short sound.** "Tell me" means being told, not woken: only one asked for as an alarm
   (`insist`) goes on until it is stopped, with a stop button in every window, over the phone's lock screen, and a sound
   the owner picks per device. The first version rang for all of them and was taken back the same day.
+- **Only what was asked for comes up on the phone's screen**, with the bell. Ordinary news (a chat that ended) keeps the
+  app's icon in the status bar, with no pop-up, ten seconds later so one read on the computer never shows; by default
+  only what waits for the owner sounds.
 - **`alarm` is a tool of its own** (`alarms.*`): words, a time or now, and where (`all`, `phone`, `computer`). No model
   runs at that time; `chat_followup` stays for coming back to check or do something. Only chats that work for the owner
   may use it, never a contact's or an outside app's.

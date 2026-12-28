@@ -8,13 +8,15 @@ import { isNoticeSound, type NoticeSound } from "./noticeSound";
 export type SoundPrefs = { audioEnd: boolean; notice: NoticeSound };
 
 const KEY = "apx.sounds";
-let current: SoundPrefs = { audioEnd: true, notice: "all" };
+let current: SoundPrefs = { audioEnd: true, notice: "requests" };
 const listeners = new Set<(prefs: SoundPrefs) => void>();
 
 SecureStore.getItemAsync(KEY)
   .then((raw) => {
-    const stored = JSON.parse(raw ?? "{}") as Partial<SoundPrefs>;
-    current = { audioEnd: stored.audioEnd !== false, notice: isNoticeSound(stored.notice) ? stored.notice : "all" };
+    const stored = JSON.parse(raw ?? "{}") as Partial<SoundPrefs> & { v?: number };
+    // Before v2 "all" was the default, saved along with any other change: it is not a choice.
+    const chosen = isNoticeSound(stored.notice) && (stored.v === 2 || stored.notice !== "all");
+    current = { audioEnd: stored.audioEnd !== false, notice: chosen ? (stored.notice as NoticeSound) : "requests" };
     for (const listen of listeners) listen(current);
   })
   .catch(() => {});
@@ -24,7 +26,7 @@ export const soundPrefs = (): SoundPrefs => current;
 export function setSoundPrefs(patch: Partial<SoundPrefs>): void {
   current = { ...current, ...patch };
   for (const listen of listeners) listen(current);
-  SecureStore.setItemAsync(KEY, JSON.stringify(current)).catch(() => {});
+  SecureStore.setItemAsync(KEY, JSON.stringify({ ...current, v: 2 })).catch(() => {});
 }
 
 export function useSoundPrefs(): SoundPrefs {

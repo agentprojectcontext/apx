@@ -548,6 +548,8 @@ export const es: Record<Key, string> = {
   voiceFailed: "No pude completar la llamada",
   alertsChannel: "Conectado",
   alertsTitle: "Lista para avisarte",
+  newsChannel: "Avisos",
+  newsSoundChannel: "Avisos, con sonido",
   alarmChannel: "Alarmas",
   alarmStop: "Parar",
   alarmSound: "Sonido de la alarma",
