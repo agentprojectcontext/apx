@@ -21,6 +21,13 @@
   background: var(--apx-row-selected-bg);
   box-shadow: inset 0 0 0 1px var(--apx-row-selected-border);
 }
+/* Open in another window: the selected row's frame, softer, so the active one still stands out. */
+.apx-convrow.is-beside:not(:hover) {
+  background: var(--apx-row-beside-bg);
+}
+.apx-convrow.is-beside {
+  box-shadow: inset 0 0 0 1px var(--apx-row-selected-border);
+}
 .apx-convrow.is-picked {
   background: var(--apx-row-selected-bg);
 }

@@ -22,6 +22,13 @@ test("both chats are drawn again after going to another screen and coming back",
   await page.locator(`[data-chat-drag="${b}"] .apx-convrow`).waitFor();
   await dragChat(page, b);
   await expect(page.locator("[data-chat-pane]")).toHaveCount(2);
+  // The list marks both open chats: the active one, and the other more softly.
+  const row = (id: string) => page.locator(`[data-chat-drag="${id}"] .apx-convrow`);
+  const active = (await row(b).getAttribute("aria-current")) ? b : a;
+  await expect(row(active)).toHaveClass(/is-selected/);
+  await expect(row(active === a ? b : a)).toHaveClass(/is-beside/);
+  await expect(page.locator(".apx-convrow.is-beside")).toHaveCount(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-rows.png` });
   for (const id of [a, b]) {
     const box = pane(page, id).getByRole("textbox", { name: /^Escribile a/ });
     await box.fill("Still here when I come back");

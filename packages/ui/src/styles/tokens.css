@@ -116,6 +116,8 @@
   /* A two-line row (a chat): round ends; a taller one keeps this corner. */
   --apx-row-round: 30px;
   --apx-row-selected-bg: var(--apx-fill-strong);
+  /* A row open in another window beside the selected one. */
+  --apx-row-beside-bg: color-mix(in srgb, var(--apx-row-selected-bg) 40%, transparent);
   --apx-row-selected-border: transparent;
   --apx-group-bg: var(--apx-fill);
   --apx-group-border: transparent;
