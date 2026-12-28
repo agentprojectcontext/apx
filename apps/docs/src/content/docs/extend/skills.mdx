@@ -76,7 +76,9 @@ Alongside APX's own guides, each agent gets a short catalog: project skills firs
 in APX, then those from other apps and extensions. The first 30 get a short description, the next 90 just a name.
 The agent can still load any available skill by name. With an embedding engine set up (**Settings › Memory ›
 Pick skills by meaning**), each message you send is also compared with your skills by meaning, and up to three that
-fit are suggested to the agent for that turn. The agent judges them and loads the ones it needs with `load_skill`.
+fit are suggested to the agent for that turn. If a short follow-up like “And in German?” has no match of its own,
+APX can suggest the single skill picked on the previous turn in that chat. The agent judges the suggestions and
+loads what it needs with `load_skill`.
 You see the pick as chips over the answer: loaded, suggested, or considered.
 
 To load one yourself, name it in the composer: type `/` and pick it, or write `/weekly-report`. Its whole text goes
