@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// What a change can break, and only that: the files changed since the branch left staging (commits, edits and new
+// What a change can break, and only that: the files changed since the branch left main (commits, edits and new
 // files), the import graph read backwards from them, and the checks that reach them.
 //   node scripts/affected.ts list        # what changed and what `pnpm check` would run
 //   node scripts/affected.ts typecheck   # the TypeScript projects that reach a change
 //   node scripts/affected.ts test        # the unit test files that reach a change
 //   node scripts/affected.ts e2e         # the panel specs that reach a change (--all: every spec)
 //   node scripts/affected.ts perf        # the lightness budgets, when the panel or the design system changed
-// The base is `--base <ref>`, else APX_CHECK_BASE, else origin/staging (or staging). A change to what every check
+// The base is `--base <ref>`, else APX_CHECK_BASE, else origin/main (or main). A change to what every check
 // stands on (lockfile, a package.json, tsconfig, these scripts) runs that layer whole. CI still runs everything on
 // every push and pull request, and a release cut runs `pnpm preflight` and `pnpm verify` whole (rules/TESTING.md).
 import { spawn, spawnSync } from "node:child_process";
@@ -60,7 +60,7 @@ const lines = (s: string) => s.split("\n").filter(Boolean);
 
 /** The commit the branch left: merge-base of HEAD and the base ref. */
 export function resolveBase(root: string, explicit = process.env.APX_CHECK_BASE): string {
-  const candidates = explicit ? [explicit] : ["origin/staging", "staging"];
+  const candidates = explicit ? [explicit] : ["origin/main", "main"];
   for (const ref of candidates) {
     const ok = spawnSync("git", ["rev-parse", "-q", "--verify", `${ref}^{commit}`], { cwd: root });
     if (ok.status === 0) return git(root, ["merge-base", "HEAD", ref]).trim();

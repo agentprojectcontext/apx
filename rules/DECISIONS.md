@@ -9282,3 +9282,10 @@ chain continuations, re-embed history or insert a body on the strength of the pr
 leaves the agent to read the guide and check the project's current references.
 
 Docs impact: updated `extend/skills.mdx` in English and Spanish.
+
+<a id="d-359"></a>
+## D-359 — 2026-12-20 — Run automatic verification only on main
+
+Avoid repeating full CI on a branch, its PR and the merge. Require local affected checks before the PR.
+Only pushes to main (including merges) automatically run verify. Windows diagnostics remain available manually.
+Cross-platform failures may surface after merge; never tag until verify passes for that exact commit.
