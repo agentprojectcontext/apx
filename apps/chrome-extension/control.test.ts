@@ -13,7 +13,7 @@ const ORDERS = `<!doctype html><html lang="en"><head><title>Northwind orders</ti
 <body><h1>Orders</h1><button type="button">Ship order 42</button></body></html>`;
 const LOGIN = `<!doctype html><html lang="en"><head><title>Northwind sign in</title></head><body>
 <form onsubmit="event.preventDefault(); out.textContent = pass.value.startsWith('northwind-') && pass.value.length === 23 ? 'Welcome in' : 'Wrong'">
-<input id="pass" type="password" aria-label="Password"><button>Sign in</button></form><p id="out"></p></body></html>`;
+<input id="pass" type="password" aria-label="Password"><button>Sign in</button></form><h2 id="out"></h2></body></html>`;
 const KEPT = "northwind-correct-horse";
 
 test("a turn written in the panel opens and reads a tab of Chrome's APX group, and only that turn", async () => {
