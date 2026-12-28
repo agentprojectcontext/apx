@@ -552,7 +552,6 @@ export const en = {
     "Alarms ring and notices arrive even if you do not open the app. Android shows a fixed notification while it is on.",
   alertsBattery: "Allow in the background",
   alertsBatterySub: "Without this, the phone may stop the notices to save battery.",
-  quietNotices: "APX, quiet",
   setLook: "Appearance",
   setLookSystem: "System",
   setLookLight: "Light",
