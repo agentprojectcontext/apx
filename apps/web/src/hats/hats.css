@@ -17,13 +17,6 @@
   flex: none;
   width: 36px;
 }
-.hatlist__title {
-  margin: 0;
-  padding: 6px 12px;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-  font-weight: var(--apx-weight-regular);
-}
 .hatlist__none {
   margin: 0;
   padding: 12px;

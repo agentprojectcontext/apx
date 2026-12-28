@@ -18,9 +18,8 @@ import "./hats.css";
 /** What is being written: a new one (a copy or from nothing), or one that exists. */
 type Writing = { hat?: OwnerHat; from?: HatForm };
 
-/** Which ones the list shows, besides one project's. */
+/** Every hat, instead of one project's. */
 const ALL = "all";
-const MINE = "mine";
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -32,6 +31,7 @@ export function HatsScreen() {
   const [writing, setWriting] = useState<Writing>();
   const [q, setQ] = useState("");
   const [scope, setScope] = useState(ALL);
+  const [showOff, setShowOff] = useState(false);
   const [importing, setImporting] = useState(false);
   const [review, setReview] = useState<string>();
   const [starting, setStarting] = useState(false);
@@ -49,18 +49,15 @@ export function HatsScreen() {
   const found = (h: { name: string; description?: string | undefined }) =>
     fold(`${h.name} ${h.description ?? ""}`).includes(fold(q.trim()));
   // A project shows what its agent can put on: its own and the owner's it uses.
-  const inScope = (h: OwnerHat) =>
-    scope === ALL || (scope === MINE ? !h.project : h.project?.id === scope || h.used_in.some((p) => p.id === scope));
-  const shown = hats.filter((h) => inScope(h) && found(h));
+  const inScope = (h: OwnerHat) => scope === ALL || h.project?.id === scope || h.used_in.some((p) => p.id === scope);
+  const shown = hats.filter((h) => inScope(h) && found(h)).sort((a, b) => a.name.localeCompare(b.name));
   const on = shown.filter((h) => !h.off);
-  const mine = on.filter((h) => !h.project);
-  const theirs = on.filter((h) => h.project);
   const off = shown.filter((h) => h.off);
   const places = [...new Map([...projects, ...hats.flatMap((h) => h.project ?? [])].map((p) => [p.id, p.name]))];
   const current = hats.find((h) => h.id === picked);
 
   // Beside a wide list the first one is open from the start; on a phone the list comes first.
-  const first = mine[0]?.id ?? theirs[0]?.id;
+  const first = on[0]?.id;
   useEffect(() => {
     if (!picked && !focus && first && window.matchMedia("(min-width: 1040px)").matches) setPicked(first);
   }, [picked, first, focus]);
@@ -93,22 +90,24 @@ export function HatsScreen() {
   );
   const list = (
     <div className="hatlist">
-      {mine.length > 0 && <div className="hatlist__rows">{mine.map(row)}</div>}
-      {theirs.length > 0 && (
-        <section aria-label={t("hats.ofProjects")}>
-          <h2 className="hatlist__title">{t("hats.ofProjects")}</h2>
-          <div className="hatlist__rows">{theirs.map(row)}</div>
-        </section>
-      )}
+      {on.length > 0 && <div className="hatlist__rows">{on.map(row)}</div>}
       {off.length > 0 && (
         <section aria-label={t("hats.offTitle")}>
-          <h2 className="hatlist__title">{t("hats.offTitle")}</h2>
-          <div className="hatlist__rows">{off.map(row)}</div>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={showOff}
+            leadingIcon={showOff ? <Icons.EyeOff size={14} /> : <Icons.Eye size={14} />}
+            onClick={() => setShowOff(!showOff)}
+          >
+            {t(showOff ? "hats.hideOff" : "hats.showOff", { n: off.length })}
+          </Button>
+          {showOff && <div className="hatlist__rows">{off.map(row)}</div>}
         </section>
       )}
       {ready && !shown.length && (
         <p className="hatlist__none">
-          {t(q.trim() ? "hats.noMatch" : scope === ALL || scope === MINE ? "hats.none" : "hats.none.project")}
+          {t(q.trim() ? "hats.noMatch" : scope === ALL ? "hats.none" : "hats.none.project")}
         </p>
       )}
     </div>
@@ -189,11 +188,7 @@ export function HatsScreen() {
               label: t("hats.filter"),
               value: scope,
               onChange: setScope,
-              options: [
-                { id: ALL, label: t("hats.filterAll") },
-                { id: MINE, label: t("hats.filterMine"), icon: <HatIcon size={14} /> },
-                ...places.map(([id, label]) => ({ id, label })),
-              ],
+              options: [{ id: ALL, label: t("hats.filterAll") }, ...places.map(([id, label]) => ({ id, label }))],
             },
           }
         : {})}

@@ -54,7 +54,7 @@ const core = (prompt = "Measure first.") =>
     return {};
   });
 
-test("the list shows the owner's hats, one project's when asked, and the ones off apart", async () => {
+test("the list shows every hat, one project's when asked, and the ones off only when asked", async () => {
   const open = jest.fn();
   const bring = jest.fn();
   const start = jest.fn(async () => {});
@@ -64,7 +64,10 @@ test("the list shows the owner's hats, one project's when asked, and the ones of
   const ui = await mount(<List />);
   await waitFor(() => ui.getByText("Printers"));
   expect(ui.getByText("Copy")).toBeTruthy();
-  expect(ui.getByText(t("hatsOffTitle"))).toBeTruthy();
+  // The ones turned off wait behind a button.
+  expect(ui.queryByText("Old")).toBeNull();
+  await press(ui.getByText(t("hatsShowOff", { n: 1 })));
+  expect(ui.getByText("Old")).toBeTruthy();
   await press(ui.getByText("Printers"));
   expect(open).toHaveBeenCalledWith("h1");
   await press(ui.getByText(t("hatsImport")));

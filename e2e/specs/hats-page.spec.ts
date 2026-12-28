@@ -61,6 +61,9 @@ test("hats are imported several at once, filtered, turned off and reviewed", asy
     await expect(page.getByRole("menuitem", { name: "Descargar" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /acceso rápido|se sacó/ })).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Apagar" }).click();
+    // Out of the list; the button at its foot shows the ones turned off.
+    await expect(hats.getByRole("button", { name: /^Lijado/ })).toHaveCount(0);
+    await hats.getByRole("button", { name: "Mostrar apagados (1)" }).click();
     await expect(hats.getByRole("region", { name: "Apagados" }).getByText("Lijado")).toBeVisible();
     expect((await listed()).find((x) => x.name === "Lijado")?.off).toBe(true);
     await both("4-apagado");
