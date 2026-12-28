@@ -846,6 +846,25 @@ what the agent may do. `legacyContinuationAuthority` keeps the old hash so follo
 anew instead of blocked; follow-ups wait at most 7 days, so it can go once 2.20 ships.
 
 <a id="merged-decisions"></a>
+## Panel
+
+<a id="blank-chat-window"></a>
+### A chat window with nothing in it but its bar
+
+Three times a chat was in the page with no size: its header, words and composer were there and nothing was drawn. In a
+room when its card changed (fixed with a flex box around the chat), in a window when its side panel opened (fixed with
+`contain: size layout`) and, on 2026-12-27, in one of two windows after going away and coming back, until something new
+arrived in that chat.
+
+The first two fixes moved the symptom. The cause was `container: chat / inline-size` on `.chat`, added for one rule that
+hid a word in a narrow header: Chromium leaves a query container's contents for when it measures the container, and can
+skip that when only what is around it changed. With both earlier fixes taken out, the room test failed every time with
+the container and passed every time without it. The third case was seen in the desktop app and never reproduced in a
+test, so its cause is inferred from the other two.
+
+The chat is not a query container any more; what depends on its width uses the window or the split.
+`e2e/specs/split-return.spec.ts` keeps it so.
+
 ## Decisions merged into a later one
 
 The text of each, as decided. The rule in force is the entry it was merged into, in
