@@ -62,7 +62,18 @@ export async function dragChat(page: Page, id: string, opts: { to?: string; zone
     }
     return;
   }
-  await row.dragTo(target, { targetPosition: position });
+  // The list may move the row between the press and the first move (a chat just made sorts itself in): the browser then
+  // never starts the drag. Only that is tried again; a drop the page received and lost still fails the test.
+  for (let tries = 3; tries > 0; tries--) {
+    await page.evaluate(() => {
+      const w = window as unknown as { apxDropped?: boolean };
+      w.apxDropped = false;
+      window.addEventListener("drop", () => (w.apxDropped = true), { capture: true, once: true });
+    });
+    await row.dragTo(target, { targetPosition: position });
+    if (await page.evaluate(() => (window as unknown as { apxDropped?: boolean }).apxDropped)) return;
+  }
+  throw new Error("The drag never started: no drop reached the page");
 }
 
 /** Drags an open window by its handle onto another window's zone. */
