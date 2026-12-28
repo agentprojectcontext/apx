@@ -581,6 +581,19 @@
   background: var(--apx-fill-strong);
 }
 
+/* What a routine's chat shows beside it, as a pill in its header. */
+.chat__taskbtn.apx-btn {
+  flex: none;
+  margin-right: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--apx-radius-pill);
+  font-size: 12px;
+}
+.chat__taskbtn.is-on {
+  background: var(--apx-fill-strong);
+}
+
 /* The line under a title that says more than who answers: its parts, dotted apart. */
 .chat__crumb.is-task > * + *::before {
   margin-right: 6px;
