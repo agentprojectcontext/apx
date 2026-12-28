@@ -6,6 +6,7 @@ import { nativeVoice } from "../modules/apx-voice";
 import type { Creds } from "./creds";
 import type { Agent } from "./hooks/useWorkspace";
 import { t } from "./i18n";
+import { useSoundPrefs } from "./sounds";
 import { agentBlob } from "./ui/kit";
 
 /** The microphone (and, from Android 13, notices: the voice says it is listening in one). */
@@ -46,6 +47,11 @@ function labels(name: string): Record<string, string> {
     speaking: t("voiceSpeaking"),
     responding: t("voiceResponding"),
     failed: t("voiceFailed"),
+    alertsChannel: t("alertsChannel"),
+    alertsTitle: t("alertsTitle"),
+    alarmChannel: t("alarmChannel"),
+    alarmDone: t("alarmDone"),
+    alarmAgain: t("alarmAgain"),
     name,
   };
 }
@@ -57,6 +63,7 @@ export function useNativeVoice(creds: Creds, agents: readonly Agent[]) {
   const avatar = look?.source ? (Image.resolveAssetSource(look.source)?.uri ?? "") : "";
   const eyes = JSON.stringify(look?.eyes ?? []);
   const eyeColor = look?.eyeColor ?? "";
+  const { notice } = useSoundPrefs();
   useEffect(() => {
     if (!name) return;
     nativeVoice.configure(
@@ -66,5 +73,6 @@ export function useNativeVoice(creds: Creds, agents: readonly Agent[]) {
       labels(name),
     );
     nativeVoice.resume();
-  }, [creds.url, creds.token, name, avatar, eyes, eyeColor]);
+    if (nativeVoice.alerts()) nativeVoice.setAlerts(true, notice);
+  }, [creds.url, creds.token, name, avatar, eyes, eyeColor, notice]);
 }

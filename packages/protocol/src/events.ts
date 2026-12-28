@@ -1,5 +1,6 @@
 // What the core pushes to connected clients.
 import { z } from "zod";
+import { Alarm } from "./alarms.ts";
 import { TabInfo } from "./browser.ts";
 import { CarAlert } from "./car.ts";
 import { Id, Job, Message, Part, Run, SurfaceState, SurfaceSummary, Thread } from "./domain.ts";
@@ -81,6 +82,13 @@ export const CoreEvent = z.discriminatedUnion("type", [
     schemaFields({
       type: () => z.literal("notification.updated"),
       notification: () => Notification,
+    }),
+  ),
+  /** An alarm was set, rang or was stopped: a phone keeps the pending ones to ring them by itself. */
+  z.object(
+    schemaFields({
+      type: () => z.literal("alarm.updated"),
+      alarm: () => Alarm,
     }),
   ),
   z.object(

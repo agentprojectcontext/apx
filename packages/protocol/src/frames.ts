@@ -43,6 +43,8 @@ export const HelloFrame = z.object(
     /** Capabilities a node offers (e.g. "browser", "fs", "notify"). Empty for operators. */
     caps: () => z.array(z.string()).default([]),
     actor: () => Actor.default("human"),
+    /** Only these events reach this operator (a phone listening in its pocket); none named, every one. */
+    events: () => z.array(z.string().max(60)).max(20).optional(),
   }),
 );
 export type HelloFrame = z.infer<typeof HelloFrame>;

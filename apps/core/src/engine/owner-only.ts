@@ -10,7 +10,16 @@ import { hasUntrusted } from "../tools/result.ts";
 import { SUMMARY_NOTE } from "./history.ts";
 
 /** Tools whose results are APX's, the owner's or the agent's own notes. Any other may bring words from elsewhere. */
-const OWN_TOOLS = new Set(["remember", "recall", "forget", "plan", "ask_owner", "notify_owner", "chat_followup"]);
+const OWN_TOOLS = new Set([
+  "remember",
+  "recall",
+  "forget",
+  "plan",
+  "ask_owner",
+  "notify_owner",
+  "chat_followup",
+  "alarm",
+]);
 export const bringsOthersWords = (tool: string): boolean => !OWN_TOOLS.has(tool);
 
 /** The owner's own earlier messages, as chat-recall.ts frames them, without the tool calls made for them. */

@@ -9245,3 +9245,25 @@ heuristics, not calibrated probabilities. Keep the actual similarity in the trac
 history, skill body, or change in who gets a pick.
 
 Docs impact: updated `extend/skills.mdx` in English and Spanish for catalog priority. The suggestion remains optional.
+
+<a id="d-357"></a>
+## D-357 — 2026-12-28 — An alarm rings on the owner's devices, and the phone hears the core with no push service
+
+"Remind me in ten minutes" ended as a line in a chat or a tray notice: with the app closed and no Firebase build nothing
+reached the phone, and nothing sounded like an alarm anywhere.
+
+- **`alarm` is a tool of its own** (`alarms.*`): words, a time or now, and where (`all`, `phone`, `computer`). No model
+  runs at that time; `chat_followup` stays for coming back to check or do something. Only chats that work for the owner
+  may use it, never a contact's or an outside app's.
+- **It rings by a timer of its own** (`engine/alarms.ts`), not the office tick, as a tray notice with `rings`. It rings
+  in quiet hours when it follows the owner's word; one an agent set by itself stays silent then. More than an hour late
+  (APX was off) it is told and does not ring. Stopping it on one device stops it on every one.
+- **The phone keeps the pending ones in Android's own alarm clock**, so they ring on time asleep or out of reach.
+- **The phone may stay connected with the app closed** (`AlertService`, off until the owner turns it on): one socket to
+  the core that carries only the events it names (`events` in the hello frame), never the stream of a turn. It replaces
+  neither Expo push nor ntfy.
+
+Rejected: Firebase as a requirement (an outside account to be told by one's own computer); a task per reminder (it fills
+the board with things that are not work); polling every fifteen minutes (late for "in ten minutes").
+
+Docs impact: updated `devices/phone.mdx` and `office/secretary.mdx` in English and Spanish.

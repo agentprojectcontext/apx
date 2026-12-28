@@ -55,6 +55,7 @@ const HANDOFF_TOOLS = new Set([
   STICKER_TOOL,
   "apx_settings",
   "chat_followup",
+  "alarm",
   "apx_flow",
   "read_chat",
 ]);

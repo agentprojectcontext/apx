@@ -8,7 +8,7 @@ export function continuationTools(): Tool[] {
     defineTool({
       name: "chat_followup",
       description:
-        "Return once to this same chat later: a timer (e.g. in ten minutes) or when an open task in this project is completed. No model runs while waiting. Set a bounded purpose, absolute time/event and expiry (at most seven days). Never substitute a task for an appliance event: if the source cannot be observed, explain that and offer a time. An event is not permission for side effects. List to identify a request before canceling; clarify ambiguity. Once started, cancellation cannot undo it.",
+        "Return once to this same chat later to check or do something (only to remind or alert the owner, use alarm): a timer (e.g. in ten minutes) or when an open task in this project is completed. No model runs while waiting. Set a bounded purpose, absolute time/event and expiry (at most seven days). Never substitute a task for an appliance event: if the source cannot be observed, explain that and offer a time. An event is not permission for side effects. List to identify a request before canceling; clarify ambiguity. Once started, cancellation cannot undo it.",
       args: z.object({
         action: z.enum(["create", "list", "cancel"]),
         purpose: z

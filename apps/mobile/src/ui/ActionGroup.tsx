@@ -22,6 +22,7 @@ const ICON: Record<ToolKind, IconName> = {
   message: "MessageCircle",
   mail: "Mail",
   calendar: "Calendar",
+  alarm: "Bell",
   agents: "Users",
   task: "ListChecks",
   widget: "LayoutGrid",

@@ -1643,4 +1643,19 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX tasks_active ON tasks(state, active_until) WHERE active_until IS NOT NULL;`,
   // Whose words a chat's last line is: a list says "You:" before the owner's.
   "ALTER TABLE threads ADD COLUMN preview_by_owner INTEGER NOT NULL DEFAULT 0;",
+  // What rings on the owner's devices at a time, and which tray notices are one ringing (DECISIONS.md#d-357).
+  `CREATE TABLE alarms (
+     id TEXT PRIMARY KEY,
+     text TEXT NOT NULL,
+     at TEXT NOT NULL,
+     rings_on TEXT NOT NULL,
+     thread_id TEXT REFERENCES threads(id) ON DELETE SET NULL,
+     by_name TEXT,
+     asked INTEGER NOT NULL,
+     state TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX alarms_state ON alarms(state, at);
+   CREATE INDEX alarms_thread ON alarms(thread_id) WHERE thread_id IS NOT NULL;
+   ALTER TABLE notifications ADD COLUMN rings TEXT;`,
 ];

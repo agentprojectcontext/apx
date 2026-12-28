@@ -44,6 +44,7 @@ import { accountHandlers } from "./rpc/account.ts";
 import { activityReviewHandlers } from "./rpc/activity-review.ts";
 import { agentMigrationHandlers } from "./rpc/agent-migration.ts";
 import { agentHandlers } from "./rpc/agents.ts";
+import { alarmHandlers } from "./rpc/alarms.ts";
 import { appHandlers } from "./rpc/app.ts";
 import { asanaHandlers } from "./rpc/asana.ts";
 import { attentionHandlers } from "./rpc/attention.ts";
@@ -130,6 +131,7 @@ import { storedPublicPages } from "./surface-pages.ts";
 import type { Telemetry } from "./telemetry.ts";
 import { agentSetTools } from "./tools/agent-set.ts";
 import { agentTools } from "./tools/agents.ts";
+import { alarmTools } from "./tools/alarms.ts";
 import { browserTools } from "./tools/browser.ts";
 import { chatTools } from "./tools/chats.ts";
 import { computerTools } from "./tools/computer.ts";
@@ -276,6 +278,7 @@ export function builtinTools(
     ...messageTools(store, home),
     ...directoryTools(store),
     ...routineTools(store),
+    ...alarmTools(),
     ...continuationTools(),
     ...limitTools(store),
     ...skillTools(store, { home, apps: skillApps }),
@@ -333,6 +336,7 @@ type HandlerDeps = {
   channels: Parameters<typeof channelHandlers>[1];
   services: Parameters<typeof mediaHandlers>[0];
   scheduler: Parameters<typeof routineHandlers>[1];
+  alarms: Parameters<typeof alarmHandlers>[1];
   clock?: (() => Date) | undefined;
   flows: Parameters<typeof flowHandlers>[1];
   /** Which model references a Flow's model step may name. */
@@ -502,6 +506,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...taskToChatHandlers(d.store, d.engine, (agent, thread) => d.permissions.agentIn(agent, thread)),
     ...taskWorkHandlers(d.store),
     ...routineHandlers(d.store, d.scheduler, d.profileRoots),
+    ...alarmHandlers(d.store, d.alarms, d.clock),
     ...continuationHandlers(d.store, d.clock),
     ...flowHandlers(d.store, d.flows, d.publicCredentials, d.flowModel, d.bus),
     ...noticeHandlers(d.store, d.nudges),

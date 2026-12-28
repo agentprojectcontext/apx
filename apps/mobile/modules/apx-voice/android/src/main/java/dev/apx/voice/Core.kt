@@ -13,7 +13,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** The owner's core, as this phone reaches it: its methods over HTTP with the phone's own key. */
-class Core(private val url: String, private val token: String) {
+class Core(private val url: String, private val token: String, private val client: OkHttpClient = http) {
   class Failed(message: String) : Exception(message)
 
   fun belongsTo(settings: Settings): Boolean = url == settings.url && token == settings.token && settings.paired()
@@ -40,8 +40,7 @@ class Core(private val url: String, private val token: String) {
       .apply { if (effect) header("Idempotency-Key", UUID.randomUUID().toString()) }
       .post(params.toString().toRequestBody("application/json".toMediaType()))
       .build()
-    val client = http.newBuilder().callTimeout(timeoutS, TimeUnit.SECONDS).build()
-    return client.newCall(req)
+    return client.newBuilder().callTimeout(timeoutS, TimeUnit.SECONDS).build().newCall(req)
   }
 
   private fun read(res: Response): JSONObject {
