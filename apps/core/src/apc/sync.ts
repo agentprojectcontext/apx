@@ -165,6 +165,7 @@ export function createApcSync(deps: {
           model_choice: choiceFromV1(a.model, deps.engines),
           extra: {
             skills: a.skills,
+            prefer_skills: textField(a.fields.prefer_skills) === "true",
             tools: a.tools,
             aliases: a.aliases,
             emoji: a.emoji,

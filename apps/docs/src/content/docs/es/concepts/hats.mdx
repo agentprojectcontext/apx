@@ -124,9 +124,7 @@ original y APX prueba más tarde.
 - Un chat tiene un sombrero a la vez, y dos chats pueden tener sombreros distintos. Una tarea o una rutina puede nombrar
   uno: el agente hace ese trabajo con el sombrero puesto.
 
-El modelo preferido de un sombrero se usa solo si es uno de los modelos de tu configuración. Si un sombrero nombra
-skills, esas son las que se le ofrecen al agente mientras lo tiene puesto. Las guías de APX están siempre, con
-cualquier sombrero, y no hace falta listarlas.
+El modelo preferido de un sombrero se usa solo si es uno de los modelos de tu configuración. El sombrero marca prioridades y cómo saber si el trabajo está bien hecho. Para los procedimientos, vinculá skills en vez de copiarlas. Los vínculos nuevos les dan prioridad sin excluir las demás. Las listas exclusivas anteriores se conservan. Con `hat_write`, usá `prefer_skills: true` para convertir una lista en preferencias. Las skills apagadas siguen apagadas.
 
 Al pasar de un equipo a sombreros, las definiciones idénticas aparecen una sola vez al elegir. Solo cuentan los sombreros disponibles en ese proyecto. En Sombreros conservás los originales: si cambiás cómo trabaja uno, se vuelven a distinguir. Los chats y las tareas mantienen sus referencias.
 

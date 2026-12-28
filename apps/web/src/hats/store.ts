@@ -34,6 +34,7 @@ export type HatForm = {
   description: string;
   instructions: string;
   skills: string[];
+  prefer_skills?: boolean | undefined;
   model?: string | undefined;
   shape?: string | undefined;
 };
@@ -45,7 +46,11 @@ export async function hatForm(hat: OwnerHat): Promise<HatForm | undefined> {
     return {
       name: hat.name,
       description: hat.description ?? "",
-      instructions: prompt,
+      instructions:
+        hat.project && hat.description && prompt.startsWith(`${hat.description}\n\n`)
+          ? prompt.slice(hat.description.length + 2)
+          : prompt,
+      prefer_skills: hat.prefer_skills ?? !hat.skills?.length,
       skills: hat.skills ?? [],
       model: hat.model,
       shape: hat.look?.shape,
@@ -69,6 +74,7 @@ export const saveForm = (form: HatForm, hat?: OwnerHat): Promise<string | undefi
       ...(name === hat.name ? {} : hat.was ? { role: name } : { name }),
       description,
       prompt: instructions,
+      prefer_skills: skills.length ? form.prefer_skills : undefined,
       skills,
       ...(model === hat.model ? {} : { model_choice: model ? { model, router: true } : null }),
     });

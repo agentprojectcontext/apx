@@ -206,6 +206,7 @@ export const HatPlan = z.object(
     description: () => z.string(),
     instructions: () => z.string(),
     skills: () => z.array(z.string()),
+    prefer_skills: () => z.boolean().optional(),
     model: () => z.string().optional(),
     shape: () => z.string(),
     /** The project that uses it from then on. */

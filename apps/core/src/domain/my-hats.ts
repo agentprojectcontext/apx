@@ -16,6 +16,7 @@ export type MyHat = {
   description: string;
   prompt: string;
   skills: string[];
+  prefer_skills?: boolean | undefined;
   model: string | undefined;
   /** Its drawing; without one, the one that goes with its name. */
   shape: string | undefined;
@@ -132,7 +133,14 @@ export function myHatsRepo(
           name: hat.name,
           description: hat.description || null,
           prompt: hat.prompt,
-          extra: JSON.stringify(hat.skills.length ? { skills: hat.skills } : {}),
+          extra: JSON.stringify(
+            hat.skills.length
+              ? {
+                  skills: hat.skills,
+                  prefer_skills: hat.prefer_skills ?? (id ? (one(id).prefer_skills ?? !one(id).skills?.length) : true),
+                }
+              : {},
+          ),
           model_choice: hat.model ? JSON.stringify({ model: hat.model, router: true }) : null,
           slug,
         };

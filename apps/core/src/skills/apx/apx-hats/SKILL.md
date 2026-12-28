@@ -40,7 +40,12 @@ To change one they have: `hat_write {hat}` reads it, then send `hat` with what c
 - The name says what it does, in one or two words ("Impresoras 3D", "Revisión"), not a person or a job title.
 - Leave out what is not a way of working: facts, paths, people, keys and prices of a project (its notes and AGENTS.md
   hold them), permissions and tools (a hat gives none), and rules APX already has.
-- `skills` only when the job needs them, by their exact names: with some named, those are the ones the agent is offered.
+- A hat gives perspective, priorities, boundaries and a test of success. Link procedures, commands and references
+  with `skills` by verified, enabled name; do not paste manuals or repeat the description in `instructions`.
+  New links are preferences. Preserve existing exclusive lists; `prefer_skills: true` changes those only on request.
+- For a migrated hat read its original and the linked guides. Compare scope, model, rules and unique knowledge,
+  not just names or skills. Keep private details local. If overlap is uncertain, propose review instead of cutting text.
+  Never turn anything back on as part of tidying.
 - `shape` fits the job: hardhat for building and machines, deerstalker for reviewing, beret for design, chef for food,
   tophat for numbers, wizard for ideas, medic for health, captain for running things, bowler when nothing fits.
 
@@ -59,19 +64,11 @@ When they ask you to go over their hats:
 
 1. `hat_write` with no arguments: every hat with its id, the owner's own and each project's, and the ready ones. Read
    with `hat` only the ones you need to compare.
-2. Tell them in a short list what you would change, and why. **One hat for many projects beats one in each**: when the
-   same job repeats (a "QA Engineer" or a "Software Architect" in four projects), propose a single one of the owner's
-   own that they all use. What is particular to a project (its stack, paths, rules) is in its AGENTS.md and notes, which
-   the agent reads anyway, so it is no reason to keep a copy. Keep a project's own only when it works in a really
-   different way, and say which. Then names that do not say what they do, ones with no text or for a project that is over,
-   and skills that do not fit. APX's own guides are never listed: every agent has them. Change nothing yet, unless they
-   already told you to.
-3. With their yes ("fix it all", "do it"), do it all in that turn, with `asked: true` in every call, and never ask them to
-   write a sentence for you or to save card by card:
-   - Join: one `hat_write` with the hat whole and every project in `projects`. Then the ones it replaces go in `remove`,
-     all in a single call at the end. In Total no card asks them first and a hat of their own is gone for good, so remove
-     only what they said yes to. Leaving them only turned off keeps the list as long as
-     before.
+2. Summarize verified matches and uncertain cases separately. Check what the project actually supplies; never assume
+   its notes replace a specialist's rules. Reuse only what is already available in that scope. A shared title or
+   skill does not make two jobs equivalent. Do not promote project instructions to a shared hat.
+3. With their yes, use `asked: true` for requested changes. Keep a reversible copy. Do not delete originals as part
+   of a cleanup, or change what existing chats, tasks and routines refer to.
    - Rename or rewrite: `hat` with what changes, a project's too.
    - `off` is for one they may want back, or when they said to put it away.
 4. Say in one line what changed.

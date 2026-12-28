@@ -2,9 +2,17 @@
 import { z } from "zod";
 import type { Store } from "../domain/store.ts";
 import { projectFocus } from "../domain/work-offers.ts";
-import { HAT_OFF, hatLine, hatText, wearNamed } from "../engine/hats.ts";
+import { HAT_OFF, hatLine, hatOn, hatText, wearNamed } from "../engine/hats.ts";
 import { notFound } from "../errors.ts";
-import { canonicalSkillName, readSkillFile, type SkillRoots, skillFiles, skillsFor } from "../skills/skills.ts";
+import {
+  agentSkills,
+  canonicalSkillName,
+  hatSkills,
+  readSkillFile,
+  type SkillRoots,
+  skillFiles,
+  skillsFor,
+} from "../skills/skills.ts";
 import { artifactSources } from "./folders.ts";
 import { cap } from "./result.ts";
 import { defineTool, type Tool } from "./types.ts";
@@ -24,6 +32,8 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
           : `Loaded the skill ${String(a.name)}`,
       async run(a, ctx) {
         // The one agent of a project puts on what its other ones were (DECISIONS.md#d-322).
+        const agent = store.agents.get(ctx.agent.id) ?? ctx.agent;
+        const available = (project: string | undefined) => agentSkills(agent, skillsFor(store, roots, project));
         if (a.name.startsWith("hat:")) {
           const ref = a.name.slice(4).trim();
           const thread = store.threads.get(ctx.thread.id);
@@ -35,11 +45,12 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
               (p) => p.type === "notice" && p.code.startsWith("hat.") && p.vars?.call === ctx.callId,
               line,
             );
-          return hat ? hatText(store, hat) : HAT_OFF;
+          return hat ? hatText(store, hat, hatSkills(hat, available(thread.project_id)).linked) : HAT_OFF;
         }
         // In Home, the turn "Do it here" started on a project's card reads that project's skills too (DECISIONS.md#d-322).
         const project = ctx.thread.project_id ?? projectFocus(store, ctx.thread, ctx.run.input)?.id;
-        const skill = skillsFor(store, roots, project).find((s) => s.name.toLowerCase() === canonicalSkillName(a.name));
+        const { offered } = hatSkills(hatOn(store, ctx.thread, agent), available(project));
+        const skill = offered.find((s) => s.name.toLowerCase() === canonicalSkillName(a.name));
         if (!skill) return `no skill named ${a.name}`;
         // Paths a skill names by placeholder: where this chat's artifact sources live, and the skill's own folder.
         const text = readSkillFile(skill, a.file)

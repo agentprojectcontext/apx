@@ -19,6 +19,7 @@ export const Hat = z
     blob: z.string().optional(),
     look: HatLook.optional(),
     skills: z.array(z.string()).optional(),
+    prefer_skills: z.boolean().optional(),
     /** Its preferred model, and whether it is one the owner's settings use (any other is left out). */
     model: z.string().optional(),
     model_used: z.boolean().optional(),

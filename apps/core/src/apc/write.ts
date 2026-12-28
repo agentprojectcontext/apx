@@ -24,6 +24,7 @@ export type AgentFileFields = {
   rules?: string[] | undefined;
   tools?: string[] | undefined;
   skills?: string[] | undefined;
+  prefer_skills?: string | undefined;
   aliases?: string[] | undefined;
 };
 
@@ -150,6 +151,7 @@ export function updateAgentFile(
     rules: fields.rules,
     tools: fields.tools,
     skills: fields.skills,
+    prefer_skills: fields.prefer_skills,
     aliases: fields.aliases,
   });
   writeAtomic(file, join(next, prompt ?? body), undefined, beforeCommit);

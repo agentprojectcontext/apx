@@ -599,6 +599,7 @@ export const appSetupMethods = {
            */
           tools: z.array(z.string().trim().min(1).max(80)).max(200).optional(),
           skills: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+          prefer_skills: z.boolean().optional(),
           /** Runs its team (false clears it). */
           orchestrator: z.boolean().optional(),
           /** Its own rules by risk; null: none, its autonomy decides. Owner only. */

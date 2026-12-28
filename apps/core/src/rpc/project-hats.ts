@@ -41,6 +41,7 @@ export const hatShown = (store: Store, a: AgentRecord): Hat => ({
   ...(a.description ? { description: a.description } : {}),
   ...(a.blob ? { blob: a.blob } : {}),
   ...(a.look ? { look: a.look } : {}),
+  ...(a.prefer_skills ? { prefer_skills: true } : {}),
   ...(addedSkills(a.skills).length ? { skills: addedSkills(a.skills) } : {}),
   ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
 });

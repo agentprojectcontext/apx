@@ -120,9 +120,7 @@ original and APX tries again later.
 - A chat has one hat at a time, and two chats can wear different hats at once. A task or a routine can name one: the
   agent does that work with it on.
 
-A hat's preferred model is used only when it is one of the models in your settings. If a hat lists skills, those are the
-ones the agent is offered while it is on. APX's own guides are always there, with any hat, so there is no need to
-list them.
+A hat's preferred model is used only when it is one of the models in your settings. A hat sets priorities and what counts as success. Link skills for procedures instead of copying them. New links prefer those skills but leave others available. Older exclusive lists stay exclusive. With `hat_write`, set `prefer_skills: true` to change a list to preferences. Disabled skills stay off.
 
 When a team switches to hats, identical definitions appear once in the picker. Only hats already chosen for that project count. The Hats page keeps every original; edits that change the job separate them again. Chats and tasks keep their original references.
 

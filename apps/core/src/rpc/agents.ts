@@ -239,6 +239,7 @@ export function agentHandlers(
         rules: p.rules === undefined ? undefined : rulesText(p.rules),
         tools: p.tools,
         skills: p.skills,
+        prefer_skills: p.prefer_skills === undefined ? undefined : p.prefer_skills ? "true" : "",
       };
       const edits =
         Object.values(definition).some((v) => v !== undefined) || p.prompt !== undefined || p.slug !== undefined;

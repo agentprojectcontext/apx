@@ -15,6 +15,7 @@ export function readHatFile(text: string, fileName: string): HatForm | undefined
     name: (field("name") || fileName.replace(/\.[^.]+$/, "")).slice(0, 60),
     description: field("description").slice(0, 200),
     instructions,
+    ...(field("skills") ? { prefer_skills: field("prefer_skills") === "true" } : {}),
     skills: field("skills")
       .replace(/^\[|\]$/g, "")
       .split(",")
@@ -30,6 +31,7 @@ export function hatFile(hat: HatForm): string {
     ...line("name", hat.name),
     ...line("description", hat.description),
     ...(hat.skills.length ? [`skills: [${hat.skills.join(", ")}]`] : []),
+    ...(hat.prefer_skills && hat.skills.length ? ["prefer_skills: true"] : []),
     ...line("hat", hat.shape),
     "---",
     "",

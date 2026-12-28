@@ -9,6 +9,10 @@ A skill is a folder with a `SKILL.md`: frontmatter (`name`, `description`) and a
 each skill's name and the first sentence of its description in every turn and load the body with `load_skill` only
 when a task matches, so a skill costs almost nothing until it is used.
 
+Keep procedures, commands and reference files here, not in a hat. A hat sets priorities and success criteria and links
+this skill by name. Check for an existing enabled skill in the right project before creating one. Never move a private
+procedure into a shared guide; ask for review if the old prompt has rules the skill does not cover.
+
 | Kind | Where | Who sees it |
 |---|---|---|
 | APX's own (`apx-*`) | Come with APX | Every agent; always on, read-only |

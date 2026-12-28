@@ -47,7 +47,7 @@ import { contextWindow, type WindowLookup } from "../providers/windows.ts";
 import { saveLocalAttachment } from "../services/attachment-files.ts";
 import { askedSkill } from "../skills/picker.ts";
 import type { RuntimeHomes } from "../skills/runtimes.ts";
-import { agentSkills, skillCatalog, skillsFor } from "../skills/skills.ts";
+import { agentSkills, hatSkills, skillCatalog, skillsFor } from "../skills/skills.ts";
 import { contactHolder, contactToolNames } from "../tools/contact.ts";
 import { channelsOn } from "../tools/directory.ts";
 import { checkFolderPolicy, folderPolicyVersion } from "../tools/folder-policy.ts";
@@ -628,7 +628,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const mail = turn.input.origin.kind === "mail";
   // With a hat on, its skills are the ones offered for the message; the catalog stays, so the prompt keeps its prefix.
   const worn = sealed ? undefined : hatOn(store, thread, agent);
-  const offered = worn?.skills?.length ? agentSkills(worn, here) : available;
+  const { offered, linked } = hatSkills(worn, available);
   const asked = mail ? undefined : askedSkill(turn.input.text, offered);
   const picking = mail
     ? undefined
@@ -737,7 +737,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             memory: memoryBlock,
             project: focused,
             hat: worn
-              ? hatText(store, worn)
+              ? hatText(store, worn, linked)
               : !sealed && store.threads.context(thread.id).hat_off
                 ? HAT_OFF
                 : undefined,

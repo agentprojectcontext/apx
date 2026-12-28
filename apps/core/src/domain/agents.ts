@@ -35,7 +35,7 @@ const toAgent = (r: Selectable<AgentsTable>): AgentRecord => ({
 
 type Policy = Pick<
   Agent,
-  "tools" | "autonomy" | "skills" | "area" | "personality" | "orchestrator" | "rules" | "serving"
+  "tools" | "autonomy" | "skills" | "prefer_skills" | "area" | "personality" | "orchestrator" | "rules" | "serving"
 >;
 
 /** `rules:` as `risk=policy` pairs ("write=ask"); unknown risks or policies are left out. */
@@ -82,6 +82,7 @@ function policyOf(extra: string | null): Policy {
     tools?: unknown;
     autonomy?: unknown;
     skills?: unknown;
+    prefer_skills?: unknown;
     area?: unknown;
     personality?: unknown;
     orchestrator?: unknown;
@@ -97,6 +98,7 @@ function policyOf(extra: string | null): Policy {
     ...(tools.length ? { tools } : {}),
     ...(autonomy.success ? { autonomy: autonomy.data } : {}),
     ...(skills.length ? { skills } : {}),
+    ...(e.prefer_skills === true ? { prefer_skills: true } : {}),
     ...(typeof e.area === "string" && e.area.trim() ? { area: e.area.trim().slice(0, 40) } : {}),
     ...(typeof e.personality === "string" && e.personality.trim()
       ? { personality: e.personality.trim().slice(0, 1000) }
@@ -463,6 +465,7 @@ function extraOf(a: Policy): string | null {
     ...(a.tools?.length ? { tools: a.tools } : {}),
     ...(a.autonomy ? { autonomy: a.autonomy } : {}),
     ...(a.skills?.length ? { skills: a.skills } : {}),
+    ...(a.prefer_skills ? { prefer_skills: true } : {}),
     ...(a.area ? { area: a.area } : {}),
     ...(a.personality ? { personality: a.personality } : {}),
     ...(a.orchestrator !== undefined ? { orchestrator: a.orchestrator } : {}),

@@ -41,6 +41,10 @@ export function hatWriteTool(store: Store): Tool {
     description: z.string().trim().max(200).optional().describe("what it is for, in a line"),
     instructions: z.string().trim().min(1).max(HAT_WORDS_MAX).optional().describe("how to work with it on, whole"),
     skills: z.array(z.string().min(1).max(120)).max(50).optional(),
+    prefer_skills: z
+      .boolean()
+      .optional()
+      .describe("prefer, not restrict to, the linked skills; keeps an existing list's mode"),
     shape: z.enum(HAT_SHAPES).optional().describe("its drawing"),
     projects: z
       .array(z.string().max(120))
@@ -54,7 +58,7 @@ export function hatWriteTool(store: Store): Tool {
     remove: z.array(z.string().max(120)).max(200).optional().describe("ids to delete, or take out of their project"),
   });
   type Args = z.output<typeof args>;
-  const writing = (a: Args) => a.name ?? a.instructions ?? a.description ?? a.skills ?? a.shape;
+  const writing = (a: Args) => a.name ?? a.instructions ?? a.description ?? a.skills ?? a.shape ?? a.prefer_skills;
   const lists = (a: Args) => !!(a.ready?.length || a.off?.length || a.on?.length || a.remove?.length);
   const changesTheirs = (a: Args) => writing(a) !== undefined && !!oneOfTheirs(a.hat);
   const known = (ids: readonly string[]): AgentRecord[] => {
@@ -167,6 +171,7 @@ export function hatWriteTool(store: Store): Tool {
             ...row(kept),
             project: place(kept),
             skills: addedSkills(kept.skills),
+            prefer_skills: !!kept.prefer_skills,
             instructions: hatInstructions(kept),
           });
         if (a.projects?.length)
@@ -180,6 +185,7 @@ export function hatWriteTool(store: Store): Tool {
           ...(a.description === undefined ? {} : { description: onlyVisible(a.description).trim() }),
           ...(a.instructions === undefined ? {} : { prompt: onlyVisible(a.instructions).trim() }),
           ...(a.skills === undefined ? {} : { skills: addedSkills(a.skills.map(onlyVisible)) }),
+          prefer_skills: a.prefer_skills ?? (a.skills?.length && !kept.skills?.length ? true : undefined),
         });
         if (a.shape) store.myHats.setLook(kept.id, a.shape);
         note(ctx, "changed", [store.agents.get(kept.id) ?? kept]);
@@ -190,6 +196,7 @@ export function hatWriteTool(store: Store): Tool {
         const read = old && {
           ...row(old),
           skills: addedSkills(old.skills),
+          prefer_skills: !!old.prefer_skills,
           shape: store.settings.read("hat_looks")[old.id],
           instructions: old.prompt,
         };
@@ -252,6 +259,7 @@ export function hatWriteTool(store: Store): Tool {
         description: onlyVisible(a.description ?? old?.description ?? "").trim(),
         instructions,
         skills: addedSkills((a.skills ?? old?.skills ?? []).map(onlyVisible)),
+        prefer_skills: a.prefer_skills ?? old?.prefer_skills ?? !old?.skills?.length,
         ...(old?.model_choice?.model ? { model: old.model_choice.model } : {}),
         shape: a.shape ?? (old && store.settings.read("hat_looks")[old.id]) ?? "bowler",
         ...(projects[0] ? { project: projects[0] } : {}),

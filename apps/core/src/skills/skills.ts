@@ -243,6 +243,18 @@ export function agentSkills(agent: AgentRecord, all: Skill[]): Skill[] {
   return all.some(named) ? all.filter((s) => isApx(s) || named(s)) : all;
 }
 
+/** A hat may narrow the wearer's catalog, never widen it. An old list of v1 guides adds no restriction. */
+export function hatSkills(hat: AgentRecord | undefined, available: Skill[]): { offered: Skill[]; linked: string[] } {
+  const links = new Set(addedSkills(hat?.skills).map(canonicalSkillName));
+  if (!links.size) return { offered: available, linked: [] };
+  const liked = available.filter((s) => links.has(s.name.toLowerCase()));
+  const others = available.filter((s) => !links.has(s.name.toLowerCase()));
+  return {
+    offered: [...liked, ...(hat?.prefer_skills ? others : others.filter(isApx))],
+    linked: liked.map((s) => s.name),
+  };
+}
+
 /**
  * For the system prompt: APX's own guides by name in one sentence (they are always there, so they must cost little),
  * then one short line per other skill, the project's first; past CATALOG_DESCRIBED only their names.

@@ -60,6 +60,7 @@ const Written = {
   /** How to work with it on. */
   instructions: z.string().trim().min(1).max(HAT_WORDS_MAX),
   skills: z.array(z.string().min(1).max(120)).max(50).default([]),
+  prefer_skills: z.boolean().optional(),
   model: z.string().min(1).max(200).nullish(),
   shape: Shape.optional(),
 };

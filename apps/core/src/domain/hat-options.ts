@@ -17,6 +17,7 @@ function identity(store: Store, h: AgentRecord): string {
     body,
     hatInstructions(h, store.hatWords.text(h.id, h.prompt)),
     h.skills,
+    !!h.prefer_skills,
     h.model_choice,
     h.tools,
     h.autonomy,

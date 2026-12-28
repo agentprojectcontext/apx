@@ -15,6 +15,7 @@ export const hatBase = (store: Store, hat: AgentRecord): string =>
     hat.description ?? "",
     hat.prompt,
     hat.skills ?? [],
+    ...(hat.prefer_skills ? [true] : []),
     hat.model_choice?.model ?? null,
     store.settings.read("hat_looks")[hat.id] ?? null,
   ]);
@@ -43,6 +44,7 @@ export function saveHatPlan(store: Store, p: HatPlan): HatPlan {
     description: p.description,
     prompt: p.instructions,
     skills: p.skills,
+    prefer_skills: p.prefer_skills,
     model: p.model,
     shape: p.shape,
   });
