@@ -9,6 +9,7 @@ import {
   bundleRun,
   coreMain,
   launchdPlist,
+  reloadLaunchd,
   serviceCache,
   serviceEnv,
   serviceNames,
@@ -159,4 +160,23 @@ test("Windows process authority matches complete arguments with OS quoting varia
   const spaced = ["C:\\Program Files\\node.exe", "main.ts"];
   assert.ok(new RegExp(windowsProcessPattern(spaced), "i").test('"C:\\Program Files\\node.exe" main.ts'));
   assert.ok(!new RegExp(windowsProcessPattern(spaced), "i").test(spaced.join(" ")));
+});
+
+test("installing again on macOS waits for the core before it to close instead of leaving none running", async () => {
+  const agent = { domain: "gui/501", label: "dev.apx.core", file: "/a/dev.apx.core.plist" };
+  const refused = { ok: false, out: "Bootstrap failed: 5: Input/output error" };
+  let closing = 3;
+  const calls: string[] = [];
+  const run = (args: string[]) => {
+    calls.push(args.join(" "));
+    return args[0] === "bootstrap" && closing > 0 ? refused : { ok: true, out: "" };
+  };
+  const done = await reloadLaunchd(run, agent, async () => closing--);
+  assert.equal(done.ok, true);
+  assert.equal(calls[0], "bootout gui/501/dev.apx.core");
+  assert.equal(calls.at(-1), "bootstrap gui/501 /a/dev.apx.core.plist");
+  assert.equal(calls.filter((c) => c.startsWith("bootstrap")).length, 4);
+  // One that never lets go ends with launchd's own words.
+  closing = Number.POSITIVE_INFINITY;
+  assert.deepEqual(await reloadLaunchd(run, agent, async () => {}, 5), refused);
 });

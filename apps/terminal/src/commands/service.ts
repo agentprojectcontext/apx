@@ -13,6 +13,7 @@ import {
   LAUNCHD_LABEL,
   launchdPlist,
   NODE_FLAGS,
+  reloadLaunchd,
   type ServiceSpec,
   SYSTEMD_UNIT,
   serviceCache,
@@ -171,8 +172,12 @@ export async function install(): Promise<void> {
   } else if (process.platform === "darwin") {
     fs.mkdirSync(path.dirname(launchdFile()), { recursive: true });
     fs.writeFileSync(launchdFile(), launchdPlist(s));
-    sh("launchctl", ["bootout", `${launchdTarget()}/${names().launchd}`]);
-    must("launchctl", ["bootstrap", launchdTarget(), launchdFile()]);
+    const loaded = await reloadLaunchd(
+      (args) => sh("launchctl", args),
+      { domain: launchdTarget(), label: names().launchd, file: launchdFile() },
+      () => new Promise((resolve) => setTimeout(resolve, 500)),
+    );
+    if (!loaded.ok) throw new Error(`launchctl could not start the core: ${loaded.out.trim()}`);
     console.log(`installed ${launchdFile()}`);
     console.log(`logs: ${s.log}`);
   } else {

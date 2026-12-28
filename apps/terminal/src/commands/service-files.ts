@@ -234,3 +234,22 @@ export function windowsRunCommand(o: {
   const sets = Object.entries(env).map(([k, v]) => `set ${k}=${v}&& `);
   return sets.length ? `cmd /d /c "${sets.join("")}${cmd}"` : cmd;
 }
+
+/**
+ * Loads the agent again once the one before has gone: `bootout` returns while the core is still closing, and launchd
+ * refuses the same label until it has. Gives the last error when it never lets go.
+ */
+export async function reloadLaunchd(
+  run: (args: string[]) => { ok: boolean; out: string },
+  agent: { domain: string; label: string; file: string },
+  pause: () => Promise<unknown>,
+  tries = 120,
+): Promise<{ ok: boolean; out: string }> {
+  run(["bootout", `${agent.domain}/${agent.label}`]);
+  let last = run(["bootstrap", agent.domain, agent.file]);
+  for (let i = 1; i < tries && !last.ok; i++) {
+    await pause();
+    last = run(["bootstrap", agent.domain, agent.file]);
+  }
+  return last;
+}
