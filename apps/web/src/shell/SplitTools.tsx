@@ -322,9 +322,11 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
       onDrop={(event) => {
         const id = event.dataTransfer.getData(CHAT_DRAG_TYPE) || splitChats.get().dragging;
         const at = splitChats.get().drop;
-        if (compact || !id || !at) return;
+        if (compact || !id) return;
         event.preventDefault();
-        dropChat(id, at.pane, at.zone);
+        if (at) dropChat(id, at.pane, at.zone);
+        // Accepted before this code had loaded (the page's first drag): it opens beside, as it would have then.
+        else openSplitChat(id);
       }}
     >
       {panes.flatMap((id) => {
