@@ -53,6 +53,43 @@ test("the smile opens one row of reactions; change and remove a vote without sen
   await expect(answer.locator(".apx-msg__reactions")).toHaveCount(0);
 });
 
+test("the menu and the speaker can stop each other's reading while the voice is loading", async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  let requests = 0;
+  await page.route("**/rpc/services.list", async (route) => {
+    if (route.request().postDataJSON().kind !== "speech") return route.continue();
+    await route.fulfill({ json: { ok: true, result: { services: [{ enabled: true }] } } });
+  });
+  await page.route("**/rpc/media.speak", async (route) => {
+    requests++;
+    await gate.promise;
+    await route.fulfill({ json: { ok: true, result: { media: { id: "med_canceled" } } } });
+  });
+  try {
+    await open(page);
+    const box = page.getByRole("textbox", { name: /^Escribile a/ });
+    await box.fill("Read back");
+    await box.press("Enter");
+    const answer = page.locator(".turn").filter({ hasText: "Got it: Read back" });
+    const text = answer.locator("p").first();
+    const menu = page.getByRole("dialog", { name: "Reaccionar a la respuesta" });
+    const read = { name: "Leer en voz alta" };
+    const stop = { name: "Dejar de leer" };
+    await text.click({ button: "right" });
+    await menu.getByRole("button", read).click();
+    await expect(answer.getByRole("button", stop)).toBeAttached();
+    await answer.hover();
+    await answer.getByRole("button", stop).click();
+    await answer.getByRole("button", read).click();
+    await text.click({ button: "right" });
+    await menu.getByRole("button", stop).click();
+    await expect(answer.getByRole("button", read)).toBeAttached();
+    await expect.poll(() => requests).toBe(2);
+  } finally {
+    gate.resolve();
+  }
+});
+
 test("right-click combines reactions and copy without covering the link menu", async ({ page }) => {
   await open(page);
   const box = page.getByRole("textbox", { name: /^Escribile a/ });

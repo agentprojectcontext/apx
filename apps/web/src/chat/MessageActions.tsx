@@ -20,7 +20,6 @@ export function MessageActions({
   thread,
   message,
   text,
-  speechKey,
   speak = true,
   children,
 }: {
@@ -28,8 +27,6 @@ export function MessageActions({
   message: Msg;
   /** What this bubble says (one bubble of an answer, not the whole answer). */
   text: string;
-  /** Tells this bubble's reading apart from the other bubbles of the same message. */
-  speechKey: string;
   /** Read aloud: an agent's or a contact's words, not the owner's own. */
   speak?: boolean;
   /** Controls of its own kind (edit, ask again), after these. */
@@ -60,7 +57,7 @@ export function MessageActions({
         </>
       )}
       {!pending && <ForkAnswer thread={thread} message={message} />}
-      {speak && text.trim() && <ReadAloud text={text} speechKey={speechKey} />}
+      {speak && text.trim() && <ReadAloud text={text} speechKey={message.id} />}
       {children}
       <Tooltip content={new Date(message.created_at).toLocaleString()}>
         <time className="msgactions__when" dateTime={message.created_at}>
