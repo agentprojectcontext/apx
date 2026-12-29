@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.provider.Settings as AndroidSettings
 import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -56,8 +57,10 @@ class AlertService : Service() {
     getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
   }
 
+  private val connectionNotice = ConnectionNotice(::foreground)
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (!foreground() || !settings.alerts || !settings.paired()) {
+    if (!connectionNotice.ensure() || !settings.alerts || !settings.paired()) {
       stopSelf()
       return START_NOT_STICKY
     }
@@ -187,11 +190,21 @@ class AlertService : Service() {
     ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
   private fun foreground(): Boolean = try {
+    val title = settings.label("alertsChannel", "Connected")
     getSystemService(NotificationManager::class.java).createNotificationChannel(
-      NotificationChannel(CHANNEL, settings.label("alertsChannel", "Connected"), NotificationManager.IMPORTANCE_MIN))
+      NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_MIN))
     val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
-    val n = Notification.Builder(this, CHANNEL).setSmallIcon(applicationInfo.icon).setOngoing(true).setContentIntent(open)
-      .setContentTitle(settings.label("alertsTitle", "Ready to alert you")).build()
+    val builder = Notification.Builder(this, CHANNEL).setSmallIcon(applicationInfo.icon).setOngoing(true)
+      .setOnlyAlertOnce(true).setContentIntent(open).setContentTitle(title)
+    // Only Android can hide this channel. Never fall back to turning off all app notifications.
+    val adjust = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+      .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName)
+      .putExtra(AndroidSettings.EXTRA_CHANNEL_ID, CHANNEL)
+    if (adjust.resolveActivity(packageManager) != null) {
+      val action = PendingIntent.getActivity(this, ID, adjust, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+      builder.addAction(Notification.Action.Builder(null, getString(R.string.apx_connection_settings), action).build())
+    }
+    val n = builder.build()
     if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
     else startForeground(ID, n)
     true
