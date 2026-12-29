@@ -4,7 +4,7 @@ import type { Params } from "@apx/protocol";
 import { ownerFeedback } from "../engine/owner-feedback.ts";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 
-test("a restart does not erase the feedback target, but the notice itself is not an answer", async () => {
+test("activity and pictures do not disqualify an answer, but a notice alone is not an answer", async () => {
   const env = await startCore({ llm: scriptedLlm(() => say("ok")) });
   try {
     const {
@@ -12,13 +12,15 @@ test("a restart does not erase the feedback target, but the notice itself is not
       core: { store },
     } = env;
     const { id: thread } = await client.call("threads.create", { kind: "agent", agent_id: "superagent" });
-    for (const code of ["run.interrupted", "run.resumed"] as const) {
+    for (const code of ["memory.saved", "run.interrupted", "run.resumed", "engine.fallback"] as const) {
       const notice = { type: "notice", level: "warn", code, text: "Restart" } as const;
       const add = (words: string) =>
         store.messages.add({
           thread_id: thread,
           author: { kind: "agent", id: "superagent" },
-          parts: words ? [{ type: "text", text: words }, notice] : [notice],
+          parts: words
+            ? [{ type: "text", text: words }, notice, { type: "image", alt: "Photo", media_id: "med_picture" }]
+            : [notice],
         }).id;
       const react = (message: string) => client.call("threads.react", { thread, message, emoji: "👍" });
       await assert.rejects(react(add("")));

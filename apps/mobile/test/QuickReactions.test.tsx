@@ -48,7 +48,11 @@ function Chat({ client }: { client: ApxClient }) {
       <ChatMessage
         quickReact={reactions.open}
         thread={{ kind: "agent", agent_ids: ["agent"] }}
-        message={answer}
+        runState="working"
+        message={{
+          ...answer,
+          parts: [...answer.parts, { type: "notice", level: "info", code: "memory.saved", text: "Saved" }],
+        }}
         agents={[]}
         client={client}
         respond={async () => {}}
