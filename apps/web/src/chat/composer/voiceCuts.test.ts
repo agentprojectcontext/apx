@@ -22,14 +22,15 @@ function cutAll(...parts: Float32Array[]) {
   return { pieces: out, open: { seconds: open.samples.length / RATE, speech: open.speech } };
 }
 
-test("a piece ends at the first pause after a few seconds, never inside a word, and nothing is lost", () => {
-  const { pieces, open } = cutAll(voice(6), room(0.5), voice(5), room(0.6), voice(3));
+test("a mid-sentence pause keeps language context, and a later pause cuts without losing audio", () => {
+  const head = [voice(6), room(0.5), voice(5), room(0.6)];
+  assert.deepEqual(cutAll(...head).pieces, []);
+  const { pieces, open } = cutAll(...head, voice(4), room(0.6), voice(3));
   assert.equal(pieces.length, 1);
   const [first] = pieces;
-  // The pause at 6 s is too early; the one after 11.5 s ends it, in its middle.
-  assert.ok(first && first.seconds > 11.5 && first.seconds < 12.1, `cut at ${first?.seconds}`);
+  assert.ok(first && first.seconds > 16.1 && first.seconds < 16.7, `cut at ${first?.seconds}`);
   assert.equal(first?.speech, true);
-  assert.ok(Math.abs((first?.seconds ?? 0) + open.seconds - 15.1) < 0.01);
+  assert.ok(Math.abs((first?.seconds ?? 0) + open.seconds - 19.7) < 0.01);
   assert.equal(open.speech, true);
 });
 
@@ -41,8 +42,9 @@ test("talking without a pause is still cut, every 25 seconds at most", () => {
 });
 
 test("a stretch of silence is a piece with no voice, so it is not sent to be transcribed", () => {
-  const { pieces, open } = cutAll(room(11), voice(2));
-  assert.equal(pieces[0]?.speech, false);
+  assert.equal(cutAll(room(11)).open.speech, false);
+  const { pieces, open } = cutAll(room(16), voice(2));
+  assert.ok(pieces.length >= 1 && pieces.every((p) => !p.speech));
   assert.equal(open.speech, true);
 });
 

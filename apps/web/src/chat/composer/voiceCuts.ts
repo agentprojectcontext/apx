@@ -2,10 +2,9 @@
 // keeps talking and only the last few seconds are left when they stop.
 
 /**
- * A piece ends at the first pause after MIN_S of audio; with no pause, by MAX_S at its quietest moment. Whisper reads
- * 30 seconds at a time, so a piece under that costs the same whatever its length: fewer, longer pieces.
+ * Wait for enough speech context before splitting at a pause. Keep each piece within one Whisper window.
  */
-const MIN_S = 10;
+const MIN_S = 15;
 const MAX_S = 25;
 /** How long a quiet stretch counts as a pause, and how far back a piece with no pause looks for its quietest moment. */
 const PAUSE_MS = 350;
