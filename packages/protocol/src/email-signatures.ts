@@ -3,13 +3,53 @@ import { deferMethod } from "./defer-method.ts";
 import type { MethodDef } from "./methods.ts";
 import { schemaFields } from "./schema-fields.ts";
 
-const TAGS = new Set(["p", "div", "span", "b", "strong", "em", "i", "u", "br", "a", "img"]);
+import { layoutAttribute, signatureStyle } from "./signature-layout.ts";
+
+export const signatureTags: ReadonlySet<string> = new Set([
+  "p",
+  "div",
+  "span",
+  "b",
+  "strong",
+  "em",
+  "i",
+  "u",
+  "br",
+  "a",
+  "img",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "td",
+  "th",
+]);
 const VOID = new Set(["br", "img"]);
 const hasControl = (value: string) => [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
 const ATTRS: Record<string, readonly string[]> = {
   a: ["href", "title"],
-  img: ["src", "alt", "title", "width", "height"],
+  img: ["src", "alt", "title"],
 };
+
+/** Imports can drop individual unsupported styles. Direct edits must pass as written. */
+export function signatureAttribute(tag: string, key: string, value: string, importing = false): string | undefined {
+  if (/["<>]/.test(value)) return undefined;
+  if (key === "style") return signatureStyle(value, importing);
+  if (layoutAttribute(tag, key, value)) return value;
+  if (!ATTRS[tag]?.includes(key)) return undefined;
+  if (key !== "href" && key !== "src") return value;
+  // Entity-encoded URLs could be interpreted differently in the browser.
+  if (/[&\s]/.test(value) || hasControl(value)) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return undefined;
+    if (url.protocol === "https:" || (key === "href" && url.protocol === "mailto:")) return value;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
 
 /** A small inert HTML fragment; unsupported markup is rejected rather than silently rewritten. */
 export function safeSignatureHtml(html: string): boolean {
@@ -25,7 +65,7 @@ export function safeSignatureHtml(html: string): boolean {
     if (!tag) return false;
     rest = rest.slice(tag[0].length);
     const name = tag[2]?.toLowerCase() ?? "";
-    if (!TAGS.has(name)) return false;
+    if (!signatureTags.has(name)) return false;
     const attrs = tag[3] ?? "";
     if (tag[1]) {
       if (attrs.trim() || tag[4] || VOID.has(name) || stack.pop() !== name) return false;
@@ -35,24 +75,8 @@ export function safeSignatureHtml(html: string): boolean {
     for (const attr of attrs.matchAll(/[\t\n\f\r ]+([a-z]+)[\t\n\f\r ]*=[\t\n\f\r ]*"([^"<>]*)"/gi)) {
       const key = attr[1]?.toLowerCase() ?? "";
       const value = attr[2] ?? "";
-      if (seen.has(key) || !ATTRS[name]?.includes(key)) return false;
+      if (seen.has(key) || signatureAttribute(name, key, value) === undefined) return false;
       seen.add(key);
-      if (key === "href" || key === "src") {
-        // Entity-encoded URLs are intentionally unsupported to keep validation and browser interpretation aligned.
-        if (/[&\s]/.test(value) || hasControl(value)) return false;
-        try {
-          const url = new URL(value);
-          if (
-            url.username ||
-            url.password ||
-            !(url.protocol === "https:" || (key === "href" && url.protocol === "mailto:"))
-          )
-            return false;
-        } catch {
-          return false;
-        }
-      }
-      if ((key === "width" || key === "height") && !/^[1-9]\d{0,3}$/.test(value)) return false;
     }
     if (!VOID.has(name)) {
       if (tag[4]) return false;

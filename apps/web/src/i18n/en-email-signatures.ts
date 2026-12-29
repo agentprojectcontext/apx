@@ -13,7 +13,7 @@ export const enEmailSignatures = {
   "signature.text": "Plain-text signature",
   "signature.html": "HTML signature (optional)",
   "signature.htmlHint":
-    "Basic formatting (p, div, span, b, strong, em, i, u, br), links (a) and HTTPS images (img) are supported. Attributes need double quotes. No scripts, styles or embedded images. The plain-text version is required.",
+    "You can use tables, links, HTTPS images and inline text and spacing styles. Use double quotes for attributes. No scripts or embedded images. Plain text is required.",
   "signature.importOwnClient":
     "To bring your signature from Gmail, connect it with your own Google client. Otherwise, paste it here.",
   "signature.import": "Bring from Gmail",
