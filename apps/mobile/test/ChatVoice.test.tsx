@@ -39,7 +39,7 @@ test("a chat dictates to its agent and leaves calling to the bar", async () => {
   );
   await act(async () => {});
   expect(ui.getByRole("button", { name: t("chatOptions") })).toBeVisible();
-  expect(ui.getByRole("button", { name: t("voiceNote") })).toBeVisible();
+  expect(ui.getByRole("button", { name: t("dictate") })).toBeVisible();
   for (const agent of agents)
     expect(ui.queryByRole("button", { name: t("voiceCall", { name: agent.name }) })).toBeNull();
   await ui.unmount();

@@ -9,7 +9,10 @@
     "icon": "../desktop/assets/icon.png",
     "ios": {
       "bundleIdentifier": "dev.apx.mobile",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "APX shows what you say as text using on-device dictation. It does not upload dictation audio."
+      }
     },
     "android": {
       "package": "dev.apx.mobile"
@@ -39,7 +42,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "APX records a voice note when you tap the mic in a chat, and turns it into text."
+          "microphonePermission": "APX uses the microphone to dictate text in chats, make calls, or record a voice note when you ask."
         }
       ],
       "expo-video",

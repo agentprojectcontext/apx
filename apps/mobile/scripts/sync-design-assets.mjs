@@ -25,6 +25,11 @@ function out(file, content) {
   if (!existsSync(file) || !readFileSync(file).equals(Buffer.from(text))) behind.push(relative(root, file));
 }
 mkdirSync(target, { recursive: true });
+const preview = "apps/web/src/chat/composer/dictationPreview.ts";
+out(
+  resolve(target, "dictationPreview.ts"),
+  `// Synced from ${preview}; do not edit.\n${readFileSync(resolve(root, preview), "utf8")}`,
+);
 const googleMark = readFileSync(resolve(shared, "src/components/GoogleMark.tsx"), "utf8")
   .replaceAll("<svg", "<Svg")
   .replaceAll("</svg>", "</Svg>")

@@ -6,9 +6,9 @@ import { latestPlan } from "./chat/media";
 import { type CatalogEngine, choiceLabel, type ModelChoice } from "./chat/models";
 import { isNewChat } from "./chat/newChat";
 import { showsStartHint, type TranscriptRow, usageText, withDays } from "./chat/transcript";
-import { type Attachment, useAttachments } from "./chat/useAttachments";
+import { useAttachments } from "./chat/useAttachments";
+import { useLocalDictation } from "./chat/useLocalDictation";
 import { useSlash } from "./chat/useSlash";
-import { useVoiceNote } from "./chat/useVoiceNote";
 import { inLine, pendingChat } from "./chat/waiting";
 import type { Creds } from "./creds";
 import { dayLabel } from "./format";
@@ -165,14 +165,8 @@ export function ChatScreen({
     setTextNow(value);
   };
   const [sheet, setSheet] = useState<"model" | "menu" | "attach" | "runs" | "browser" | "hat">();
-  // Files and voice notes of a new chat are uploaded to no chat yet; they go with its first message.
+  // Files of a new chat are uploaded to no chat yet; they go with its first message.
   const files = useAttachments(live.client, fresh ? undefined : base.id);
-  const voice = useVoiceNote({
-    client: live.client,
-    threadId: fresh ? undefined : base.id,
-    upload: files.upload,
-    onWords: (words) => setTextNow((current) => (current.trim() ? `${current.trim()} ${words}` : words)),
-  });
   const list = useRef<FlatList<TranscriptRow>>(null);
   const answers = useAnswerVisibility(list);
   const reactions = useQuickReactions(answers.viewport, thread.id);
@@ -231,13 +225,13 @@ export function ChatScreen({
   const [making, setMaking] = useState(false);
   const [sendKeys] = useState(draftKeys);
   const effective = choice ?? agent?.model_choice;
-  const send = (note?: Attachment) => {
-    if (making) return;
-    const carried = [...files.items.filter((item) => item.id && item.key !== note?.key), ...(note ? [note] : [])];
+  const send = (value = text) => {
+    if (making || !live.online || files.items.some((item) => !item.id)) return;
+    const carried = files.items;
     files.take();
     const attachments = carried.flatMap((item) => item.id ?? []);
     // The core wants words with every message; files alone say so, as the panel does.
-    const words = text.trim() || (note ? t("voiceNote") : attachments.length ? t("attachedOnly") : "");
+    const words = value.trim() || (attachments.length ? t("attachedOnly") : "");
     if (!words) return;
     setText("");
     const draft = [base.id, words, ...attachments].join("\u0000");
@@ -247,7 +241,7 @@ export function ChatScreen({
         // Sent again as it is, the draft keeps its key: a message the core did save is not saved twice.
         sendKeys.giveBack(draft, key);
         // Back with all it carried, over what was written since.
-        setText([text.trim(), draftOf(base.id)].filter(Boolean).join("\n\n"));
+        setText([words, draftOf(base.id)].filter(Boolean).join("\n\n"));
         files.restore(carried);
       });
     setMaking(true);
@@ -278,9 +272,12 @@ export function ChatScreen({
       },
     );
   };
-  // The audio uploads first: what it goes with is the chat as it is then.
-  const latestSend = useRef(send);
-  latestSend.current = send;
+  const voice = useLocalDictation(base.id, (words, sendNow) => {
+    const combined = [text.trimEnd(), words].filter(Boolean).join(" ");
+    sendKeys.edited();
+    setText(combined);
+    if (sendNow) send(combined);
+  });
   const slash = useSlash({
     client: live.client,
     thread: base.id,
@@ -572,16 +569,9 @@ export function ChatScreen({
             onStop={() => void live.stop()}
             onAttach={() => setSheet("attach")}
             write={write}
-            // A note sent straight away is not something attached: its audio is not shown on its way.
-            attachments={voice.state === "sending" ? files.items.filter((i) => i.kind !== "audio") : files.items}
+            attachments={files.items}
             onRemoveAttachment={files.remove}
-            voice={{
-              state: voice.state,
-              seconds: voice.seconds,
-              start: () => void voice.start(),
-              stop: () => void voice.stop(),
-              send: () => void voice.take().then((note) => note?.id && latestSend.current(note)),
-            }}
+            voice={voice}
             onModel={() => setSheet("model")}
             online={live.online && !making}
             busy={working}

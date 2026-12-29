@@ -1,0 +1,136 @@
+import { requestRecordingPermissionsAsync } from "expo-audio";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, AppState, Keyboard } from "react-native";
+import { type DictationWords, nativeDictation } from "../../modules/apx-dictation";
+import { t } from "../i18n";
+import { dictationPreview } from "../ui/dictationPreview";
+import { reducedMotion } from "../ui/motion";
+
+type State = "idle" | "starting" | "recording" | "transcribing";
+type Timer = ReturnType<typeof setTimeout>;
+const previewClock = { schedule: setTimeout, cancel: clearTimeout };
+const STOP_TIMEOUT = 5_000;
+const RECORDING_LIMIT = 90_000;
+let nextSession = 0;
+
+type Take = {
+  session: number;
+  scope: string;
+  state: Exclude<State, "idle">;
+  send: boolean;
+  preview: ReturnType<typeof dictationPreview<Timer>>;
+  timer?: Timer;
+};
+
+/** The microphone and all hypotheses stay on the phone. Only the final words can reach the composer. */
+export function useLocalDictation(scope: string, onWords: (words: string, send: boolean) => void) {
+  const [state, setState] = useState<State>("idle");
+  const [heard, setHeard] = useState("");
+  const current = useRef<Take | undefined>(undefined);
+  const deliver = useRef(onWords);
+  deliver.current = onWords;
+
+  const reset = useCallback((take: Take, silent = false) => {
+    if (current.current !== take) return false;
+    current.current = undefined;
+    take.preview.cancel();
+    clearTimeout(take.timer);
+    if (!silent) {
+      setHeard("");
+      setState("idle");
+    }
+    return true;
+  }, []);
+  const cancel = useCallback(
+    (take: Take, silent = false) => {
+      if (reset(take, silent)) void nativeDictation?.cancel(take.session).catch(() => undefined);
+    },
+    [reset],
+  );
+  const problem = useCallback(
+    (take: Take, reason: string) => {
+      if (current.current !== take) return;
+      cancel(take);
+      if (reason !== "cancelled")
+        Alert.alert(
+          t("dictate"),
+          t(
+            reason === "denied"
+              ? "dictationDenied"
+              : reason === "unavailable"
+                ? "dictationUnavailable"
+                : "dictationFailed",
+          ),
+        );
+    },
+    [cancel],
+  );
+
+  useEffect(() => {
+    setHeard("");
+    setState("idle");
+    const words = nativeDictation?.addListener("words", (event: DictationWords) => {
+      const take = current.current;
+      if (!take || take.scope !== scope || take.session !== event.session) return;
+      if (event.state === "partial") {
+        if (take.state === "recording") take.preview.update(event.text);
+      } else if (event.state === "final") {
+        const text = event.text.trim();
+        reset(take);
+        if (text) deliver.current(text, take.send);
+      } else problem(take, event.state);
+    });
+    const lifecycle = AppState.addEventListener("change", (status) => {
+      if (status === "background" && current.current) cancel(current.current);
+    });
+    return () => {
+      words?.remove();
+      lifecycle.remove();
+      if (current.current) cancel(current.current, true);
+    };
+  }, [scope, cancel, problem, reset]);
+
+  const stop = (send = false) => {
+    const take = current.current;
+    if (!take || take.state === "starting") return;
+    take.send ||= send;
+    if (take.state === "transcribing") return;
+    take.state = "transcribing";
+    take.preview.flush();
+    setState("transcribing");
+    clearTimeout(take.timer);
+    take.timer = setTimeout(() => problem(take, "error"), STOP_TIMEOUT);
+    void nativeDictation?.stop(take.session).catch(() => problem(take, "error"));
+  };
+
+  const start = async () => {
+    if (current.current) return;
+    if (!nativeDictation) return Alert.alert(t("dictate"), t("dictationUnavailable"));
+    const take: Take = {
+      session: ++nextSession,
+      scope,
+      state: "starting",
+      send: false,
+      preview: dictationPreview(setHeard, reducedMotion, previewClock),
+    };
+    current.current = take;
+    setState("starting");
+    Keyboard.dismiss();
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (current.current !== take) return;
+      if (!permission.granted) return problem(take, "denied");
+      const result = await nativeDictation.start(take.session);
+      if (current.current !== take) return;
+      if (result !== "started") return problem(take, result);
+      take.state = "recording";
+      setState("recording");
+      take.timer = setTimeout(() => {
+        if (current.current === take) stop();
+      }, RECORDING_LIMIT);
+    } catch {
+      problem(take, "error");
+    }
+  };
+  return { state, heard, start, stop };
+}

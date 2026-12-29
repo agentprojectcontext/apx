@@ -58,6 +58,7 @@ import { MOVE_BACKUP_NEWS } from "./move-backup.ts";
 import { OLDER_NEWS } from "./older-entries.ts";
 import { OTHERS_ANSWERED_NEWS } from "./others-answered.ts";
 import { PHONE_CENTER_BUTTON_NEWS } from "./phone-center-button.ts";
+import { PHONE_DICTATION_NEWS } from "./phone-dictation.ts";
 import { PHONE_NODE_NEWS } from "./phone-node.ts";
 import { PHONE_PRIVACY_NEWS } from "./phone-privacy.ts";
 import { PORTABLE_VOICE_NEWS } from "./portable-voice.ts";
@@ -226,6 +227,7 @@ export const NEWS: readonly NewsEntry[] = [
   PORTABLE_VOICE_NEWS,
   ARTIFACT_APP_ICONS_NEWS,
   PHONE_CENTER_BUTTON_NEWS,
+  PHONE_DICTATION_NEWS,
   PHONE_PRIVACY_NEWS,
   CAR_WIDGET_NEWS,
   VOICE_GREETING_NEWS,
