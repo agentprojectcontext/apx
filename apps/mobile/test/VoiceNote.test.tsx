@@ -103,13 +103,15 @@ test("preview appears while speaking and gets revised; stop leaves the final tex
   const { ui, press, start, audioCalls, sent } = await mount();
   await fireEvent.changeText(ui.getByLabelText(t("message")), "Nota:");
   const session = await start();
+  expect(ui.queryByText(t("dictationListening"))).toBeNull();
+  expect(ui.getByLabelText(t("dictationListening"))).toBeVisible();
   await hear(session, "partial", "comprar peras");
   await waitFor(() => expect(ui.getByText("Nota: comprar peras")).toBeVisible());
   await hear(session, "partial", "comprar pan");
   await waitFor(() => expect(ui.getByText("Nota: comprar pan")).toBeVisible());
   await press(t("stopRecording"));
   expect(native.stop).toHaveBeenLastCalledWith(session);
-  expect(ui.getByText(t("transcribing"))).toBeVisible();
+  expect(ui.getByLabelText(t("transcribing"))).toBeVisible();
   await hear(session, "final", "comprar pan.");
   expect(ui.getByDisplayValue("Nota: comprar pan.")).toBeVisible();
   expect(audioCalls()).toEqual([]);
