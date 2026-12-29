@@ -150,8 +150,16 @@ class Ears:
 
     def _partial(self, pcm, lang, prompt):
         def read(model):
-            segments, _ = model.transcribe(pcm, language=lang, beam_size=1, vad_filter=False, without_timestamps=True,
-                                           condition_on_previous_text=False, initial_prompt=prompt)
+            segments, info = model.transcribe(pcm, language=lang, beam_size=1, vad_filter=False, without_timestamps=True,
+                                              condition_on_previous_text=False, initial_prompt=prompt)
+            # On short snapshots Base may guess an unrelated language. A blank live result keeps the
+            # last preview and retries with more speech, without decoding the lazy segments. Never
+            # second-guess a configured language, a call caption, or the final transcription.
+            if not lang and prompt is None and info is not None:
+                seconds = len(pcm) / SR_IN
+                minimum = 0.80 if seconds < 2.5 else 0.65
+                if info.language_probability < minimum:
+                    return ""
             return "".join(s.text for s in segments).strip()
 
         with self.draft_lock:
