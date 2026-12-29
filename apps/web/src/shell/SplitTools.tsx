@@ -1,6 +1,6 @@
 import "../styles/split-chats.css";
 import { Button, IconButton, Icons, ResizeHandle, Tooltip } from "@apx/ui";
-import { type CSSProperties, type DragEvent, type KeyboardEvent, Suspense } from "react";
+import { type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, Suspense } from "react";
 import { prefs } from "../data/prefs.ts";
 import { useRoutines } from "../data/routines.ts";
 import { data, useData } from "../data/state.ts";
@@ -242,20 +242,22 @@ function paneStore(id: string) {
 
 const BAR_H = 31;
 /**
- * The active window's outline, drawn on the lines around it so an edge between two windows never shows twice. On the
- * sides where the area ends it says so: there the sheet has rounded corners (styles/split-chats.css).
+ * A 1px frame around a place while a chat is dragged, drawn on the lines around it so no edge shows twice. On the sides
+ * where the area ends it says so: there the sheet has rounded corners (styles/split-chats.css).
  */
-function ActiveOutline({ r, size }: { r: Rect; size: { w: number; h: number } }) {
+function Frame({ r, size, className = "", children }: FrameProps) {
   const inset = { left: r.x, top: r.y, right: size.w - r.x - r.w, bottom: size.h - r.y - r.h };
   const sides = ["left", "top", "right", "bottom"] as const;
   return (
     <div
-      className={["chatpanes__active", ...sides.filter((s) => inset[s] <= 0).map((s) => `is-${s}`)].join(" ")}
+      className={["chatpanes__frame", className, ...sides.filter((s) => inset[s] <= 0).map((s) => `is-${s}`)].join(" ")}
       style={Object.fromEntries(sides.map((s) => [s, Math.max(0, inset[s] - 1)]))}
-      aria-hidden="true"
-    />
+    >
+      {children}
+    </div>
   );
 }
+type FrameProps = { r: Rect; size: { w: number; h: number }; className?: string; children?: ReactNode };
 
 const px = (r: Rect): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
 
@@ -292,7 +294,6 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
   const shown: SplitNode = !expanded && !compact && fit && tree ? tree : { id: active };
   const { boxes, dividers } = layout(shown, size, extra);
   const absolute = split && size.w > 0;
-  const activeBox = boxes.get(active);
   const panelW = prefs.get().panelW;
   const titled = expanded || fit;
 
@@ -404,15 +405,13 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
       {absolute &&
         fit &&
         dividers.map((d) => <PaneDivider key={`divider-${d.path.join(".")}-${d.index}`} divider={d} tree={shown} />)}
-      {absolute && boxes.size > 1 && activeBox && <ActiveOutline r={activeBox} size={size} />}
       {dragging && !compact && size.w > 0 && (
         <DropTargets
           boxes={boxes}
           dragging={dragging}
           drop={drop}
-          tree={fit ? tree : undefined}
-          room={size}
-          extra={extra}
+          moving={Boolean(tree && leaves(tree).includes(dragging))}
+          size={size}
         />
       )}
     </fieldset>
@@ -513,29 +512,23 @@ function PaneBar({ threadId, titled, hiddenCount }: { threadId: string; titled: 
   );
 }
 
-/** Where a dragged chat can go: a mark on each free edge, and what dropping here would do. */
+/** While a chat is dragged: a frame around the window that moves, and one where it would go with what dropping does. */
 function DropTargets({
   boxes,
   dragging,
   drop,
-  tree,
-  room,
-  extra,
+  moving,
+  size,
 }: {
-  extra: Readonly<Record<string, number>>;
   boxes: Map<string, Rect>;
   dragging: string;
   drop: { pane: string; zone: DropZone; room: boolean } | undefined;
-  tree: SplitNode | undefined;
-  room: { w: number; h: number };
+  /** The dragged chat already has a window here. */
+  moving: boolean;
+  size: { w: number; h: number };
 }) {
   const t = useT();
-  const moving = leaves(tree).includes(dragging);
-  const edges: { key: string; rect: Rect }[] = [];
-  for (const [pane, r] of boxes)
-    for (const side of ["left", "right", "top", "bottom"] as const)
-      if (tree && canPlace(tree, dragging, pane, side, room, extra))
-        edges.push({ key: `${pane}:${side}`, rect: edgeRect(r, side) });
+  const from = boxes.size > 1 ? boxes.get(dragging) : undefined;
   const target = drop && boxes.get(drop.pane);
   const label = !drop
     ? undefined
@@ -544,33 +537,22 @@ function DropTargets({
       : t(`${moving ? "chat.split.moveTo" : "chat.split.zone"}.${drop.zone}`);
   return (
     <div className="chatpanes__targets" aria-hidden="true">
-      {edges.map((e) => (
-        <div key={e.key} className="chatpanes__edge" style={px(e.rect)} />
-      ))}
+      {from && <Frame r={from} size={size} />}
       {target && drop && (
-        <div
+        <Frame
+          r={drop.zone === "center" ? target : halfRect(target, drop.zone)}
+          size={size}
           className={`chatpanes__drop${drop.room ? "" : " is-full"}`}
-          style={px(inset(drop.zone === "center" ? target : halfRect(target, drop.zone), 4))}
         >
           {drop.room ? <Icons.Columns2 size={24} /> : <Icons.X size={24} />}
           <span>{label}</span>
-        </div>
+        </Frame>
       )}
       <div className="chatpanes__live" aria-live="polite">
         {label}
       </div>
     </div>
   );
-}
-
-const inset = (r: Rect, by: number): Rect => ({ x: r.x + by, y: r.y + by, w: r.w - 2 * by, h: r.h - 2 * by });
-
-/** A thin strip along one edge of a window: a place a chat may be dropped. */
-function edgeRect(r: Rect, side: DropSide, thick = 6): Rect {
-  if (side === "left") return { ...r, w: thick };
-  if (side === "right") return { ...r, x: r.x + r.w - thick, w: thick };
-  if (side === "top") return { ...r, h: thick };
-  return { ...r, y: r.y + r.h - thick, h: thick };
 }
 
 /** The half of a window the new one would take. */

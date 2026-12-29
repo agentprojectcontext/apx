@@ -8899,8 +8899,10 @@ reload, side panel at the page's edge).
   shows only the focused chat with a note, and the others come back with the room; phone width shows one, as before.
 - **Moving and resizing**: a handle on each window's bar is dragged like a chat, or moved with the arrow keys (swaps
   with the neighbour on that side); each line between windows is a `ResizeHandle` (mouse, arrows, double-click resets).
-  The line is 1px and nothing else: the handle lies over both windows, its grip shows on hover or focus, and the active
-  window's outline is drawn on those same lines. A gutter for the handle beside a coloured edge read as two bars.
+  The line is 1px and nothing else: the handle lies over both windows, its grip shows on hover or focus. A gutter for
+  the handle beside a coloured edge read as two bars. The active window is told by its row's grey, with no coloured
+  outline; colour is for moving: while a chat is dragged, its window and the place it would take have a 1px frame on
+  those same lines.
 - **Side panels belong to a window.** The focused window's side panel is the one in `nav`; the others keep theirs in
   the split store, swapped in when focus moves. A window with its panel open asks for room for both, so the panel
   sits between it and the next window; when not every panel fits, the first windows in order keep that room and the
