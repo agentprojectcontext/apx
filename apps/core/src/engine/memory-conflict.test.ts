@@ -2,8 +2,17 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { ChatItem } from "../providers/types.ts";
+import { waitFor } from "../testkit/platform.ts";
+import { compareNotes } from "./memory-receipts.ts";
 import { CONFLICT_NOTE, memoryText } from "./recall.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
+
+test("number changes need comparison, not replacement", () => {
+  const note = "Delivery window starts at 18";
+  assert.equal(compareNotes(note, ["Delivery window starts at 12"]), "compare");
+  assert.equal(compareNotes(note, ["Delivery window starts at 18 local time"]), "related");
+  assert.equal(compareNotes(note, ["Call the florist at 12"]), "checked");
+});
 
 const NEW_RULE = "The owner's two usual washes: prewash, then the automatic cycle, scheduled with chat_followup.";
 
@@ -64,7 +73,7 @@ test("a turn with no notes to show carries no conflict line", async () => {
 });
 
 test("a save shows the closest notes, never itself, so the agent merges instead of piling up", async () => {
-  const a = agentNote("Dishwasher: do not chain cycles.");
+  const a = agentNote("Dishwasher: do not chain prewash and automatic cycles.");
   const b = agentNote("Dishwasher cycles: run the automatic one only.");
   const other = agentNote("The owner's sister is called Ada.");
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
@@ -77,6 +86,20 @@ test("a save shows the closest notes, never itself, so the agent merges instead 
   assert.ok(result.includes(a.id) && result.includes(b.id), "both dishwasher notes are shown");
   assert.ok(!result.includes(`[${saved}]`), "the note just saved is not its own neighbour");
   assert.ok(!result.includes(other.id), "an unrelated note stays out");
+  const run = env.core.store.runs.list(t.id, 1)[0];
+  assert.ok(run);
+  const receipts = () =>
+    env.core.store.messages
+      .ofRun(t.id, run.id)
+      .flatMap((m) => m.parts)
+      .filter((p) => p.type === "notice" && p.code === "memory.saved");
+  await waitFor(
+    () => receipts().some((p) => p.type === "notice" && p.vars?.variant === "compare"),
+    "background comparison",
+  );
+  assert.equal(receipts().length, 1);
+  assert.equal(env.core.store.memories.get(a.id)?.text, a.text);
+  assert.equal(env.core.store.memories.get(saved)?.text, NEW_RULE);
   for (const id of [a.id, b.id, other.id, saved]) env.core.store.memories.remove(id);
 });
 

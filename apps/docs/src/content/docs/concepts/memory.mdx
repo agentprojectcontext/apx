@@ -32,9 +32,7 @@ Three ways, all visible:
 - **An agent**, with its `remember` tool, when it learns something worth keeping: a correction, something you repeat,
   or an approach you confirmed. It writes the note in its own words; for a correction or a way of working, the rule
   first; a `Why:` line only when you gave the reason, and `How to apply:` only when supported. Inside a project it saves to the project by default, otherwise
-  to the global notes. It can correct its own notes and remove one with `forget`. When it saves a note it is shown
-  the closest ones it already has, so it merges a repeat or replaces what you changed instead of adding a second note
-  that disagrees. A log of work done (a dated entry,
+  to the global notes. It can correct its own notes and remove one with `forget`. It gets a quick hint from recent notes. In your own chats, open **Saved to memory** to read what it kept. After the reply a background search compares notes in the same scope. A change in numbers or negation on a similar topic can flag a possible difference. This is a hint, not a verdict: it never overwrites another note. A log of work done (a dated entry,
   commits, CI runs) is refused in the project's and the global notes: progress goes in the task or its plan, and an
   agent may still keep such a diary in its own notebook.
 
@@ -146,6 +144,9 @@ The same screen holds two related switches:
   automatic notes are written by the [helper model](/concepts/models/#the-helper-model), set in its own section.
 
 ## AutoDream and limits
+
+A task ID and its working branch or worktree belong in the task, not in memory.
+Above 48 eligible notes, each pass compares the 24 newest with a rotating batch of up to 24 others, starting with the oldest. The cursor advances after review, not when work is deferred.
 
 **AutoDream** reviews an agent's private notes after new work, at most once a day per agent and project, while that
 agent is idle. It:

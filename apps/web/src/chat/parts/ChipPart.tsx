@@ -17,6 +17,15 @@ const FIELD: Record<ResearchField, { icon: ReactNode; key: MessageKey }> = {
 export function ChipPart({ code, parts }: { code: string; parts: readonly Part[] }) {
   const t = useT();
   const memory = code === "memory.saved";
+  const variants = new Set(parts.flatMap((p) => (p.type === "notice" && p.code === code ? [p.vars?.variant] : [])));
+  const variant = (["checking", "compare", "unchecked", "related", "checked"] as const).find((key) =>
+    variants.has(key),
+  );
+  const title = memory
+    ? variant
+      ? t(`notice.memory.saved.${variant}`)
+      : t("notice.memory.saved")
+    : t("notice.research.updated");
   const items = chipItems(parts, code).map(({ field, text }) =>
     field
       ? { name: t(FIELD[field].key, { value: text }), icon: FIELD[field].icon }
@@ -26,7 +35,7 @@ export function ChipPart({ code, parts }: { code: string; parts: readonly Part[]
     <ActionGroup
       className="turn__tools turn__chip"
       icon={memory ? <Icons.Brain size={14} /> : <Icons.Search size={14} />}
-      title={t(memory ? "notice.memory.saved" : "notice.research.updated")}
+      title={title}
       items={items}
     />
   );

@@ -57,6 +57,7 @@ for (const width of [1280, 390]) {
       const memory = transcript.locator(".turn__chip", { hasText: "Se guardó en memoria" });
       const research = transcript.locator(".turn__chip", { hasText: "Se actualizó la investigación" });
       await expect(memory).toHaveCount(1);
+      await expect(memory).toContainText("Notas revisadas");
       await expect(research).toHaveCount(1);
       // The steps they stand for are not listed again among the turn's steps.
       await expect(transcript.locator(".turn__tools:not(.turn__chip)")).toHaveCount(0);

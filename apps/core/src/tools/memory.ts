@@ -1,8 +1,10 @@
 // remember / recall / forget: an agent's notes between threads, through the memory.* methods like any client.
 import type { Memory } from "@apx/protocol";
 import { z } from "zod";
+import { memoryEligibleChat } from "../domain/chat-access.ts";
 import { mayStand, sharedWords } from "../domain/memories.ts";
 import { stepKey, stepPairs } from "../domain/procedure-steps.ts";
+import { ownerOrigin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { fromTeam, untrusted } from "./result.ts";
 import { type CheckContext, type Confirm, defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -93,13 +95,13 @@ const RELATED_CHARS = 900;
  */
 async function relatedNotes(ctx: ToolContext, text: string, saved: string): Promise<string | undefined> {
   if (ctx.untrusted()) return undefined;
-  // The note is saved either way: a failed look-up only leaves out the hint.
-  const found = await ctx.call("memory.list", { query: text, limit: RELATED * 3 }).catch(() => undefined);
+  // A small local hint is enough in the turn. The full search runs after the reply, off its deadline.
+  const found = await ctx.call("memory.list", { limit: 32 }).catch(() => undefined);
   // The search matches any one word: a note that shares only "owner" or "project" is not about the same thing.
   const near = (found?.memories ?? []).filter((m) => m.id !== saved && sharedWords(m.text, text) > 0);
   const close = notesText(near.slice(0, RELATED), RELATED_CHARS).text;
   return close
-    ? `Closest notes you already have:\n${close}\nKeep one note per fact: if one says the same or the opposite, keep what the owner said last in one note (remember with its id) and forget the rest. A note by the owner you cannot change: ask them.`
+    ? `Closest notes you already have:\n${close}\nCompare scope, source and exceptions. Similarity is not permission to overwrite or forget. Only correct a change the owner made clear. Ask about an unresolved conflict; you cannot change an owner's note.`
     : undefined;
 }
 
@@ -149,7 +151,12 @@ export function memoryTools(store: Store): Tool[] {
           code: MEMORY_CHIP,
           text: "Saved to memory",
           detail: a.text,
-          ...(ctx.callId ? { vars: { call: ctx.callId } } : {}),
+          vars: {
+            ...(ctx.callId ? { call: ctx.callId } : {}),
+            ...(ownerOrigin(ctx.run.input?.origin) && memoryEligibleChat(store, ctx.thread) && m.text === a.text
+              ? { variant: "checking", note: m.id, revision: m.revision ?? 1 }
+              : {}),
+          },
         });
         const related = await relatedNotes(ctx, a.text, m.id);
         return [`saved as ${m.id} (${m.scope}).`, related].filter(Boolean).join("\n");

@@ -4,7 +4,7 @@
 import type { Memory } from "@apx/protocol";
 import { canUseChatMemory, memoryEligibleChat } from "../domain/chat-access.ts";
 import { canSee, looksSecret, type MemoryView, mayStand } from "../domain/memories.ts";
-import { factSupported, reportsWorkDone } from "../domain/memory-content.ts";
+import { factSupported, reportsWorkDone, taskCoordination } from "../domain/memory-content.ts";
 import { evidenceIsLive, memoryClaimKey } from "../domain/memory-evidence.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import { procedureEvidenceIsLive } from "../domain/memory-verification.ts";
@@ -91,6 +91,10 @@ export function memoryHandlers(store: Store, index: MemoryIndex, maintenance?: M
       if (view && memorySettings(store).mode === "off") throw badRequest("memory is disabled");
       if (view && store.memories.excluded(view, text)) throw badRequest("the owner asked to forget that");
       // Shared notes keep what stays true; what an agent did belongs in its task, its plan or its own notebook.
+      if (view && taskCoordination(text))
+        throw badRequest(
+          "Keep a checkout assignment in its task or plan. Save only the reusable decision, without the task id and branch.",
+        );
       const shared = (id ? store.memories.get(id)?.scope : scope) !== "agent";
       if (view && !evidence?.length && shared && reportsWorkDone(text))
         throw badRequest(

@@ -10,6 +10,7 @@ import { memoryEpisodeSource, recordMemoryEpisode } from "./memory-episodes.ts";
 import type { MemoryIndex } from "./memory-index.ts";
 import { performMemoryJob, SHARED_DREAM_PREFIX } from "./memory-job.ts";
 import { captureProcedure } from "./memory-procedure.ts";
+import { checkReceipts } from "./memory-receipts.ts";
 import type { Upkeep } from "./upkeep.ts";
 
 export function createMemoryMaintenance(deps: {
@@ -24,6 +25,14 @@ export function createMemoryMaintenance(deps: {
   let again = false;
   let stopped = false;
   let timer: ReturnType<typeof setInterval> | undefined;
+
+  // Serialize checks separately from model work: a busy helper or an exhausted daily budget cannot stall receipts.
+  let checks = Promise.resolve();
+  const check = (run: RunRecord) => {
+    checks = checks
+      .then(() => (stopped ? undefined : checkReceipts(store, deps.index, run, () => stopped)))
+      .catch(() => log.warn({ run: run.id }, "could not check saved notes"));
+  };
 
   function eligible(run: RunRecord): boolean {
     const thread = store.threads.get(run.thread_id);
@@ -114,7 +123,10 @@ export function createMemoryMaintenance(deps: {
         const seen = perChat.get(run.thread_id) ?? 0;
         if (seen >= 20) continue;
         perChat.set(run.thread_id, seen + 1);
-        if (!store.threads.get(run.thread_id)?.archived && eligible(run)) enqueue(run);
+        if (!store.threads.get(run.thread_id)?.archived && eligible(run)) {
+          enqueue(run);
+          check(run);
+        }
       }
       deps.index.schedule();
       timer = setInterval(() => {
@@ -126,6 +138,7 @@ export function createMemoryMaintenance(deps: {
     },
     afterRun(run: RunRecord) {
       if (!eligible(run)) return;
+      check(run);
       const place = store.threads.get(run.thread_id)?.project_id ?? "";
       const key = `memory_dream:${run.agent_id}:${place}`;
       // The notes a place shares are tidied once a day too, by whichever of its agents works first.
@@ -174,7 +187,7 @@ export function createMemoryMaintenance(deps: {
     async stop() {
       stopped = true;
       if (timer) clearInterval(timer);
-      await running;
+      await Promise.all([running, checks]);
     },
   };
 }
