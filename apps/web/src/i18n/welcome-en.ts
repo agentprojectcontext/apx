@@ -20,6 +20,9 @@ export const enWelcome = {
     "Connect the apps people write to you on and tell your agent how to answer. It shows you what it will do, and you turn it on.",
   "welcome.new-look.title": "A new look",
   "welcome.new-look.text": "Cleaner everywhere, in light and dark. Drag a chat beside another to see them together.",
+  "welcome.phone-app.title": "The phone app, renewed",
+  "welcome.phone-app.text":
+    "Your chats, tasks and hats on your phone too. Keep a conversation going or approve a task from anywhere.",
 };
 
 export type WelcomeKey = keyof typeof enWelcome;

@@ -4,6 +4,7 @@ export const WELCOME_SLIDES = [
   { key: "tasks", since: "2.21.0" },
   { key: "channels-reach", since: "2.21.0" },
   { key: "new-look", since: "2.21.0" },
+  { key: "phone-app", since: "2.21.0" },
 ] as const;
 
 export type WelcomeSlide = (typeof WELCOME_SLIDES)[number];

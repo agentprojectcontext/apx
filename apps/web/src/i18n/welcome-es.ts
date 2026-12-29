@@ -21,4 +21,7 @@ export const esWelcome: Record<WelcomeKey, string> = {
   "welcome.new-look.title": "Un estilo renovado",
   "welcome.new-look.text":
     "Todo más limpio, en claro y en oscuro. Arrastrá un chat al lado de otro para verlos juntos.",
+  "welcome.phone-app.title": "La app del celular, renovada",
+  "welcome.phone-app.text":
+    "Tus chats, tareas y sombreros también en el teléfono. Seguí una conversación o aprobá una tarea desde donde estés.",
 };
