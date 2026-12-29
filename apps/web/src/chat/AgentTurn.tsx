@@ -56,7 +56,7 @@ import { PlanPart } from "./parts/PlanPart.tsx";
 import { ToolGroup } from "./parts/ToolGroup.tsx";
 import { planLast } from "./planLast.ts";
 import { QuietMark } from "./QuietMark.tsx";
-import { ReactToAnswer } from "./ReactToAnswer.tsx";
+import { useAnswerReactions } from "./ReactToAnswer.tsx";
 import { type ReplySegment, replySegments } from "./replySegments.ts";
 import { runEnded } from "./runEnded.ts";
 import { Speaker } from "./Speaker.tsx";
@@ -230,6 +230,7 @@ export function AgentTurn({
       <NoticePart part={restart} />
     </Suspense>
   );
+  const reaction = useAnswerReactions(message, !live && canReact(thread, message));
   // The chips label an answer: a finished turn that said nothing (a mail it let pass, a signal) shows nothing at all,
   // but for SKIP, which says there was nothing worth telling.
   if (!live && tools.length === 0 && items.length === 0) {
@@ -254,7 +255,7 @@ export function AgentTurn({
     : undefined;
   const touched = stepTasks(message.parts);
   return (
-    <div className="turn">
+    <article className="turn" onContextMenu={reaction.onContextMenu}>
       {avatar && <Speaker face={avatar} name={engine?.label ?? agent?.name} />}
       {skills && (
         <Suspense fallback={null}>
@@ -305,7 +306,7 @@ export function AgentTurn({
                   text={tail ?? whole ?? (part.type === "text" ? part.text : "")}
                   speechKey={`${message.id}:${key}`}
                 >
-                  {last && !live && canReact(thread, message) && <ReactToAnswer message={message} />}
+                  {last && reaction.button}
                   {last && lookIn}
                   {last && actions}
                 </MessageActions>
@@ -353,7 +354,7 @@ export function AgentTurn({
           <ReceivedDialog run={message.run_id} onClose={() => setReceived(false)} />
         </Suspense>
       )}
-    </div>
+    </article>
   );
 }
 

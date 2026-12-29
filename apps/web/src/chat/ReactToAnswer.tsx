@@ -1,24 +1,50 @@
 import type { Message } from "@apx/protocol";
 import { IconButton, Icons, Popover } from "@apx/ui";
-import { Suspense, useEffect, useState } from "react";
+import { type MouseEvent, Suspense, useEffect, useState } from "react";
 import { useT } from "../i18n/index.ts";
 import { ReactionChoices } from "../lazy.ts";
 
-export function ReactToAnswer({ message }: { message: Message }) {
+/** Every text bubble in a turn shares the same reaction and the same picker. */
+export function useAnswerReactions(message: Message, enabled: boolean) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<"button" | { getBoundingClientRect: () => DOMRect } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener("scroll", close, true);
-    return () => window.removeEventListener("scroll", close, true);
-  }, [open]);
-  return (
+    if (!anchor) return;
+    const close = () => setAnchor(null);
+    // A button stays anchored through layout changes (e.g. the first-reaction guide); a pointer doesn't.
+    const event = anchor === "button" ? "wheel" : "scroll";
+    window.addEventListener(event, close, true);
+    window.addEventListener("touchmove", close, true);
+    return () => {
+      window.removeEventListener(event, close, true);
+      window.removeEventListener("touchmove", close, true);
+    };
+  }, [anchor]);
+  const context = (event: MouseEvent) => {
+    const target = event.target;
+    if (
+      busy ||
+      event.defaultPrevented ||
+      event.shiftKey ||
+      !(target instanceof Element) ||
+      !target.closest(".apx-msg__bubble .apx-md") ||
+      target.closest(
+        'a, button, input, textarea, select, [contenteditable], [role="button"], pre, code, img, video, audio',
+      ) ||
+      window.getSelection()?.type === "Range"
+    )
+      return;
+    event.preventDefault();
+    const rect = new DOMRect(event.clientX, event.clientY - 8, 0, 16);
+    setAnchor({ getBoundingClientRect: () => rect });
+  };
+  const button = enabled && (
     <Popover
-      open={open}
-      onOpenChange={setOpen}
-      side="bottom"
+      open={!!anchor}
+      onOpenChange={(open) => setAnchor(open ? "button" : null)}
+      anchor={anchor && anchor !== "button" ? anchor : undefined}
+      side={anchor === "button" ? "bottom" : "top"}
       align="center"
       label={t("msg.react")}
       className="reaction-choices"
@@ -33,8 +59,9 @@ export function ReactToAnswer({ message }: { message: Message }) {
       }
     >
       <Suspense fallback={null}>
-        <ReactionChoices message={message} close={() => setOpen(false)} setBusy={setBusy} />
+        <ReactionChoices message={message} close={() => setAnchor(null)} setBusy={setBusy} />
       </Suspense>
     </Popover>
   );
+  return { button, onContextMenu: enabled ? context : undefined };
 }

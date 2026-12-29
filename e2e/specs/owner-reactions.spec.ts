@@ -23,3 +23,37 @@ test("the smile opens one row of reactions; change and remove a vote without sen
   await choices.getByRole("button", { name: "Quitar reacción: 🔥" }).click();
   await expect(answer.locator(".apx-msg__reactions")).toHaveCount(0);
 });
+
+test("right-click reacts near the words, but keeps the native menu on selections and links", async ({ page }) => {
+  await open(page);
+  const box = page.getByRole("textbox", { name: /^Escribile a/ });
+  await box.fill("Right click [example](https://example.com)");
+  await box.press("Enter");
+  const answer = page.locator(".turn").filter({ hasText: "Got it: Right click" });
+  const text = answer.locator("p").first();
+  await expect(answer.getByRole("button", { name: "Reaccionar a la respuesta" })).toBeAttached();
+  const choices = page.getByRole("dialog", { name: "Reaccionar a la respuesta" });
+  await text.click({ button: "right", position: { x: 10, y: 10 } });
+  await expect(choices).toBeVisible();
+  const rect = await choices.boundingBox();
+  const words = await text.boundingBox();
+  expect(Math.abs((rect?.x ?? 0) + (rect?.width ?? 0) / 2 - (words?.x ?? 0) - 10)).toBeLessThan(3);
+  await page.keyboard.press("Escape");
+  await expect(choices).toBeHidden();
+  const nativeMenu = (el: Element) =>
+    el.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true, bubbles: true }));
+  await text.locator("a").click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Copiar link" })).toBeVisible();
+  await expect(choices).toBeHidden();
+  await page.keyboard.press("Escape");
+  await text.evaluate((el) => window.getSelection()?.selectAllChildren(el));
+  expect(await text.evaluate(nativeMenu)).toBe(true);
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await text.click({ button: "right" });
+  await expect(choices).toBeVisible();
+  await text.dispatchEvent("scroll");
+  await expect(choices).toBeHidden();
+  await text.click({ button: "right" });
+  await choices.getByRole("button", { name: "❤️" }).click();
+  await expect(answer.getByRole("img", { name: "Tu reacción: ❤️" })).toBeVisible();
+});
