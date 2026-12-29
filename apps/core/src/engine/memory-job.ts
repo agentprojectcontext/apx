@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { DAILY_MEMORY_CALLS, type Memory } from "@apx/protocol";
 import type { AuxAbout } from "../domain/aux-calls.ts";
 import { canUseChatMemory } from "../domain/chat-access.ts";
@@ -27,6 +28,19 @@ const CAPTURE = [
 
 /** A dream reads a little past the notebook target, so it can tell when stale notes should go. */
 const DREAM_NOTES = NOTEBOOK_TARGET + 8;
+
+// Anchor recent corrections. Walk the rest oldest first by id, so prepending a new note cannot push the cursor back.
+export function dreamWindow<T extends { id: string }>(all: T[], cursor?: string | null) {
+  if (all.length <= DREAM_NOTES) return { notes: all, next: "" };
+  const half = DREAM_NOTES / 2;
+  const older = all.slice(half).reverse();
+  const start = Math.max(
+    0,
+    older.findIndex((m) => m.id === cursor),
+  );
+  const page = older.slice(start, start + half);
+  return { notes: [...all.slice(0, half), ...page.reverse()], next: older[start + half]?.id ?? "" };
+}
 
 /** A dream of the shared shelf is queued as `dream:shared:<run>`; any other dream tidies the agent's own notebook. */
 export const SHARED_DREAM_PREFIX = "dream:shared:";
@@ -66,22 +80,32 @@ export async function performMemoryJob(
     store.memoryWork.finish(job.id, "completed", { saved: 0 });
     return;
   }
-  // Past the window a dream reads the newest and the oldest notes: the stalest ones are what it may retire.
   const shelf = shelfOf(job);
-  const notebook = () => {
-    const all = shelfNotes(store.memories, view, shelf).filter((m) => canUseChatMemory(store, thread, m));
-    const half = DREAM_NOTES / 2;
-    return { total: all.length, notes: all.length > DREAM_NOTES ? [...all.slice(0, half), ...all.slice(-half)] : all };
-  };
-  const { total, notes } = notebook();
   const dreamKey = `memory_dream_snapshot:${shelf === "shared" ? "shared" : job.agent_id}:${job.project_id ?? ""}`;
+  const cursorKey = `${dreamKey}:next`;
+  const all =
+    job.kind === "dream"
+      ? shelfNotes(store.memories, view, shelf).filter((m) => canUseChatMemory(store, thread, m))
+      : [];
+  const total = all.length;
+  const { notes, next } = dreamWindow(all, store.settings.get(cursorKey));
   const fingerprint =
     "evidence-v1:" +
     notes
       .map((m) => `${m.id}:${m.revision}`)
       .sort()
       .join(",");
-  if (job.kind === "dream" && (notes.length < 2 || store.settings.get(dreamKey) === fingerprint)) {
+  // The same first page may still hide a change in the middle. Only skip an unchanged complete sweep.
+  const sweep =
+    total > DREAM_NOTES
+      ? `sweep:${createHash("sha256")
+          .update(all.map((m) => `${m.id}:${m.revision}`).join(","))
+          .digest("hex")}`
+      : fingerprint;
+  if (
+    job.kind === "dream" &&
+    (notes.length < 2 || (!store.settings.get(cursorKey) && store.settings.get(dreamKey) === sweep))
+  ) {
     store.memoryWork.finish(job.id, "completed", { merged: 0 });
     return;
   }
@@ -114,7 +138,17 @@ export async function performMemoryJob(
     thread_id: thread.id,
     ...(thread.project_id ? { project_id: thread.project_id } : {}),
   };
-  const checkpoint = job.result ? (JSON.parse(job.result) as { extracted?: string; reviewed?: string[] }) : {};
+  const checkpoint = job.result
+    ? (JSON.parse(job.result) as { extracted?: string; reviewed?: string[]; window?: string })
+    : {};
+  // A different job may have advanced this shelf while the previous call waited for budget.
+  if (job.kind === "dream") {
+    if (checkpoint.window && checkpoint.window !== fingerprint) {
+      delete checkpoint.extracted;
+      delete checkpoint.reviewed;
+    }
+    checkpoint.window = fingerprint;
+  }
   if (checkpoint.extracted) {
     try {
       if (job.kind === "capture") captureProposal(checkpoint.extracted, source);
@@ -176,7 +210,11 @@ export async function performMemoryJob(
     pass = await applyDream(call, ctx, notes, out, checkpoint.reviewed, shelf);
     changed = pass.merged + pass.retired + pass.redated;
   }
-  if (job.kind === "dream") store.settings.set(dreamKey, fingerprint);
+  if (job.kind === "dream")
+    store.tx(() => {
+      store.settings.set(dreamKey, next ? fingerprint : sweep);
+      store.settings.set(cursorKey, next);
+    });
   store.memoryWork.finish(job.id, "completed", job.kind === "capture" ? { saved: changed } : (pass ?? { merged: 0 }));
   index.schedule();
 }

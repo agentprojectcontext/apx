@@ -1,6 +1,6 @@
 import type { Memory, MemoryEvidence } from "@apx/protocol";
 import { memorySensitive } from "../domain/memories.ts";
-import { duplicateMemory, durableMemory, factSupported } from "../domain/memory-content.ts";
+import { duplicateMemory, durableMemory, factSupported, taskCoordination } from "../domain/memory-content.ts";
 import { evidenceIsLive, memoryClaimKey } from "../domain/memory-evidence.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import type { MemoryWork } from "../domain/memory-work.ts";
@@ -35,6 +35,7 @@ export function captureCandidates(store: Store, job: MemoryWork, out: string) {
     const text = candidate.fact;
     if (
       !text ||
+      taskCoordination(text) ||
       !evidenceIsLive(store, run, evidence) ||
       !durableMemory(quote) ||
       !factSupported(text, quote) ||

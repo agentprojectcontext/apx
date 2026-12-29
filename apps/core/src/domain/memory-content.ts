@@ -38,7 +38,10 @@ const COMMIT = /(?<![\w-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,12}(?![\w-
 const RUN_ID = /(?:\b(?:run|ci|job|build|workflow)\s*#?|[a-z])\d{9,}\b/i;
 const DONE_WORD =
   /\b(commits?|commite\w*|merged?|mergead\w*|pushed|pushead\w*|ci|verde|green|publicad[ao]s?|released?|desplegad[ao]s?|deployed)\b/i;
-// A diary line: "Acme review 2026-10-07: commented on…".
+// A checkout for one task, not a standing policy about branches.
+export const taskCoordination = (text: string) =>
+  /\btask_[a-z0-9]{10,}\b/i.test(text) &&
+  /(?:\bworktrees?\b|\b(?:rama|branch)\s+(?:fix|feat|feature|chore)\/)/i.test(text);
 const DATED_ENTRY = /^[^\n]{0,40}?\b\d{4}-\d{2}-\d{2}\b[^\n:]{0,20}:/;
 
 /** A report of work done (a dated entry, commits, CI runs) rather than something that stays true. */
