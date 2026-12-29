@@ -260,7 +260,7 @@
     position: absolute;
     inset-inline-start: 100%;
     top: 0;
-    display: inline-flex;
+    display: inline-grid;
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--apx-duration);

@@ -23,6 +23,16 @@ test("the smile opens one row of reactions; change and remove a vote without sen
   await answer.locator("p").first().hover();
   const quick = answer.getByRole("button", { name: "Reacción rápida" });
   await expect(quick).toHaveCSS("opacity", "1");
+  const offset = await quick.evaluate((el) => {
+    const button = el.getBoundingClientRect();
+    const icon = el.querySelector("svg")?.getBoundingClientRect();
+    if (!icon) throw new Error("Missing smile");
+    return Math.hypot(
+      icon.x + icon.width / 2 - button.x - button.width / 2,
+      icon.y + icon.height / 2 - button.y - button.height / 2,
+    );
+  });
+  expect(offset).toBeLessThan(0.5);
   await quick.click();
   await choices.getByRole("button", { name: "Quitar reacción: 🔥" }).click();
   await expect(answer.locator(".apx-msg__reactions")).toHaveCount(0);
