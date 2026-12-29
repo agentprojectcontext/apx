@@ -7,7 +7,7 @@ import { Spinner } from "./kit";
 import { MOVE, reducedMotion } from "./motion";
 import { makeStyles, useTheme } from "./theme";
 
-function DictationDots({ label }: { label: string }) {
+function DictationIndicator({ label, recording }: { label: string; recording: boolean }) {
   const s = useStyles();
   const pulse = useRef(new Animated.Value(0)).current;
   const still = reducedMotion();
@@ -19,6 +19,12 @@ function DictationDots({ label }: { label: string }) {
     loop.start();
     return () => loop.stop();
   }, [pulse, still]);
+  if (recording) {
+    const opacity = still ? 1 : pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.42, 1] });
+    return (
+      <Animated.View accessible accessibilityLabel={label} pointerEvents="none" style={[s.liveDot, { opacity }]} />
+    );
+  }
   return (
     <View style={s.dots} accessible accessibilityLabel={label} pointerEvents="none">
       {[0, 1, 2].map((index) => {
@@ -116,7 +122,8 @@ export function ChatComposer({
         ) : null}
         {talking ? (
           <View style={s.recording}>
-            <DictationDots
+            <DictationIndicator
+              recording={recording}
               label={t(recording ? "dictationListening" : finalizing ? "transcribing" : "dictationStarting")}
             />
             {preview ? (
@@ -312,6 +319,15 @@ const useStyles = makeStyles((theme) => ({
     justifyContent: "center",
   },
   recording: { minHeight: 38, paddingStart: 8, paddingEnd: 30, flexDirection: "row", alignItems: "center" },
+  liveDot: {
+    position: "absolute",
+    top: 8,
+    end: 6,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: theme.danger,
+  },
   dots: { position: "absolute", top: 8, end: 6, flexDirection: "row", gap: 3 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: theme.fgMuted },
   transcript: { flex: 1, maxHeight: 132 },
