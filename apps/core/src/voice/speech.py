@@ -124,11 +124,14 @@ class EndOfTurn:
 
 
 class Ears:
-    """whisper large-v3-turbo on MLX for what was said; a small CPU whisper for what is being said."""
+    """Whisper on MLX for the final words; a separate small Whisper for live words."""
+
+    # Portable ears reuse the CPU path without calling this constructor.
+    metal_preview = False
 
     def __init__(self, model, draft):
-        import mlx_whisper  # noqa: F401  (loaded on its thread at the first call)
         self.model, self.draft_id, self._draft = model, draft, None
+        self.metal_preview, self._metal = True, None
         self.draft_lock = threading.Lock()
 
     @property
@@ -146,10 +149,23 @@ class Ears:
         return r["text"].strip(), r.get("language") or lang
 
     def _partial(self, pcm, lang, prompt):
+        def read(model):
+            segments, _ = model.transcribe(pcm, language=lang, beam_size=1, vad_filter=False, without_timestamps=True,
+                                           condition_on_previous_text=False, initial_prompt=prompt)
+            return "".join(s.text for s in segments).strip()
+
         with self.draft_lock:
-            segs, info = self.draft.transcribe(pcm, language=lang, beam_size=1, vad_filter=False, without_timestamps=True,
-                                               condition_on_previous_text=False, initial_prompt=prompt)
-            return "".join(s.text for s in segs).strip()
+            # Only dictation has no call prompt. Keep call captions off the GPU used by speech synthesis.
+            if self.metal_preview and prompt is None:
+                try:
+                    if self._metal is None:
+                        from faster_whisper import WhisperModel
+                        self._metal = WhisperModel(self.draft_id, device="mps", compute_type="float16", local_files_only=True)
+                    return read(self._metal)
+                except (RuntimeError, ValueError, OSError, TypeError):
+                    # Older runtimes may lack Metal; even decoding the lazy segments can fail.
+                    self.metal_preview, self._metal = False, None
+            return read(self.draft)
 
     def final(self, pcm, lang=None, prompt=None):
         return hearing.submit(self._final, pcm, lang, prompt)
