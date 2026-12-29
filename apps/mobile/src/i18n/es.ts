@@ -841,6 +841,7 @@ export const es: Record<Key, string> = {
   tkProgress: "Progreso",
   tkBegun: "Tarea iniciada",
   tkEarlierStages: "Ver {n} etapas anteriores",
+  tkEarlierStageOne: "Ver 1 etapa anterior",
   tkNoStages: "Las etapas aparecen acá apenas el agente las define.",
   tkUntil: "Hasta el {day}",
   tkActiveUntil: "Activa hasta el {day}",

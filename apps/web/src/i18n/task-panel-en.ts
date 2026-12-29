@@ -123,6 +123,7 @@ export const enTaskPanel = {
   "taskPanel.progress": "Progress",
   "taskPanel.begun": "Task started",
   "taskPanel.earlier": "See {n} earlier stages",
+  "taskPanel.earlier.one": "See 1 earlier stage",
   "taskPanel.noStages": "Its stages show here as soon as the agent sets them.",
   "taskPanel.until": "Until {day}",
   "taskPanel.active": "Active until {day}",

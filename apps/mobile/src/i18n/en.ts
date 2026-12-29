@@ -834,6 +834,7 @@ export const en = {
   tkProgress: "Progress",
   tkBegun: "Task started",
   tkEarlierStages: "See {n} earlier stages",
+  tkEarlierStageOne: "See 1 earlier stage",
   tkNoStages: "The stages show here as soon as the agent sets them.",
   tkUntil: "Until {day}",
   tkActiveUntil: "Active until {day}",
