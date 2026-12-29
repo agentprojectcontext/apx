@@ -1,7 +1,7 @@
 // Gmail's REST API: searching and reading the owner's mail, writing a draft, and sending a draft the owner approved.
 // Direct sending is used only with APX's send-only OAuth client; drafts keep the owner's final approval path.
 import { emailMimeBody } from "../domain/email-body.ts";
-import { renderEmailDraft, withEmailSignature } from "../domain/email-signature.ts";
+import { renderEmailDraft, signatureReceipt, withEmailSignature } from "../domain/email-signature.ts";
 import { pageText } from "../tools/web.ts";
 import type { Google } from "./google.ts";
 import { GoogleApiError } from "./google-errors.ts";
@@ -104,14 +104,14 @@ type Composition = {
 
 export function gmailApi(g: Google) {
   const signedBody = (o: Composition) => {
+    const signature = o.omit_signature ? undefined : g.emailSignature();
     const body = renderEmailDraft(
       withEmailSignature(
         { content: { text: o.body }, ...(o.quoted_body ? { quoted: { text: o.quoted_body } } : {}) },
-        g.emailSignature(),
-        { omit: o.omit_signature },
+        signature,
       ),
     );
-    return { body: body.text, html: body.html };
+    return { body: body.text, html: body.html, signature };
   };
   const base = () => `${g.endpoints.gmail}/users/me`;
   // Metadata with the headers asked for: Gmail repeats the parameter, which a query object would collapse.
@@ -232,9 +232,10 @@ export function gmailApi(g: Google) {
 
     /** Sends a new message at once: what APX's own client can do, since drafts and reading need restricted scopes. */
     async send(o: Composition & { to: string[]; cc?: string[] | undefined; subject: string }) {
-      const raw = rawMessage({ to: o.to, cc: o.cc, subject: o.subject, ...signedBody(o) });
+      const signed = signedBody(o);
+      const raw = rawMessage({ to: o.to, cc: o.cc, subject: o.subject, ...signed });
       const m = await g.call<GMessage>(ID, `${base()}/messages/send`, { method: "POST", body: { raw } });
-      return { message: m.id ?? "", thread: m.threadId ?? "" };
+      return { message: m.id ?? "", thread: m.threadId ?? "", ...signatureReceipt(signed.signature) };
     },
 
     async sendDraft(id: string) {

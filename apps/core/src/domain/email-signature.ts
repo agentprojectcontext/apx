@@ -5,6 +5,11 @@ export type EmailSignature = {
   html?: string | undefined;
 };
 
+/** Account settings also contain sender and account identifiers. Only keep the rendered fields. */
+export function signatureReceipt(signature?: EmailSignature) {
+  return signature ? { signature: { text: signature.text, ...(signature.html ? { html: signature.html } : {}) } } : {};
+}
+
 /** Keep the current author's content separate from history until the final MIME rendering. */
 export type EmailDraft = {
   content: EmailBody;

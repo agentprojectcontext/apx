@@ -502,7 +502,8 @@ test("Gmail applies the connected sender's signature before reply history, with 
   await api.sendDraft("draft-1");
   assert.equal(fake.seen.length, beforeSend + 1);
   assert.deepEqual(fake.seen.at(-1)?.body, { id: "draft-1" });
-  await api.send({ to: ["user@example.com"], subject: "Direct", body: "Hello" });
+  const receipt = await api.send({ to: ["user@example.com"], subject: "Direct", body: "Hello" });
+  assert.deepEqual(receipt.signature, { text: signature.text, html: signature.html });
   assert.deepEqual(parts((lastRequest().body as { raw: string }).raw), [
     "Hello\r\n\r\n-- \r\nAcme",
     `Hello<br><br><div>${signature.html}</div>`,

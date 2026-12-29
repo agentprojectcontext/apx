@@ -1,7 +1,15 @@
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
+import { EmailSignatureValue } from "./email-signatures.ts";
 import type { MethodDef } from "./methods.ts";
 import { schemaFields } from "./schema-fields.ts";
+
+export const MailSignature = z.object(
+  schemaFields({
+    text: () => EmailSignatureValue.shape.text,
+    html: () => EmailSignatureValue.shape.html,
+  }),
+);
 
 /** A way the owner's mail goes out from APX: their connected Gmail, or an email channel's mailbox. */
 export const MailRoute = z.object(
@@ -11,7 +19,7 @@ export const MailRoute = z.object(
     label: () => z.string(),
     /** The address it sends from. */
     address: () => z.string().optional(),
-    signature: () => z.object({ text: z.string(), html: z.string().optional() }).optional(),
+    signature: () => MailSignature.optional(),
   }),
 );
 export type MailRoute = z.infer<typeof MailRoute>;
@@ -22,6 +30,8 @@ export const SentDraft = z.object(
     key: () => z.string(),
     at: () => z.string(),
     via: () => z.string(),
+    /** Only the signature used for this send, never the current account setting. */
+    signature: () => MailSignature.optional(),
     discarded: () => z.literal(true).optional(),
   }),
 );

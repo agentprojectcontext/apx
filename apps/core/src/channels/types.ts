@@ -16,6 +16,7 @@ export type MailHistoryResult = Result<"channels.email_history">;
 export type RestoreMail = (message: Inbound) => Promise<"stored" | "already_seen" | "skipped" | "failed">;
 
 import type { Inbound, InboundAction, InboundReaction, Presentation } from "../domain/channels.ts";
+import type { EmailSignature } from "../domain/email-signature.ts";
 import type { Log } from "../log.ts";
 import type { Sender } from "./block-keys.ts";
 
@@ -149,7 +150,12 @@ export interface ChannelAdapter {
   /** Reads a bounded page of retained mail, quietly, through the same durable inbox and security checks. */
   mailHistory?(request: MailHistoryRequest, receive: RestoreMail): Promise<MailHistoryResult>;
   /** A new mail the owner wrote (a mailbox channel): sent from its address as they reviewed it, signed. */
-  compose?(mail: { to: string[]; cc: string[]; subject: string; body: string }): Promise<{ external_id?: string }>;
+  compose?(mail: {
+    to: string[];
+    cc: string[];
+    subject: string;
+    body: string;
+  }): Promise<{ external_id?: string; signature?: EmailSignature }>;
   typing?(conversation: string): Promise<void>;
   /** Puts the agent's emoji on a message (`ref`: the platform's id of it); "" takes it off. */
   react?(conversation: string, ref: string, emoji: string): Promise<void>;
