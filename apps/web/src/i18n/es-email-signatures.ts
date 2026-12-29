@@ -13,7 +13,7 @@ export const esEmailSignatures = {
   "signature.text": "Firma en texto plano",
   "signature.html": "Firma HTML (opcional)",
   "signature.htmlHint":
-    "HTML: p, div, span, b, strong, em, i, u, br, a e img HTTPS. Atributos con comillas dobles; sin scripts, estilos ni imágenes incrustadas. Texto plano obligatorio.",
+    "Podés usar tablas, enlaces, imágenes HTTPS y estilos en línea de texto y espaciado. Usá comillas dobles en los atributos. Sin scripts ni imágenes incrustadas. El texto plano es obligatorio.",
   "signature.importOwnClient":
     "Para traer tu firma de Gmail, conectalo con tu propio cliente de Google. Si no, copiala acá.",
   "signature.import": "Traer de Gmail",

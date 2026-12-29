@@ -1,18 +1,12 @@
 // A signature brought from Gmail: Gmail keeps it as rich HTML (styles, tables, fonts), and APX keeps only a small
 // inert subset (safeSignatureHtml). What fits is kept, the rest gives way to its text; nothing is saved here.
-import { safeSignatureHtml } from "@apx/protocol";
+import { safeSignatureHtml, signatureAttribute, signatureTags } from "@apx/protocol";
 
-const KEEP = new Set(["p", "div", "span", "b", "strong", "em", "i", "u", "br", "a", "img"]);
-/** Layout tags Gmail's editor uses for lines and cells, kept as the nearest allowed one. */
-const AS: Record<string, string> = { tr: "div", li: "div", h1: "div", h2: "div", h3: "div", td: "span", font: "span" };
+const AS: Record<string, string> = { li: "div", h1: "div", h2: "div", h3: "div", font: "span" };
 /** Tags whose content is never text of the signature. */
 const DROP = new Set(["script", "style", "head", "title", "template", "noscript", "svg"]);
 const BLOCK = new Set(["p", "div", "tr", "li", "h1", "h2", "h3", "table"]);
 const VOID = new Set(["br", "img", "hr", "meta", "link", "input", "wbr", "col"]);
-const ATTRS: Record<string, readonly string[]> = {
-  a: ["href", "title"],
-  img: ["src", "alt", "title", "width", "height"],
-};
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -39,12 +33,7 @@ const escapeText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
 /** An attribute APX accepts as it is, or undefined. */
 function attrValue(tag: string, key: string, raw: string): string | undefined {
-  if (!ATTRS[tag]?.includes(key)) return undefined;
-  const value = decode(raw).trim();
-  if (/["<>]/.test(value)) return undefined;
-  if (key === "width" || key === "height") return /^[1-9]\d{0,3}$/.test(value) ? value : undefined;
-  if (key !== "href" && key !== "src") return value;
-  return safeSignatureHtml(`<${tag} ${key}="${value}">${tag === "a" ? "</a>" : ""}`) ? value : undefined;
+  return signatureAttribute(tag, key, decode(raw).trim(), true);
 }
 
 /** Gmail's signature HTML as APX's subset and as plain text; `html` is absent when only text remains. */
@@ -63,7 +52,12 @@ export function importedSignature(source: string): { text: string; html?: string
       const plain = decode(words).replace(/\s+/g, " ");
       if (!plain.trim() && !text.length) continue;
       text.push(plain);
-      out.push(escapeText(plain));
+      out.push(
+        words
+          .split(/&nbsp;|&#160;|&#xa0;|\u00a0/gi)
+          .map((part) => escapeText(decode(part).replace(/\s+/g, " ")))
+          .join("&nbsp;"),
+      );
       continue;
     }
     const name = (rawName ?? "").toLowerCase();
@@ -79,7 +73,7 @@ export function importedSignature(source: string): { text: string; html?: string
       continue;
     }
     if (BLOCK.has(name)) line();
-    const tag = KEEP.has(name) ? name : AS[name];
+    const tag = signatureTags.has(name) ? name : Object.hasOwn(AS, name) ? AS[name] : undefined;
     if (!tag) continue;
     if (close) {
       const at = open.lastIndexOf(tag);

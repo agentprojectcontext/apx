@@ -11,6 +11,7 @@ export const MailRoute = z.object(
     label: () => z.string(),
     /** The address it sends from. */
     address: () => z.string().optional(),
+    signature: () => z.object({ text: z.string(), html: z.string().optional() }).optional(),
   }),
 );
 export type MailRoute = z.infer<typeof MailRoute>;
@@ -36,6 +37,7 @@ export const mailMethods = {
       z
         .object({
           sent: z.array(DraftKey).max(100).default([]),
+          preview: z.boolean().optional(),
         })
         .strict(),
     result: () =>

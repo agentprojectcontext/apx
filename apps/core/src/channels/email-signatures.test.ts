@@ -21,7 +21,7 @@ const signature = {
   sender: address,
   enabled: true,
   text: "Acme",
-  html: '<a href="https://example.com">Acme</a><img src="https://example.com/logo.png" alt="Logo">',
+  html: '<table role="presentation"><tr><td style="padding:6px 0 0"><a href="https://example.com">Acme</a><img src="https://example.com/logo.png" alt="Logo"></td></tr></table>',
 };
 const parts = (raw: string) =>
   [
@@ -65,6 +65,21 @@ test("the production SMTP factory resolves signatures by channel and sender; omi
       signature: { enabled: true, text: "Global", html: "<b>Global</b>" },
       expected: null,
     });
+    const preview = async () =>
+      (await env.client.call("mail.routes", { preview: true })).routes.find((r) => r.id === "email")?.signature;
+    assert.deepEqual(await preview(), { text: signature.text, html: signature.html });
+    assert.equal((await env.client.call("mail.routes", {})).routes[0]?.signature, undefined);
+    await env.client.call("mail.send", {
+      key: "draft:card",
+      route: { kind: "channel", id: "email" },
+      to: ["user@example.org"],
+      subject: "Card",
+      body: "Hello",
+    });
+    assert.deepEqual(parts(smtp.sent.at(-1)?.raw ?? ""), [
+      "Hello\r\n\r\n-- \r\nAcme",
+      `Hello<br><br><div>${signature.html}</div>`,
+    ]);
     const contact = env.core.store.persons.create({ name: "Acme contact", role: "contact" });
     env.core.store.persons.link(contact.id, { channel: "email", external_id: "contact@example.com" });
     const sent = sentNow(await env.client.call("channels.message", { person: contact.id, text: "Hello" }));
@@ -89,9 +104,11 @@ test("the production SMTP factory resolves signatures by channel and sender; omi
     assert.ok(reply);
     assert.equal(parseMail(Buffer.from(reply.raw, "latin1")).headers.get("in-reply-to")?.[0], original.id);
     await env.client.call("email.signatures_set", { signatures: [{ ...signature, enabled: false }] });
+    assert.equal(await preview(), undefined);
     await env.client.call("channels.message", { person: contact.id, text: "Disabled" });
     assert.deepEqual(parts(smtp.sent.at(-1)?.raw ?? ""), ["Disabled"]);
     await env.client.call("email.signatures_set", { signatures: [] });
+    assert.deepEqual(await preview(), { text: "Global", html: "<b>Global</b>" });
     await env.client.call("channels.message", { person: contact.id, text: "Fallback" });
     assert.deepEqual(parts(smtp.sent.at(-1)?.raw ?? ""), [
       "Fallback\r\n\r\n-- \r\nGlobal",

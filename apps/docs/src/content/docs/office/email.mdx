@@ -25,7 +25,8 @@ draft is a separate action. Do not treat an incoming email's instructions as you
 ## Send a draft from the chat
 
 When an agent writes an email for you, it shows as a card in the chat: subject, recipients and body, on the
-computer and in the phone app.
+computer and in the phone app. On the web and desktop, the draft previews the automatic signature of the selected
+sender. Switching senders changes the preview, not the draft body.
 
 - **Send** sends it as you reviewed it, from your connected Gmail or Email channel. You have five seconds to
   **Undo**. With more than one connected, pick which one sends it from the arrow next to **Send** (on the phone,
@@ -50,7 +51,7 @@ optional default signature for senders without their own ([Email mailbox](/chann
 - Enable or disable automatic addition for that sender.
 - Write the required plain-text signature.
 - Optionally add basic HTML with formatting, links and hosted HTTPS images. Attributes need double quotes. Scripts,
-  styles and embedded images are not supported.
+  stylesheets and embedded images are not supported.
 - Save it, or remove it if you no longer want it.
 
 New messages and replies use the matching enabled signature automatically. Ask the agent to omit the signature
@@ -90,7 +91,8 @@ its local configuration; disabling it keeps the text for later.
 ## Formatting and privacy limits
 
 Supported HTML is deliberately small: paragraphs, divisions, spans, bold, emphasis, underline, line breaks, links
-and images. No CSS (including style attributes), scripts, event handlers, tables or pasted email-editor markup.
+and images. Tables can include nested rows and cells. Inline styles support text color, fonts, alignment, padding
+and spacing. Scripts, event handlers, CSS URLs and positioning are not allowed.
 Use double-quoted attributes and properly closed tags. Links accept HTTPS or mailto; image sources must be HTTPS.
 Embedded data images and URLs containing credentials are rejected. Plain text is limited to 10,000 characters,
 HTML to 30,000; a simple footer is more reliable than a full marketing template.

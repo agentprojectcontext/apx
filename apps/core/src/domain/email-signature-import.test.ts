@@ -8,9 +8,29 @@ test("Gmail's rich signature keeps its links, image and lines in APX's subset, w
   const got = importedSignature(gmail);
   assert.equal(got.text, "Alex Rivera\nCTO · Acme\nwww.example.com\n+1 555 0100");
   assert.ok(got.html && safeSignatureHtml(got.html), got.html);
-  assert.match(got.html ?? "", /<a href="https:\/\/www\.example\.com">www\.example\.com<\/a>/);
-  assert.match(got.html ?? "", /<img src="https:\/\/example\.com\/logo\.png" width="96" height="32" alt="Acme">/);
-  assert.doesNotMatch(got.html ?? "", /style|target|font|table|script|alert|color:red/);
+  assert.match(got.html ?? "", /<div style="color:rgb\(34,34,34\)">/);
+  assert.ok(
+    got.html?.includes(
+      '<table cellpadding="0"><tr><td><a href="https://www.example.com" style="color:blue">www.example.com</a></td></tr>',
+    ),
+  );
+  assert.ok(
+    got.html?.includes(
+      '<img src="https://example.com/logo.png" width="96" height="32" alt="Acme" style="display:block">',
+    ),
+  );
+  assert.doesNotMatch(got.html ?? "", /<style|target|<font|script|alert|color:red/);
+});
+
+test("nested tables retain layout and nonbreaking spaces without active attributes or CSS", () => {
+  const got = importedSignature(
+    `<table role='presentation'><tr><td colspan='2' onclick='bad()' style='padding:6px 0 0;background:url(https://example.com);position:fixed;color:#123'><table><tr><td>One&nbsp;&nbsp;Two</td></tr></table></td></tr></table>`,
+  );
+  assert.equal(got.text, "One Two");
+  assert.equal(
+    got.html,
+    '<table role="presentation"><tr><td colspan="2" style="padding:6px 0 0;color:#123"><table><tr><td>One&nbsp;&nbsp;Two</td></tr></table></td></tr></table>',
+  );
 });
 
 test("an image sized by style keeps its pixel size", () => {

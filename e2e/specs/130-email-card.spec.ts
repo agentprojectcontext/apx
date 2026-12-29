@@ -28,7 +28,28 @@ test("a drafted email is sent from its card, and a send can be undone first", as
     route.fulfill({
       json: {
         ok: true,
-        result: { routes: [{ kind: "gmail", id: "gmail", label: "Gmail", address: "user@example.com" }], sent: [] },
+        result: {
+          routes: [
+            {
+              kind: "gmail",
+              id: "gmail",
+              label: "Gmail",
+              address: "user@example.com",
+              signature: {
+                text: "Acme",
+                html: '<table><tr><td style="color:#11383b;font-size:18px">Acme</td></tr></table>',
+              },
+            },
+            {
+              kind: "channel",
+              id: "mail",
+              label: "Support",
+              address: "support@example.com",
+              signature: { text: "Acme support" },
+            },
+          ],
+          sent: [],
+        },
       },
     }),
   );
@@ -40,6 +61,17 @@ test("a drafted email is sent from its card, and a send can be undone first", as
   });
   const card = await draftIn(page);
 
+  const preview = card.locator("iframe");
+  await expect(preview).toHaveAttribute("sandbox", "");
+  await expect(preview.contentFrame().locator("td")).toHaveCSS("color", "rgb(17, 56, 59)");
+  const switcher = card.getByRole("button", { name: "Enviar con", exact: true });
+  await switcher.click();
+  await page.getByText("Support · support@example.com", { exact: true }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(card.getByText("Acme support")).toBeVisible();
+  await switcher.click();
+  await page.getByText("Gmail · user@example.com", { exact: true }).click();
+  await expect(preview.contentFrame().locator("td")).toHaveText("Acme");
   // Sending asks first, naming the account it goes out from and who gets it; backing out sends nothing.
   const confirm = page.getByRole("dialog", { name: "Enviar" });
   await card.getByRole("button", { name: "Enviar", exact: true }).click();
@@ -60,6 +92,8 @@ test("a drafted email is sent from its card, and a send can be undone first", as
   await confirm.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(card.getByText("Enviado desde user@example.com")).toBeVisible({ timeout: 10_000 });
   expect(sends).toHaveLength(1);
+  expect(JSON.stringify(sends[0])).not.toContain("Acme");
+  await expect(preview).toHaveCount(0);
   expect(JSON.stringify(sends[0])).toContain("dana@example.com");
 });
 
