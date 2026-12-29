@@ -2,7 +2,7 @@ import type { NewsEntry } from "./entries.ts";
 
 export const KEYS_ANYWHERE_NEWS: NewsEntry = {
   id: "keys-anywhere",
-  since: "2.22.0",
+  since: "2.21.0",
   title: {
     en: "Your agent uses your saved keys without seeing them",
     es: "Tu agente usa tus claves guardadas sin verlas",

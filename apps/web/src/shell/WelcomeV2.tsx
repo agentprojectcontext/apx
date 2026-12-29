@@ -1,85 +1,30 @@
 import "../styles/welcome.css";
-import "../styles/welcome-helium.css";
 import { Button, Dialog, IconButton, Icons } from "@apx/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import account1 from "../assets/welcome/account-1.jpg";
-import booking1 from "../assets/welcome/booking-1.jpg";
-import call1 from "../assets/welcome/call-1.jpg";
-import call2 from "../assets/welcome/call-2.jpg";
-import call3 from "../assets/welcome/call-3.jpg";
-import call4 from "../assets/welcome/call-4.jpg";
-import engine1 from "../assets/welcome/engine-1.jpg";
-import errandsOnTheWay from "../assets/welcome/errands-on-the-way.webp";
-import folder1 from "../assets/welcome/folder-1.jpg";
-import free1 from "../assets/welcome/free-1.jpg";
-import group1 from "../assets/welcome/group-1.jpg";
-import group2 from "../assets/welcome/group-2.jpg";
-import group3 from "../assets/welcome/group-3.jpg";
-import market1 from "../assets/welcome/market-1.jpg";
-import phoneCalls from "../assets/welcome/phone-calls.webp";
-import public1 from "../assets/welcome/public-1.jpg";
-import slide1 from "../assets/welcome/slide-1.jpg";
-import slide2 from "../assets/welcome/slide-2.jpg";
-import slide3 from "../assets/welcome/slide-3.jpg";
-import slide4 from "../assets/welcome/slide-4.jpg";
-import slide5 from "../assets/welcome/slide-5.jpg";
-import slide6 from "../assets/welcome/slide-6.jpg";
-import slide7 from "../assets/welcome/slide-7.jpg";
-import slide8 from "../assets/welcome/slide-8.jpg";
-import slide9 from "../assets/welcome/slide-9.jpg";
-import slide10 from "../assets/welcome/slide-10.jpg";
-import wakeByVoice from "../assets/welcome/wake-by-voice.webp";
-import workflow1 from "../assets/welcome/workflow-1.jpg";
+import channelsReach from "../assets/welcome/channels-reach.jpg";
+import hats from "../assets/welcome/hats.jpg";
+import newLook from "../assets/welcome/new-look.jpg";
+import tasks from "../assets/welcome/tasks.jpg";
 import { closeCard, useClosedCards } from "../data/cornerCards.ts";
 import { useSetup } from "../data/setup.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
 import { enWelcome, type WelcomeKey } from "../i18n/welcome-en.ts";
 import { esWelcome } from "../i18n/welcome-es.ts";
-import { HeliumArtwork } from "./HeliumArtwork.tsx";
-import { go as navigate } from "./nav.ts";
-import { type SlideKey, seenBefore, slidesToShow, type WelcomeSlide } from "./welcomeFilm.ts";
+import { type SlideKey, slidesToShow, type WelcomeSlide } from "./welcomeFilm.ts";
 
-// Each feature has a clip from the docs site and a local still if playback is unavailable.
-const clip = (lang: "es" | "en", key: string) => `https://apxagent.app/media/whats-new/${lang}/${key}.mp4`;
-const POSTERS: Record<Exclude<SlideKey, "gpt-6-3-astra" | "gemini-helium">, string> = {
-  "phone-calls": phoneCalls,
-  "errands-on-the-way": errandsOnTheWay,
-  "wake-by-voice": wakeByVoice,
-  "free-agents": free1,
-  workflows: workflow1,
-  "engine-sessions": engine1,
-  "agent-folder": folder1,
-  marketplace: market1,
-  "contact-booking": booking1,
-  "apx-account": account1,
-  "public-link": public1,
-  voice: call1,
-  calls: call2,
-  "call-work": call3,
-  "call-chats": call4,
-  groups: group1,
-  "group-answers": group2,
-  "group-card": group3,
-  sidebar: slide1,
-  projects: slide2,
-  routines: slide3,
-  inbox: slide4,
-  channels: slide5,
-  signin: slide6,
-  apps: slide7,
-  flows: slide8,
-  gauges: slide9,
-  review: slide10,
-};
+// Each feature has a clip from the docs site and a local still if playback is unavailable. A build may play them from
+// elsewhere, to look at clips the site has not published yet.
+const MEDIA = import.meta.env.VITE_WELCOME_MEDIA ?? "https://apxagent.app/media/whats-new";
+const clip = (lang: "es" | "en", key: string) => `${MEDIA}/${lang}/${key}.mp4`;
+const POSTERS: Record<SlideKey, string> = { hats, tasks, "channels-reach": channelsReach, "new-look": newLook };
 /** How far a finger must travel sideways to change slides. */
 const SWIPE_PX = 48;
 
 /** Each slide is said once per device: closing the welcome in any way has seen the ones it held. */
 export function WelcomeV2() {
   const kept = useClosedCards((s) => s.welcomeSeen);
-  const film = useClosedCards((s) => s.welcome);
-  const seen = useMemo(() => kept ?? seenBefore(film), [kept, film]);
+  const seen = useMemo(() => kept ?? [], [kept]);
   const slides = useMemo(() => slidesToShow(import.meta.env.VITE_APX_VERSION, seen), [seen]);
   // The first-run setup is the whole window: what is new waits until it closes.
   const setupOpen = useSetup((s) => s.open);
@@ -96,8 +41,7 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
   const [sound, setSound] = useState(false);
   const touchX = useRef<number | null>(null);
   const last = slides.length - 1;
-  const slide: SlideKey = (slides[at] ?? slides[0])?.key ?? "groups";
-  const helium = slide === "gemini-helium";
+  const slide: SlideKey = (slides[at] ?? slides[0])?.key ?? "hats";
   const title = w[`welcome.${slide}.title` as WelcomeKey];
   const close = onClose;
   const go = (step: number) => setAt((i) => Math.max(0, Math.min(last, i + step)));
@@ -135,27 +79,14 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
               {w["welcome.back"]}
             </Button>
           )}
-          <Button variant={helium ? "secondary" : undefined} onClick={at < last ? () => go(1) : close}>
-            {w[at < last ? "welcome.next" : "welcome.cta"]}
-          </Button>
+          <Button onClick={at < last ? () => go(1) : close}>{w[at < last ? "welcome.next" : "welcome.cta"]}</Button>
         </>
       }
     >
-      {at === last && !helium && <Confetti />}
+      {at === last && <Confetti />}
       <div className="welcome__slide">
         <h3 className="welcome__slidetitle">{title}</h3>
         <p className="welcome__slidetext">{w[`welcome.${slide}.text` as WelcomeKey]}</p>
-        {slide === "gpt-6-3-astra" && (
-          <Button
-            className="welcome__action"
-            onClick={() => {
-              close();
-              navigate.config("agents");
-            }}
-          >
-            {w["welcome.gpt-6-3-astra.action"]}
-          </Button>
-        )}
       </div>
       <div
         className="welcome__video"
@@ -170,13 +101,7 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
           go(to < from ? 1 : -1);
         }}
       >
-        {slide === "gemini-helium" ? (
-          <HeliumArtwork capacity={w["welcome.gemini-helium.capacity"]} />
-        ) : slide === "gpt-6-3-astra" ? (
-          <div className="welcome__astra">
-            <Icons.Sparkles size={40} aria-hidden="true" />
-          </div>
-        ) : failed.includes(at) ? (
+        {failed.includes(at) ? (
           <img src={POSTERS[slide]} alt={title} />
         ) : (
           <>
@@ -202,17 +127,6 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
           </>
         )}
       </div>
-      {helium && (
-        <Button
-          className="welcome__action"
-          onClick={() => {
-            close();
-            navigate.config("agents");
-          }}
-        >
-          {w["welcome.gemini-helium.action"]}
-        </Button>
-      )}
     </Dialog>
   );
 }
