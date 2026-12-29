@@ -29,6 +29,9 @@ test("the smile opens one row of reactions; change and remove a vote without sen
   expect(rows).toBe(1);
   await choices.getByRole("button", { name: "👍" }).click();
   await expect(answer.getByRole("button", { name: "Tu reacción: 👍" })).toBeVisible();
+  const bubble = answer.locator(".apx-msg__bubble");
+  await expect(bubble.locator(".apx-msg__reactions")).toHaveCSS("left", "6px");
+  await expect(bubble.locator(".apx-msg__reactions")).toHaveCSS("bottom", "-12px");
   await answer.getByRole("button", { name: "Tu reacción: 👍" }).click();
   await expect(choices.getByRole("button", { name: "Quitar reacción: 👍", pressed: true })).toBeVisible();
   await choices.getByRole("button", { name: "🔥" }).click();
