@@ -46,6 +46,9 @@
   justify-content: flex-start;
   font-weight: 400;
 }
+.answer-copy > button:enabled {
+  color: var(--apx-fg);
+}
 .reaction-choices .apx-iconbtn {
   flex: none;
   cursor: inherit;

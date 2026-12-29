@@ -109,7 +109,9 @@ test("right-click combines reactions and copy without covering the link menu", a
   const nativeMenu = (el: Element) =>
     el.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true, bubbles: true }));
   await text.click({ button: "right", position: { x: 10, y: 10 } });
-  await expect(choices.getByRole("button", { name: "Copiar respuesta", exact: true })).toBeVisible();
+  const copy = choices.getByRole("button", { name: "Copiar respuesta", exact: true });
+  await expect(copy).toBeVisible();
+  await expect(copy).toHaveCSS("color", await choices.evaluate((el) => getComputedStyle(el).color));
   await text.locator("a").click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Copiar link" })).toBeVisible();
   await expect(choices).toBeHidden();
