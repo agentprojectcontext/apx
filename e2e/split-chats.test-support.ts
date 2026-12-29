@@ -84,8 +84,13 @@ export async function dragChat(page: Page, id: string, opts: { to?: string; zone
     try {
       await page.mouse.move(source.x + source.width / 2 + 20, source.y + source.height / 2, { steps: 3 });
       if (!(await page.evaluate(() => (window as unknown as Marked).apxDragged))) return;
-      await page.mouse.move(box.x + position.x, box.y + position.y, { steps: 5 });
-      await expect(page.locator(".chatpanes__drop")).toBeVisible();
+      // The browser may drop the last move of a drag, so it is nudged until the place shows, as a hand would.
+      let nudge = 0;
+      await expect(async () => {
+        nudge = 1 - nudge;
+        await page.mouse.move(box.x + position.x + nudge, box.y + position.y, { steps: 5 });
+        await expect(page.locator(".chatpanes__drop")).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 7000 });
       await page.screenshot({ path: preview });
     } finally {
       await page.mouse.up();

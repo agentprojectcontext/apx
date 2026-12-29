@@ -75,7 +75,9 @@ test("with three panes a drop replaces only its target, without duplicating an a
   await expect(box(b)).toHaveValue("Keep this draft after replacement");
 });
 
-test("windows meet at one 1px line, and the active one's outline lies on it", async ({ page }) => {
+test("windows meet at one 1px line; the active one is told by its row, and colour frames only what is moved", async ({
+  page,
+}) => {
   const [a, b, c] = await createSplitChats();
   await open(page, `#thread=${a}`);
   await page.setViewportSize({ width: 1600, height: 1000 });
@@ -92,22 +94,21 @@ test("windows meet at one 1px line, and the active one's outline lies on it", as
   // The grip stays out of sight until the pointer is on the line.
   const line = page.locator(".chatpanes__divider.is-row");
   const grip = () => line.evaluate((el) => getComputedStyle(el, "::after").opacity);
-  const outline = page.locator(".chatpanes__active");
-  for (const [id, r] of [
-    [a, left],
-    [b, top],
-    [c, bottom],
-  ] as const) {
+  const bar = (id: string) =>
+    chatPane(page, id)
+      .locator(".chatpane__bar")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  const frames = page.locator(".chatpanes__frame");
+  for (const id of [a, b, c]) {
     await chatPane(page, id)
       .getByRole("textbox", { name: /^Escribile a/ })
       .click();
-    await expect(outline).toHaveCSS("border-top-width", "1px");
-    await expect.poll(async () => (await outline.boundingBox())?.y).toBeLessThanOrEqual(r.y);
-    const drawn = await outline.boundingBox();
-    // Its left edge is the line it shares with the window (or the list) on that side.
-    expect(drawn?.x).toBe(r.x - 1);
-    if (id !== a) continue;
-    expect((drawn?.x ?? 0) + (drawn?.width ?? 0)).toBe(top.x);
+    await expect(chatPane(page, id)).toHaveClass(/is-active/);
+    for (const other of [a, b, c].filter((x) => x !== id)) {
+      expect(await bar(other)).toBe("rgba(0, 0, 0, 0)");
+      expect(await bar(id)).not.toBe(await bar(other));
+    }
+    await expect(frames).toHaveCount(0);
   }
   await page.mouse.move(8, 60);
   await expect.poll(grip).toBe("0");
@@ -131,4 +132,31 @@ test("windows meet at one 1px line, and the active one's outline lies on it", as
   await page.mouse.move(at.x + 3, at.y + at.height / 4);
   await expect.poll(grip).toBe("1");
   await page.screenshot({ path: test.info().outputPath("borders-hover.png") });
+
+  // Moving the last window over the first: its own frame and the target's, 1px each and on the lines between windows.
+  const from = await chatPane(page, c).locator(".chatpane__grip").boundingBox();
+  if (!from) throw new Error("The window's handle must be visible");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(left.x + left.width / 2, left.y + 300, { steps: 6 });
+  const place = page.locator(".chatpanes__drop");
+  // The browser may drop the last move of a drag, so it is nudged until it counts, as a hand would.
+  let nudge = 0;
+  await expect(async () => {
+    nudge = 1 - nudge;
+    await page.mouse.move(left.x + left.width / 2 + nudge, left.y + 60, { steps: 6 });
+    await expect(place).toContainText("Mover arriba", { timeout: 500 });
+  }).toPass({ timeout: 7000 });
+  await expect(frames).toHaveCount(2);
+  for (const frame of await frames.all())
+    for (const side of ["top", "right", "bottom", "left"]) await expect(frame).toHaveCSS(`border-${side}-width`, "1px");
+  const [own, drawn] = [await frames.first().boundingBox(), await place.boundingBox()];
+  expect(own?.x).toBe(bottom.x - 1);
+  expect(own?.y).toBe(bottom.y - 1);
+  expect(drawn?.x).toBe(left.x - 1);
+  expect((drawn?.x ?? 0) + (drawn?.width ?? 0)).toBe(top.x);
+  await page.screenshot({ path: test.info().outputPath("borders-moving.png") });
+  await page.mouse.move(8, 60);
+  await page.mouse.up();
+  await expect(frames).toHaveCount(0);
 });

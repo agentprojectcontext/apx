@@ -67,30 +67,6 @@
   z-index: 7;
   background: var(--apx-brand);
 }
-/* The active window: that same line, in colour, all the way round. */
-.chatpanes__active {
-  position: absolute;
-  z-index: 6;
-  border: 1px solid var(--apx-brand);
-  pointer-events: none;
-}
-/* Beside the chat list, the list's own border is the line. */
-.listcol + .chatpanes > .chatpanes__active.is-left {
-  margin-left: -1px;
-}
-/* At the sheet's corners it follows their curve instead of being cut by it. */
-.chatpanes__active.is-top.is-right {
-  border-top-right-radius: var(--sheet-corner, 0);
-}
-.chatpanes__active.is-bottom.is-right {
-  border-bottom-right-radius: var(--sheet-corner, 0);
-}
-.chatpanes:first-child > .chatpanes__active.is-top.is-left {
-  border-top-left-radius: var(--sheet-corner, 0);
-}
-.chatpanes:first-child > .chatpanes__active.is-bottom.is-left {
-  border-bottom-left-radius: var(--sheet-corner, 0);
-}
 /* The grip shows once the pointer or the keyboard is on the line; a touch screen has no hover to find it with. */
 .chatpanes__divider::after {
   position: absolute;
@@ -132,12 +108,16 @@
   min-height: 30px;
   padding: 2px 6px;
   border-bottom: 1px solid var(--apx-border);
-  background: var(--apx-surface);
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
 }
+/* The active window is told by its row's grey, as the open chat is in the list; the others have none. */
 .chatpane.is-active > .chatpane__bar {
+  background: var(--apx-fill);
   color: var(--apx-fg);
+}
+[data-apx-mode="dark"] .chatpane.is-active > .chatpane__bar {
+  background: var(--apx-surface);
 }
 .chatpane__grip {
   cursor: grab;
@@ -181,28 +161,42 @@
   padding: 4px 12px;
 }
 
-/* While a chat is dragged: a mark on every free edge, and the place it would take. */
+/* While a chat is dragged: its own window framed, and the place it would take. */
 .chatpanes__targets {
   position: absolute;
   inset: 0;
   z-index: 8;
   pointer-events: none;
 }
-.chatpanes__edge {
+/* 1px in colour, on the lines between the windows. */
+.chatpanes__frame {
   position: absolute;
-  border-radius: var(--apx-radius-lg);
-  background: color-mix(in srgb, var(--apx-brand) 40%, transparent);
+  border: 1px solid var(--apx-brand);
+}
+/* Beside the chat list, the list's own border is the line. */
+.listcol + .chatpanes .chatpanes__frame.is-left {
+  margin-left: -1px;
+}
+/* At the sheet's corners it follows their curve instead of being cut by it. */
+.chatpanes__frame.is-top.is-right {
+  border-top-right-radius: var(--sheet-corner, 0);
+}
+.chatpanes__frame.is-bottom.is-right {
+  border-bottom-right-radius: var(--sheet-corner, 0);
+}
+.chatpanes:first-child .chatpanes__frame.is-top.is-left {
+  border-top-left-radius: var(--sheet-corner, 0);
+}
+.chatpanes:first-child .chatpanes__frame.is-bottom.is-left {
+  border-bottom-left-radius: var(--sheet-corner, 0);
 }
 .chatpanes__drop {
-  position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 16px;
-  border: 2px solid var(--apx-brand);
-  border-radius: var(--apx-radius-lg);
   background: color-mix(in srgb, var(--apx-brand) 12%, var(--apx-bg));
   color: var(--apx-brand);
   text-align: center;
