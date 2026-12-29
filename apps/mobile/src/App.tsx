@@ -14,6 +14,7 @@ import { fromPairedCore, type NoticeRef, parseOpenLink, parsePairingLink } from 
 import { startPhoneNode } from "./phone";
 import { InboxPreview } from "./preview/InboxPreview";
 import { ApxClient, ApxError } from "./protocol";
+import { ConfirmSheet } from "./ui/ConfirmSheet";
 import { Flasher } from "./ui/Flash";
 import { type Scheme, ThemeProvider, themes, useSystemScheme } from "./ui/theme";
 import { unpairDevice } from "./unpair";
@@ -146,6 +147,7 @@ function ConnectedApp() {
               />
             </SafeAreaView>
           )}
+          {paired ? <ConfirmSheet /> : null}
           <Flasher />
         </SafeAreaView>
       </ThemeProvider>

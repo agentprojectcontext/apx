@@ -10,6 +10,7 @@ import type { Creds } from "../creds";
 import { ago } from "../format";
 import { useNotifications } from "../hooks/useNotifications";
 import { t } from "../i18n";
+import { confirmation } from "../ui/ConfirmSheet";
 import { Icon } from "../ui/Icon";
 import {
   Button,
@@ -136,15 +137,10 @@ function CarModeSettings({ creds, call, back }: { creds: Creds; call: Call; back
           if (!foreground?.granted || !gate.current.live) return;
         }
         const accepted = await new Promise<boolean>((resolve) => {
-          Alert.alert(
-            t("carNeedBackgroundLocation"),
-            t("carBackgroundLocationExplain"),
-            [
-              { text: t("cancel"), style: "cancel", onPress: () => resolve(false) },
-              { text: t("carAllow"), onPress: () => resolve(true) },
-            ],
-            { cancelable: true, onDismiss: () => resolve(false) },
-          );
+          confirmation.ask(t("carNeedBackgroundLocation"), t("carBackgroundLocationExplain"), [
+            { text: t("cancel"), style: "cancel", onPress: () => resolve(false) },
+            { text: t("carAllow"), onPress: () => resolve(true) },
+          ]);
         });
         if (!accepted || !gate.current.live) return;
         const current = await Location.getBackgroundPermissionsAsync().catch(() => undefined);

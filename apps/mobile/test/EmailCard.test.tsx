@@ -1,8 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Alert } from "react-native";
 import { t } from "../src/i18n";
 import type { ApxClient, Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
+import { confirmation } from "../src/ui/ConfirmSheet";
 
 jest.mock("../src/chat/mediaFiles", () => ({}));
 jest.mock("../src/ui/media/VideoCarousel", () => ({ VideoCarousel: () => null }));
@@ -51,7 +51,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 function dialogs() {
-  const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const spy = jest.spyOn(confirmation, "ask").mockImplementation(() => {});
   return async (index: number) => {
     const buttons = spy.mock.calls.at(-1)?.[2];
     expect(buttons?.[index]).toBeTruthy();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, ScrollView, Text } from "react-native";
+import { ScrollView, Text } from "react-native";
 import { hasNativeVoice, nativeVoice } from "../../modules/apx-voice";
 import type { Creds } from "../creds";
 import { ownerFace } from "../hooks/ownerFace";
@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import type { NoticeSound } from "../noticeSound";
 import type { NoticePrefs } from "../protocol";
 import { previewSound, setSoundPrefs, useSoundPrefs } from "../sounds";
+import { confirmation } from "../ui/ConfirmSheet";
 import {
   Button,
   Chip,
@@ -205,7 +206,7 @@ function Connection({ creds, data, host, disconnect }: SettingsProps) {
         variant="secondary"
         style={s.wide}
         onPress={() =>
-          Alert.alert(t("disconnect"), t("disconnectAsk"), [
+          confirmation.ask(t("disconnect"), t("disconnectAsk"), [
             { text: t("cancel"), style: "cancel" },
             { text: t("disconnect"), style: "destructive", onPress: disconnect },
           ])

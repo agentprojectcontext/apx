@@ -6,6 +6,7 @@ import { emptyWorkspace, type Workspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { SettingsPage } from "../src/pages/SettingsPage";
 import { type SettingsTopic, SettingsTopicPage } from "../src/pages/SettingsTopicPage";
+import { confirmation } from "../src/ui/ConfirmSheet";
 import { credentials, deferred, transport } from "./transport.test-support";
 
 jest.mock("expo-notifications", () => ({
@@ -64,9 +65,9 @@ test("the saved computer is described as paired, not as currently connected", as
   await ui.unmount();
 });
 
-test("disconnect requires native destructive confirmation", async () => {
+test("disconnect requires APX destructive confirmation", async () => {
   const disconnect = jest.fn();
-  const alert = jest.spyOn(Alert, "alert");
+  const alert = jest.spyOn(confirmation, "ask");
   const ui = await render(
     view(
       async () => prefs,
