@@ -14,9 +14,10 @@ test("the smile opens one row of reactions; change and remove a vote without sen
   await expect(buttons).toHaveCount(14);
   const strip = choices.locator(".answer-emojis");
   await expect(strip).toHaveAttribute("data-right", "");
+  // Wait for the anchored popup to settle before pressing on an actual emoji.
+  await choices.getByRole("button", { name: "🤔" }).hover();
   const start = await strip.boundingBox();
   if (!start) throw new Error("Missing strip");
-  await page.mouse.move(start.x + 208, start.y + 18);
   await page.mouse.down();
   await page.mouse.move(start.x + 12, start.y + 18, { steps: 8 });
   await page.mouse.up();
