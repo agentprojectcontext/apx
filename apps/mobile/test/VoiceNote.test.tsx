@@ -201,6 +201,25 @@ test.each([true, false])("Android pauses keep confirmed words until an explicit 
   await ui.unmount();
 });
 
+test("empty Android updates never erase words or send a recovered draft without review", async () => {
+  jest.replaceProperty(Platform, "OS", "android");
+  const { ui, start, press, sent } = await mount();
+  const first = await start();
+  await hear(first, "partial", "Una frase");
+  await hear(first, "partial", "  ");
+  await waitFor(() => expect(ui.getByText("Una frase")).toBeVisible());
+  await hear(first, "final");
+  const next = native.start.mock.calls.at(-1)?.[0];
+  if (!next) throw Error("No second phrase");
+  await hear(next, "partial", "y otra");
+  await waitFor(() => expect(ui.getByText("Una frase y otra")).toBeVisible());
+  await press(t("send"));
+  await hear(next, "final", "y otra más.");
+  expect(ui.getByDisplayValue("Una frase y otra más.")).toBeVisible();
+  expect(sent()).toEqual([]);
+  await ui.unmount();
+});
+
 test("Android keeps earlier phrases in the draft if the next recognizer fails", async () => {
   jest.replaceProperty(Platform, "OS", "android");
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
