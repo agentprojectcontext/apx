@@ -616,7 +616,6 @@ export const en = {
   "chat.showTools": "Show tools",
   "chat.roomCardOpen": "Open when the agent speaks here and the rules",
   "chat.roomCardClose": "Close the card",
-  "chat.headerSuper": "{name} · Super-agent, in all your projects",
   "chat.headerEngine": "{engine} · Direct session",
   "chat.pick.title": "Pick a chat",
   "chat.pick.body": "Or start a new one with your super-agent.",

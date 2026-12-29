@@ -595,7 +595,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "chat.showTools": "Mostrar herramientas",
   "chat.roomCardOpen": "Abrir cuándo habla el agente acá y las reglas",
   "chat.roomCardClose": "Cerrar la tarjeta",
-  "chat.headerSuper": "{name} · Super-agente, en todos tus proyectos",
   "chat.headerEngine": "{engine} · Sesión directa",
   "chat.pick.title": "Elegí un chat",
   "chat.pick.body": "O empezá uno nuevo con tu super-agente.",

@@ -84,6 +84,8 @@ test("the open chat's menu starts with Pin, not with opening it beside itself; t
   page,
 }) => {
   await open(page, "#thread=home");
+  // Under the title: who answers and what it is, nothing more.
+  await expect(page.locator(".chat__header").getByRole("button", { name: /^\S+ · Super-agente$/ })).toBeVisible();
   await page.locator(".chat__header").getByRole("button", { name: "Más" }).click();
   const items = page.getByRole("menuitem");
   await expect(items.first()).toHaveText(/Fijar arriba|Desfijar/);
