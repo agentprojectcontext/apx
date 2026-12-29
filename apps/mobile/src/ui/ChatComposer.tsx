@@ -1,11 +1,39 @@
 import { useEffect, useRef } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Attachment } from "../chat/useAttachments";
 import { t } from "../i18n";
 import { Icon, type IconName } from "./Icon";
 import { Spinner } from "./kit";
-import { MOVE } from "./motion";
+import { MOVE, reducedMotion } from "./motion";
 import { makeStyles, useTheme } from "./theme";
+
+function DictationDots({ label }: { label: string }) {
+  const s = useStyles();
+  const pulse = useRef(new Animated.Value(0)).current;
+  const still = reducedMotion();
+  useEffect(() => {
+    if (still) return;
+    const loop = Animated.loop(
+      Animated.timing(pulse, { toValue: 1, duration: 1300, useNativeDriver: true, isInteraction: false }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, still]);
+  return (
+    <View style={s.dots} accessible accessibilityLabel={label} pointerEvents="none">
+      {[0, 1, 2].map((index) => {
+        const peak = 0.3 + index * 0.2;
+        const opacity = still
+          ? 0.7
+          : pulse.interpolate({
+              inputRange: [0, peak - 0.25, peak, peak + 0.25, 1],
+              outputRange: [0.32, 0.32, 1, 0.32, 0.32],
+            });
+        return <Animated.View key={index} style={[s.dot, { opacity }]} />;
+      })}
+    </View>
+  );
+}
 
 export function ChatComposer({
   text,
@@ -39,6 +67,7 @@ export function ChatComposer({
   voice: {
     state: "idle" | "starting" | "recording" | "transcribing";
     heard: string;
+    confirmed?: string;
     start: () => void;
     /** Stops and waits for final words. If asked to send, sends text only. */
     stop: (send?: boolean) => void;
@@ -57,6 +86,8 @@ export function ChatComposer({
   const uploading = attachments.some((item) => !item.id);
   const typed = Boolean(text.trim()) || (attachments.length > 0 && !uploading);
   const field = useRef<TextInput>(null);
+  const transcript = useRef<ScrollView>(null);
+  const followWords = () => transcript.current?.scrollToEnd({ animated: false });
   // Coming from a task to answer it, the next thing is typing.
   useEffect(() => {
     if (!write) return;
@@ -67,7 +98,8 @@ export function ChatComposer({
   const recording = voice.state === "recording";
   const finalizing = voice.state === "transcribing";
   const talking = voice.state !== "idle";
-  const preview = [text.trimEnd(), voice.heard].filter(Boolean).join(" ");
+  const settled = [text.trimEnd(), voice.confirmed].filter(Boolean).join(" ");
+  const preview = settled || voice.heard;
   // With nothing typed while the agent works, the main button stops it; with words, they go in (and steer it).
   const mainStops = busy && !typed && !talking;
   const disabled = !online || uploading || (talking ? !(recording || finalizing) : stopping || (!mainStops && !typed));
@@ -84,18 +116,24 @@ export function ChatComposer({
         ) : null}
         {talking ? (
           <View style={s.recording}>
-            <View
-              accessible
-              accessibilityLabel={t(
-                recording ? "dictationListening" : finalizing ? "transcribing" : "dictationStarting",
-              )}
-            >
-              {recording ? <View style={s.redDot} /> : <Spinner size={12} />}
-            </View>
+            <DictationDots
+              label={t(recording ? "dictationListening" : finalizing ? "transcribing" : "dictationStarting")}
+            />
             {preview ? (
-              <Text style={s.preview} numberOfLines={5} ellipsizeMode="head">
-                {preview}
-              </Text>
+              <ScrollView
+                ref={transcript}
+                style={s.transcript}
+                onContentSizeChange={followWords}
+                onLayout={followWords}
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
+              >
+                <Text style={s.preview}>
+                  {settled}
+                  {settled && voice.heard ? " " : null}
+                  {voice.heard ? <Text style={{ color: theme.fgMuted }}>{voice.heard}</Text> : null}
+                </Text>
+              </ScrollView>
             ) : null}
           </View>
         ) : (
@@ -273,9 +311,11 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  recording: { minHeight: 38, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 8 },
-  redDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.danger },
-  preview: { flex: 1, color: theme.fg, fontSize: 16, lineHeight: 24, paddingVertical: 6 },
+  recording: { minHeight: 38, paddingStart: 8, paddingEnd: 30, flexDirection: "row", alignItems: "center" },
+  dots: { position: "absolute", top: 8, end: 6, flexDirection: "row", gap: 3 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: theme.fgMuted },
+  transcript: { flex: 1, maxHeight: 132 },
+  preview: { color: theme.fg, fontSize: 16, lineHeight: 24, paddingVertical: 6 },
   wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {
     padding: 8,

@@ -31,6 +31,7 @@ type Take = {
 export function useLocalDictation(scope: string, onWords: (words: string, send: boolean) => void) {
   const [state, setState] = useState<State>("idle");
   const [heard, setHeard] = useState("");
+  const [confirmed, setConfirmed] = useState("");
   const current = useRef<Take | undefined>(undefined);
   const deliver = useRef(onWords);
   deliver.current = onWords;
@@ -43,6 +44,7 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
     clearTimeout(take.timer);
     if (!silent) {
       setHeard("");
+      setConfirmed("");
       setState("idle");
     }
     return true;
@@ -75,13 +77,14 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
 
   useEffect(() => {
     setHeard("");
+    setConfirmed("");
     setState("idle");
     const words = nativeDictation?.addListener("words", (event: DictationWords) => {
       const take = current.current;
       if (!take || take.scope !== scope || take.session !== event.session) return;
       const text = [take.confirmed, event.text.trim()].filter(Boolean).join(" ");
       if (event.state === "partial") {
-        if (take.state === "recording") take.preview.update(text);
+        if (take.state === "recording") take.preview.update(event.text.trim());
       } else if (event.state === "final") {
         // Android ends a recognition session at a pause, not necessarily the user's dictation.
         if (Platform.OS === "android" && take.state === "recording" && nativeDictation) {
@@ -90,7 +93,8 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
           take.quickMisses = !event.text.trim() && now - take.segmentStarted < 800 ? take.quickMisses + 1 : 0;
           if (take.quickMisses >= 3) return problem(take, "error");
           take.confirmed = text;
-          take.preview.update(text);
+          setConfirmed(text);
+          take.preview.update("");
           take.segmentStarted = now;
           const session = ++nextSession;
           take.session = session;
@@ -184,5 +188,5 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
       problem(take, "error");
     }
   };
-  return { state, heard, start, stop };
+  return { state, heard, confirmed, start, stop };
 }
