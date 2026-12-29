@@ -603,6 +603,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "chat.offline.body": "Revisá que el core esté corriendo (apx status).",
   "chat.notFound.title": "No encontramos este chat",
   "chat.notFound.body": "Puede que se haya borrado o que el core no esté disponible.",
+  "chat.archived": "Este chat está archivado. Desarchivalo para seguir.",
   "chat.readOnly": "Conversación entre agentes · solo lectura",
   "chat.readOnlyEngine": "{engine} trabajando para {name} · solo lectura",
   "chat.with": "Chat con {name}",
