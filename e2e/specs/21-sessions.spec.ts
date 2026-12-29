@@ -55,6 +55,8 @@ test("right-click a session: pin it to the top, rename it, archive and unarchive
   const chat = page.locator(".chat");
   await expect(chat.getByText("Este chat está archivado. Desarchivalo para seguir.")).toBeVisible();
   await expect(chat.getByRole("textbox")).toHaveCount(0);
+  await expect(chat.locator(".chat__archived")).toHaveCSS("border-top-style", "dashed");
+  await page.screenshot({ path: test.info().outputPath("archived-chat.png") });
   await chat.getByRole("button", { name: "Desarchivar" }).click();
   await expect(chat.getByRole("textbox")).toBeVisible();
   await expect(row("Sesión Alfa")).toBeVisible();

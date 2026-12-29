@@ -211,12 +211,14 @@ export function ChatView({
             </Suspense>
           </div>
         ) : isPutAway(thread) ? (
-          <div className="chat__readonly">
-            <Icons.Archive size={14} />
-            {t("chat.archived")}
-            <Button size="sm" variant="secondary" onClick={() => void updateThread(thread.id, { archived: false })}>
-              {t("thread.menu.unarchive")}
-            </Button>
+          <div className="chat__composer">
+            <div className="chat__archived">
+              <Icons.Archive size={16} />
+              <span>{t("chat.archived")}</span>
+              <Button size="sm" variant="secondary" onClick={() => void updateThread(thread.id, { archived: false })}>
+                {t("thread.menu.unarchive")}
+              </Button>
+            </div>
           </div>
         ) : (
           <>
