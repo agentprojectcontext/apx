@@ -339,6 +339,24 @@
     padding: 0 10px 10px;
   }
 }
+/* An archived chat: a box where the composer was, dashed because nothing is written in it. */
+.chat__archived {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border: 1px dashed var(--apx-border-strong);
+  border-radius: var(--apx-composer-radius);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.chat__archived > span {
+  flex: 1;
+  min-width: 0;
+}
+.chat__archived > svg {
+  flex: none;
+}
 .chat__readonly {
   flex: none;
   display: flex;

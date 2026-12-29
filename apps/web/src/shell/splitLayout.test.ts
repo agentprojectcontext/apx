@@ -82,7 +82,11 @@ test("a divider moves only the two windows beside it and keeps both visible", ()
   );
   const { boxes, dividers } = layout(moved, wide);
   assert.equal(dividers.length, 2);
-  assert.equal([...boxes.values()].reduce((sum, r) => sum + r.w, 0) + 18, wide.w, "boxes and dividers fill the width");
+  assert.equal(
+    [...boxes.values()].reduce((sum, r) => sum + r.w, 0) + dividers.length,
+    wide.w,
+    "boxes and dividers fill the width",
+  );
 });
 
 test("navigation replaces only the focused window", () => {

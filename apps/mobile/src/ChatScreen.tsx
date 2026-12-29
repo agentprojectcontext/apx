@@ -12,7 +12,7 @@ import { useSlash } from "./chat/useSlash";
 import { inLine, pendingChat } from "./chat/waiting";
 import type { Creds } from "./creds";
 import { dayLabel } from "./format";
-import { channelIdentity, engineName, isWorking, routineName, threadContext } from "./hooks/chatSelectors";
+import { channelIdentity, engineName, isPutAway, isWorking, routineName, threadContext } from "./hooks/chatSelectors";
 import { continueSession, sessionState } from "./hooks/continueSession";
 import { taskTalk } from "./hooks/taskTalk";
 import { type TaskDetail, useTaskDetail } from "./hooks/useTaskDetail";
@@ -553,6 +553,25 @@ export function ChatScreen({
             onMade={onMade}
             openThread={onOpenThread}
             goesOnWith={data.agents.find((item) => item.id === heir)?.name}
+          />
+        </View>
+      ) : isPutAway(thread, live.state) ? (
+        <View style={s.readOnly}>
+          <View style={s.readOnlyLine}>
+            <Icon name="Archive" size={14} color={theme.fgMuted} />
+            <Text style={s.readOnlyText}>{t("archivedChat")}</Text>
+          </View>
+          <Button
+            label={t("unarchiveChat")}
+            size="sm"
+            variant="secondary"
+            onPress={() =>
+              void live.client
+                .call("threads.update", { thread: thread.id, archived: false })
+                .catch((error) =>
+                  Alert.alert(t("couldNotUnarchive"), error instanceof Error ? error.message : String(error)),
+                )
+            }
           />
         </View>
       ) : (

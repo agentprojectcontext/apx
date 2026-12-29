@@ -241,6 +241,22 @@ function paneStore(id: string) {
 }
 
 const BAR_H = 31;
+/**
+ * The active window's outline, drawn on the lines around it so an edge between two windows never shows twice. On the
+ * sides where the area ends it says so: there the sheet has rounded corners (styles/split-chats.css).
+ */
+function ActiveOutline({ r, size }: { r: Rect; size: { w: number; h: number } }) {
+  const inset = { left: r.x, top: r.y, right: size.w - r.x - r.w, bottom: size.h - r.y - r.h };
+  const sides = ["left", "top", "right", "bottom"] as const;
+  return (
+    <div
+      className={["chatpanes__active", ...sides.filter((s) => inset[s] <= 0).map((s) => `is-${s}`)].join(" ")}
+      style={Object.fromEntries(sides.map((s) => [s, Math.max(0, inset[s] - 1)]))}
+      aria-hidden="true"
+    />
+  );
+}
+
 const px = (r: Rect): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
 
 /** Where a window's side panel goes in its box: beside the chat, or over its right edge when the box is narrow. */
@@ -276,6 +292,7 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
   const shown: SplitNode = !expanded && !compact && fit && tree ? tree : { id: active };
   const { boxes, dividers } = layout(shown, size, extra);
   const absolute = split && size.w > 0;
+  const activeBox = boxes.get(active);
   const panelW = prefs.get().panelW;
   const titled = expanded || fit;
 
@@ -387,6 +404,7 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
       {absolute &&
         fit &&
         dividers.map((d) => <PaneDivider key={`divider-${d.path.join(".")}-${d.index}`} divider={d} tree={shown} />)}
+      {absolute && boxes.size > 1 && activeBox && <ActiveOutline r={activeBox} size={size} />}
       {dragging && !compact && size.w > 0 && (
         <DropTargets
           boxes={boxes}

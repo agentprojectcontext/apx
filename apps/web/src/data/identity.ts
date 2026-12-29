@@ -70,6 +70,11 @@ export function isWorking(state: Thread["state"] | undefined): boolean {
   return state === "submitted" || state === "working";
 }
 
+/** An archived chat with nothing under way: it is read, and written in again once unarchived (DECISIONS.md#d-361). */
+export function isPutAway(t: Pick<Thread, "archived" | "state">): boolean {
+  return t.archived === true && !isPending(t.state) && t.state !== "input-required";
+}
+
 /** Work taken on and not done: at work, or a delegation queued for a free slot (DECISIONS.md#d-096). Never idle. */
 export function isPending(state: Thread["state"] | undefined): boolean {
   return isWorking(state) || state === "queued";
