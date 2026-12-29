@@ -326,7 +326,8 @@
   width: 100%;
   max-width: calc(var(--shell-transcript-w));
   margin: 0 auto;
-  padding: 0 24px 18px;
+  /* Based on the chat's width, not the window: 12px at 480px and 24px from 640px. */
+  padding: 0 clamp(12px, 7.5% - 24px, 24px) 8px;
   box-sizing: border-box;
 }
 /* Narrow (the menu-bar quick chat, a phone): little margin around, and a bubble keeps a gutter only on the side it
@@ -340,7 +341,7 @@
     max-width: 88%;
   }
   .chat__composer {
-    padding: 0 10px 10px;
+    padding-inline: 10px;
   }
 }
 /* An archived chat: a box where the composer was, dashed because nothing is written in it. */

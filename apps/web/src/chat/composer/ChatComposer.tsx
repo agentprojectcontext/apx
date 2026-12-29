@@ -493,7 +493,7 @@ export function ChatComposer({
             </span>
           </Tooltip>
         )}
-        <span className="composer__spacer" />
+        {room && <span className="composer__spacer" />}
         {!direct && !group && <ChatModel thread={thread} agent={agent} />}
         {!group && (
           <ContextChip
@@ -537,13 +537,7 @@ export function ChatModel({ thread, agent }: { thread: Thread; agent: Agent | un
       disabled={offline}
       align="end"
       className={`composer__model${own ? " is-own" : ""}`}
-      icon={
-        effective?.model ? (
-          <EngineIcon engine={splitRef(effective.model).engine} size={12} />
-        ) : (
-          <Icons.Sparkles size={12} />
-        )
-      }
+      icon={ref ? <EngineIcon engine={ref.engine} size={14} /> : <Icons.Sparkles size={14} />}
       none={{
         title: t("composer.agentModel"),
         desc: t("composer.agentModelDesc", { name: agent?.name ?? t("composer.yourAgent") }),

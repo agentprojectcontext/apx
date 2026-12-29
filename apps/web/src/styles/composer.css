@@ -126,7 +126,7 @@
   transition: transform 80ms ease-out;
 }
 
-/* Under the line, at the right: the chat's model (its provider's mark, the model, the effort) */
+/* Under the input: the chat's model, its mark and effort. */
 .composer__model {
   display: inline-flex;
   flex: 0 1 auto;
@@ -153,6 +153,11 @@
   flex: none;
   color: var(--apx-fg-subtle);
   white-space: pre;
+}
+.composer__model > :is(.apx-engine, svg:first-child) {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 .composer__model .selectbtn__text {
   min-width: 0;
@@ -524,32 +529,37 @@
   color: var(--apx-fg-subtle);
   white-space: nowrap;
 }
-/* Under the line: who posts in a room and the hints at the left; the model and the context at the right. */
+/* Only a room's posting options may need a second line. */
 .chat__composer-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  margin: 6px 4px 0;
+  margin: 4px 4px 0;
   padding: 0 4px;
-  container-type: inline-size;
+  container: composer-foot / inline-size;
 }
-/* One line, however narrow the chat: the folder keeps its icon and the model takes what is left. Only the choice of who
-   posts in a room may need a second one. */
 .chat__composer-foot:not(:has(.chat__roommode, .chat__composer-hint)) {
   flex-wrap: nowrap;
+  column-gap: 4px;
 }
-@container (max-width: 480px) {
+/* The model follows the folder when there is one; only context gets pushed to the other end. */
+.chat__composer-foot:not(:has(.composer__spacer)) > .composer__model {
+  max-width: 100%;
+}
+.chat__composer-foot:not(:has(.composer__spacer)) > .ctxchip {
+  margin-inline-start: auto;
+}
+@container composer-foot (max-width: 480px) {
   .chat__composer-foot > .folderchip.apx-btn {
     flex: none;
-    padding: 0 5px;
   }
-  .chat__composer-foot .folderchip__name,
+  .chat__composer-foot .folderchip > .apx-btn__label,
   .chat__composer-foot > .composer__spacer {
     display: none;
   }
   .chat__composer-foot > .ctxchip {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 }
 .chat__composer-hint {
