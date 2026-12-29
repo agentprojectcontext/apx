@@ -54,17 +54,17 @@ for (const width of [1280, 390]) {
       const transcript = page.locator(".transcript");
       await expect(transcript).toContainText("Te aviso si sale algo");
 
-      const memory = transcript.locator(".turn__chip", { hasText: "Se guardó en memoria" });
+      const memory = transcript.locator(".turn__chip", { hasText: "Memoria guardada" });
       const research = transcript.locator(".turn__chip", { hasText: "Se actualizó la investigación" });
       await expect(memory).toHaveCount(1);
-      await expect(memory).toContainText("Notas revisadas");
+      await expect(memory).toContainText("Memoria guardada y revisada");
       await expect(research).toHaveCount(1);
       // The steps they stand for are not listed again among the turn's steps.
       await expect(transcript.locator(".turn__tools:not(.turn__chip)")).toHaveCount(0);
 
       await expect(memory).not.toContainText("Le gusta la fotografía analógica.");
       await page.screenshot({ path: info.outputPath(`chips-folded-${width}.png`) });
-      await memory.getByRole("button", { name: "Se guardó en memoria" }).click();
+      await memory.getByRole("button", { name: "Memoria guardada" }).click();
       await expect(memory).toContainText("Le gusta la fotografía analógica.");
       await research.getByRole("button", { name: "Se actualizó la investigación" }).click();
       await expect(research).toContainText("Interés: Fotografía analógica");
