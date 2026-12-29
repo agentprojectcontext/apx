@@ -44,7 +44,7 @@ export function TaskProgress({
       {early.length ? (
         <View style={s.more}>
           <Button
-            label={t("tkEarlierStages", { n: early.length })}
+            label={early.length === 1 ? t("tkEarlierStageOne") : t("tkEarlierStages", { n: early.length })}
             size="sm"
             variant="secondary"
             onPress={() => setAll(true)}

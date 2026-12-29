@@ -86,3 +86,22 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await h.close();
   }
 });
+
+test('"@" also offers the hats the owner wrote and lets this project use', async ({ page }) => {
+  const h = await hatsProject({ port: 0 });
+  try {
+    await h.apply();
+    await h.call("setup.finish", {});
+    const { hat } = await h.call("hats.save", { name: "Design", instructions: "Leave room.", shape: "beret" });
+    await h.call("projects.hats_pick", { project: h.project, hats: [hat.id] });
+    await page.goto(`${h.env.core.url}/#thread=${await h.chat()}`);
+    const input = page.locator(".chat__composer textarea");
+    await input.fill("@");
+    await expect(page.getByRole("option")).toHaveCount(3);
+    await page.getByRole("option", { name: /Design/ }).click();
+    await expect(input).toHaveValue("@Design ");
+  } finally {
+    await page.goto("about:blank");
+    await h.close();
+  }
+});

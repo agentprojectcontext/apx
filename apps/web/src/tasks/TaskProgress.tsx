@@ -70,7 +70,7 @@ export function TaskProgress({
           <li className="progress__stage is-more">
             <span className="progress__mark" aria-hidden="true" />
             <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
-              {t("taskPanel.earlier", { n: early.length })}
+              {early.length === 1 ? t("taskPanel.earlier.one") : t("taskPanel.earlier", { n: early.length })}
             </Button>
           </li>
         )}

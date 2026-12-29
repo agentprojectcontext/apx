@@ -17,8 +17,6 @@ type Closed = {
   /** "A new panel is ready" and "the core is older than the app", closed for this session only. */
   panel: boolean;
   core: boolean;
-  /** The id of the single welcome film an earlier panel closed here; read once into `welcomeSeen`. */
-  welcome: string;
   /** The welcome slides this device has seen (shell/welcomeFilm.ts keys); none kept yet until it closes one. */
   welcomeSeen: string[] | undefined;
 };
@@ -39,7 +37,6 @@ function load(): Closed {
       disk: false,
       panel: false,
       core: false,
-      welcome: typeof raw.welcome === "string" ? raw.welcome : "",
       welcomeSeen: Array.isArray(raw.welcomeSeen) ? raw.welcomeSeen.filter((k) => typeof k === "string") : undefined,
     };
   } catch {
@@ -52,7 +49,6 @@ function load(): Closed {
       disk: false,
       panel: false,
       core: false,
-      welcome: "",
       welcomeSeen: undefined,
     };
   }
@@ -65,8 +61,8 @@ export const useClosedCards = <T>(select: (s: Closed) => T): T => useSlice(store
 export function closeCard(patch: Partial<Closed>): void {
   store.set(patch);
   try {
-    const { discord, star, welcome, welcomeSeen, modelAnnouncements } = store.get();
-    localStorage.setItem(KEY, JSON.stringify({ discord, star, welcome, welcomeSeen, modelAnnouncements }));
+    const { discord, star, welcomeSeen, modelAnnouncements } = store.get();
+    localStorage.setItem(KEY, JSON.stringify({ discord, star, welcomeSeen, modelAnnouncements }));
   } catch {
     // Storage blocked: closed for this session only.
   }

@@ -124,6 +124,7 @@ export const esTaskPanel: Record<keyof typeof enTaskPanel, string> = {
   "taskPanel.progress": "Progreso",
   "taskPanel.begun": "Tarea iniciada",
   "taskPanel.earlier": "Ver {n} etapas anteriores",
+  "taskPanel.earlier.one": "Ver 1 etapa anterior",
   "taskPanel.noStages": "Las etapas aparecen acá apenas el agente las define.",
   "taskPanel.until": "Hasta el {day}",
   "taskPanel.active": "Activa hasta el {day}",

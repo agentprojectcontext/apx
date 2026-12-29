@@ -11,7 +11,7 @@ for (const lang of ["en", "es"] as const) {
       .locator(".web-footer__row a")
       .evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
     expect(hrefs.length).toBeGreaterThanOrEqual(60);
-    expect(hrefs).toContain("mailto:manu@incubit.com.ar");
+    expect(hrefs).toContain("mailto:hi@tecnomanu.com");
     // Every comparison is listed, not just the first few.
     for (const item of comparisons) expect(hrefs).toContain(`${pre}/compare/${item.slug}/`);
     for (const href of new Set(hrefs)) {
