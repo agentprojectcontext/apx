@@ -69,7 +69,7 @@ test("the production SMTP factory resolves signatures by channel and sender; omi
       (await env.client.call("mail.routes", { preview: true })).routes.find((r) => r.id === "email")?.signature;
     assert.deepEqual(await preview(), { text: signature.text, html: signature.html });
     assert.equal((await env.client.call("mail.routes", {})).routes[0]?.signature, undefined);
-    await env.client.call("mail.send", {
+    const receipt = await env.client.call("mail.send", {
       key: "draft:card",
       route: { kind: "channel", id: "email" },
       to: ["user@example.org"],
@@ -109,6 +109,12 @@ test("the production SMTP factory resolves signatures by channel and sender; omi
     assert.deepEqual(parts(smtp.sent.at(-1)?.raw ?? ""), ["Disabled"]);
     await env.client.call("email.signatures_set", { signatures: [] });
     assert.deepEqual(await preview(), { text: "Global", html: "<b>Global</b>" });
+    assert.deepEqual(receipt.signature, { text: signature.text, html: signature.html });
+    const query = { sent: [receipt.key] };
+    assert.deepEqual((await env.client.call("mail.routes", { ...query, preview: true })).sent, [receipt]);
+    assert.equal((await env.client.call("mail.routes", query)).sent[0]?.signature, undefined);
+    assert.equal((await env.client.call("mail.discard", { key: receipt.key })).signature, undefined);
+    assert.deepEqual((await env.client.call("mail.routes", { preview: true })).sent, []);
     await env.client.call("channels.message", { person: contact.id, text: "Fallback" });
     assert.deepEqual(parts(smtp.sent.at(-1)?.raw ?? ""), [
       "Fallback\r\n\r\n-- \r\nGlobal",

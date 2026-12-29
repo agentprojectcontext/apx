@@ -6,7 +6,12 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ChannelEmail, MailMark } from "@apx/protocol";
 import type { Inbound } from "../domain/channels.ts";
-import { type EmailSignature, renderEmailDraft, withEmailSignature } from "../domain/email-signature.ts";
+import {
+  type EmailSignature,
+  renderEmailDraft,
+  signatureReceipt,
+  withEmailSignature,
+} from "../domain/email-signature.ts";
 import { onMailList as onList } from "../domain/mail-preview.ts";
 import { errorMessage } from "../errors.ts";
 import { readMailHistory } from "./email-history.ts";
@@ -445,7 +450,8 @@ export function emailAdapter(
     },
     async compose(m) {
       if (!mail) throw new SendError("fatal", "the email channel has no mailbox");
-      const body = renderEmailDraft(withEmailSignature({ content: { text: m.body } }, opts.signature?.()));
+      const signature = opts.signature?.();
+      const body = renderEmailDraft(withEmailSignature({ content: { text: m.body } }, signature));
       const out = composeMail({ from: { address: mail.address, name: mail.name }, ...m, ...body });
       await smtpSend(
         mail.smtp,
@@ -453,7 +459,7 @@ export function emailAdapter(
         { from: mail.address, to: [...m.to, ...m.cc], data: out.data },
         AbortSignal.any([ac.signal, AbortSignal.timeout(SEND_MS)]),
       );
-      return { external_id: out.id };
+      return { external_id: out.id, ...signatureReceipt(signature) };
     },
   } satisfies ChannelAdapter;
 }
