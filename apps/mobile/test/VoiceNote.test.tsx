@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react-native";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
-import { Alert, AppState, type AppStateStatus } from "react-native";
+import { Alert, AppState, type AppStateStatus, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { type DictationWords, nativeDictation } from "../modules/apx-dictation";
 import { ChatScreen } from "../src/ChatScreen";
@@ -145,6 +145,46 @@ test("works with the server offline and ignores finals from old sessions", async
   await hear(second, "final", "Sin conexión.");
   expect(ui.getByDisplayValue("Sin conexión.")).toBeVisible();
   expect(audioCalls()).toEqual([]);
+  expect(sent()).toEqual([]);
+  await ui.unmount();
+});
+
+test.each([true, false])("Android pauses keep confirmed words until an explicit stop (send: %s)", async (send) => {
+  jest.replaceProperty(Platform, "OS", "android");
+  const { ui, start, press, sent, audioCalls } = await mount();
+  const first = await start();
+  await hear(first, "final", "Una frase.");
+  const latest = () => {
+    const session = native.start.mock.calls.at(-1)?.[0];
+    if (!session) throw Error("No active segment");
+    return session;
+  };
+  const second = latest();
+  await hear(first, "final", "duplicado");
+  await hear(second, "partial", "Y otra");
+  await waitFor(() => expect(ui.getByText("Una frase. Y otra")).toBeVisible());
+  await hear(second, "final", "Y otra.");
+  await hear(latest(), "final");
+  const last = latest();
+  expect(sent()).toEqual([]);
+  await press(t(send ? "send" : "stopRecording"));
+  expect(native.stop).toHaveBeenCalledWith(last);
+  await hear(last, "final");
+  expect(native.start).toHaveBeenCalledTimes(4);
+  expect(sent()).toEqual(send ? [["Una frase. Y otra.", []]] : []);
+  if (!send) expect(ui.getByDisplayValue("Una frase. Y otra.")).toBeVisible();
+  expect(audioCalls()).toEqual([]);
+  await ui.unmount();
+});
+
+test("Android keeps earlier phrases in the draft if the next recognizer fails", async () => {
+  jest.replaceProperty(Platform, "OS", "android");
+  jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { ui, start, sent } = await mount();
+  const first = await start();
+  native.start.mockResolvedValueOnce("unavailable");
+  await hear(first, "final", "Una frase.");
+  expect(ui.getByDisplayValue("Una frase.")).toBeVisible();
   expect(sent()).toEqual([]);
   await ui.unmount();
 });
