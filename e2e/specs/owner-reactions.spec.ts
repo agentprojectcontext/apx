@@ -28,7 +28,7 @@ test("the smile opens one row of reactions; change and remove a vote without sen
   await expect(answer.locator(".apx-msg__reactions")).toHaveCount(0);
 });
 
-test("right-click reacts near the words, but keeps the native menu on selections and links", async ({ page }) => {
+test("right-click combines reactions and copy without covering the link menu", async ({ page }) => {
   await open(page);
   const box = page.getByRole("textbox", { name: /^Escribile a/ });
   await box.fill("Right click [example](https://example.com)");
@@ -46,12 +46,31 @@ test("right-click reacts near the words, but keeps the native menu on selections
   await expect(choices).toBeHidden();
   const nativeMenu = (el: Element) =>
     el.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true, bubbles: true }));
+  await text.click({ button: "right", position: { x: 10, y: 10 } });
+  await expect(choices.getByRole("button", { name: "Copiar respuesta" })).toBeVisible();
   await text.locator("a").click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Copiar link" })).toBeVisible();
   await expect(choices).toBeHidden();
   await page.keyboard.press("Escape");
   await text.evaluate((el) => window.getSelection()?.selectAllChildren(el));
-  expect(await text.evaluate(nativeMenu)).toBe(true);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (s: string) => {
+          document.body.dataset.copied = s;
+        },
+      },
+    }),
+  );
+  expect(await text.evaluate(nativeMenu)).toBe(false);
+  await choices.getByRole("button", { name: "Copiar selección" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", "Got it: Right click example");
+  await text.click({ button: "right", position: { x: 10, y: 10 } });
+  await choices.getByRole("button", { name: "Copiar respuesta" }).click();
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-copied",
+    "Got it: Right click [example](https://example.com)",
+  );
   await page.evaluate(() => window.getSelection()?.removeAllRanges());
   await text.click({ button: "right" });
   await expect(choices).toBeVisible();

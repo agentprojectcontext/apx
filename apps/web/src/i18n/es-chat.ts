@@ -180,6 +180,9 @@ export const esChat: Partial<Record<MessageKey, string>> = {
     "Los demás emojis solo marcan la respuesta. Elegí otro para cambiar tu reacción o el mismo para quitarla. Reaccionar nunca autoriza una acción.",
   "msg.react": "Reaccionar a la respuesta",
   "msg.quickReact": "Reacción rápida",
+  "msg.copySelection": "Copiar selección",
+  "msg.copyReply": "Copiar respuesta",
+  "msg.copyFailed": "No se pudo copiar el texto.",
   "msg.editReaction": "Cambiar o quitar reacción",
   "msg.reactionUnavailable":
     "El servicio de APX todavía no admite reacciones. Actualizalo y reinicialo para poder reaccionar.",

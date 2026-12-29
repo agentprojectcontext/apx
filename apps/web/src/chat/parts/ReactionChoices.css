@@ -3,6 +3,24 @@
   padding: 4px;
   border-radius: var(--apx-radius-pill);
 }
+.apx-popover.reaction-choices:has(.answer-copy) {
+  flex-direction: column;
+  border-radius: var(--apx-radius-lg);
+}
+.answer-emojis {
+  display: flex;
+  max-width: 100%;
+}
+.answer-copy {
+  display: grid;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--apx-border);
+}
+.answer-copy > button {
+  justify-content: flex-start;
+  font-weight: 400;
+}
 .reaction-choices .apx-iconbtn {
   flex: 1 1 auto;
   min-width: 0;
