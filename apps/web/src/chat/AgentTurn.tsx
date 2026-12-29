@@ -308,7 +308,6 @@ export function AgentTurn({
                   thread={thread}
                   message={message}
                   text={tail ?? whole ?? (part.type === "text" ? part.text : "")}
-                  speechKey={`${message.id}:${key}`}
                 >
                   {last && reaction.button}
                   {last && lookIn}

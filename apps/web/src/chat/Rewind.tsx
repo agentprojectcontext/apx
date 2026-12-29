@@ -111,7 +111,7 @@ export function UserMessage({
       }
       actions={
         draft === undefined ? (
-          <MessageActions thread={thread} message={message} text={text} speechKey={message.id} speak={false}>
+          <MessageActions thread={thread} message={message} text={text} speak={false}>
             {!pending && canRewind(thread) && (
               <IconButton
                 size="sm"

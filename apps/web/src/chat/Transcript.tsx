@@ -340,9 +340,7 @@ const TranscriptRow = memo(function TranscriptRow({
               variant="bubble"
               meta={<ViaMark thread={thread} message={msg} />}
               reactions={reactionsOf(msg)}
-              actions={
-                <MessageActions thread={thread} message={msg} text={textOf(msg)} speechKey={msg.id} speak={false} />
-              }
+              actions={<MessageActions thread={thread} message={msg} text={textOf(msg)} speak={false} />}
             >
               <UserFiles message={msg} />
               <UserText text={textOf(msg)} sourceOf={(quote) => sourceOf(msg.id, quote)} />
@@ -366,7 +364,7 @@ const TranscriptRow = memo(function TranscriptRow({
               variant={mailChannel && textOf(msg) ? "bare" : "bubble"}
               meta={<ViaMark thread={thread} message={msg} />}
               reactions={reactionsOf(msg)}
-              actions={<MessageActions thread={thread} message={msg} text={textOf(msg)} speechKey={msg.id} />}
+              actions={<MessageActions thread={thread} message={msg} text={textOf(msg)} />}
             >
               <UserFiles message={msg} />
               {mailChannel && textOf(msg) ? (

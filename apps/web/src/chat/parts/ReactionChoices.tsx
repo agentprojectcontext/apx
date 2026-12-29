@@ -24,7 +24,7 @@ function MoreActions({
 }) {
   const t = useT();
   const fork = useForkAnswer(thread, message);
-  const { ready, state, toggle } = useReadAloud(plain, `${message.id}:reply`);
+  const { ready, state, toggle } = useReadAloud(plain, message.id);
   return (
     <>
       {ready !== undefined && (
