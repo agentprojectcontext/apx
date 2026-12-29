@@ -30,7 +30,7 @@ const section = (key: keyof typeof t.sections, pages: string[]) => ({
   title: t.sections[key],
   links: pages.map((page) => doc(`${key}/${page}`)),
 });
-const contact = "mailto:manu@incubit.com.ar";
+const contact = "mailto:hi@tecnomanu.com";
 type Group = { title: string; links: (readonly [string, string])[] };
 const product: Group = {
   title: t.product,
