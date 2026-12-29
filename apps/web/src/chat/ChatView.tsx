@@ -6,11 +6,12 @@ import { useEngineLabel } from "../common/useEngineLabel.ts";
 import { usePageVisible } from "../common/useInView.ts";
 import { loadThread, markRead } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
-import { threadAgent } from "../data/identity.ts";
+import { isPutAway, threadAgent } from "../data/identity.ts";
 import { retryNow } from "../data/live.ts";
 import { isNewChat, useNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { useConversationTask } from "../data/tasks.ts";
+import { updateThread } from "../data/threadAdmin.ts";
 import { useT } from "../i18n/index.ts";
 import {
   ComputerProgress,
@@ -208,6 +209,14 @@ export function ChatView({
             <Suspense fallback={null}>
               <DelegationActions session={thread.id} move="promote" />
             </Suspense>
+          </div>
+        ) : isPutAway(thread) ? (
+          <div className="chat__readonly">
+            <Icons.Archive size={14} />
+            {t("chat.archived")}
+            <Button size="sm" variant="secondary" onClick={() => void updateThread(thread.id, { archived: false })}>
+              {t("thread.menu.unarchive")}
+            </Button>
           </div>
         ) : (
           <>

@@ -9,6 +9,7 @@ import {
   chatPreview,
   chatTitle,
   inboxThreads,
+  isPutAway,
   isWorking,
   listedThreads,
   pickAgents,
@@ -279,4 +280,13 @@ test("how a turn ended reads in the app's words, not as the core's raw line", ()
   assert.doesNotMatch(chatPreview(failed), /ENOTFOUND|acme/);
   assert.match(chatPreview(failed), /no connection|sin conexión/);
   assert.equal(chatPreview(thread("y", { preview: "Could not finish: no paint" })), "Could not finish: no paint");
+});
+
+test("an archived chat is put away once nothing is under way in it", () => {
+  const archived = thread("z", { archived: true });
+  assert.equal(isPutAway(archived, "completed"), true);
+  assert.equal(isPutAway(archived), true);
+  for (const state of ["submitted", "working", "queued", "input-required"])
+    assert.equal(isPutAway(archived, state), false);
+  assert.equal(isPutAway(thread("z"), "completed"), false);
 });

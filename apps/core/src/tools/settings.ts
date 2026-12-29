@@ -310,7 +310,7 @@ export function settingsTools(
       {
         name: "apx_settings",
         description:
-          "Read and change what the owner sets up in APX for them (contacts, channels, their profile, notices, projects, memory, which agents may use the isolated computer…). No args: the areas; method: an area's methods, or a method's fields; method + params: run it. Change only what the owner asks you.",
+          "Read and change what the owner sets up in APX for them (chats to archive or rename, contacts, channels, their profile, notices, projects, memory, which agents may use the isolated computer…). No args: the areas; method: an area's methods, or a method's fields; method + params: run it. Change only what the owner asks you.",
         table: SETTINGS,
         areas: AREA,
         looked: "Looked at the settings",
