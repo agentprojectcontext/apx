@@ -2,10 +2,14 @@ import "../styles/welcome.css";
 import { Button, Dialog, IconButton, Icons } from "@apx/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import channelsReach from "../assets/welcome/channels-reach.jpg";
-import hats from "../assets/welcome/hats.jpg";
-import newLook from "../assets/welcome/new-look.jpg";
-import tasks from "../assets/welcome/tasks.jpg";
+import channelsReachEn from "../assets/welcome/en/channels-reach.jpg";
+import hatsEn from "../assets/welcome/en/hats.jpg";
+import newLookEn from "../assets/welcome/en/new-look.jpg";
+import tasksEn from "../assets/welcome/en/tasks.jpg";
+import channelsReachEs from "../assets/welcome/es/channels-reach.jpg";
+import hatsEs from "../assets/welcome/es/hats.jpg";
+import newLookEs from "../assets/welcome/es/new-look.jpg";
+import tasksEs from "../assets/welcome/es/tasks.jpg";
 import { closeCard, useClosedCards } from "../data/cornerCards.ts";
 import { useSetup } from "../data/setup.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
@@ -17,7 +21,10 @@ import { type SlideKey, slidesToShow, type WelcomeSlide } from "./welcomeFilm.ts
 // elsewhere, to look at clips the site has not published yet.
 const MEDIA = import.meta.env.VITE_WELCOME_MEDIA ?? "https://apxagent.app/media/whats-new";
 const clip = (lang: "es" | "en", key: string) => `${MEDIA}/${lang}/${key}.mp4`;
-const POSTERS: Record<SlideKey, string> = { hats, tasks, "channels-reach": channelsReach, "new-look": newLook };
+const POSTERS: Record<"es" | "en", Record<SlideKey, string>> = {
+  es: { hats: hatsEs, tasks: tasksEs, "channels-reach": channelsReachEs, "new-look": newLookEs },
+  en: { hats: hatsEn, tasks: tasksEn, "channels-reach": channelsReachEn, "new-look": newLookEn },
+};
 /** How far a finger must travel sideways to change slides. */
 const SWIPE_PX = 48;
 
@@ -36,6 +43,7 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
   const t = useT();
   const es = useLanguage() === "es";
   const w = es ? esWelcome : enWelcome;
+  const lang = es ? "es" : "en";
   const [at, setAt] = useState(0);
   const [failed, setFailed] = useState<number[]>([]);
   const [sound, setSound] = useState(false);
@@ -102,13 +110,13 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
         }}
       >
         {failed.includes(at) ? (
-          <img src={POSTERS[slide]} alt={title} />
+          <img src={POSTERS[lang][slide]} alt={title} />
         ) : (
           <>
             <video
               key={slide}
-              src={clip(es ? "es" : "en", slide)}
-              poster={POSTERS[slide]}
+              src={clip(lang, slide)}
+              poster={POSTERS[lang][slide]}
               aria-label={title}
               muted={!sound}
               autoPlay
