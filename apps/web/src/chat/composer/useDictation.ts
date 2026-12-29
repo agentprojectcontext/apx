@@ -9,7 +9,8 @@ import type { VoiceTap } from "./voiceCuts.ts";
 export type DictationState = "idle" | "starting" | "recording" | "transcribing" | "unsupported";
 
 /** Shorter snapshots can give Whisper too little speech to identify the language. */
-const LISTEN_MS = 2000;
+const FIRST_LISTEN_MS = 1750;
+const LISTEN_MS = 950;
 /** Past this much audio the live words stop updating; the full transcript still comes at the end. */
 const LISTEN_MAX_BYTES = 8_000_000;
 
@@ -139,10 +140,15 @@ export function useDictation(
         }
       });
     };
-    const timer = setInterval(tick, LISTEN_MS);
+    let timer: number | undefined;
+    const first = window.setTimeout(() => {
+      timer = window.setInterval(tick, LISTEN_MS);
+      tick();
+    }, FIRST_LISTEN_MS);
     const stop = () => {
       request.abort();
-      clearInterval(timer);
+      window.clearTimeout(first);
+      window.clearInterval(timer);
     };
     return { stop, poke: tick };
   };
