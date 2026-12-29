@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Attachment } from "../chat/useAttachments";
 import { t } from "../i18n";
@@ -104,8 +104,18 @@ export function ChatComposer({
   const recording = voice.state === "recording";
   const finalizing = voice.state === "transcribing";
   const talking = voice.state !== "idle";
-  const settled = [text.trimEnd(), voice.confirmed].filter(Boolean).join(" ");
-  const preview = settled || voice.heard;
+  // Some recognizers skip partial results. Give even an instant final a gray first paint, without delaying send.
+  const confirmed = voice.confirmed ?? "";
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    if (!confirmed) return setShown("");
+    const promote = setTimeout(() => setShown(confirmed), 750);
+    return () => clearTimeout(promote);
+  }, [confirmed]);
+  const solid = recording && confirmed.startsWith(shown) ? shown : confirmed;
+  const settled = [text.trimEnd(), solid].filter(Boolean).join(" ");
+  const live = [confirmed.slice(solid.length).trimStart(), voice.heard].filter(Boolean).join(" ");
+  const preview = settled || live;
   // With nothing typed while the agent works, the main button stops it; with words, they go in (and steer it).
   const mainStops = busy && !typed && !talking;
   const disabled = !online || uploading || (talking ? !(recording || finalizing) : stopping || (!mainStops && !typed));
@@ -137,8 +147,12 @@ export function ChatComposer({
               >
                 <Text style={s.preview}>
                   {settled}
-                  {settled && voice.heard ? " " : null}
-                  {voice.heard ? <Text style={{ color: theme.fgMuted }}>{voice.heard}</Text> : null}
+                  {settled && live ? " " : null}
+                  {live ? (
+                    <Text testID="dictation-live" style={{ color: theme.fgMuted }}>
+                      {live}
+                    </Text>
+                  ) : null}
                 </Text>
               </ScrollView>
             ) : null}

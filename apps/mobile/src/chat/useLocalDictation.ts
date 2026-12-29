@@ -19,6 +19,8 @@ type Take = {
   state: Exclude<State, "idle">;
   send: boolean;
   confirmed: string;
+  partial: string;
+  recovered: boolean;
   segmentStarted: number;
   quickMisses: number;
   preview: ReturnType<typeof dictationPreview<Timer>>;
@@ -59,7 +61,8 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
     (take: Take, reason: string) => {
       if (current.current !== take) return;
       cancel(take);
-      if (reason !== "cancelled" && take.confirmed) deliver.current(take.confirmed, false);
+      const draft = [take.confirmed, take.partial].filter(Boolean).join(" ");
+      if (reason !== "cancelled" && draft) deliver.current(draft, false);
       if (reason !== "cancelled")
         Alert.alert(
           t("dictate"),
@@ -82,15 +85,22 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
     const words = nativeDictation?.addListener("words", (event: DictationWords) => {
       const take = current.current;
       if (!take || take.scope !== scope || take.session !== event.session) return;
-      const text = [take.confirmed, event.text.trim()].filter(Boolean).join(" ");
+      const words = event.text.trim();
       if (event.state === "partial") {
-        if (take.state === "recording") take.preview.update(event.text.trim());
+        if (take.state === "recording" && words) {
+          take.partial = words;
+          take.preview.update(words);
+        }
       } else if (event.state === "final") {
+        // A no-match can follow a useful partial. Keep it for review, never send it as a final.
+        if (!words && take.partial) take.recovered = true;
+        const text = [take.confirmed, words || take.partial].filter(Boolean).join(" ");
         // Android ends a recognition session at a pause, not necessarily the user's dictation.
         if (Platform.OS === "android" && take.state === "recording" && nativeDictation) {
           if (AppState.currentState !== "active") return cancel(take);
           const now = Date.now();
-          take.quickMisses = !event.text.trim() && now - take.segmentStarted < 800 ? take.quickMisses + 1 : 0;
+          take.quickMisses = !words && !take.partial && now - take.segmentStarted < 800 ? take.quickMisses + 1 : 0;
+          take.partial = "";
           if (take.quickMisses >= 3) return problem(take, "error");
           take.confirmed = text;
           setConfirmed(text);
@@ -109,7 +119,7 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
           return;
         }
         reset(take);
-        if (text) deliver.current(text, take.send);
+        if (text) deliver.current(text, take.send && !take.recovered);
       } else problem(take, event.state);
     });
     const lifecycle = AppState.addEventListener("change", (status) => {
@@ -147,6 +157,8 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
       state: "starting",
       send: false,
       confirmed: "",
+      partial: "",
+      recovered: false,
       quickMisses: 0,
       segmentStarted: Date.now(),
       preview: dictationPreview(setHeard, reducedMotion, previewClock),
