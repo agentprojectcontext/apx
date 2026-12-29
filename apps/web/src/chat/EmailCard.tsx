@@ -21,10 +21,11 @@ import {
   type MenuEntry,
   ProjectTile,
 } from "@apx/ui";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useEffectEvent, useState } from "react";
 import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
 import { useT } from "../i18n/index.ts";
+import { CardSignatureEditor } from "../lazy.ts";
 import { openOutside } from "../panel/browserWindow.ts";
 import { SignaturePreview } from "../SignaturePreview.tsx";
 import { CopyButton } from "./MessageActions.tsx";
@@ -64,9 +65,10 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
   const [sending, setSending] = useState<Sending>();
   const [askDiscard, setAskDiscard] = useState(false);
   const [confirmRoute, setConfirmRoute] = useState<MailRoute>();
+  const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!draft) return;
+    if (!draft || editing) return;
     let stop = false;
     void client.call("mail.routes", { sent: [key], preview: true }).then(
       (r) => {
@@ -79,13 +81,13 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
     return () => {
       stop = true;
     };
-  }, [draft, key]);
+  }, [draft, key, editing]);
   const from = mail.from?.trim().toLowerCase();
   const route =
     routes?.find((r) => `${r.kind}:${r.id}` === chosen) ??
     routes?.find((r) => from && r.address?.toLowerCase() === from) ??
     routes?.[0];
-  const signature = draft && !sent ? route?.signature : undefined;
+  const signature = draft ? (sent ? sent.signature : route?.signature) : undefined;
 
   const send = async (via: MailRoute) => {
     try {
@@ -215,12 +217,39 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
           {open ? t("mail.less") : t("mail.more")}
         </Button>
       )}
-      {signature &&
-        (signature.html ? (
-          <SignaturePreview html={signature.html} title={t("mail.signature")} />
-        ) : (
-          <div className="mailcard__body">{signature.text}</div>
-        ))}
+      {signature && (
+        <div className="mailcard__signature">
+          <div className="mailcard__caption">
+            <span>{t(sent ? "mail.signatureSent" : "mail.signatureAuto")}</span>
+            {!sent && !sending && !discarding && route?.address && (
+              <>
+                <Button variant="link" size="sm" onClick={() => setEditing(true)}>
+                  {t("mail.changeSignature")}
+                </Button>
+                {editing && (
+                  <Dialog open title={t("mail.changeSignature")} onOpenChange={setEditing}>
+                    <Suspense fallback={null}>
+                      <CardSignatureEditor
+                        target={{
+                          transport: route.kind === "gmail" ? "gmail" : "smtp",
+                          account: route.kind === "gmail" ? route.address : route.id,
+                          sender: route.address,
+                          label: route.label,
+                        }}
+                      />
+                    </Suspense>
+                  </Dialog>
+                )}
+              </>
+            )}
+          </div>
+          {signature.html ? (
+            <SignaturePreview inline html={signature.html} title={t("mail.signature")} />
+          ) : (
+            <div className="mailcard__plain">{signature.text}</div>
+          )}
+        </div>
+      )}
       {draft && (
         <div className="mailcard__foot">
           {sent ? (

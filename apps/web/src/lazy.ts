@@ -420,6 +420,9 @@ export const CodeBlock = lazy(() => import("./chat/CodeBlock.tsx").then((m) => (
 export const MermaidDiagram = lazy(() =>
   import("./chat/MermaidDiagram.tsx").then((m) => ({ default: m.MermaidDiagram })),
 );
+export const CardSignatureEditor = lazy(() =>
+  import("./config/EmailSignatures.tsx").then((m) => ({ default: m.EmailSignatures })),
+);
 export const EmailCard = lazy(() => import("./chat/EmailCard.tsx").then((m) => ({ default: m.EmailCard })));
 // A received mail's formatted body loads the first time an Email account's chat shows one.
 export const ReceivedMail = lazy(() =>
