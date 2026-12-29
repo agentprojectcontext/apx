@@ -31,9 +31,8 @@ function find(store: Store, ref: string): { routine: Routine } | { error: string
 }
 
 /** Whether an agent already works on Total, by its own mode or its project's (never a routine run's mode over it). */
-const onTotal = (store: Store, id: string | undefined) => {
-  // One given to a hat is run by its project's agent, on that agent's own mode.
-  const agent = id ? store.agents.get(workerFor(store, id).agent) : undefined;
+const onTotal = (store: Store, id: string | undefined, project?: string) => {
+  const agent = id ? store.agents.get(workerFor(store, id, project, true).agent) : undefined;
   return !!agent && modeOf(withProjectAutonomy(store, agent)) === "total";
 };
 
@@ -41,15 +40,21 @@ const onTotal = (store: Store, id: string | undefined) => {
  * `autonomy: "total"` on a routine whose agent is already on Total, and that holds no lower level: it gives that agent
  * nothing it lacks, so it changes nothing and asks nobody (DECISIONS.md#d-223).
  */
-function sameTotal(store: Store, a: { routine?: string; agent?: string; autonomy?: string }, caller: AgentRecord) {
+function sameTotal(
+  store: Store,
+  a: { routine?: string; agent?: string; autonomy?: string },
+  caller: AgentRecord,
+  project = caller.project_id,
+) {
   if (a.autonomy !== "total") return false;
   const found = a.routine ? find(store, a.routine) : undefined;
   if (found && "error" in found) return false;
   const was = found?.routine;
   if (was?.autonomy && was.autonomy !== "total") return false;
-  const named = a.agent ? workerNamed(store, a.agent, caller.project_id) : undefined;
+  const where = was ? was.project_id : project;
+  const named = a.agent ? workerNamed(store, a.agent, where, true) : undefined;
   if (named && "error" in named) return false;
-  return onTotal(store, named?.agent.id ?? was?.agent_id ?? caller.id);
+  return onTotal(store, named?.agent.id ?? was?.agent_id ?? caller.id, where);
 }
 
 function line(store: Store, r: Routine): string {
@@ -99,7 +104,13 @@ export function routineTools(store: Store): Tool[] {
         cron: z.string().trim().min(9).max(120).optional().describe('five fields, local time: "30 8 * * 1-5"'),
         every_min: z.number().int().min(5).max(44_640).optional(),
         at: z.string().max(40).optional().describe("ISO date: runs once then"),
-        agent: z.string().trim().min(1).max(120).optional().describe("id or name; default you"),
+        agent: z
+          .string()
+          .trim()
+          .min(1)
+          .max(120)
+          .optional()
+          .describe("agent or hat id or name; in Home, your own hats; default you"),
         autonomy: z.enum(["manual", "auto", "total", "agent"]).optional(),
         enabled: z.boolean().optional(),
         run_now: z.boolean().optional(),
@@ -134,17 +145,17 @@ export function routineTools(store: Store): Tool[] {
         }
         // Made with a hat on, it runs with that hat on.
         const thread = store.threads.get(ctx.thread.id);
-        let where = ctx.thread.project_id;
+        let where = was ? was.project_id : ctx.thread.project_id;
         let agent = was ? store.agents.get(was.agent_id) : ((thread && hatOn(store, thread)) ?? ctx.agent);
         if (a.agent) {
-          const found = workerNamed(store, a.agent, ctx.thread.project_id);
+          const found = workerNamed(store, a.agent, where, true);
           if ("error" in found) return found.error;
           agent = ("hat" in found && found.hat) || found.agent;
           // One of the owner's own hats is of no project: it runs where the agent that wears it works.
           where = found.agent.project_id ?? where;
         }
         if (!agent) return `no agent ${was?.agent_id ?? ""}`;
-        const autonomy = sameTotal(store, a, ctx.agent) ? undefined : a.autonomy;
+        const autonomy = sameTotal(store, a, ctx.agent, ctx.thread.project_id) ? undefined : a.autonomy;
         const name = a.name ?? was?.name;
         const prompt = a.prompt ?? was?.prompt;
         const next = schedule ?? was?.schedule;

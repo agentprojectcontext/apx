@@ -1,13 +1,14 @@
 ---
 name: apx-hats
-description: Write or change a hat (sombrero) for the owner, a way of working that a project's agent puts on in a chat. Use it when the owner asks to create, make, write, improve or change a hat, or wants an agent of a project to work "like a specialist in…" without making a new agent.
+description: Write or change a hat (sombrero) for the owner, a way of working an agent puts on in a chat. Use it when the owner asks to create, make, write, improve or change a hat, or wants an agent of a project to work "like a specialist in…" without making a new agent.
 ---
 
 # Hats in APX
 
 A hat is how to work at one kind of job: a name, a line on what it is for, instructions, a drawing and, if it helps, a
-few skills. The owner puts it on the agent of a project that works with one agent, in one chat, with `@name` or by
-asking. It changes how that agent works and never what it may do. The super-agent wears none itself.
+few skills. In a chat the owner puts one on with `@name` or by asking. In Home, the super-agent can wear the
+owner's enabled hats, not those of a project. In a project, the owner chooses which of their hats the project's sole
+agent can use. A hat never changes what the agent may do.
 
 You write it with `hat_write`. Never hand the owner a file to import.
 
@@ -54,6 +55,9 @@ To change one they have: `hat_write {hat}` reads it, then send `hat` with what c
 - A session with it on: `start_session` with `owner: true`, the project, the hat's short name as `agent`, and the work
   in the owner's own words as `task`. If the project does not use that hat yet, first `hat_write` with `hat`, `projects`
   and `asked: true`.
+- In Home, `start_session` with `owner: true`, `agent` set to the hat id and no project starts a Home session with it on.
+- For a Home routine, use `routine_set` with the existing `routine` id and `agent` set to the exact hat id. Leave all
+  other fields out unless asked to change them. Do not run it unless the owner asks. Use `routine_list` to read it back.
 - In a chat with that agent, the owner writes `@name`, or presses the card's button.
 - A project with several agents uses no hats. The owner switches it to one agent in the project's Agents tab; you cannot.
 - Choosing which hats a project uses is the owner's, in **Hats** in the menu, on the computer or the phone.

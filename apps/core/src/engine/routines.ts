@@ -68,8 +68,8 @@ export function createScheduler(deps: {
         at: at.toISOString(),
       });
       if (!store.agents.get(r.agent_id)) throw notFound(`agent ${r.agent_id}`);
-      // A routine keeps the id of the agent it was given to; as a hat, its project's agent runs it with that hat on.
-      const worker = workerFor(store, r.agent_id, r.project_id);
+      // The routine stores the hat's id; the agent for this place runs it with the hat already on.
+      const worker = workerFor(store, r.agent_id, r.project_id, true);
       checkWorker(store, worker);
       const when = at.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
       const thread = store.threads.create({

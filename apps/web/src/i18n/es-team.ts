@@ -71,7 +71,7 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.one.backUntil": "Trae de vuelta a los agentes. Podés hasta el {date}",
   "team.words.open": "Ver cómo trabaja {name}",
   "team.hats.plus": "Sombrero",
-  "team.hats.plusSuper": "{agent} no usa sombreros. Abrí un chat con uno que sí:",
+  "team.hats.plusSuper": "Abrí un chat en un proyecto",
   "team.hats.review": "Ver qué cambiaría",
   "team.hats.undo": "Traer de vuelta a los agentes",
   "team.hats.undoTitle": "¿Traer de vuelta a los agentes de {name}?",

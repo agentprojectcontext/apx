@@ -70,7 +70,7 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await expect(page.getByRole("button", { name: "Sombrero de este chat: Sin sombrero" })).toBeVisible();
     expect(h.store.threads.context(chat).hat).toBeUndefined();
 
-    // The super-agent keeps its own way of working: no hats in its chats, here or anywhere.
+    // Inside a project the super-agent cannot wear that project's hats.
     await page.goto(`${h.env.core.url}/#thread=${await h.chat(h.project, "superagent")}`);
     await input.fill("@");
     await expect(rows).toHaveCount(0);

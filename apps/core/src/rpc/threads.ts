@@ -74,7 +74,8 @@ function createThread(
   const named = store.agents.get(agent_id);
   // A chat with a hat is one with its project's agent, with that hat on. An outside app asked for that agent, never for
   // the one that wears it: it goes on with that one.
-  const worker = ctx.client ? { agent: agent_id } : workerFor(store, agent_id, project_id);
+  const homeHats = (kind === "loose" || kind === "agent") && (!ctx.agent || !!for_owner);
+  const worker = ctx.client ? { agent: agent_id } : workerFor(store, agent_id, project_id, homeHats);
   checkWorker(store, worker);
   const agent = store.agents.get(worker.agent);
   if (!named || !agent) throw notFound(`agent ${agent_id}`);

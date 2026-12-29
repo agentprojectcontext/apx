@@ -30,20 +30,20 @@ const refused = async (run: () => Promise<unknown>): Promise<string | undefined>
 };
 
 /** The project uses it, and this app knows it before any chat has it on. */
-async function ready(project: string, hat: string): Promise<void> {
-  await letUseHat(client, project, hat);
+async function ready(project: string | undefined, hat: string): Promise<void> {
+  if (project) await letUseHat(client, project, hat);
   await reloadAgents();
 }
 
 /** Puts it on the agent of this chat, which uses it from now on; the reason when it could not. */
-export const wearHere = (thread: string, project: string, hat: string) =>
+export const wearHere = (thread: string, project: string | undefined, hat: string) =>
   refused(async () => {
     await ready(project, hat);
     await client.call("threads.hat", { thread, hat });
   });
 
 /** A new session with a project's agent, with it on. */
-export const sessionWith = (project: string, hat: string, idem: string, open: (thread: string) => void) =>
+export const sessionWith = (project: string | undefined, hat: string, idem: string, open: (thread: string) => void) =>
   refused(async () => {
     await ready(project, hat);
     open((await createThread({ agentId: hat, projectId: project }, idem)).id);

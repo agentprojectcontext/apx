@@ -833,7 +833,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
           : {}),
       });
   });
-  const hats = noHatsHere(store, thread) ? [] : hatsFor(store, agent);
+  const hats = noHatsHere(store, thread) ? [] : hatsFor(store, agent, thread);
   // An agent with no hats to write or wear is not told of them.
   const guides = writesHats(store, agent) ? available : available.filter((s) => s.name !== "apx-hats");
   const skills = sealed ? "" : [skillCatalog(guides), hatCatalog(hats)].filter(Boolean).join("\n\n");

@@ -68,9 +68,16 @@ test("a hat deleted comes off its chats and leaves its routine to the project's 
   assert.match(lastInput(), /No hat is on/);
 });
 
-test("a hat is nobody: no chat, routine nor agent's edit runs as it, and only the owner writes one", async () => {
+test("a hat is nobody: no outside client or agent edit runs as it, and only the owner writes one", async () => {
   const hat = await save("Ideas", "Give three options.");
-  await assert.rejects(h.call("threads.create", { kind: "loose", agent_id: hat.id }), /a hat works in a project/);
+  await assert.rejects(
+    h.callAs(
+      "threads.create",
+      { kind: "loose", agent_id: hat.id },
+      { client: { id: "outside", name: "Outside", scopes: ["chat"] } },
+    ),
+    /a hat cannot work on its own/,
+  );
   await assert.rejects(h.call("agents.update", { agent: hat.id, name: "Other" }), /they change it in Hats/);
   await assert.rejects(h.call("agents.archive", { agent: hat.id }), /they change it in Hats/);
   assert.equal(h.store.agents.serves(hat.id), false);
