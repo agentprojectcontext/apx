@@ -109,6 +109,8 @@ test("right-click combines reactions and copy without covering the link menu", a
   await page.locator(".ctxrefs__remove").click();
   await expect(page.locator(".ctxrefs__chip")).toHaveCount(0);
   await text.click({ button: "right" });
+  await page.locator(".transcript").first().dispatchEvent("scroll");
+  await expect(choices).toBeVisible();
   await text.dispatchEvent("scroll");
   await expect(choices).toBeHidden();
   await text.click({ button: "right" });

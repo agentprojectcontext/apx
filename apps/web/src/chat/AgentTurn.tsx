@@ -1,5 +1,5 @@
 import type { Agent, Message as Msg, Part, Thread } from "@apx/protocol";
-import { canReact } from "@apx/protocol/owner-reactions";
+import { canReact } from "@apx/protocol/can-react";
 import { isRestartNotice } from "@apx/protocol/restart-notice";
 import {
   AgentAvatar,
