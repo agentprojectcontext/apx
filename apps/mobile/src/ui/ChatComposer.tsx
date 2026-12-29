@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Attachment } from "../chat/useAttachments";
 import { t } from "../i18n";
 import { Icon, type IconName } from "./Icon";
@@ -57,6 +57,8 @@ export function ChatComposer({
   const uploading = attachments.some((item) => !item.id);
   const typed = Boolean(text.trim()) || (attachments.length > 0 && !uploading);
   const field = useRef<TextInput>(null);
+  const transcript = useRef<ScrollView>(null);
+  const followWords = () => transcript.current?.scrollToEnd({ animated: false });
   // Coming from a task to answer it, the next thing is typing.
   useEffect(() => {
     if (!write) return;
@@ -93,9 +95,16 @@ export function ChatComposer({
               {recording ? <View style={s.redDot} /> : <Spinner size={12} />}
             </View>
             {preview ? (
-              <Text style={s.preview} numberOfLines={5} ellipsizeMode="head">
-                {preview}
-              </Text>
+              <ScrollView
+                ref={transcript}
+                style={s.transcript}
+                onContentSizeChange={followWords}
+                onLayout={followWords}
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
+              >
+                <Text style={s.preview}>{preview}</Text>
+              </ScrollView>
             ) : null}
           </View>
         ) : (
@@ -275,7 +284,8 @@ const useStyles = makeStyles((theme) => ({
   },
   recording: { minHeight: 38, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 8 },
   redDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.danger },
-  preview: { flex: 1, color: theme.fg, fontSize: 16, lineHeight: 24, paddingVertical: 6 },
+  transcript: { flex: 1, maxHeight: 132 },
+  preview: { color: theme.fg, fontSize: 16, lineHeight: 24, paddingVertical: 6 },
   wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {
     padding: 8,
