@@ -239,6 +239,61 @@ test("only the exact GPT-5.5 and Terra API refs at verified OpenRouter and Zen e
   }
 });
 
+test("Voxtral Small gets the 32,768-token window only at the global OpenRouter chat endpoint", () => {
+  const ref = "openrouter/mistralai/voxtral-small-24b-2507";
+  const base = "https://openrouter.ai/api/v1";
+  const provider = (base_url: string) => ({ base_url, transport: "openai-chat" as const });
+  assert.equal(
+    contextWindow(ref, () => provider(base)),
+    32_768,
+  );
+  assert.equal(
+    contextWindow(`${ref}#high`, () => provider(`${base}/`)),
+    32_768,
+  );
+  assert.equal(contextWindow(ref), undefined);
+  for (const otherBase of [
+    "https://eu.openrouter.ai/api/v1",
+    "https://us.openrouter.ai/api/v1",
+    "https://gateway.example/v1",
+    "https://openrouter.ai.example/api/v1",
+    "https://user@openrouter.ai/api/v1",
+    "http://openrouter.ai/api/v1",
+    `${base}/other`,
+    `${base}?route=other`,
+    `${base}#other`,
+  ]) {
+    assert.equal(
+      contextWindow(ref, () => provider(otherBase)),
+      undefined,
+      otherBase,
+    );
+  }
+  assert.equal(
+    contextWindow(ref, () => ({ ...provider(base), transport: "chatgpt-responses" })),
+    undefined,
+  );
+  for (const otherRef of [
+    `${ref}-preview`,
+    `${ref}:free`,
+    `${ref}#alias#high`,
+    ref.toUpperCase(),
+    "openrouter/voxtral-small-24b-2507",
+    "mistral/voxtral-small-24b-2507",
+    "acme/mistralai/voxtral-small-24b-2507",
+  ]) {
+    assert.equal(
+      contextWindow(otherRef, () => provider(base)),
+      undefined,
+      otherRef,
+    );
+  }
+  assert.equal(
+    contextWindow("openrouter/mistralai/mistral-small", () => provider(base)),
+    128_000,
+  );
+});
+
 test("documented Claude 4 windows preserve older and unrelated variants", () => {
   for (const model of ["claude-opus-4-6", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-4-6"]) {
     assert.equal(contextWindow(`anthropic/${model}`), 1_000_000, model);

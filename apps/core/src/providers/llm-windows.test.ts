@@ -86,6 +86,49 @@ test("Gemini Helium's official limit is not applied when the Gemini provider poi
   }
 });
 
+test("OpenRouter skips oversized Voxtral calls without blocking a neighboring model", async () => {
+  const home = tempDir("apx-voxtral-context-");
+  try {
+    const model = "mistralai/voxtral-small-24b-2507";
+    const neighbor = `${model}-preview`;
+    const ref = `openrouter/${model}`;
+    const seen: string[] = [];
+    const llm = createLlm({
+      firstByteMs: 1_000,
+      providers: () => [
+        {
+          id: "openrouter",
+          transport: "openai-chat",
+          base_url: "https://openrouter.ai/api/v1",
+          key: "none",
+          models: [],
+        },
+      ],
+      secrets: createSecrets(home.path, "file", {}),
+      fetchImpl: async (_url, init) => {
+        seen.push(JSON.parse(String(init?.body)).model);
+        return Response.json({ choices: [{ message: { content: "Fits" }, finish_reason: "stop" }] });
+      },
+    });
+    const messages = (length: number) => [{ role: "user" as const, content: "x".repeat(length) }];
+    const request = { models: [`${ref}#high`], tools: [], signal: new AbortController().signal };
+    const oversized = { ...request, messages: messages(132_000) };
+    await assert.rejects(
+      llm.complete(oversized),
+      (error: unknown) => error instanceof ProviderError && error.kind === "context",
+    );
+    const fits = await llm.complete({ ...request, messages: messages(128_000) });
+    assert.equal(fits.model, ref);
+    assert.equal(fits.fallbackWindow, 32_768);
+    const fallback = await llm.complete({ ...oversized, models: [...request.models, `openrouter/${neighbor}`] });
+    assert.equal(fallback.model, `openrouter/${neighbor}`);
+    assert.equal(fallback.fallbackWindow, undefined);
+    assert.deepEqual(seen, [model, neighbor], "oversized calls never reach Voxtral");
+  } finally {
+    await home.remove();
+  }
+});
+
 for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
   test(`${name} dispatches above 400K only on OpenAI and refuses above 1,050,000`, async () => {
     const home = tempDir("apx-context-");

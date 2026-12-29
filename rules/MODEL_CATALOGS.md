@@ -191,6 +191,14 @@ The LLM uses the prompt ceiling for its estimated input check; history budgeting
 window as the fallback, with a provider-reported window still taking precedence. No catalog eligibility, vision
 classification, saved selection or account access is changed or inferred.
 
+The exact `openrouter/mistralai/voxtral-small-24b-2507` ref (including an effort suffix) uses a 32,768-token
+context fallback on the global OpenRouter Chat Completions base `https://openrouter.ai/api/v1` (optional trailing
+slash). The [global endpoints API](https://openrouter.ai/api/v1/models/mistralai/voxtral-small-24b-2507/endpoints)
+reports this total window, not a separate prompt ceiling. The [EU endpoints API](https://eu.openrouter.ai/api/v1/models/mistralai/voxtral-small-24b-2507/endpoints)
+reports a different window; regional endpoints, gateways, other providers and other model IDs do not inherit the
+fallback. Provider-reported usage windows still take precedence in accounting. This does not add audio or file
+input, change image handling, eligibility or saved choices, or establish inference access.
+
 The exact `groq/allam-2-7b` ref (including an effort suffix) has a 4,096-token context fallback and is text-only,
 per the [Groq model card](https://console.groq.com/docs/model/allam-2-7b). Neighboring IDs and other providers do
 not inherit these fallbacks. JSON Object Mode is not evidence of tool calling: these metadata do not change

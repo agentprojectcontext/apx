@@ -6,11 +6,12 @@ type EndpointLookup = () => Endpoint | undefined;
 type ContextLimits = { window: number | undefined; maxInput?: number };
 export type WindowLookup = (model: string) => number | undefined;
 
-function officialGptApiLimits(ref: string, endpoint?: EndpointLookup): ContextLimits | undefined {
+function officialApiLimits(ref: string, endpoint?: EndpointLookup): ContextLimits | undefined {
   const { engine, model } = parseRef(ref);
   if (engine !== "openrouter" && engine !== "zen") return undefined;
   const prefix = engine === "openrouter" ? "openai/" : "";
-  if (model !== `${prefix}gpt-5.5` && model !== `${prefix}gpt-5.6-terra`) return undefined;
+  const voxtral = engine === "openrouter" && model === "mistralai/voxtral-small-24b-2507";
+  if (!voxtral && model !== `${prefix}gpt-5.5` && model !== `${prefix}gpt-5.6-terra`) return undefined;
   const provider = endpoint?.();
   if (provider?.transport !== "openai-chat") return undefined;
   const base = provider.base_url.replace(/\/$/, "");
@@ -18,7 +19,8 @@ function officialGptApiLimits(ref: string, endpoint?: EndpointLookup): ContextLi
     engine === "zen"
       ? base === "https://opencode.ai/zen/v1" || base === "https://opencode.ai/inference/openai/v1"
       : base === "https://openrouter.ai/api/v1";
-  return official ? { window: 1_050_000, maxInput: 922_000 } : undefined;
+  if (!official) return undefined;
+  return voxtral ? { window: 32_768 } : { window: 1_050_000, maxInput: 922_000 };
 }
 
 function officialGemini(provider: Endpoint | undefined): boolean {
@@ -53,7 +55,7 @@ const WINDOWS: ReadonlyArray<[RegExp, number]> = [
 
 /** The total window and, where documented separately, the prompt ceiling for this API route. */
 export function contextLimits(model: string, endpoint?: EndpointLookup): ContextLimits {
-  return officialGptApiLimits(model, endpoint) ?? { window: fallbackWindow(model, endpoint) };
+  return officialApiLimits(model, endpoint) ?? { window: fallbackWindow(model, endpoint) };
 }
 
 export function contextWindow(model: string, endpoint?: EndpointLookup): number | undefined {
