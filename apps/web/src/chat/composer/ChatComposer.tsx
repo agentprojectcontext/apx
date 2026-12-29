@@ -315,11 +315,11 @@ export function ChatComposer({
         className="composer--slim"
         highlight={(value) => {
           if (!micBusy) return composerMarks(value, isKnownMention);
-          const split = value.length - mic.live.length;
+          const split = value.length - mic.heard.length;
           return (
             <>
               {value.slice(0, split)}
-              {mic.live && <span className="composer__live">{mic.live}</span>}
+              {mic.heard && <span className="composer__live">{mic.heard}</span>}
             </>
           );
         }}

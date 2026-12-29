@@ -153,7 +153,7 @@ test("dictation corrects the first thought while the second is still live and re
     const mirror = page.locator(".apx-composer__mirror");
     const live = mirror.locator(".composer__live");
     await expect(mirror).toHaveText("Traé la taza y el plano");
-    await expect(live).toHaveText("y el plano");
+    await expect(live).toHaveText("Traé la taza y el plano");
     const color = await mirror.evaluate((el) => getComputedStyle(el).color);
     expect(color).not.toBe("rgba(0, 0, 0, 0)");
     await expect(live).not.toHaveCSS("color", color);
@@ -163,6 +163,9 @@ test("dictation corrects the first thought while the second is still live and re
     await expect(field).toHaveValue("Traé la taza y el plato.");
     await dictate.click();
     await expect(field).toHaveValue("Traé la taza y el plato. y el plano");
+    await expect(live).toHaveText("y el plano");
+    await expect(mirror).toHaveCSS("color", color);
+    await expect(live).not.toHaveCSS("color", color);
     await stop.click();
     await expect(field).toHaveValue("Traé la taza y el plato. Listo.");
     expect(pieces).toBe(3);
