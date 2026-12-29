@@ -65,6 +65,7 @@ test("the last slide ends with Vamos", async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
+const shown = new Map<string, string[]>();
 for (const lang of ["es", "en"] as const) {
   test(`every slide's clip plays on wide and narrow screens (${lang})`, async ({ page }, info) => {
     const es = lang === "es";
@@ -79,10 +80,12 @@ for (const lang of ["es", "en"] as const) {
     });
     await open(page);
     const dialog = page.getByRole("dialog", { name: words["welcome.title"] });
+    const stills: string[] = [];
     for (const [index, { key }] of slides.entries()) {
       await expect(dialog.getByRole("heading", { name: words[`welcome.${key}.title`] })).toBeVisible();
       const video = dialog.locator("video");
       await expect(video).toHaveAttribute("src", new RegExp(`/${lang}/${key}\\.mp4$`));
+      stills.push((await video.getAttribute("poster")) ?? "");
       await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
       await page.screenshot({ path: info.outputPath(`${key}-desktop.png`) });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -97,6 +100,9 @@ for (const lang of ["es", "en"] as const) {
       await forward.click();
     }
     await expect(dialog).toBeHidden();
+    shown.set(lang, stills);
+    // The still a person sees while the clip loads is in their language too.
+    for (const still of shown.get("es") ?? []) if (lang === "en") expect(stills).not.toContain(still);
   });
 }
 
