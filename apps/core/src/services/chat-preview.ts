@@ -99,6 +99,9 @@ export function chatPreviews(home: string, make = encode) {
   async function build(input: string, file: string, variant: Variant) {
     const temp = `${file}.${randomUUID()}.partial`;
     await swept;
+    // A read that looked before another one finished arrives here with the preview already made.
+    const made = (await stat(file).catch(() => undefined))?.size;
+    if (made) return made;
     await mkdir(dir, { recursive: true, mode: 0o700 });
     try {
       await make(input, temp, variant);

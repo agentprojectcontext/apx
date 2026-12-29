@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import fs, { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import { tempDir } from "../testkit/platform.ts";
@@ -23,6 +24,37 @@ test("concurrent preview reads share one conversion, keep poster separate and ne
   assert.equal(await readFile((await preview(record, "preview")).path, "utf8"), "preview");
   assert.equal(count, 3);
   assert.equal(await readFile(file, "utf8"), "source");
+});
+
+test("a read that looked before the preview was finished uses it instead of converting again", async (t) => {
+  await using tmp = tempDir();
+  const file = path.join(tmp.path, "original");
+  await writeFile(file, "source");
+  const real = fs.stat;
+  const { promise: finished, resolve: finish } = Promise.withResolvers<void>();
+  let looks = 0;
+  // The second read's look finds nothing, and only hears so once the first read is over.
+  const slow = t.mock.method(fs, "stat", async (at: string) => {
+    if (!at.endsWith(".preview") || ++looks !== 2) return real(at);
+    await finished;
+    throw new Error("not there when it looked");
+  });
+  syncBuiltinESMExports();
+  try {
+    let count = 0;
+    const preview = chatPreviews(tmp.path, async (_, out) => {
+      count++;
+      await writeFile(out, "made");
+    });
+    const record = { id: "med_late", kind: "file" as const, created_at: "", mime: "video/mp4", bytes: 6, path: file };
+    const first = preview(record, "preview").finally(finish);
+    const [a, b] = await Promise.all([first, preview(record, "preview")]);
+    assert.deepEqual(b, a);
+    assert.equal(count, 1);
+  } finally {
+    slow.mock.restore();
+    syncBuiltinESMExports();
+  }
 });
 
 test("a conversion cut short by a stopped core leaves nothing behind once APX makes another", async () => {

@@ -34,6 +34,10 @@ From then on new commits must be public-safe as they are made: `pnpm check:commi
 yet (or a range: `pnpm check:commits HEAD^..HEAD` for only the last commit), and `verify` runs it over the commits each push or pull request brings
 to the public repo ([D-087](DECISIONS.md#d-087)).
 
+GitHub's own merge buttons (and `gh pr merge`) sign the commit they make with the account's address, not the one git
+uses here, unless the account keeps its address private. Bring a branch into `main` by fast-forward from a checkout
+(`git push origin <branch>:main`), so the commit that was checked is the one that lands.
+
 ## Where v2 lives
 
 v2 is `main` of the public repo (`agentprojectcontext/apx`) since 2.11.0, and its releases are GitHub's "Latest"
