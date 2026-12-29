@@ -10,10 +10,7 @@ import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.util.UUID
 
-/**
- * When a trip starts and ends. The sources report in (the listener: Android Auto and Maps; the car connection; a
- * test trip from the app) and this decides: a trip starts with the first source and ends when all are down.
- */
+/** A persisted trip id is not evidence of a live connection. */
 object TripController {
   private const val TAG = "ApxCar"
 
@@ -28,7 +25,7 @@ object TripController {
   fun update(context: Context, change: (TripSources) -> TripSources, destination: String? = null) {
     val app = context.applicationContext
     val prefs = CarPrefs(app)
-    val next = change(sources)
+    val next = if (prefs.active) change(sources) else TripSources()
     val changed = next != sources
     val disconnected = sources.car && !next.car
     sources = next
@@ -37,6 +34,7 @@ object TripController {
       if (changed) publishStatus(app)
       return
     }
+    if (prefs.tripActive && next.any && prefs.tripSource != next.source) end(app)
     when (val decision = next.decide(prefs.tripActive)) {
       is TripSources.Change.Start -> start(app, decision.source, destination.orEmpty())
       TripSources.Change.End -> end(app)
@@ -105,18 +103,25 @@ object TripController {
    */
   fun resume(context: Context) {
     val prefs = CarPrefs(context)
-    if (prefs.active && prefs.tripActive) TripLocationService.start(context)
+    if (canTrack(prefs)) TripLocationService.start(context)
   }
 
+  internal fun canTrack(prefs: CarPrefs): Boolean =
+    prefs.active && prefs.tripActive && sources.permits(prefs.tripSource) &&
+      (prefs.tripSource == "manual" || CarProjection.current())
+
+  @Synchronized
   fun revokePrivacy(context: Context) {
     val app = context.applicationContext
     CarPrefs(app).setPrivacyBlocked(true)
     sources = TripSources()
     end(app)
+    CarProjection.refresh(app)
     publishStatus(app)
   }
 
   /** The app's configure(): turning off or unpairing stops everything. */
+  @Synchronized
   fun configure(context: Context, url: String, token: String, enabled: Boolean, lang: String, agentName: String?) {
     val app = context.applicationContext
     val prefs = CarPrefs(app)
@@ -129,22 +134,22 @@ object TripController {
         CarAlertStore.clear()
       }
       prefs.clear()
-      sources = sources.copy(test = false)
+      sources = TripSources()
+      CarProjection.refresh(app)
       publishStatus(app)
       return
     }
     prefs.configure(url, token, enabled, lang, agentName)
     CarNotifications.ensureChannels(app)
     if (!enabled) {
-      sources = sources.copy(test = false)
+      sources = TripSources()
       if (prefs.tripActive) end(app)
+      CarProjection.refresh(app)
       publishStatus(app)
       return
     }
-    // Sources are only known once the listener has read what is on screen; deciding before that would end a real
-    // trip right after the app restarts. Without the listener's access nothing can end a trip but this.
-    if (ApxCarListener.connected) ApxCarListener.refreshNow()
-    else if (!listenerGranted(app)) update(app, { it.withoutListener() })
+    CarProjection.refresh(app)
+    ApxCarListener.refreshNow()
     resume(app)
     publishStatus(app)
   }

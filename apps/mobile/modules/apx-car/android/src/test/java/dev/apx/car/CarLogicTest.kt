@@ -146,15 +146,36 @@ class CarTextTest {
 
 class TripSourcesTest {
   @Test
-  fun startsWithTheFirstSourceAndEndsWhenAllAreDown() {
-    assertEquals(TripSources.Change.Start("android_auto"), TripSources(auto = true).decide(false))
-    assertEquals(TripSources.Change.Start("maps"), TripSources(maps = true).decide(false))
+  fun notificationsCannotStartOrExtendTracking() {
+    for (outside in listOf(TripSources(maps = true), TripSources(auto = true), TripSources(auto = true, maps = true))) {
+      assertEquals(TripSources.Change.Keep, outside.decide(false))
+      assertEquals(TripSources.Change.End, outside.decide(true))
+    }
+  }
+
+  @Test fun onlyProjectionOrAnExplicitTestCanStart() {
     assertEquals(TripSources.Change.Start("manual"), TripSources(test = true).decide(false))
     assertEquals(TripSources.Change.Start("android_auto"), TripSources(carLink = true, maps = true).decide(false))
     // A route that ends while the car is connected keeps the trip.
-    assertEquals(TripSources.Change.Keep, TripSources(auto = true, maps = false).decide(true))
+    assertEquals(TripSources.Change.Keep, TripSources(carLink = true, maps = false).decide(true))
     assertEquals(TripSources.Change.End, TripSources().decide(true))
     assertEquals(TripSources.Change.Keep, TripSources().decide(false))
+  }
+
+  @Test fun aSavedIdOrAnOldManualTestCannotSurviveDisconnection() {
+    assertFalse(TripSources().permits("android_auto"))
+    assertFalse(TripSources().permits("manual"))
+    var state = TripSources(test = true, maps = true)
+    assertTrue(state.permits("manual"))
+    repeat(100) {
+      state = state.projection(true)
+      assertTrue(state.permits("android_auto"))
+      assertFalse(state.permits("manual"))
+      assertEquals(TripSources.Change.Keep, state.decide(true))
+      state = state.projection(false)
+      assertEquals(TripSources.Change.End, state.decide(true))
+      assertFalse(state.permits("android_auto"))
+    }
   }
 
   @Test fun aWidgetRowOpensTheSameDrivingRouteAsAnOffer() {

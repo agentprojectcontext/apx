@@ -24,6 +24,7 @@ import org.json.JSONObject
  */
 class TripLocationService : Service() {
   private lateinit var locations: LocationManager
+  private var session = ""
   private var lastUploadMs = 0L
   private var listening = false
   private var acceptedAfterNanos = 0L
@@ -34,6 +35,7 @@ class TripLocationService : Service() {
   // point: the last fix is sent again on a timer, under the same upload floor.
   private val heartbeat = object : Runnable {
     override fun run() {
+      if (!current()) return
       publish(lastFix)
       beat.postDelayed(this, HEARTBEAT_MS)
     }
@@ -41,6 +43,10 @@ class TripLocationService : Service() {
 
   private val privacyCheck = object : Runnable {
     override fun run() {
+      if (!current()) {
+        stopSelf()
+        return
+      }
       TripPrivacy.validate(this@TripLocationService, unreachable = {
         if (running) beat.postDelayed(this, PRIVACY_RETRY_MS)
       }) {
@@ -52,13 +58,13 @@ class TripLocationService : Service() {
   // The first check had no answer: no coordinates are read until one comes, tried again every PRIVACY_RETRY_MS.
   private val startCheck = object : Runnable {
     override fun run() {
-      if (running && !listening) startTrip()
+      if (current() && !listening) startTrip()
     }
   }
 
   private val listener = object : LocationListener {
     override fun onLocationChanged(location: Location) {
-      if (!running || location.elapsedRealtimeNanos < acceptedAfterNanos) return
+      if (!current() || !listening || location.elapsedRealtimeNanos < acceptedAfterNanos) return
       lastFix = location
       val prefs = CarPrefs(this@TripLocationService)
       point = TripPoint(prefs.tripId, prefs.tripPrivacyRevision, Location(location))
@@ -80,8 +86,8 @@ class TripLocationService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val prefs = CarPrefs(this)
-    if (!prefs.active || !prefs.tripActive) {
-      stopSelf()
+    if (!TripController.canTrack(prefs) || intent?.getStringExtra(EXTRA_TRIP) != prefs.tripId) {
+      stopSelf(startId)
       return START_NOT_STICKY
     }
     // Permission first: startForeground with the location type throws without it.
@@ -111,19 +117,25 @@ class TripLocationService : Service() {
     if (prefs.lastError == carString(R.string.apx_car_error_background) || prefs.lastError == carString(R.string.apx_car_error_location)) {
       prefs.setError(null)
     }
+    if (session != prefs.tripId) {
+      reset()
+      session = prefs.tripId
+    }
     running = true
     CarGreeting.update(this)
     if (!listening) startTrip()
     TripController.publishStatus(this)
-    // A low-memory kill does not end a drive; the listener does.
-    return START_STICKY
+    return START_NOT_STICKY
   }
 
   private fun startTrip() {
     TripPrivacy.validate(this, beginning = true, unreachable = {
       if (running) beat.postDelayed(startCheck, PRIVACY_RETRY_MS)
     }) {
-      if (!running || !CarPrefs(this).tripActive) return@validate
+      if (!current()) {
+        stopSelf()
+        return@validate
+      }
       acceptedAfterNanos = SystemClock.elapsedRealtimeNanos()
       requestUpdates()
       tracking = listening
@@ -136,7 +148,14 @@ class TripLocationService : Service() {
     }
   }
 
-  override fun onDestroy() {
+  private fun current(): Boolean {
+    val prefs = CarPrefs(this)
+    return running && session == prefs.tripId && TripController.canTrack(prefs)
+  }
+
+  private fun reset() {
+    session = ""
+    lastUploadMs = 0L
     beat.removeCallbacks(startCheck)
     beat.removeCallbacks(heartbeat)
     beat.removeCallbacks(privacyCheck)
@@ -150,6 +169,10 @@ class TripLocationService : Service() {
     running = false
     tracking = false
     point = null
+  }
+
+  override fun onDestroy() {
+    reset()
     super.onDestroy()
   }
 
@@ -170,7 +193,7 @@ class TripLocationService : Service() {
   private fun publish(location: Location?) {
     if (location == null) return
     val prefs = CarPrefs(this)
-    if (!prefs.active || !prefs.tripActive) {
+    if (!current()) {
       stopSelf()
       return
     }
@@ -204,6 +227,7 @@ class TripLocationService : Service() {
   }
 
   companion object {
+    private const val EXTRA_TRIP = "trip"
     private const val TAG = "ApxCar"
 
     // 30 s / 150 m: a geofence of a few hundred metres is not crossed between two samples at city speed, and a drive
@@ -232,14 +256,14 @@ class TripLocationService : Service() {
       val prefs = CarPrefs(context)
       if (!TripController.granted(context, Manifest.permission.ACCESS_FINE_LOCATION) &&
         !TripController.granted(context, Manifest.permission.ACCESS_COARSE_LOCATION)) return null
-      val current = point?.read(prefs.active && prefs.tripActive, tracking, prefs.tripId, prefs.tripPrivacyRevision)
+      val current = point?.read(TripController.canTrack(prefs), tracking, prefs.tripId, prefs.tripPrivacyRevision)
       return current?.let { Location(it) }
     }
 
     /** Starts it unless it already runs: a repeated start from the background would be refused for nothing. */
     fun start(context: Context) {
       val prefs = CarPrefs(context)
-      if (running || !prefs.active || !prefs.tripActive) return
+      if (running || !TripController.canTrack(prefs)) return
       // Checked here too: a service started in the foreground that then cannot go foreground is an error on Android.
       if (!TripController.granted(context, Manifest.permission.ACCESS_FINE_LOCATION) &&
         !TripController.granted(context, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -248,7 +272,7 @@ class TripLocationService : Service() {
         return
       }
       try {
-        ContextCompat.startForegroundService(context, Intent(context, TripLocationService::class.java))
+        ContextCompat.startForegroundService(context, Intent(context, TripLocationService::class.java).putExtra(EXTRA_TRIP, prefs.tripId))
       } catch (refused: RuntimeException) {
         Log.w(TAG, "location service not started: ${refused.javaClass.simpleName}")
         CarPrefs(context).setError(context.carString(R.string.apx_car_error_background))

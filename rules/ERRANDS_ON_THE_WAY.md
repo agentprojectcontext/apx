@@ -27,7 +27,7 @@ Both core and APK must be updated. The old APK has no remote GPS shutdown, altho
 phone (APK)                                 core                                     owner
 ───────────                                 ────                                     ─────
 ApxCarListener (notification listener)      car.trip_start ─┐                        Android Auto: APX car app
-  Android Auto session / Maps route  ─────▶ car.position ───┼─▶ trips, matcher ─────▶ phone: heads-up with answers
+  Live Android Auto projection       ─────▶ car.position ───┼─▶ trips, matcher ─────▶ phone: heads-up with answers
 TripLocationService (FGS, type location)    car.trip_end ───┘   providers (OSM,      panel: trip card (same answers)
   30 s / 150 m, posts over /rpc                                 Google), prefs       chat channel copy (optional)
 ApxCarAppService (androidx.car.app)  ◀────── car.trip, car.answer, car.errand
@@ -69,15 +69,16 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
   notification ID and the reply/mark-as-read actions Android Auto requires. A reply goes directly to the agent,
   whose response updates only this notice; it cannot accept an unrelated pending offer or change its conversation
   lines or topic. Existing offers and their replies remain unchanged. Trip teardown clears both notifications; neither writes chat history.
-  Listener loss invalidates its connection signals while preserving an independent car-app session or manual trip.
+  Listener loss ends automatic tracking unless the car screen still independently observes a live projection.
   `CarGreetingFlow` claims the trip before posting, persists that claim across service/app reconstruction, and resets
-  it on an observed disconnection so reconnecting during a Maps trip can notify again. Posting is serialized;
+  it on an observed disconnection so reconnecting can notify again. Posting is serialized;
   a denied app/channel permission or a posting failure releases the claim for a later connection update to retry.
   Neither the notice nor its
   Android permission bypasses the two errands opt-ins or the core's live privacy check.
-- A trip starts when the phone reports an Android Auto session or a Maps route (**v1**: the trip ends only when both
-  are down; a route that ends while the car is connected keeps the trip). `car.trip_start` is idempotent per
-  `trip_id` (a UUID made by the phone).
+- Only a live Android Auto projection starts or sustains an automatic trip. A Maps route, an ongoing Android Auto
+  notification, a screen alone or a saved trip ID is not a connection. A disconnect ends the trip locally even
+  when the core is offline. The explicit manual test ends when the phone app leaves the foreground or a projection
+  replaces it. `car.trip_start` is idempotent per `trip_id` (a UUID made by the phone).
 - `car.position` carries one point (lat, lon, accuracy, speed, heading, time) — never a track. The core keeps the
   last point on the trip row only. The answer carries the new offers, so the phone does not need a socket (**v1**: an
   offer must become buttons within a second; a phone in a tunnel cannot ask).
@@ -173,7 +174,10 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
 - Detection: a `NotificationListenerService` (special access the owner grants once) watches Android Auto's session
   notification (`com.google.android.projection.gearhead`, persistent by `FLAG_ONGOING_EVENT` **or**
   `FLAG_FOREGROUND_SERVICE` — **v1**: an A55 posts the latter only) and Google Maps' navigation notification.
-  Unrecognised wording from Android Auto still counts (locale independence, **v1**).
+  Notifications only prompt a connection check or provide destination context. `CarProjection` observes AndroidX
+  `CarConnection` while errands are enabled with a listener or car screen. During projection only, it asks for a
+  fresh snapshot every 10 seconds, allowing 5 seconds for the reply (subject to Android scheduling). Silence ends
+  tracking; the network privacy check is independent. No location polling is needed to detect a car.
 - Location: a foreground service of type `location`, started by the trip and stopped with it. Starting it from
   Android Auto while APX is in the background or the phone is locked also needs `ACCESS_BACKGROUND_LOCATION`
   on Android29+. Car mode lists this separately, explains why, and opens the permission request/settings only

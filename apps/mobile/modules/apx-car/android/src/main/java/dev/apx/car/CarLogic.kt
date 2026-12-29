@@ -120,28 +120,21 @@ object CarText {
   }
 }
 
-/**
- * The reasons this phone thinks the owner is driving. Each comes and goes on its own (a route can end while the car
- * stays connected), so a trip ends only when every one is down.
- */
+/** Notifications can supply destination context, never authority to track the phone. */
 data class TripSources(
   val auto: Boolean = false,
   val carLink: Boolean = false,
   val maps: Boolean = false,
   val test: Boolean = false,
-  val carApp: Boolean = false,
 ) {
-  val any: Boolean get() = car || maps || test
-  val car: Boolean get() = auto || carLink || carApp
+  val any: Boolean get() = car || test
+  val car: Boolean get() = carLink
 
-  fun withoutListener(): TripSources = copy(auto = false, carLink = false, maps = false)
+  fun projection(connected: Boolean): TripSources = copy(carLink = connected, test = test && !connected)
+  fun withoutListener(): TripSources = copy(auto = false, maps = false)
+  val source: String get() = if (car) "android_auto" else "manual"
 
-  /** CarTripSource for a new trip. */
-  val source: String get() = when {
-    car -> "android_auto"
-    maps -> "maps"
-    else -> "manual"
-  }
+  fun permits(tripSource: String): Boolean = any && source == tripSource
 
   sealed interface Change {
     data class Start(val source: String) : Change
