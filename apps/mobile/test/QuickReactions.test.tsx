@@ -5,6 +5,11 @@ import type { ApxClient, Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
 import { reactionPosition, useQuickReactions } from "../src/ui/QuickReactions";
 
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: async () => null,
+  getItem: () => null,
+  setItemAsync: jest.fn(async () => {}),
+}));
 jest.mock("../src/chat/mediaFiles", () => ({}));
 jest.mock("../src/ui/media/VideoCarousel", () => ({ VideoCarousel: () => null }));
 jest.mock(
@@ -58,7 +63,15 @@ test("a tap only reveals reactions, movement and outside taps dismiss for free",
   const show = () => fireEvent.press(ui.getByText("Answer"), tap);
   for (const action of ["touchStart", "touchMove"]) {
     await show();
-    expect(ui.getAllByRole("button")).toHaveLength(6);
+    expect(ui.getAllByRole("button")).toHaveLength(14);
+    const row = ui.getByTestId("reaction-strip");
+    await fireEvent(row, "layout", { nativeEvent: { layout: { width: 284 } } });
+    await fireEvent(row, "contentSizeChange", 616, 48);
+    expect(ui.getByTestId("fade-right")).toBeTruthy();
+    expect(ui.queryByTestId("fade-left")).toBeNull();
+    await fireEvent.scroll(row, { nativeEvent: { contentOffset: { x: 332, y: 0 } } });
+    expect(ui.getByTestId("fade-left")).toBeTruthy();
+    expect(ui.queryByTestId("fade-right")).toBeNull();
     expect(ui.queryByText(t("copyText"))).toBeNull();
     await fireEvent(ui.getByTestId("chat"), action);
     expect(ui.queryByTestId("quick-reactions")).toBeNull();

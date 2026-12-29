@@ -14,7 +14,10 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!anchor) return;
-    const close = () => setAnchor(null);
+    const close = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest(".reaction-choices")) return;
+      setAnchor(null);
+    };
     // A button stays anchored through layout changes (e.g. the first-reaction guide); a pointer doesn't.
     const event = anchor === "button" || anchor instanceof HTMLElement ? "wheel" : "scroll";
     window.addEventListener(event, close, true);
