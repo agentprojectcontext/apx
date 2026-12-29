@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
 import { View as Box, type View } from "react-native";
 import { t } from "../src/i18n";
 import type { ApxClient, Message } from "../src/protocol";
@@ -51,7 +51,12 @@ function Chat({ client }: { client: ApxClient }) {
         runState="working"
         message={{
           ...answer,
-          parts: [...answer.parts, { type: "notice", level: "info", code: "memory.saved", text: "Saved" }],
+          reactions: [{ by: "owner", emoji: "👍" }],
+          parts: [
+            ...answer.parts,
+            { type: "notice", level: "info", code: "memory.saved", text: "Saved" },
+            { type: "plan", steps: [{ step: "Check", state: "doing" }] },
+          ],
         }}
         agents={[]}
         client={client}
@@ -67,7 +72,7 @@ test("a tap only reveals reactions, movement and outside taps dismiss for free",
   const show = () => fireEvent.press(ui.getByText("Answer"), tap);
   for (const action of ["touchStart", "touchMove"]) {
     await show();
-    expect(ui.getAllByRole("button")).toHaveLength(14);
+    expect(within(ui.getByTestId("quick-reactions")).getAllByRole("button")).toHaveLength(14);
     const row = ui.getByTestId("reaction-strip");
     await fireEvent(row, "layout", { nativeEvent: { layout: { width: 284 } } });
     await fireEvent(row, "contentSizeChange", 616, 48);
@@ -81,7 +86,9 @@ test("a tap only reveals reactions, movement and outside taps dismiss for free",
     expect(ui.queryByTestId("quick-reactions")).toBeNull();
   }
   expect(call).not.toHaveBeenCalled();
-  await show();
+  const badge = ui.getByTestId("text-reaction");
+  expect(badge).toHaveStyle({ position: "absolute", left: 6, bottom: 0 });
+  await fireEvent.press(badge, tap);
   await fireEvent.press(ui.getByRole("button", { name: `${t("reactAnswer")} ❤️` }));
   expect(call).toHaveBeenCalledWith("threads.react", { thread: "chat", message: "one", emoji: "❤️" });
   expect(ui.queryByTestId("quick-reactions")).toBeNull();

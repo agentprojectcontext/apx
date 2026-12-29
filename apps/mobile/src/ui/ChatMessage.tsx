@@ -1,5 +1,5 @@
 import { type ReactNode, useContext, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { type GestureResponderEvent, Pressable, Text, View } from "react-native";
 import { DocumentNavigation } from "../chat/documents";
 import { linkedTasks, parseMarkdown, plainText } from "../chat/markdown";
 import { type MediaItem, mediaRows } from "../chat/media";
@@ -195,6 +195,20 @@ export function ChatMessage({
     const r = await client.call("setup.onboard", { step, answer: said });
     if (r.say) await send(r.say);
   };
+  const chatAgent = agents.find((one) => one.id === thread?.agent_ids[0])?.name;
+  const marks = message.reactions?.length ? <Reactions list={message.reactions} agentName={chatAgent ?? name} /> : null;
+  const anchor =
+    marks && author.kind !== "person" && !event
+      ? rows
+          .filter(
+            (row) =>
+              row.kind === "part" &&
+              row.part.type === "text" &&
+              row.part.text.trim() &&
+              (mine || !isSkipAnswer(row.part.text)),
+          )
+          .at(-1)
+      : undefined;
   const body: ReactNode[] = rows.map((row) => {
     const key = row.key;
     if (row.kind === "images")
@@ -210,7 +224,7 @@ export function ChatMessage({
     if (row.kind === "media") return <MediaRow key={key} item={row.item} onMenu={menu} />;
     const part = row.part;
     switch (part.type) {
-      case "text":
+      case "text": {
         if (!part.text.trim()) return null;
         // SKIP is the agent saying there was nothing worth telling, not words for the owner.
         if (!mine && isSkipAnswer(part.text))
@@ -224,14 +238,23 @@ export function ChatMessage({
           const { subject, body } = receivedMail(part.text);
           return <EmailCard key={key} mail={{ to: [], cc: [], from: author.name, subject, date: "", body }} />;
         }
-        return (
+        const react =
+          reactionClient && quickReact
+            ? (e: GestureResponderEvent) => quickReact(e, message, reactionClient)
+            : undefined;
+        const bubble = (
           <Pressable
             key={key}
-            accessibilityHint={reactionClient && quickReact ? t("quickReactionHint") : t("messageMenuHint")}
-            onPress={reactionClient && quickReact ? (e) => quickReact(e, message, reactionClient) : undefined}
+            accessibilityHint={react ? t("quickReactionHint") : t("messageMenuHint")}
+            onPress={react}
             onLongPress={() => setOpen({ kind: "text" })}
             delayLongPress={350}
-            style={({ pressed }) => [s.bubble, mine ? s.mineBox : s.theirs, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [
+              s.bubble,
+              mine ? s.mineBox : s.theirs,
+              row === anchor && s.marked,
+              pressed && { opacity: 0.85 },
+            ]}
           >
             {mine ? (
               <Text style={s.mineText}>{part.text}</Text>
@@ -240,6 +263,24 @@ export function ChatMessage({
             )}
           </Pressable>
         );
+        if (row !== anchor) return bubble;
+        return (
+          <View key={key} style={[!mine && s.theirs, s.anchor]}>
+            {bubble}
+            <Pressable
+              testID="text-reaction"
+              disabled={!react}
+              onPress={react}
+              hitSlop={6}
+              accessibilityRole={react ? "button" : undefined}
+              accessibilityLabel={react ? t("reactionOwner") : undefined}
+              style={[s.badge, mine ? { right: 6 } : { left: 6 }]}
+            >
+              {marks}
+            </Pressable>
+          </View>
+        );
+      }
       case "input":
         return <InputCard client={client} key={key} part={part} respond={respond} />;
       case "notice":
@@ -370,8 +411,6 @@ export function ChatMessage({
       ?.project_id;
     return id ? projects?.find((one) => one.id === id)?.name : undefined;
   })();
-  // An emoji "by the agent" is the chat's own agent's, whoever wrote the message.
-  const chatAgent = agents.find((one) => one.id === thread?.agent_ids[0])?.name;
   const ticks = message.delivery ? <DeliveryTicks state={message.delivery} /> : null;
   const taken = useTaken(message);
   // The engine notes when the agent's own model did not answer and a fallback did.
@@ -395,7 +434,7 @@ export function ChatMessage({
         ) : (
           content
         )}
-        {message.reactions?.length ? <Reactions list={message.reactions} agentName={chatAgent ?? name} /> : null}
+        {!anchor && marks}
         {mine ? (
           <>
             {message.waiting && queue ? (
@@ -455,6 +494,9 @@ const useStyles = makeStyles((theme) => ({
   mineWrap: { alignSelf: "flex-end", alignItems: "flex-end", maxWidth: "82%" },
   theirsWrap: { alignSelf: "stretch", alignItems: "flex-start" },
   bubble: { paddingVertical: 11, paddingHorizontal: 14, overflow: "hidden" },
+  anchor: { paddingBottom: 12, minWidth: 44 },
+  marked: { paddingBottom: 15 },
+  badge: { position: "absolute", bottom: 0, height: 24, justifyContent: "center" },
   // As in the panel: only the owner's words sit in a quiet bubble; the agent writes on the chat itself, full width.
   mineBox: {
     backgroundColor: theme.fillStrong,
