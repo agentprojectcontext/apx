@@ -653,6 +653,7 @@ export const en = {
   copyText: "Copy",
   selectText: "Select text",
   shareText: "Share",
+  quickReactionHint: "Tap to react. Hold to copy or share.",
   messageMenuHint: "Long press to copy or share",
   mediaOptions: "Options",
   fullScreen: "Full screen",

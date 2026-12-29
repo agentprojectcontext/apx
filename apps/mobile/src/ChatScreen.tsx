@@ -66,6 +66,7 @@ import { OpenChat } from "./ui/Markdown";
 import { ModelSheet } from "./ui/ModelSheet";
 import { MediaClient } from "./ui/media/context";
 import { PersonAvatar } from "./ui/PersonAvatar";
+import { useQuickReactions } from "./ui/QuickReactions";
 import { makeStyles, useTheme } from "./ui/theme";
 
 /** Where to show a chat from: one of its messages, or a moment. */
@@ -174,6 +175,7 @@ export function ChatScreen({
   });
   const list = useRef<FlatList<TranscriptRow>>(null);
   const answers = useAnswerVisibility(list);
+  const reactions = useQuickReactions(answers.viewport, thread.id);
   // The messages are drawn once the screen has slid in: the slide starts at once instead of after the whole list.
   const [settled, setSettled] = useState(false);
   useEffect(() => {
@@ -332,7 +334,7 @@ export function ChatScreen({
     </View>
   ) : null;
   return (
-    <Page composer>
+    <Page composer onTouchStart={reactions.close}>
       <TopBar title={title} back={onBack} actions={actions}>
         <Pressable
           accessibilityRole="button"
@@ -419,7 +421,15 @@ export function ChatScreen({
         <OpenChat.Provider value={onOpenThread}>
           <MediaClient.Provider value={live.client}>
             <AnswerVisibility.Provider value={answers.focus}>
-              <View ref={answers.viewport} style={s.messages} onLayout={answers.reveal} collapsable={false}>
+              <View
+                ref={answers.viewport}
+                style={s.messages}
+                onLayout={() => {
+                  reactions.close();
+                  answers.reveal();
+                }}
+                collapsable={false}
+              >
                 <FlatList
                   ref={list}
                   inverted
@@ -431,7 +441,10 @@ export function ChatScreen({
                     list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
                     setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5 }), 120);
                   }}
-                  onScroll={answers.onScroll}
+                  onScroll={(e) => {
+                    reactions.close();
+                    answers.onScroll(e);
+                  }}
                   onScrollBeginDrag={answers.onScrollBeginDrag}
                   scrollEventThrottle={16}
                   keyboardShouldPersistTaps="handled"
@@ -468,6 +481,7 @@ export function ChatScreen({
                     ) : (
                       <View style={item.message.id === flash ? s.flash : undefined}>
                         <ChatMessage
+                          quickReact={reactions.open}
                           message={item.message}
                           agents={agents}
                           waiting={live.state === "input-required"}
@@ -499,6 +513,7 @@ export function ChatScreen({
                     )
                   }
                 />
+                {reactions.bubble}
                 <Fade edge="bottom" />
                 {answers.showLatest ? (
                   <IconButton icon="ArrowDown" label={t("goToLatest")} onPress={answers.goToLatest} style={s.latest} />

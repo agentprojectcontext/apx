@@ -45,6 +45,7 @@ import { MediaSheet } from "./media/MediaSheet";
 import { MediaViewer } from "./media/MediaViewer";
 import { VideoCarousel } from "./media/VideoCarousel";
 import { PersonAvatar } from "./PersonAvatar";
+import type { ShowReactions } from "./QuickReactions";
 import { ReactionPicker } from "./ReactionPicker";
 import { makeStyles, useTheme } from "./theme";
 
@@ -88,9 +89,11 @@ export function ChatMessage({
   queue,
   showPlan = true,
   restartSuperseded = false,
+  quickReact,
   hatChat,
 }: {
   message: Message;
+  quickReact?: ShowReactions;
   /** Where a hat written here can be put on. */
   hatChat?: HatChat | undefined;
   agents: Agent[];
@@ -175,6 +178,7 @@ export function ChatMessage({
     rows.length > 0 &&
     rows.every((row) => row.kind === "part" && isRestartNotice(row.part));
   const skills = event ? undefined : message.parts.find((part) => part.type === "skills");
+  const reactionClient = client && thread && !live && !event && canReact(thread, message) ? client : undefined;
   const [open, setOpen] = useState<Open>();
   // A copy is the message's words as they read: the owner's as typed, an agent's without the markdown marks.
   const words = () => {
@@ -221,7 +225,8 @@ export function ChatMessage({
         return (
           <Pressable
             key={key}
-            accessibilityHint={t("messageMenuHint")}
+            accessibilityHint={reactionClient && quickReact ? t("quickReactionHint") : t("messageMenuHint")}
+            onPress={reactionClient && quickReact ? (e) => quickReact(e, message, reactionClient) : undefined}
             onLongPress={() => setOpen({ kind: "text" })}
             delayLongPress={350}
             style={({ pressed }) => [s.bubble, mine ? s.mineBox : s.theirs, pressed && { opacity: 0.85 }]}
@@ -424,8 +429,8 @@ export function ChatMessage({
         {open?.kind === "text" ? (
           <MessageSheet
             reactions={
-              client && thread && !live && !event && canReact(thread, message) ? (
-                <ReactionPicker client={client} message={message} close={() => setOpen(undefined)} />
+              reactionClient ? (
+                <ReactionPicker client={reactionClient} message={message} close={() => setOpen(undefined)} />
               ) : null
             }
             text={words()}

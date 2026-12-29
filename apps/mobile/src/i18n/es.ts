@@ -660,6 +660,7 @@ export const es: Record<Key, string> = {
   copyText: "Copiar",
   selectText: "Seleccionar texto",
   shareText: "Compartir",
+  quickReactionHint: "Tocá para reaccionar. Mantené apretado para copiar o compartir.",
   messageMenuHint: "Mantené apretado para copiar o compartir",
   mediaOptions: "Opciones",
   fullScreen: "Pantalla completa",
