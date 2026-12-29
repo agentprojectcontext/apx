@@ -28,9 +28,8 @@ const WHY: Record<Kind, MessageKey> = {
 };
 
 /**
- * The skills of this turn, as chips over the answer: given whole (asked with /name), recommended (blue when very
- * close), or only weighed. Each one
- * opens a card saying what it cost the context, with a link to the skill.
+ * Skills shown over the answer: given whole (asked with /name), recommended, or only weighed.
+ * Each chip opens a card explaining what reached the agent, with a link to the skill.
  */
 export function SkillsPart({ part, projectId }: { part: SkillsPart; projectId: string | undefined }) {
   const t = useT();
@@ -61,7 +60,8 @@ export function SkillsPart({ part, projectId }: { part: SkillsPart; projectId: s
       {chips.map((c) => (
         <Popover
           key={`${c.kind}:${c.name}`}
-          width={300}
+          width={320}
+          className="skillcard-popover"
           label={c.name}
           trigger={
             <button type="button" className={`skillchip is-${c.kind}`}>

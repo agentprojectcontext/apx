@@ -105,11 +105,14 @@
   min-height: 0;
   flex: 1;
 }
+.turn__skills:has(.skillchip:not(.is-loaded)) .turn__skillsicon {
+  color: var(--apx-fg-muted);
+}
 .skillchip {
   font: inherit;
   font-family: var(--apx-font-mono);
   line-height: 18px;
-  color: var(--apx-info-soft-fg);
+  color: var(--apx-fg-muted);
   background: transparent;
   border: 1px dashed var(--apx-border-strong);
   border-radius: var(--apx-control-radius);
@@ -117,6 +120,7 @@
   cursor: pointer;
 }
 .skillchip.is-loaded {
+  color: var(--apx-info-soft-fg);
   border-style: solid;
   border-color: transparent;
   background: color-mix(in srgb, currentColor 14%, transparent);
@@ -135,10 +139,16 @@
   opacity: 1;
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
+.apx-popover.skillcard-popover {
+  max-height: var(--available-height, calc(100dvh - 24px));
+  padding: var(--apx-space-4);
+  overflow-y: auto;
+}
 .skillcard {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-wrap: anywhere;
 }
 .skillcard__head {
   display: flex;
