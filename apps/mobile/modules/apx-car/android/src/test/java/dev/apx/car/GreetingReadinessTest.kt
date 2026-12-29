@@ -23,7 +23,7 @@ class GreetingReadinessTest {
     val flow = CarGreetingFlow({ claim }, { claim = it }, { events.add("play") }, { events.add("stop") })
     var sources = TripSources(auto = true, carLink = true, maps = true, test = true)
     flow.update(true, "trip", sources.car)
-    sources = sources.withoutListener()
+    sources = sources.withoutListener().projection(false)
     assertFalse(sources.car)
     assertFalse(sources.maps)
     assertEquals(TripSources.Change.Keep, sources.decide(true))
@@ -35,14 +35,13 @@ class GreetingReadinessTest {
     assertEquals(listOf("play", "stop", "stop", "play"), events)
   }
 
-  @Test fun losingListenerPreservesIndependentCarAppConnection() {
-    val sources = TripSources(auto = true, carLink = true, maps = true, carApp = true).withoutListener()
+  @Test fun losingNotificationsDoesNotInvalidateAnIndependentlyObservedProjection() {
+    val sources = TripSources(auto = true, carLink = true, maps = true).withoutListener()
     assertTrue(sources.car)
-    assertTrue(sources.carApp)
     assertFalse(sources.auto)
-    assertFalse(sources.carLink)
+    assertTrue(sources.carLink)
     assertEquals(TripSources.Change.Keep, sources.decide(true))
-    assertEquals(TripSources.Change.End, sources.copy(carApp = false).decide(true))
+    assertEquals(TripSources.Change.End, sources.projection(false).decide(true))
   }
 
   @Test fun disconnectBeforeForegroundCannotQueueAGreeting() {

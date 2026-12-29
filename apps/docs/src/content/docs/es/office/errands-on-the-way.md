@@ -13,22 +13,22 @@ Empieza apagado. Hasta que lo prendas, el celular no corre nada en segundo plano
 
 - La app de APX en un celular Android, emparejada con tu APX ([Tu celular](/es/devices/phone/)). Funciona igual
   cuando APX corre en un servidor: el celular le habla con su propia clave y la app no tiene que estar abierta.
-- Android Auto en el auto, o Google Maps navegando: cualquiera de los dos le dice a APX que estás manejando.
+- Una conexión con Android Auto. Maps puede aportar el destino, pero navegar no inicia un viaje por sí solo.
 
 ## Prenderlo
 
 1. Abrí **Ajustes › En el auto** en APX en tu computadora y activá **Recados en todos los teléfonos**.
 2. En cada Android que deba participar, activá **Usar este teléfono para recados**. Los dos interruptores son independientes y empiezan apagados. **Ajustes › Privacidad › Ubicación durante viajes** también debe permitir compartirla.
-3. Permití lo que pide la lista, un toque cada uno: **Leer notificaciones** (así APX ve que se conectó Android Auto o
-   que Maps empezó una ruta), **Ubicación**, **Ubicación con APX cerrada** y **Notificaciones**.
+3. Permití lo que pide la lista, un toque cada uno: **Leer notificaciones** (para detectar Android Auto y
+   leer el destino de Maps), **Ubicación**, **Ubicación con APX cerrada** y **Notificaciones**.
    La ubicación en segundo plano tiene su propia explicación y confirmación antes de abrir los permisos de Android.
    Permití la ubicación siempre para que conectar el auto inicie un viaje con APX en segundo plano o el teléfono
    bloqueado. Si no lo permitís, ese punto sigue pendiente; abrir APX todavía puede iniciar el viaje. Este permiso
    de Android no prende ninguno de los interruptores de recados ni **Ubicación durante viajes**, ni comparte tu
    posición fuera de un viaje autorizado para recados. Podés revocarlo en los permisos de la app en Android.
-4. Probalo sin manejar: **Probar sin auto** empieza un viaje de prueba desde donde estás.
+4. Probalo sin manejar: **Probar sin auto** usa tu ubicación hasta que detengas la prueba o salgas de la app.
 
-Apagá **Recados en todos los teléfonos** en la computadora para detenerlos en todas partes, o **Usar este teléfono para recados** en un teléfono para detener solo ese. La computadora también lista tus teléfonos en **Teléfonos**: **Apagar** detiene uno desde ahí, y se apaga en su próxima posición. Solo el teléfono vuelve a encenderse. Si pierde conexión, el teléfono mantiene el viaje y sigue cuando vuelve la conexión; solo apagar los recados o la ubicación durante viajes lo detiene. El corte remoto de GPS necesita el core y el APK en 2.18.1 o posterior; un APK anterior puede seguir usando GPS aunque el core actualizado descarte las posiciones. Mirá [Privacidad y telemetría](/es/reference/privacy/#la-ubicación-del-teléfono-se-elige-por-separado) para los límites de tiempo y compatibilidad.
+Apagá **Recados en todos los teléfonos** en la computadora para detenerlos en todas partes, o **Usar este teléfono para recados** en un teléfono para detener solo ese. La computadora también lista tus teléfonos en **Teléfonos**: **Apagar** detiene uno desde ahí, y se apaga en su próxima posición. Solo el teléfono vuelve a encenderse. Perder internet no termina un viaje autorizado. Al desconectar Android Auto, el teléfono detiene el seguimiento automático, incluso sin internet y aunque Maps siga abierto. El corte remoto de GPS necesita el core y el APK en 2.18.1 o posterior; un APK anterior puede seguir usando GPS aunque el core actualizado descarte las posiciones. Mirá [Privacidad y telemetría](/es/reference/privacy/#la-ubicación-del-teléfono-se-elige-por-separado) para los límites de tiempo y compatibilidad.
 
 En el panel, **Ajustes › En el auto** tiene el resto: con cuánta anticipación querés enterarte de un lugar, de dónde
 salen los lugares y si también querés el aviso en tu chat (Telegram, WhatsApp…).

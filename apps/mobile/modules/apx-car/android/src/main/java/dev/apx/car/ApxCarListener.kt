@@ -9,34 +9,18 @@ import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import androidx.car.app.connection.CarConnection
-import androidx.lifecycle.Observer
 
-/**
- * Sees the owner start driving: Android Auto's session notification and Google Maps' navigation notification, two
- * independent sources (special access the owner grants once). It reads nothing else, and nothing while car mode is
- * off. While its process is alive the car connection (androidx.car.app) counts as a third signal.
- */
+/** Notifications supply route context. Only a live projection can start automatic tracking. */
 class ApxCarListener : NotificationListenerService() {
   private val main = Handler(Looper.getMainLooper())
   private val confirm = Runnable { refresh(confirmed = true) }
   private val recheck = Runnable { refresh(confirmed = false) }
-  private var carConnection: CarConnection? = null
-  private val carObserver = Observer<Int> { type ->
-    val projecting = type == CarConnection.CONNECTION_TYPE_PROJECTION
-    if (instance === this && CarPrefs(this).active) TripController.update(this, { it.copy(carLink = projecting) })
-  }
 
   override fun onListenerConnected() {
     super.onListenerConnected()
     instance = this
-    // Notifications first: the car connection's first report must not end a trip they still show.
+    CarProjection.refresh(applicationContext)
     refresh(confirmed = true)
-    try {
-      carConnection = CarConnection(applicationContext).also { it.type.observeForever(carObserver) }
-    } catch (error: RuntimeException) {
-      Log.w(TAG, "car connection unavailable: ${error.javaClass.simpleName}")
-    }
   }
 
   override fun onListenerDisconnected() {
@@ -52,11 +36,10 @@ class ApxCarListener : NotificationListenerService() {
   private fun stopWatching() {
     if (instance === this) {
       instance = null
+      CarProjection.refresh(applicationContext)
       TripController.update(this, { it.withoutListener() })
     }
     main.removeCallbacksAndMessages(null)
-    carConnection?.type?.removeObserver(carObserver)
-    carConnection = null
   }
 
   override fun onNotificationPosted(item: StatusBarNotification) {
@@ -77,7 +60,7 @@ class ApxCarListener : NotificationListenerService() {
    * down 4 s later (Maps and Android Auto replace their notifications as they go).
    */
   private fun refresh(confirmed: Boolean) {
-    if (!CarPrefs(this).active) return
+    if (instance !== this || !CarPrefs(this).active) return
     val active = try {
       activeNotifications ?: emptyArray()
     } catch (error: RuntimeException) {
@@ -93,6 +76,7 @@ class ApxCarListener : NotificationListenerService() {
     }
     val maps = route != null
     val current = TripController.sources()
+    if (auto && !current.auto && !current.car) CarProjection.refresh(applicationContext)
     val wentDown = (current.auto && !auto) || (current.maps && !maps)
     if (wentDown && !confirmed) {
       main.removeCallbacks(confirm)
@@ -105,9 +89,9 @@ class ApxCarListener : NotificationListenerService() {
     }
     main.removeCallbacks(confirm)
     TripController.update(this, { it.copy(auto = auto, maps = maps) }, route?.let(::destination))
-    // Maps may stop updating a route it no longer runs; look again before it goes stale.
+    // Only a connected car needs periodic destination updates.
     main.removeCallbacks(recheck)
-    if (maps) main.postDelayed(recheck, RECHECK_MS)
+    if (maps && TripController.sources().car) main.postDelayed(recheck, RECHECK_MS)
   }
 
   private fun isAutoSession(item: StatusBarNotification): Boolean {
