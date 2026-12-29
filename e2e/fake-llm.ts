@@ -241,6 +241,12 @@ function toolCall(messages: Message[], said: string): { name: string; arguments:
     ][sinceOwner.filter((m) => m.role === "tool").length];
   }
   if (messages.at(-1)?.role === "tool") return undefined;
+  const launch = /^think first about the (\w+) launch$/i.exec(said)?.[1];
+  if (launch)
+    return {
+      name: "plan",
+      arguments: JSON.stringify({ steps: `- [~] Review the ${launch} launch dates\n- [ ] Prepare the announcement` }),
+    };
   if (KEEP_GOING.test(said))
     return {
       name: "delegate",
@@ -558,6 +564,10 @@ export async function fakeLlm() {
               send({ id: "fake", choices: [{ index: 0, delta: { content: part }, finish_reason: null }] });
             end();
           };
+          if (streamGates.has(said)) {
+            streamGates.set(said, () => next(0));
+            return;
+          }
           return next(0);
         }
         // A held stream advances only after the browser has observed its partial answer.

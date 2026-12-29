@@ -215,6 +215,10 @@
 .transcript__activity--thinking > .apx-activity {
   flex: none;
 }
+.transcript__activity--thinking .apx-activity__pill {
+  height: 26px;
+  font-size: var(--apx-text-sm);
+}
 .transcript__thinking {
   flex: 0 1 auto;
   min-width: 0;
