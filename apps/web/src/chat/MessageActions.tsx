@@ -1,6 +1,6 @@
 // The controls under one bubble: copy its words, quote or answer it (in a task), fork the chat from it, read it aloud.
 import type { Message as Msg, Thread } from "@apx/protocol";
-import { IconButton, Icons, Spinner, Tooltip } from "@apx/ui";
+import { Button, IconButton, Icons, Spinner, Tooltip } from "@apx/ui";
 import { type ReactNode, useContext, useEffect, useState } from "react";
 import { DeliveryTicks } from "../channels/MessageMarks.tsx";
 import { shortWhen } from "../common/format.ts";
@@ -59,17 +59,7 @@ export function MessageActions({
           )}
         </>
       )}
-      {!pending && canFork(thread) && (
-        <IconButton
-          size="sm"
-          label={t("msg.fork")}
-          icon={<Icons.GitBranch size={13} />}
-          onClick={async () => {
-            const id = await forkThread(thread.id, message.id, t("msg.forkTitle", { title: thread.title }));
-            if (id) go.thread(id);
-          }}
-        />
-      )}
+      {!pending && <ForkAnswer thread={thread} message={message} />}
       {speak && text.trim() && <ReadAloud text={text} speechKey={speechKey} />}
       {children}
       <Tooltip content={new Date(message.created_at).toLocaleString()}>
@@ -106,12 +96,45 @@ export function CopyButton({ text }: { text: string | (() => string) }) {
   );
 }
 
+export function ForkAnswer({ thread, message, close }: { thread: Thread; message: Msg; close?: () => void }) {
+  const t = useT();
+  if (!canFork(thread)) return null;
+  const fork = async () => {
+    close?.();
+    const id = await forkThread(thread.id, message.id, t("msg.forkTitle", { title: thread.title }));
+    if (id) go.thread(id);
+  };
+  return close ? (
+    <Button variant="ghost" leadingIcon={<Icons.GitBranch />} onClick={fork}>
+      {t("msg.fork")}
+    </Button>
+  ) : (
+    <IconButton size="sm" label={t("msg.fork")} icon={<Icons.GitBranch size={13} />} onClick={fork} />
+  );
+}
+
 /** With no voice set up it stays, crossed out, and says where to add one. */
-function ReadAloud({ text, speechKey }: { text: string; speechKey: string }) {
+export function ReadAloud({ text, speechKey, close }: { text: string; speechKey: string; close?: () => void }) {
   const t = useT();
   const ready = useSpeechReady();
   const state = useSpeaking(speechKey);
   if (ready === undefined) return null;
+  const toggle = () => {
+    close?.();
+    if (!ready) return notify(t("msg.noVoice"));
+    if (state) return stopSpeaking();
+    void speak(speechKey, text).catch((e) => notify(t("error.readAloud", { error: errText(e) })));
+  };
+  if (close)
+    return (
+      <Button
+        variant="ghost"
+        leadingIcon={!ready ? <Icons.VolumeOff /> : state ? <Icons.Square /> : <Icons.Volume2 />}
+        onClick={toggle}
+      >
+        {state ? t("msg.stopReading") : t("msg.readAloud")}
+      </Button>
+    );
   if (!ready)
     return (
       <IconButton
@@ -131,11 +154,7 @@ function ReadAloud({ text, speechKey }: { text: string; speechKey: string }) {
       icon={
         state === "loading" ? <Spinner size={13} /> : state ? <Icons.Square size={11} /> : <Icons.Volume2 size={13} />
       }
-      onClick={() =>
-        state
-          ? stopSpeaking()
-          : speak(speechKey, text).catch((e) => notify(t("error.readAloud", { error: errText(e) })))
-      }
+      onClick={toggle}
     />
   );
 }

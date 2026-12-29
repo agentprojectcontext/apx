@@ -7,6 +7,7 @@ import type { ContextRef } from "./contextRefs.ts";
 const ICON: Record<ContextRef["kind"], ReactNode> = {
   project: <Icons.Folder size={12} />,
   chat: <Icons.MessageCircle size={12} />,
+  message: <Icons.Quote size={12} />,
   task: <Icons.ListChecks size={12} />,
   file: <Icons.FileText size={12} />,
   widget: <Icons.LayoutGrid size={12} />,

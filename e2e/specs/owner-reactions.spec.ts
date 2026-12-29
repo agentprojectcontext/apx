@@ -71,7 +71,7 @@ test("right-click combines reactions and copy without covering the link menu", a
   const nativeMenu = (el: Element) =>
     el.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true, bubbles: true }));
   await text.click({ button: "right", position: { x: 10, y: 10 } });
-  await expect(choices.getByRole("button", { name: "Copiar respuesta" })).toBeVisible();
+  await expect(choices.getByRole("button", { name: "Copiar respuesta", exact: true })).toBeVisible();
   await text.locator("a").click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Copiar link" })).toBeVisible();
   await expect(choices).toBeHidden();
@@ -90,7 +90,10 @@ test("right-click combines reactions and copy without covering the link menu", a
   await choices.getByRole("button", { name: "Copiar selección" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-copied", "Got it: Right click example");
   await text.click({ button: "right", position: { x: 10, y: 10 } });
-  await choices.getByRole("button", { name: "Copiar respuesta" }).click();
+  await choices.getByRole("button", { name: "Copiar respuesta", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", "Got it: Right click example");
+  await text.click({ button: "right" });
+  await choices.getByRole("button", { name: "Copiar respuesta como Markdown" }).click();
   await expect(page.locator("body")).toHaveAttribute(
     "data-copied",
     "Got it: Right click [example](https://example.com)",
@@ -98,6 +101,13 @@ test("right-click combines reactions and copy without covering the link menu", a
   await page.evaluate(() => window.getSelection()?.removeAllRanges());
   await text.click({ button: "right" });
   await expect(choices).toBeVisible();
+  await expect(choices.getByRole("button", { name: "Leer en voz alta" })).toBeVisible();
+  await expect(choices.getByRole("button").last()).toHaveText("Bifurcar en un chat nuevo");
+  await choices.getByRole("button", { name: "Adjuntar mensaje como contexto" }).click();
+  await expect(page.locator(".ctxrefs__chip")).toContainText("Right click example");
+  await page.locator(".ctxrefs__remove").click();
+  await expect(page.locator(".ctxrefs__chip")).toHaveCount(0);
+  await text.click({ button: "right" });
   await text.dispatchEvent("scroll");
   await expect(choices).toBeHidden();
   await text.click({ button: "right" });

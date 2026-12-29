@@ -5,7 +5,14 @@
 }
 .apx-popover.reaction-choices:has(.answer-copy) {
   flex-direction: column;
+  width: min(287px, calc(100vw - 24px));
+  max-height: min(90dvh, var(--available-height, 90dvh));
+  overflow-y: auto;
   border-radius: var(--apx-radius-lg);
+}
+.answer-divider {
+  margin: 4px 0;
+  border-top: 1px solid var(--apx-border);
 }
 .answer-emojis {
   display: flex;
@@ -54,6 +61,13 @@
 }
 .reaction-choices .apx-iconbtn:hover {
   background: var(--apx-popup-hover, var(--apx-fill-hover));
+}
+.reaction-choices:has(.answer-copy) .answer-emojis {
+  flex: none;
+  width: 100%;
+}
+.reaction-choices:has(.answer-copy) .apx-iconbtn {
+  width: 42px;
 }
 @media (pointer: coarse) {
   .reaction-choices .apx-iconbtn {
