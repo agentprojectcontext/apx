@@ -75,7 +75,7 @@ export function useSlashMenu(o: {
     if (dollar) loadConnectors();
     if (at && hatted && !hats && project)
       void client.call("projects.hats", { project }).then(
-        (r) => setHats(r.hats),
+        (r) => setHats([...r.hats, ...r.mine]),
         () => {},
       );
     if (catalogLoad === "idle") void loadCatalog();
