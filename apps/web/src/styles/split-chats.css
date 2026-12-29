@@ -38,8 +38,10 @@
   min-width: 0;
 }
 
+/* One 1px line, shared by the windows on both sides. Its handle is wider and lies over them, with nothing to see. */
 .chatpanes__divider {
   z-index: 4;
+  background: var(--apx-border);
 }
 .chatpanes.is-placed > .chatpane,
 .chatpanes.is-placed > .chatpane__side,
@@ -50,43 +52,75 @@
 .chatpanes > .chatpane__side[hidden] {
   display: none;
 }
-.chatpanes__divider::before {
-  position: absolute;
-  background: var(--apx-border);
-  content: "";
-}
-.chatpanes__divider.is-row::before {
-  inset: 0 4px;
-}
-.chatpanes__divider.is-col::before {
-  inset: 4px 0;
-}
 .chatpanes__divider > .apx-resize--right {
-  right: 0;
+  right: -5px;
 }
 .chatpanes__divider > .apx-resize--top {
-  top: 0;
+  top: -5px;
 }
+.chatpanes__divider > .apx-resize::after {
+  display: none;
+}
+.chatpanes__divider:hover,
+.chatpanes__divider:active,
+.chatpanes__divider:has(:focus-visible) {
+  z-index: 7;
+  background: var(--apx-brand);
+}
+/* The active window: that same line, in colour, all the way round. */
+.chatpanes__active {
+  position: absolute;
+  z-index: 6;
+  border: 1px solid var(--apx-brand);
+  pointer-events: none;
+}
+/* Beside the chat list, the list's own border is the line. */
+.listcol + .chatpanes > .chatpanes__active.is-left {
+  margin-left: -1px;
+}
+/* At the sheet's corners it follows their curve instead of being cut by it. */
+.chatpanes__active.is-top.is-right {
+  border-top-right-radius: var(--sheet-corner, 0);
+}
+.chatpanes__active.is-bottom.is-right {
+  border-bottom-right-radius: var(--sheet-corner, 0);
+}
+.chatpanes:first-child > .chatpanes__active.is-top.is-left {
+  border-top-left-radius: var(--sheet-corner, 0);
+}
+.chatpanes:first-child > .chatpanes__active.is-bottom.is-left {
+  border-bottom-left-radius: var(--sheet-corner, 0);
+}
+/* The grip shows once the pointer or the keyboard is on the line; a touch screen has no hover to find it with. */
 .chatpanes__divider::after {
   position: absolute;
   top: 50%;
   left: 50%;
   z-index: 6;
-  width: 5px;
-  height: 30px;
+  width: 3px;
+  height: 28px;
   transform: translate(-50%, -50%);
   border-radius: var(--apx-radius-lg);
-  background: var(--apx-fg-muted);
+  background: var(--apx-brand);
+  opacity: 0;
+  transition: opacity 0.15s;
   pointer-events: none;
   content: "";
 }
 .chatpanes__divider.is-col::after {
-  width: 30px;
-  height: 5px;
+  width: 28px;
+  height: 3px;
 }
 .chatpanes__divider:hover::after,
-.chatpanes__divider:focus-within::after {
-  background: var(--apx-brand);
+.chatpanes__divider:active::after,
+.chatpanes__divider:has(:focus-visible)::after {
+  opacity: 1;
+}
+@media (hover: none) {
+  .chatpanes__divider::after {
+    background: var(--apx-border-strong, var(--apx-fg-muted));
+    opacity: 1;
+  }
 }
 
 /* The window's own row: move it, its name, close it. */
@@ -103,7 +137,6 @@
   font-size: var(--apx-text-xs);
 }
 .chatpane.is-active > .chatpane__bar {
-  box-shadow: inset 0 2px var(--apx-brand);
   color: var(--apx-fg);
 }
 .chatpane__grip {

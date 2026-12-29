@@ -1233,6 +1233,7 @@
   margin: 0 24px 24px;
   border: 1px solid var(--apx-border);
   border-radius: var(--apx-radius-lg);
+  --sheet-corner: calc(var(--apx-radius-lg) - 1px);
   overflow: hidden;
 }
 /* Without a switch above it (the base project's folder), the card keeps its distance from the tabs. */
