@@ -244,8 +244,8 @@ export function AgentTurn({
   }
   // The turn's words when it ends in a card rather than in words; undefined otherwise.
   const guide = message.reactions?.find((r) => r.by === "owner")?.guide;
-  const lastItem = items.at(-1);
-  const endsInCard = items.length > 1 && !(lastItem?.part.type === "text" && lastItem.segment?.kind !== "block");
+  const lastWords = items.findLastIndex((it) => it.part.type === "text" && it.segment?.kind !== "block");
+  const endsInCard = lastWords >= 0 && lastWords < items.length - 1;
   const tail = endsInCard
     ? items
         .filter((it) => it.part.type === "text" && it.segment?.kind !== "block")
@@ -294,7 +294,7 @@ export function AgentTurn({
             grouped={i > 0}
             meta={last ? meta : undefined}
             reactions={
-              last && message.reactions?.length ? (
+              (lastWords < 0 ? last : i === lastWords) && message.reactions?.length ? (
                 <ReactionList
                   list={message.reactions}
                   agentName={engine?.label ?? agent?.name ?? ""}

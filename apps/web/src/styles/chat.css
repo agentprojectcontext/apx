@@ -270,6 +270,16 @@
     pointer-events: auto;
   }
 }
+.turn .apx-msg__bubble > .apx-msg__reactions {
+  left: 6px;
+  right: auto;
+}
+.turn .apx-msg__bubble:has(> .apx-msg__reactions) {
+  margin-bottom: 10px;
+}
+.turn .apx-msg__bubble:has(> .apx-msg__reactions) > .apx-md {
+  padding-bottom: 13px;
+}
 .turn .apx-msg__reactions:has(.answer-vote) {
   padding: 0 3px;
   z-index: 1;
