@@ -7,7 +7,10 @@ import { ReactionChoices } from "../lazy.ts";
 /** Every text bubble in a turn shares the same reaction and the same picker. */
 export function useAnswerReactions(message: Message, enabled: boolean) {
   const t = useT();
-  const [anchor, setAnchor] = useState<"button" | { getBoundingClientRect: () => DOMRect } | null>(null);
+  const [anchor, setAnchor] = useState<
+    "button" | HTMLElement | { getBoundingClientRect: () => DOMRect; selection: string } | null
+  >(null);
+  const selection = anchor && typeof anchor === "object" && "selection" in anchor ? anchor.selection : undefined;
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!anchor) return;
@@ -16,7 +19,10 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
     const event = anchor === "button" || anchor instanceof HTMLElement ? "wheel" : "scroll";
     window.addEventListener(event, close, true);
     window.addEventListener("touchmove", close, true);
+    // A second context click (including on another message or image) replaces this picker.
+    window.addEventListener("contextmenu", close, true);
     return () => {
+      window.removeEventListener("contextmenu", close, true);
       window.removeEventListener(event, close, true);
       window.removeEventListener("touchmove", close, true);
     };
@@ -32,12 +38,16 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
       target.closest(
         'a, button, input, textarea, select, [contenteditable], [role="button"], pre, code, img, video, audio',
       ) ||
-      window.getSelection()?.type === "Range"
+      !event.currentTarget.contains(target)
     )
       return;
     event.preventDefault();
+    const range = window.getSelection();
+    const body = target.closest(".apx-md");
+    const selected =
+      range && body?.contains(range.anchorNode) && body.contains(range.focusNode) ? range.toString() : "";
     const rect = new DOMRect(event.clientX, event.clientY - 8, 0, 16);
-    setAnchor({ getBoundingClientRect: () => rect });
+    setAnchor({ getBoundingClientRect: () => rect, selection: selected });
   };
   const button = enabled && (
     <Popover
@@ -59,7 +69,7 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
       }
     >
       <Suspense fallback={null}>
-        <ReactionChoices message={message} close={() => setAnchor(null)} setBusy={setBusy} />
+        <ReactionChoices selection={selection} message={message} close={() => setAnchor(null)} setBusy={setBusy} />
       </Suspense>
     </Popover>
   );

@@ -203,8 +203,8 @@ export const NEWS: readonly NewsEntry[] = [
     since: "2.22.0",
     title: { en: "React to an answer", es: "Reaccioná a una respuesta" },
     about: {
-      en: "Right-click a reply, use the smile below it or tap the text on your phone. Pick the same emoji to remove it.",
-      es: "Hacé clic derecho en la respuesta, usá la carita de abajo o tocá el texto en el celular. Elegí el mismo emoji para quitarlo.",
+      en: "Right-click the text to react or copy. Use the smile or click your emoji to change or remove it. On your phone, tap the reply.",
+      es: "Hacé clic derecho en el texto para reaccionar o copiar. Usá la carita o hacé clic en tu emoji para cambiarlo o quitarlo. En el celular, tocá la respuesta.",
     },
     applies: () => true,
     text: "In your own chats, the last three thumbs in the same direction on this agent's answers among the last 40 messages guide presentation. Other emoji are just for display. The first reaction offers an optional explanation once across devices. Reactions never start a turn or approve an action.",
