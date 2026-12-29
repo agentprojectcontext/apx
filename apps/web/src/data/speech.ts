@@ -1,12 +1,9 @@
 // Reading a message aloud with the owner's voice service: whether one is set up, and the one message playing now.
 
+import { loadSpeech } from "../lazy.ts";
 import { audioEnded } from "./audioEnd.ts";
 import { client } from "./client.ts";
 import { createStore, useSlice } from "./createStore.ts";
-import { mediaUrl } from "./media.ts";
-
-/** media.speak takes at most this many characters. */
-const SPEAK_CHARS = 4000;
 
 type SpeechState = {
   /** Unknown until the first check; true while an enabled voice service exists. */
@@ -54,11 +51,9 @@ export async function speak(key: string, text: string): Promise<void> {
   const request = generation;
   speech.set({ playing: key, loading: true });
   try {
-    const r = await client.call("media.speak", { text: plainWords(text).slice(0, SPEAK_CHARS) });
-    if (generation !== request) return;
-    const url = await mediaUrl(r.media.id);
-    if (generation !== request) return;
-    const player = new Audio(url);
+    const { prepareSpeech } = await loadSpeech();
+    const player = await prepareSpeech(text, () => generation === request);
+    if (!player || generation !== request) return;
     audio = player;
     player.onended = () => {
       if (audio !== player) return;
@@ -72,17 +67,4 @@ export async function speak(key: string, text: string): Promise<void> {
     stopSpeaking();
     throw e;
   }
-}
-
-/** Markdown as it would be said: no code fences, link targets, emphasis marks or list bullets. */
-function plainWords(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
-    .replace(/(\*\*|__|\*|_|~~)(.+?)\1/g, "$2")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
