@@ -1,11 +1,12 @@
 import "./ReactionChoices.css";
 import type { Message } from "@apx/protocol";
 import { ApxError, ErrorCode } from "@apx/protocol/client";
-import { OWNER_REACTIONS } from "@apx/protocol/owner-reactions";
-import { Button, IconButton, Icons } from "@apx/ui";
+import type { OWNER_REACTIONS } from "@apx/protocol/owner-reactions";
+import { Button, Icons } from "@apx/ui";
 import { client } from "../../data/client.ts";
 import { notify } from "../../data/notices.ts";
 import { useT } from "../../i18n/index.ts";
+import { ReactionStrip, rememberReaction } from "./ReactionStrip.tsx";
 
 export default function ReactionChoices({
   message,
@@ -29,6 +30,7 @@ export default function ReactionChoices({
         message: message.id,
         emoji: mine === emoji ? null : emoji,
       });
+      if (mine !== emoji) rememberReaction(emoji);
     } catch (e) {
       if (e instanceof ApxError && e.code === ErrorCode.UnknownMethod) notify(t("msg.reactionUnavailable"));
       else notify(e instanceof Error ? e.message : String(e));
@@ -45,20 +47,11 @@ export default function ReactionChoices({
       notify(t("msg.copyFailed"));
     }
   };
-  const choices = OWNER_REACTIONS.map((emoji) => (
-    <IconButton
-      key={emoji}
-      active={emoji === mine}
-      label={emoji === mine ? `${t("msg.removeReaction")}: ${emoji}` : emoji}
-      tooltip={emoji === mine ? t("msg.removeReaction") : false}
-      icon={<span aria-hidden="true">{emoji}</span>}
-      onClick={() => void choose(emoji)}
-    />
-  ));
+  const choices = <ReactionStrip mine={mine} choose={choose} />;
   if (selection === undefined) return choices;
   return (
     <>
-      <div className="answer-emojis">{choices}</div>
+      {choices}
       <div className="answer-copy">
         {selection && (
           <Button variant="ghost" leadingIcon={<Icons.Copy />} onClick={() => void copy(selection)}>

@@ -3,6 +3,11 @@ import { t } from "../src/i18n";
 import type { ApxClient, Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
 
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: async () => null,
+  getItem: () => "😢,🔥,😢",
+  setItemAsync: jest.fn(async () => {}),
+}));
 jest.mock("../src/chat/mediaFiles", () => ({}));
 jest.mock("../src/ui/media/VideoCarousel", () => ({ VideoCarousel: () => null }));
 

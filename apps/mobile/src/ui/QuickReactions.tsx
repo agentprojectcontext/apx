@@ -76,6 +76,7 @@ export function useQuickReactions(viewport: RefObject<View | null>, thread: stri
         testID="quick-reactions"
         style={[s.bubble, target.position]}
         onTouchStart={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
         onAccessibilityEscape={close}
       >
         <ReactionPicker key={target.message.id} client={target.client} message={target.message} close={close} compact />

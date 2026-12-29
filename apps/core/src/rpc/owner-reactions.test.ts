@@ -59,6 +59,8 @@ test("owner feedback is reversible, local to a chat and agent and never starts a
     await react(c, "👎");
     await react(c, "👎");
     assert.equal(hint(), undefined);
+    await react(a, "😢");
+    assert.equal(hint(), undefined);
     await react(a, "😂");
     assert.equal(hint(), undefined);
     await react(a, "👎");

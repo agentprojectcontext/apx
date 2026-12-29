@@ -9,7 +9,25 @@
 }
 .answer-emojis {
   display: flex;
+  width: 251px;
   max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  cursor: grab;
+  --start: 0px;
+  --end: 0px;
+  mask-image: linear-gradient(to right, transparent, black var(--start), black calc(100% - var(--end)), transparent);
+}
+.answer-emojis[data-left] {
+  --start: 26px;
+}
+.answer-emojis[data-right] {
+  --end: 26px;
+}
+.answer-emojis:active {
+  cursor: grabbing;
 }
 .answer-copy {
   display: grid;
@@ -22,7 +40,8 @@
   font-weight: 400;
 }
 .reaction-choices .apx-iconbtn {
-  flex: 1 1 auto;
+  flex: none;
+  cursor: inherit;
   min-width: 0;
   width: 38px;
   height: 38px;
