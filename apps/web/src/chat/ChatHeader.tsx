@@ -119,7 +119,7 @@ export function ChatHeader({
                 {thread.kind === "call"
                   ? `${agent.name} · ${t("call.personal")}`
                   : agent.kind === "secretary"
-                    ? t("chat.headerSuper", { name: agent.name })
+                    ? `${agent.name} · ${t("agent.super")}`
                     : agent.role
                       ? `${agent.name} · ${agent.role}`
                       : agent.name}
