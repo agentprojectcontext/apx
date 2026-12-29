@@ -1,4 +1,4 @@
-import { requestRecordingPermissionsAsync } from "expo-audio";
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, Keyboard } from "react-native";
 import { type DictationWords, nativeDictation } from "../../modules/apx-dictation";
@@ -20,6 +20,8 @@ type Take = {
   send: boolean;
   preview: ReturnType<typeof dictationPreview<Timer>>;
   timer?: Timer;
+  askingPermission?: boolean;
+  resume?: () => void;
 };
 
 /** The microphone and all hypotheses stay on the phone. Only the final words can reach the composer. */
@@ -33,6 +35,7 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
   const reset = useCallback((take: Take, silent = false) => {
     if (current.current !== take) return false;
     current.current = undefined;
+    take.resume?.();
     take.preview.cancel();
     clearTimeout(take.timer);
     if (!silent) {
@@ -81,7 +84,10 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
       } else problem(take, event.state);
     });
     const lifecycle = AppState.addEventListener("change", (status) => {
-      if (status === "background" && current.current) cancel(current.current);
+      const take = current.current;
+      if (!take) return;
+      if (status === "active") take.resume?.();
+      if (status === "background" && !take.askingPermission) cancel(take);
     });
     return () => {
       words?.remove();
@@ -117,8 +123,26 @@ export function useLocalDictation(scope: string, onWords: (words: string, send: 
     setState("starting");
     Keyboard.dismiss();
     try {
-      const permission = await requestRecordingPermissionsAsync();
+      // Android can pause the activity even when requesting an already granted permission.
+      let permission = await getRecordingPermissionsAsync();
       if (current.current !== take) return;
+      if (!permission.granted && permission.canAskAgain) {
+        take.askingPermission = true;
+        permission = await requestRecordingPermissionsAsync();
+        take.askingPermission = false;
+        if (current.current !== take) return;
+        // The permission result can race the resume event. Never start behind another app.
+        if (AppState.currentState !== "active") {
+          await new Promise<void>((resolve) => {
+            take.resume = resolve;
+            take.timer = setTimeout(() => cancel(take), 1500);
+          });
+          clearTimeout(take.timer);
+          take.resume = undefined;
+          if (current.current !== take) return;
+        }
+      }
+      if (AppState.currentState !== "active") return cancel(take);
       if (!permission.granted) return problem(take, "denied");
       const result = await nativeDictation.start(take.session);
       if (current.current !== take) return;
