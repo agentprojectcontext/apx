@@ -11,6 +11,8 @@ AccessibilityInfo.addEventListener("reduceMotionChanged", (on) => {
   reduced = on;
 });
 
+export const reducedMotion = () => reduced;
+
 export const MOVE = { page: 240, drawer: 260, leave: 200 } as const;
 
 const EASE = {

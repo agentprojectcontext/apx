@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["ApxDictationModule"] },
+  "android": { "modules": ["dev.apx.dictation.ApxDictationModule"] }
+}

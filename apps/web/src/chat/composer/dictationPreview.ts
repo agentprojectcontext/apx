@@ -1,6 +1,6 @@
-type Clock = {
-  schedule(fn: () => void, ms: number): number;
-  cancel(id: number): void;
+type Clock<T> = {
+  schedule(fn: () => void, ms: number): T;
+  cancel(id: T): void;
 };
 
 const STEP_MS = 20;
@@ -9,11 +9,12 @@ const segment = (text: string, graphemes: Intl.Segmenter) =>
   Array.from(graphemes.segment(text), (part) => part.segment);
 
 /** A visual buffer only. Recording, final words and send never wait for it. */
-export function dictationPreview(paint: (text: string) => void, reduced: () => boolean, clock: Clock) {
-  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+export function dictationPreview<T>(paint: (text: string) => void, reduced: () => boolean, clock: Clock<T>) {
+  const graphemes =
+    typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined;
   let shown = "";
   let target = "";
-  let timer: number | undefined;
+  let timer: T | undefined;
   const write = (text: string) => {
     if (text === shown) return;
     shown = text;
@@ -29,7 +30,7 @@ export function dictationPreview(paint: (text: string) => void, reduced: () => b
   };
   return {
     update(text: string) {
-      if (reduced()) {
+      if (reduced() || !graphemes) {
         target = text;
         flush();
         return;

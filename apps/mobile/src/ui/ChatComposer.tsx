@@ -37,13 +37,11 @@ export function ChatComposer({
   attachments: Attachment[];
   onRemoveAttachment: (key: string) => void;
   voice: {
-    state: "idle" | "recording" | "transcribing" | "sending";
-    seconds: number;
+    state: "idle" | "starting" | "recording" | "transcribing";
+    heard: string;
     start: () => void;
-    /** Stops, and the words go in the field. */
-    stop: () => void;
-    /** Sends the audio as it is, without waiting for its words. */
-    send: () => void;
+    /** Stops and waits for final words. If asked to send, sends text only. */
+    stop: (send?: boolean) => void;
   };
   online: boolean;
   busy: boolean;
@@ -67,13 +65,12 @@ export function ChatComposer({
     return () => clearTimeout(later);
   }, [write]);
   const recording = voice.state === "recording";
-  // A note on its way: the main button sends its audio, whatever the agent is doing.
-  const noting = recording || voice.state === "transcribing";
+  const finalizing = voice.state === "transcribing";
   const talking = voice.state !== "idle";
+  const preview = [text.trimEnd(), voice.heard].filter(Boolean).join(" ");
   // With nothing typed while the agent works, the main button stops it; with words, they go in (and steer it).
   const mainStops = busy && !typed && !talking;
-  const disabled = talking ? !online || !noting : !online || stopping || uploading || (!mainStops && !typed);
-  const clock = `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}`;
+  const disabled = !online || uploading || (talking ? !(recording || finalizing) : stopping || (!mainStops && !typed));
   // One card: the words on top; under them + and the model on the left, away from the mic and send on the right.
   return (
     <View style={s.wrap}>
@@ -86,12 +83,19 @@ export function ChatComposer({
           </View>
         ) : null}
         {talking ? (
-          <View style={s.recording}>
-            {recording ? <View style={s.redDot} /> : <Spinner size={14} />}
-            <Text style={s.recordingText}>
-              {recording ? `${t("recording")} ${clock}` : t(noting ? "transcribing" : "robySending")}
-            </Text>
-          </View>
+          <>
+            {preview ? (
+              <Text style={s.preview} numberOfLines={5} ellipsizeMode="head">
+                {preview}
+              </Text>
+            ) : null}
+            <View style={s.recording}>
+              {recording ? <View style={s.redDot} /> : <Spinner size={14} />}
+              <Text style={s.recordingText}>
+                {t(recording ? "dictationListening" : finalizing ? "transcribing" : "dictationStarting")}
+              </Text>
+            </View>
+          </>
         ) : (
           <TextInput
             ref={field}
@@ -135,23 +139,20 @@ export function ChatComposer({
               <Text style={s.usageText}>{usage}</Text>
             </View>
           ) : null}
-          {/* The mic stays while the agent works: a voice note goes in like typed words. */}
-          {!typed || talking ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t(recording ? "stopRecording" : "voiceNote")}
-              disabled={!online || (talking && !recording)}
-              onPress={recording ? voice.stop : voice.start}
-              hitSlop={6}
-              style={[s.round, s.filled, recording && { backgroundColor: theme.danger }]}
-            >
-              <Icon
-                name={recording ? "Square" : "Mic"}
-                size={recording ? 14 : 18}
-                color={recording ? "#fff" : theme.fg}
-              />
-            </Pressable>
-          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(recording ? "stopRecording" : "dictate")}
+            disabled={talking && !recording}
+            onPress={recording ? () => voice.stop() : voice.start}
+            hitSlop={6}
+            style={[s.round, s.filled, recording && { backgroundColor: theme.danger }]}
+          >
+            <Icon
+              name={recording ? "Square" : "Mic"}
+              size={recording ? 14 : 18}
+              color={recording ? theme.accentFg : theme.fg}
+            />
+          </Pressable>
           {busy && typed && !talking ? (
             <Pressable
               accessibilityRole="button"
@@ -166,9 +167,9 @@ export function ChatComposer({
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t(mainStops ? "stopAgent" : noting ? "sendAudio" : "send")}
-            accessibilityState={{ disabled, busy: stopping }}
-            onPress={mainStops ? onStop : noting ? voice.send : onSend}
+            accessibilityLabel={t(mainStops ? "stopAgent" : "send")}
+            accessibilityState={{ disabled, busy: stopping || finalizing }}
+            onPress={mainStops ? onStop : talking ? () => voice.stop(true) : onSend}
             disabled={disabled}
             hitSlop={6}
             style={[s.round, s.send, { backgroundColor: disabled ? theme.fillStrong : theme.accent }]}
@@ -272,7 +273,8 @@ const useStyles = makeStyles((theme) => ({
   },
   recording: { minHeight: 38, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 8 },
   redDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.danger },
-  recordingText: { color: theme.fg, fontSize: 15, fontVariant: ["tabular-nums"] },
+  recordingText: { color: theme.fgMuted, fontSize: 14 },
+  preview: { color: theme.fgMuted, fontSize: 16, lineHeight: 24, paddingHorizontal: 8, paddingTop: 8 },
   wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {
     padding: 8,

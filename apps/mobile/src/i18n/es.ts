@@ -678,6 +678,14 @@ export const es: Record<Key, string> = {
   voiceNote: "Nota de voz",
   stopRecording: "Terminar de grabar",
   recording: "Grabando",
+  dictate: "Dictar",
+  dictationDenied: "Permití el acceso al micrófono y al reconocimiento de voz en los ajustes del teléfono para dictar.",
+  dictationStarting: "Iniciando el dictado…",
+  dictationListening: "Escuchando en este teléfono…",
+  dictationUnavailable:
+    "No está disponible el dictado en este teléfono. Comprobá que admita el reconocimiento sin conexión y que tenga tu idioma descargado. No se envió audio.",
+  dictationFailed:
+    "El dictado se interrumpió antes de que el texto estuviera listo. Probá de nuevo. No se envió audio.",
   transcribing: "Transcribiendo…",
   micDenied: "APX necesita el micrófono para grabar una nota de voz. Permitilo en los ajustes del sistema.",
   attachedOnly: "Mirá los archivos adjuntos.",
