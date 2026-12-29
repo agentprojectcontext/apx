@@ -26,6 +26,7 @@ import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
 import { useT } from "../i18n/index.ts";
 import { openOutside } from "../panel/browserWindow.ts";
+import { SignaturePreview } from "../SignaturePreview.tsx";
 import { CopyButton } from "./MessageActions.tsx";
 
 /** Seconds a send waits, so a click by mistake can be taken back. */
@@ -67,7 +68,7 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
   useEffect(() => {
     if (!draft) return;
     let stop = false;
-    void client.call("mail.routes", { sent: [key] }).then(
+    void client.call("mail.routes", { sent: [key], preview: true }).then(
       (r) => {
         if (stop) return;
         setRoutes(r.routes);
@@ -79,7 +80,12 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
       stop = true;
     };
   }, [draft, key]);
-  const route = routes?.find((r) => `${r.kind}:${r.id}` === chosen) ?? routes?.[0];
+  const from = mail.from?.trim().toLowerCase();
+  const route =
+    routes?.find((r) => `${r.kind}:${r.id}` === chosen) ??
+    routes?.find((r) => from && r.address?.toLowerCase() === from) ??
+    routes?.[0];
+  const signature = draft && !sent ? route?.signature : undefined;
 
   const send = async (via: MailRoute) => {
     try {
@@ -209,6 +215,12 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
           {open ? t("mail.less") : t("mail.more")}
         </Button>
       )}
+      {signature &&
+        (signature.html ? (
+          <SignaturePreview html={signature.html} title={t("mail.signature")} />
+        ) : (
+          <div className="mailcard__body">{signature.text}</div>
+        ))}
       {draft && (
         <div className="mailcard__foot">
           {sent ? (

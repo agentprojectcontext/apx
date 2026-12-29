@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
 import { usePack, useT } from "../i18n/index.ts";
+import { SignaturePreview } from "../SignaturePreview.tsx";
 import { SaveBar } from "./SaveBar.tsx";
 import { SubHead } from "./SectionHead.tsx";
 
@@ -183,15 +184,7 @@ function SignatureEditor({ initialTarget }: { initialTarget?: Target }) {
                 onChange={(e) => setDraft({ ...draft, html: e.currentTarget.value })}
               />
               <p className="pform__hint">{t("signature.htmlHint")}</p>
-              {draft.html.trim() && (
-                <iframe
-                  className="sig__preview"
-                  title={t("signature.preview")}
-                  sandbox=""
-                  // ui: an email is read on white, whatever the panel's theme.
-                  srcDoc={`<!doctype html><meta charset="utf-8"><style>body{margin:12px;font:14px/1.45 system-ui,sans-serif;color:#222;background:#fff}img{max-width:100%}</style>${draft.html}`}
-                />
-              )}
+              <SignaturePreview html={draft.html} title={t("signature.preview")} />
             </div>
           ) : (
             <div className="sig__pane">

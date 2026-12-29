@@ -198,6 +198,7 @@ export const enChat = {
   "mail.discardFailed": "Could not discard this card.",
   "mail.send": "Send",
   "mail.sendWith": "Send with",
+  "mail.signature": "Sender signature",
   "mail.sendingIn": "Sending in {n} s",
   "mail.sending": "Sending…",
   "mail.undo": "Undo",

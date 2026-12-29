@@ -448,7 +448,7 @@ test("Gmail applies the connected sender's signature before reply history, with 
     sender: "owner@example.com",
     enabled: true,
     text: "Acme",
-    html: '<a href="https://example.com">Acme</a>',
+    html: '<table><tr><td style="font-size:14px"><a href="https://example.com">Acme</a></td></tr></table>',
   };
   settings.set(
     "email_signatures",
@@ -503,7 +503,10 @@ test("Gmail applies the connected sender's signature before reply history, with 
   assert.equal(fake.seen.length, beforeSend + 1);
   assert.deepEqual(fake.seen.at(-1)?.body, { id: "draft-1" });
   await api.send({ to: ["user@example.com"], subject: "Direct", body: "Hello" });
-  assert.equal(parts((lastRequest().body as { raw: string }).raw)[0], "Hello\r\n\r\n-- \r\nAcme");
+  assert.deepEqual(parts((lastRequest().body as { raw: string }).raw), [
+    "Hello\r\n\r\n-- \r\nAcme",
+    `Hello<br><br><div>${signature.html}</div>`,
+  ]);
   await api.send({ to: ["user@example.com"], subject: "Direct", body: "Hello", omit_signature: true });
   assert.deepEqual(parts((lastRequest().body as { raw: string }).raw), ["Hello"]);
   settings.set("google_account:gmail", "unconfigured@example.com");

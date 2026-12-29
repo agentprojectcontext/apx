@@ -200,6 +200,7 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "mail.discardFailed": "No se pudo descartar la tarjeta.",
   "mail.send": "Enviar",
   "mail.sendWith": "Enviar con",
+  "mail.signature": "Firma del remitente",
   "mail.sendingIn": "Se envía en {n} s",
   "mail.sending": "Enviando…",
   "mail.undo": "Deshacer",

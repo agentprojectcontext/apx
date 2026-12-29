@@ -2,6 +2,7 @@
 // Their click is the decision, so nothing asks again; a draft's key is kept so the same card never sends twice.
 import type { MailRoute } from "@apx/protocol";
 import type { Channels } from "../channels/manager.ts";
+import { signatureFor } from "../domain/email-signature-settings.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, conflict, errorMessage } from "../errors.ts";
 import { gmailApi } from "../integrations/gmail.ts";
@@ -17,9 +18,17 @@ export function mailHandlers(store: Store, google: Google, channels: Pick<Channe
     ...channels.mailboxes().map((m) => ({ kind: "channel" as const, ...m })),
   ];
   return {
-    "mail.routes": ({ sent }) => {
+    "mail.routes": ({ sent, preview }) => {
       const asked = new Set(sent);
-      return { routes: routes(), sent: store.settings.read("mail_sent").filter((s) => asked.has(s.key)) };
+      const available = routes();
+      if (preview) {
+        for (const route of available) {
+          const signature =
+            route.kind === "gmail" ? google.emailSignature() : signatureFor(store, "smtp", route.id, route.address);
+          if (signature) route.signature = { text: signature.text, html: signature.html };
+        }
+      }
+      return { routes: available, sent: store.settings.read("mail_sent").filter((s) => asked.has(s.key)) };
     },
     "mail.discard": ({ key }) => {
       const records = store.settings.read("mail_sent");
