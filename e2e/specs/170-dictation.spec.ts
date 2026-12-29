@@ -31,9 +31,11 @@ for (const reduced of [false, true]) {
         };
       });
       let listens = 0;
+      const revise = Promise.withResolvers<void>();
       const late = Promise.withResolvers<void>();
       await page.route("**/rpc/media.listen", async (route) => {
         const n = ++listens;
+        if (n === 2) await revise.promise;
         if (n > 2) await late.promise;
         await route.fulfill({ json: { ok: true, result: { live: true, text: n === 1 ? draft : fixed } } });
       });
@@ -66,6 +68,7 @@ for (const reduced of [false, true]) {
         const text = (value: string) => `${prefix} ${value}`;
         await expect(field).toHaveValue(text(draft));
         await page.screenshot({ path: info.outputPath("dictation-preview.png") });
+        revise.resolve();
         await expect(field).toHaveValue(text(fixed));
         const frames = JSON.parse((await field.getAttribute("data-values")) ?? "[]") as string[];
         const first = frames.indexOf(text(draft));
@@ -92,6 +95,7 @@ for (const reduced of [false, true]) {
         const sent = env.core.store.messages.list("home", 20).filter((m) => m.author.kind === "user");
         expect(sent).toHaveLength(1);
       } finally {
+        revise.resolve();
         late.resolve();
         finalWords.resolve();
       }
@@ -102,3 +106,61 @@ for (const reduced of [false, true]) {
     }
   });
 }
+
+test("dictation corrects the first thought while the second is still live and reuses the confirmed words", async ({
+  page,
+}) => {
+  const env = await startCore({ port: 0, llm: scriptedLlm(() => say("OK")) });
+  const correct = Promise.withResolvers<void>();
+  try {
+    await env.client.call("setup.finish", {});
+    await page.addInitScript(() => {
+      if (!navigator.mediaDevices) return;
+      navigator.mediaDevices.getUserMedia = async () => {
+        const ctx = new AudioContext();
+        const source = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const out = ctx.createMediaStreamDestination();
+        source.connect(gain).connect(out);
+        gain.gain.setValueAtTime(0.2, 0);
+        gain.gain.setValueAtTime(0, 4.2);
+        gain.gain.setValueAtTime(0.2, 5.1);
+        source.start();
+        await ctx.resume();
+        return out.stream;
+      };
+    });
+    let pieces = 0;
+    await page.route("**/rpc/media.listen", (route) =>
+      route.fulfill({ json: { ok: true, result: { live: true, text: pieces ? "y el plano" : "Trae la tasa" } } }),
+    );
+    await page.route("**/rpc/media.transcribe", async (route) => {
+      const part = ++pieces;
+      if (part === 1) await correct.promise;
+      await route.fulfill({
+        json: { ok: true, result: { text: ["Traé la taza", "y el plato.", "Listo."][part - 1], service: "fixture" } },
+      });
+    });
+    await page.goto(`${env.core.url}/?lang=en#thread=home`);
+    const field = page.locator(".apx-composer__input");
+    const dictate = page.getByRole("button", { name: "Dictate", exact: true });
+    const stop = page.getByRole("button", { name: "Stop dictating", exact: true });
+    await dictate.click();
+    await expect(field).toHaveValue("Trae la tasa");
+    await expect(field).toHaveValue("Trae la tasa y el plano");
+    correct.resolve();
+    await expect(field).toHaveValue("Traé la taza y el plano");
+    await stop.click();
+    await expect(field).toHaveValue("Traé la taza y el plato.");
+    await dictate.click();
+    await expect(field).toHaveValue("Traé la taza y el plato. y el plano");
+    await stop.click();
+    await expect(field).toHaveValue("Traé la taza y el plato. Listo.");
+    expect(pieces).toBe(3);
+  } finally {
+    correct.resolve();
+    await page.goto("about:blank");
+    await env.core.close();
+    await env.cleanup();
+  }
+});

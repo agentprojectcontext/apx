@@ -4,7 +4,10 @@
 /**
  * Wait for enough speech context before splitting at a pause. Keep each piece within one Whisper window.
  */
-const MIN_S = 15;
+const MIN_S = 8;
+/** A clear break can close a shorter thought, but leading silence is not speech context. */
+const EARLY_SPEECH_MS = 3000;
+const EARLY_PAUSE_MS = 660;
 const MAX_S = 25;
 /** How long a quiet stretch counts as a pause, and how far back a piece with no pause looks for its quietest moment. */
 const PAUSE_MS = 350;
@@ -42,6 +45,7 @@ export function createCutter(rate: number) {
   let filled = 0;
   let energy = 0;
   let quietRun = 0;
+  let speechCount = 0;
   /** The room's noise: follows quiet frames down at once and rises slowly, so a long sentence does not become it. */
   let floor = 0.004;
 
@@ -55,6 +59,7 @@ export function createCutter(rate: number) {
     length = rest.length;
     levels = levels.slice(frames);
     voiced = voiced.slice(frames);
+    speechCount = voiced.filter(Boolean).length;
     quietRun = 0;
     return piece;
   };
@@ -67,9 +72,11 @@ export function createCutter(rate: number) {
     const loud = level >= Math.min(0.04, Math.max(0.008, floor * 3));
     levels.push(level);
     voiced.push(loud);
+    if (loud) speechCount++;
     quietRun = loud ? 0 : quietRun + 1;
     const n = levels.length;
-    if (n >= minFrames && quietRun >= pauseFrames) return cut(n - Math.floor(quietRun / 2));
+    const breakAfterSpeech = speechCount * FRAME_MS >= EARLY_SPEECH_MS && quietRun * FRAME_MS >= EARLY_PAUSE_MS;
+    if (breakAfterSpeech || (n >= minFrames && quietRun >= pauseFrames)) return cut(n - Math.floor(quietRun / 2));
     if (n < maxFrames) return undefined;
     const from = Math.max(1, n - LOOK_BACK_MS / FRAME_MS);
     let quietest = n - 1;

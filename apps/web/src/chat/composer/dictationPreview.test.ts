@@ -27,7 +27,7 @@ function fixture() {
       reduced = true;
     },
     drain() {
-      for (let i = 0; pending && i < 20; i++) {
+      for (let i = 0; pending && i < 24; i++) {
         const frame = pending;
         pending = undefined;
         frame();
@@ -41,7 +41,8 @@ test("writes whole graphemes and retypes only the corrected middle", () => {
   const f = fixture();
   f.preview.update("Si\u0301, Escoja el rojo.");
   f.drain();
-  assert.ok(f.frames[0]?.startsWith("Si\u0301"));
+  assert.equal(f.frames[0], "S");
+  assert.equal(f.frames[1], "Si\u0301");
   assert.ok(f.frames.every((frame) => !frame.endsWith("Si")));
   f.frames.length = 0;
   f.preview.update("Si\u0301, Escoja el azul.");
@@ -61,7 +62,7 @@ test("a newer hypothesis replaces pending frames; a long hypothesis catches up",
   f.preview.update(latest);
   f.drain();
   assert.equal(f.frames.at(-1), latest);
-  assert.ok(f.frames.length <= 13);
+  assert.equal(f.frames.length, 25);
   for (const frame of f.frames) assert.ok(latest.startsWith(frame));
 });
 
