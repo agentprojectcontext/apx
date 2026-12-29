@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../i18n";
 import type { ApxClient, Message } from "../../protocol";
 import { Icon } from "../Icon";
-import { BottomSheet } from "../kit";
+import { BottomSheet, Fade } from "../kit";
 import { makeStyles, type Theme, useTheme } from "../theme";
 import { SKILL_WHY, type SkillKind, skillChips } from "./blocks";
 
@@ -22,6 +22,10 @@ export function SkillsRow({
   const theme = useTheme();
   const s = useStyles();
   const [open, setOpen] = useState<{ name: string; kind: SkillKind }>();
+  const [width, setWidth] = useState(0);
+  const [content, setContent] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const overflow = width ? content - width : 0;
   const chips = skillChips(part);
   if (!chips.length) return null;
   const title = part.engine
@@ -30,20 +34,35 @@ export function SkillsRow({
   return (
     <View style={s.row} accessibilityLabel={title}>
       <Icon name="Sparkles" size={12} color={theme.fgSubtle} />
-      {chips.map((chip) => (
-        <Pressable
-          key={`${chip.kind}:${chip.name}`}
-          accessibilityRole="button"
-          accessibilityLabel={chip.name}
-          onPress={() => setOpen(chip)}
-          hitSlop={4}
-          style={({ pressed }) => [s.chip, chipTone(theme, chip.kind), pressed && { opacity: 0.7 }]}
+      <View style={s.track}>
+        <ScrollView
+          horizontal
+          testID="skills-scroll"
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.chips}
+          onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+          onContentSizeChange={setContent}
+          onScroll={({ nativeEvent }) => setOffset(nativeEvent.contentOffset.x)}
+          scrollEventThrottle={32}
         >
-          <Text numberOfLines={1} style={[s.chipText, { color: chipTone(theme, chip.kind).color }]}>
-            {chip.label}
-          </Text>
-        </Pressable>
-      ))}
+          {chips.map((chip) => (
+            <Pressable
+              key={`${chip.kind}:${chip.name}`}
+              accessibilityRole="button"
+              accessibilityLabel={chip.name}
+              onPress={() => setOpen(chip)}
+              hitSlop={4}
+              style={({ pressed }) => [s.chip, chipTone(theme, chip.kind), pressed && { opacity: 0.7 }]}
+            >
+              <Text numberOfLines={1} style={[s.chipText, { color: chipTone(theme, chip.kind).color }]}>
+                {chip.label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        {overflow > 1 && offset > 1 ? <Fade edge="left" /> : null}
+        {overflow > 1 && offset < overflow - 1 ? <Fade edge="right" /> : null}
+      </View>
       {open ? (
         <BottomSheet title={open.name} onClose={() => setOpen(undefined)}>
           <SkillDetail
@@ -105,7 +124,9 @@ function SkillDetail({
 }
 
 const useStyles = makeStyles((theme) => ({
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingLeft: 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 2 },
+  track: { flex: 1 },
+  chips: { gap: 6, paddingVertical: 4 },
   chip: {
     borderWidth: 1,
     borderRadius: 999,
