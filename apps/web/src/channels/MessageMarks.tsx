@@ -32,7 +32,12 @@ export function DeliveryTicks({ state }: { state: MessageDelivery }) {
 export function ReactionList({ list, agentName }: { list: MessageReaction[]; agentName: string }) {
   const t = useT();
   return list.map((r) => {
-    const label = r.by === "agent" ? t("ch.reaction.agent", { agent: agentName }) : t("ch.reaction.them");
+    const label =
+      r.by === "owner"
+        ? t("msg.reactionOwner")
+        : r.by === "agent"
+          ? t("ch.reaction.agent", { agent: agentName })
+          : t("ch.reaction.them");
     return (
       <Tooltip key={r.by} content={label}>
         <span role="img" aria-label={`${label}: ${r.emoji}`}>

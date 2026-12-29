@@ -1,4 +1,5 @@
 import type { Agent, Message as Msg, Part, Thread } from "@apx/protocol";
+import { canReact } from "@apx/protocol/owner-reactions";
 import { isRestartNotice } from "@apx/protocol/restart-notice";
 import {
   AgentAvatar,
@@ -31,6 +32,7 @@ import {
   MessageLink,
   NoticePart,
   PassedWords,
+  ReactionGuide,
   ReceivedDialog,
   SkillsPart,
   StepTasks,
@@ -54,6 +56,7 @@ import { PlanPart } from "./parts/PlanPart.tsx";
 import { ToolGroup } from "./parts/ToolGroup.tsx";
 import { planLast } from "./planLast.ts";
 import { QuietMark } from "./QuietMark.tsx";
+import { ReactToAnswer } from "./ReactToAnswer.tsx";
 import { type ReplySegment, replySegments } from "./replySegments.ts";
 import { runEnded } from "./runEnded.ts";
 import { Speaker } from "./Speaker.tsx";
@@ -239,6 +242,7 @@ export function AgentTurn({
     );
   }
   // The turn's words when it ends in a card rather than in words; undefined otherwise.
+  const guide = message.reactions?.find((r) => r.by === "owner")?.guide;
   const lastItem = items.at(-1);
   const endsInCard = items.length > 1 && !(lastItem?.part.type === "text" && lastItem.segment?.kind !== "block");
   const tail = endsInCard
@@ -301,6 +305,7 @@ export function AgentTurn({
                   text={tail ?? whole ?? (part.type === "text" ? part.text : "")}
                   speechKey={`${message.id}:${key}`}
                 >
+                  {last && !live && canReact(thread, message) && <ReactToAnswer message={message} />}
                   {last && lookIn}
                   {last && actions}
                 </MessageActions>
@@ -336,6 +341,11 @@ export function AgentTurn({
           </Message>
         );
       })}
+      {guide && (
+        <Suspense fallback={null}>
+          <ReactionGuide message={message} guide={guide} />
+        </Suspense>
+      )}
       {items.length === 0 && passed}
       {restartLine}
       {received && message.run_id && (

@@ -171,6 +171,16 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "msg.forkTitle": "{title} (bifurcación)",
   "msg.received": "Ver lo que recibió",
   "msg.readAloud": "Leer en voz alta",
+  "msg.reactionIntro": "¡Vi tu primera reacción! ¿Querés que te cuente para qué sirve?",
+  "msg.reactionYes": "Sí, contame",
+  "msg.reactionNo": "No, gracias",
+  "msg.reactionThumbs":
+    "Si tus últimos tres votos para el mismo agente en este chat son 👍, APX le sugiere seguir con ese estilo. Si son 👎, le sugiere probar otra forma de explicarlo.",
+  "msg.reactionOther":
+    "Los demás emojis solo marcan la respuesta. Elegí otro para cambiar tu reacción o el mismo para quitarla. Reaccionar nunca autoriza una acción.",
+  "msg.react": "Reaccionar a la respuesta",
+  "msg.removeReaction": "Quitar reacción",
+  "msg.reactionOwner": "Tu reacción",
   "msg.quote": "Citar",
   "msg.reply": "Responder",
   "msg.quoteJump": "Ir al mensaje citado",

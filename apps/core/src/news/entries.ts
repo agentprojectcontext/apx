@@ -198,6 +198,24 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  {
+    id: "owner-reactions",
+    since: "2.22.0",
+    title: { en: "React to an answer", es: "Reaccioná a una respuesta" },
+    about: {
+      en: "Pick an emoji under a reply, or tap the reply on your phone. Pick it again to remove it.",
+      es: "Elegí un emoji debajo de la respuesta o tocá el texto en el celular. Elegí el mismo para quitarlo.",
+    },
+    applies: () => true,
+    text: "In your own chats, the last three thumbs in the same direction on this agent's answers among the last 40 messages guide presentation. Other emoji are just for display. The first reaction offers an optional explanation once across devices. Reactions never start a turn or approve an action.",
+    actions: [
+      {
+        label: { en: "Show me how", es: "Mostrame cómo" },
+        prompt:
+          "Explain how I can react, change or remove feedback on an answer on desktop and phone, and which emoji guide later answers.",
+      },
+    ],
+  },
   KEYS_ANYWHERE_NEWS,
   BLOCKED_LIST_NEWS,
   SIMPLE_CHANNELS_NEWS,

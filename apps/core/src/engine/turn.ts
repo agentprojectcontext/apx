@@ -1,3 +1,4 @@
+import { ownerFeedback } from "./owner-feedback.ts";
 // One run, start to end: context in, harness loop, every tool call through one executor, an honest end state.
 
 import path from "node:path";
@@ -841,6 +842,24 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const inView = room ? new Set([run.id]) : windowRuns(entries, from, run.id);
   const onlyOwner =
     !room && ownerOnly(store, { run, thread, history, input, entries: entries.filter((e) => e.seq >= from) });
+  // Only this request sees the current pattern. Logging it as history would survive a withdrawn vote.
+  const feedback =
+    framed && !sealed && o.kind === "user" && !step && !turn.worker
+      ? ownerFeedback(store, thread, agent.id)
+      : undefined;
+  if (feedback) {
+    const current = [{ name: "style feedback", text: feedback }, ...blocks];
+    return {
+      history,
+      input: { ...input, content: joinInput(current) },
+      blocks: current,
+      skills,
+      picked,
+      inView,
+      told,
+      onlyOwner,
+    };
+  }
   return { history, input, blocks, skills, picked, inView, told, onlyOwner };
 }
 

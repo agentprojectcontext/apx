@@ -12,10 +12,12 @@ import { usePageMotion } from "./PageView";
  */
 export function Page({
   composer = false,
+  onTouchStart,
   fade = !composer,
   children,
 }: {
   composer?: boolean;
+  onTouchStart?: () => void;
   fade?: boolean;
   children: ReactNode;
 }) {
@@ -35,7 +37,7 @@ export function Page({
   return composer ? (
     // Android draws edge to edge, so the system does not shrink the window for the keyboard. It is measured from the top
     // of the device, and the page starts under the status bar.
-    <KeyboardAvoidingView style={s.page} behavior="padding" keyboardVerticalOffset={top}>
+    <KeyboardAvoidingView onTouchStart={onTouchStart} style={s.page} behavior="padding" keyboardVerticalOffset={top}>
       {inside}
     </KeyboardAvoidingView>
   ) : (
