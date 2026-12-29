@@ -115,6 +115,7 @@ test("dictation corrects the first thought while the second is still live and re
   try {
     await env.client.call("setup.finish", {});
     await page.addInitScript(() => {
+      if (!navigator.mediaDevices) return;
       navigator.mediaDevices.getUserMedia = async () => {
         const ctx = new AudioContext();
         const source = ctx.createOscillator();
