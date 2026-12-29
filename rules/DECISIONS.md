@@ -9317,3 +9317,20 @@ Rejected: showing the value to the agent to paste (it would reach the model and 
 
 Docs impact: updated office/browser, reference on variables and channels/overview in English and Spanish, the
 extension's text, the variables skill and the news entry.
+
+<a id="d-361"></a>
+## D-361 — 2026-12-29 — An archived chat is read until it is unarchived
+Archiving only took a chat out of the lists: open, it looked like any other, and what the owner wrote there went on in
+a chat they could no longer see in the Inbox. They asked for a notice, and to unarchive before going on.
+
+- In the panel and on the phone, a notice with **Unarchive** takes the composer's place. The transcript stays as it is.
+- Only once nothing is under way: a chat archived while its agent works, waits its turn or asks something keeps the
+  composer, with Stop and the answer to give, until that ends. An agent told to archive its own chat ends its turn.
+- The core does not refuse a message there: a contact, a routine or a teammate may still write to an archived chat, and
+  so may `apx chat --thread`. Rejected: unarchiving by itself on the first message, since an old chat opened to look
+  something up would come back to the lists by accident.
+- `apx_settings` names archiving a chat in its description: an agent asked to archive its own searched for it, found
+  nothing and wrote a script.
+- A contact's chat and a task's keep their own box: there the owner writes to a person, or to who works the task.
+
+Docs impact: updated office/chat and devices/phone in English and Spanish.

@@ -50,6 +50,18 @@ test("right-click a session: pin it to the top, rename it, archive and unarchive
     hasText: "Sesión Alfa",
   });
   await expect(archived).toBeVisible();
+  // Open, it is read: a notice where the composer was, and Unarchive there brings both back.
+  await archived.click();
+  const chat = page.locator(".chat");
+  await expect(chat.getByText("Este chat está archivado. Desarchivalo para seguir.")).toBeVisible();
+  await expect(chat.getByRole("textbox")).toHaveCount(0);
+  await chat.getByRole("button", { name: "Desarchivar" }).click();
+  await expect(chat.getByRole("textbox")).toBeVisible();
+  await expect(row("Sesión Alfa")).toBeVisible();
+  // The list's menu does the same.
+  await row("Sesión Alfa").click({ button: "right" });
+  await menuItem("Archivar").click();
+  await expect(archived).toBeVisible();
   await archived.click({ button: "right" });
   await menuItem("Desarchivar").click();
   await expect(page.locator(".inboxsec__toggle", { hasText: "Archivados" })).toHaveCount(0);

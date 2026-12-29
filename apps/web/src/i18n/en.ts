@@ -624,6 +624,7 @@ export const en = {
   "chat.offline.body": "Check that the core is running (apx status).",
   "chat.notFound.title": "We couldn't find this chat",
   "chat.notFound.body": "It may have been deleted, or the core is not available.",
+  "chat.archived": "This chat is archived. Unarchive it to keep going.",
   "chat.readOnly": "Conversation between agents · read only",
   "chat.readOnlyEngine": "{engine} working for {name} · read only",
   "chat.with": "Chat with {name}",

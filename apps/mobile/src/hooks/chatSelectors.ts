@@ -11,6 +11,11 @@ export function isWorking(state?: string): boolean {
   return state === "submitted" || state === "working";
 }
 
+/** Matches the web's: an archived chat with nothing under way is read, and written in again once unarchived. */
+export function isPutAway(thread: Pick<Thread, "archived">, state?: string): boolean {
+  return thread.archived === true && !isWorking(state) && state !== "queued" && state !== "input-required";
+}
+
 /** What a delegation card or session row shows for a run's state: a queued one is neither in progress nor done. */
 export type StateMark = "queued" | "working" | "failed" | "done";
 

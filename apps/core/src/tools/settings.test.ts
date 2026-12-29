@@ -4,8 +4,9 @@ import { methodAccess, methods } from "@apx/protocol";
 import { offeredIn } from "../engine/testkit.ts";
 import { SPANISH_TITLES } from "../engine/tool-titles.ts";
 import { FLOW_SETTINGS } from "./flow-tool.ts";
+import { rank } from "./mcp-bridge.ts";
 import { settingsCore } from "./settings.test-support.ts";
-import { SETTINGS } from "./settings.ts";
+import { SETTINGS, settingsTools } from "./settings.ts";
 import { BY_TOOL, NOT_YET, OWNER_ONLY } from "./settings-reach.ts";
 
 let northwind = "";
@@ -25,6 +26,11 @@ const tellHer = () => ({
   params: { id: northwind, note: "My sister", rules: "Answer warmly, in Spanish." },
 });
 const sister = async () => (await h.env.client.call("contacts.list", {})).persons.find((p) => p.id === northwind);
+
+test("a search for archiving a chat finds it", () => {
+  const tools = settingsTools(h.env.core.store);
+  assert.equal(rank(tools, "archive chat thread session")[0]?.name, "apx_settings");
+});
 
 test("only the super-agent is offered apx_settings", async () => {
   const offered = async (agent: string) => {
