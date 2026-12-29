@@ -1337,7 +1337,7 @@ export const es: Record<Key, string> = {
     "Los recados en el camino están apagados en APX. Encendelos en APX en tu computadora, en Ajustes › En el auto.",
   carNeeds: "Qué necesita",
   carNeedListener: "Leer notificaciones",
-  carNeedListenerHelp: "Así APX sabe que el auto se conectó o que Maps empezó una ruta.",
+  carNeedListenerHelp: "APX detecta Android Auto y lee el destino de Maps.",
   carNeedLocation: "Ubicación",
   carNeedBackgroundLocation: "Ubicación con APX cerrada",
   carNeedBackgroundLocationHelp: "Para empezar el viaje al conectar el auto, incluso con el teléfono bloqueado.",
@@ -1358,7 +1358,7 @@ export const es: Record<Key, string> = {
   carLastSent: "Última posición enviada: {when}",
   carTest: "Probar sin auto",
   carTestStop: "Terminar la prueba",
-  carTestHelp: "Empieza un viaje con tu ubicación real, para ver qué recados te ofrecería APX.",
+  carTestHelp: "Usa tu ubicación hasta que detengas la prueba o salgas de la app.",
   carAutoNote:
     "¿No ves APX en Android Auto? Activá Fuentes desconocidas en la configuración de desarrollador de Android Auto.",
   carNearby: "{n} recados cerca",

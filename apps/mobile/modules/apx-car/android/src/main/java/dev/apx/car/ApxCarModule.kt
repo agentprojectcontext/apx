@@ -36,6 +36,12 @@ class ApxCarModule : Module() {
     // With the app in front Android lets a refused location service start (rules/ERRANDS_ON_THE_WAY.md).
     OnActivityEntersForeground { appContext.reactContext?.let { TripController.resume(it.applicationContext) } }
 
+    OnActivityEntersBackground {
+      appContext.reactContext?.let { app ->
+        if (TripController.sources().test) TripController.update(app, { it.copy(test = false) })
+      }
+    }
+
     AsyncFunction("configure") { config: CarConfig ->
       TripController.configure(context, config.url, config.token, config.enabled, config.lang, config.agentName)
       ApxCarListener.rebindIfNeeded(context)
@@ -70,7 +76,7 @@ class ApxCarModule : Module() {
       }
     }
 
-    AsyncFunction("startTestTrip") { TripController.update(context, { it.copy(test = true) }) }
+    AsyncFunction("startTestTrip") { TripController.update(context, { it.copy(test = !it.car) }) }
 
     AsyncFunction("stopTestTrip") { TripController.update(context, { it.copy(test = false) }) }
   }
