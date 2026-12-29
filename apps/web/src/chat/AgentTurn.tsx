@@ -295,7 +295,11 @@ export function AgentTurn({
             meta={last ? meta : undefined}
             reactions={
               last && message.reactions?.length ? (
-                <ReactionList list={message.reactions} agentName={engine?.label ?? agent?.name ?? ""} />
+                <ReactionList
+                  list={message.reactions}
+                  agentName={engine?.label ?? agent?.name ?? ""}
+                  owner={reaction.owner}
+                />
               ) : undefined
             }
             actions={
@@ -338,6 +342,7 @@ export function AgentTurn({
             ) : (
               renderCard(part, agent, message, ended)
             )}
+            {words && reaction.quick}
             {last && passed}
           </Message>
         );

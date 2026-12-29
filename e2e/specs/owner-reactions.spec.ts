@@ -15,11 +15,15 @@ test("the smile opens one row of reactions; change and remove a vote without sen
   const rows = await buttons.evaluateAll((items) => new Set(items.map((i) => i.getBoundingClientRect().top)).size);
   expect(rows).toBe(1);
   await choices.getByRole("button", { name: "👍" }).click();
-  await expect(answer.getByRole("img", { name: "Tu reacción: 👍" })).toBeVisible();
-  await smile.click();
+  await expect(answer.getByRole("button", { name: "Tu reacción: 👍" })).toBeVisible();
+  await answer.getByRole("button", { name: "Tu reacción: 👍" }).click();
+  await expect(choices.getByRole("button", { name: "Quitar reacción: 👍", pressed: true })).toBeVisible();
   await choices.getByRole("button", { name: "🔥" }).click();
-  await expect(answer.getByRole("img", { name: "Tu reacción: 🔥" })).toBeVisible();
-  await smile.click();
+  await expect(answer.getByRole("button", { name: "Tu reacción: 🔥" })).toBeVisible();
+  await answer.locator("p").first().hover();
+  const quick = answer.getByRole("button", { name: "Reacción rápida" });
+  await expect(quick).toHaveCSS("opacity", "1");
+  await quick.click();
   await choices.getByRole("button", { name: "Quitar reacción: 🔥" }).click();
   await expect(answer.locator(".apx-msg__reactions")).toHaveCount(0);
 });
@@ -55,5 +59,5 @@ test("right-click reacts near the words, but keeps the native menu on selections
   await expect(choices).toBeHidden();
   await text.click({ button: "right" });
   await choices.getByRole("button", { name: "❤️" }).click();
-  await expect(answer.getByRole("img", { name: "Tu reacción: ❤️" })).toBeVisible();
+  await expect(answer.getByRole("button", { name: "Tu reacción: ❤️" })).toBeVisible();
 });

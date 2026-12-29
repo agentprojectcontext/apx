@@ -29,9 +29,18 @@ export function DeliveryTicks({ state }: { state: MessageDelivery }) {
 }
 
 /** The emoji on a message, the agent's and theirs, each saying whose it is. */
-export function ReactionList({ list, agentName }: { list: MessageReaction[]; agentName: string }) {
+export function ReactionList({
+  list,
+  agentName,
+  owner,
+}: {
+  list: MessageReaction[];
+  agentName: string;
+  owner?: ReactNode;
+}) {
   const t = useT();
   return list.map((r) => {
+    if (r.by === "owner" && owner) return owner;
     const label =
       r.by === "owner"
         ? t("msg.reactionOwner")

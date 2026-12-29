@@ -177,6 +177,8 @@ export const enChat = {
   "msg.reactionOther":
     "Other emoji just mark the answer. Pick another emoji to switch, or the same one to remove it. A reaction never approves an action.",
   "msg.react": "React to answer",
+  "msg.quickReact": "Quick reaction",
+  "msg.editReaction": "Change or remove reaction",
   "msg.reactionUnavailable": "The APX service doesn't support reactions yet. Update and restart it to react.",
   "msg.removeReaction": "Remove reaction",
   "msg.reactionOwner": "Your reaction",
