@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addRef, refsOf, removeRef, restoreRefs, takeRefs, withRefs } from "./contextRefs.ts";
 
+test("an attached answer is quoted in full, not just its preview", () => {
+  const ref = { kind: "message" as const, id: "msg", label: "Preview", text: "First\nSecond" };
+  assert.equal(
+    withRefs("Explain", [ref]),
+    "Explain\n\n[context the owner added]\n- quoted agent message msg:\n> First\n> Second",
+  );
+});
+
 test("context added to a message goes after the words, each by kind, id and name", () => {
   assert.equal(withRefs("hola", []), "hola", "nothing added: the words alone");
   assert.equal(

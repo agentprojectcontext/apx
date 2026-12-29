@@ -182,6 +182,8 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "msg.quickReact": "Reacción rápida",
   "msg.copySelection": "Copiar selección",
   "msg.copyReply": "Copiar respuesta",
+  "msg.copyMarkdown": "Copiar respuesta como Markdown",
+  "msg.attachContext": "Adjuntar mensaje como contexto",
   "msg.copyFailed": "No se pudo copiar el texto.",
   "msg.editReaction": "Cambiar o quitar reacción",
   "msg.reactionUnavailable":

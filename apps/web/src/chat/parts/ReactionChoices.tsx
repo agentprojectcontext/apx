@@ -1,20 +1,24 @@
 import "./ReactionChoices.css";
-import type { Message } from "@apx/protocol";
+import type { Message, Thread } from "@apx/protocol";
 import { ApxError, ErrorCode } from "@apx/protocol/client";
 import type { OWNER_REACTIONS } from "@apx/protocol/owner-reactions";
 import { Button, Icons } from "@apx/ui";
 import { client } from "../../data/client.ts";
 import { notify } from "../../data/notices.ts";
 import { useT } from "../../i18n/index.ts";
+import { addRef } from "../composer/contextRefs.ts";
+import { ForkAnswer, ReadAloud } from "../MessageActions.tsx";
 import { ReactionStrip, rememberReaction } from "./ReactionStrip.tsx";
 
 export default function ReactionChoices({
+  thread,
   message,
   close,
   setBusy,
-  selection,
+  context,
 }: {
-  selection: string | undefined;
+  context: { selection: string; plain: string } | undefined;
+  thread: Thread;
   message: Message;
   close: () => void;
   setBusy: (busy: boolean) => void;
@@ -38,6 +42,13 @@ export default function ReactionChoices({
       setBusy(false);
     }
   };
+  const choices = <ReactionStrip mine={mine} choose={choose} />;
+  if (!context) return choices;
+  const { selection, plain } = context;
+  const markdown = message.parts
+    .filter((p) => p.type === "text")
+    .map((p) => p.text)
+    .join("\n\n");
   const copy = async (text: string) => {
     close();
     try {
@@ -47,8 +58,15 @@ export default function ReactionChoices({
       notify(t("msg.copyFailed"));
     }
   };
-  const choices = <ReactionStrip mine={mine} choose={choose} />;
-  if (selection === undefined) return choices;
+  const attach = () => {
+    close();
+    addRef(thread.id, {
+      kind: "message",
+      id: message.id,
+      label: plain.replace(/\s+/g, " ").slice(0, 90),
+      text: markdown,
+    });
+  };
   return (
     <>
       {choices}
@@ -58,20 +76,18 @@ export default function ReactionChoices({
             {t("msg.copySelection")}
           </Button>
         )}
-        <Button
-          variant="ghost"
-          leadingIcon={<Icons.FileText />}
-          onClick={() =>
-            void copy(
-              message.parts
-                .filter((p) => p.type === "text")
-                .map((p) => p.text)
-                .join("\n\n"),
-            )
-          }
-        >
+        <Button variant="ghost" leadingIcon={<Icons.FileText />} onClick={() => void copy(plain)}>
           {t("msg.copyReply")}
         </Button>
+        <Button variant="ghost" leadingIcon={<Icons.Code />} onClick={() => void copy(markdown)}>
+          {t("msg.copyMarkdown")}
+        </Button>
+        <div className="answer-divider" />
+        <Button variant="ghost" leadingIcon={<Icons.Paperclip />} onClick={attach}>
+          {t("msg.attachContext")}
+        </Button>
+        <ReadAloud speechKey={`${message.id}:reply`} text={plain} close={close} />
+        <ForkAnswer thread={thread} message={message} close={close} />
       </div>
     </>
   );

@@ -230,7 +230,7 @@ export function AgentTurn({
       <NoticePart part={restart} />
     </Suspense>
   );
-  const reaction = useAnswerReactions(message, !live && canReact(thread, message));
+  const reaction = useAnswerReactions(thread, message, !live && canReact(thread, message));
   // The chips label an answer: a finished turn that said nothing (a mail it let pass, a signal) shows nothing at all,
   // but for SKIP, which says there was nothing worth telling.
   if (!live && tools.length === 0 && items.length === 0) {

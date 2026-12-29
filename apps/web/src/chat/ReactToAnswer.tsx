@@ -1,16 +1,16 @@
-import type { Message } from "@apx/protocol";
+import type { Message, Thread } from "@apx/protocol";
 import { IconButton, Icons, Popover } from "@apx/ui";
 import { type MouseEvent, Suspense, useEffect, useState } from "react";
 import { useT } from "../i18n/index.ts";
 import { ReactionChoices } from "../lazy.ts";
 
 /** Every text bubble in a turn shares the same reaction and the same picker. */
-export function useAnswerReactions(message: Message, enabled: boolean) {
+export function useAnswerReactions(thread: Thread, message: Message, enabled: boolean) {
   const t = useT();
   const [anchor, setAnchor] = useState<
-    "button" | HTMLElement | { getBoundingClientRect: () => DOMRect; selection: string } | null
+    "button" | HTMLElement | { getBoundingClientRect: () => DOMRect; selection: string; plain: string } | null
   >(null);
-  const selection = anchor && typeof anchor === "object" && "selection" in anchor ? anchor.selection : undefined;
+  const menu = anchor && typeof anchor === "object" && "selection" in anchor ? anchor : undefined;
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!anchor) return;
@@ -50,7 +50,12 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
     const selected =
       range && body?.contains(range.anchorNode) && body.contains(range.focusNode) ? range.toString() : "";
     const rect = new DOMRect(event.clientX, event.clientY - 8, 0, 16);
-    setAnchor({ getBoundingClientRect: () => rect, selection: selected });
+    const plain = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(".apx-msg__bubble > .apx-md"), (el) =>
+      el.innerText.trim(),
+    )
+      .filter(Boolean)
+      .join("\n\n");
+    setAnchor({ getBoundingClientRect: () => rect, selection: selected, plain: plain || body?.textContent || "" });
   };
   const button = enabled && (
     <Popover
@@ -72,7 +77,13 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
       }
     >
       <Suspense fallback={null}>
-        <ReactionChoices selection={selection} message={message} close={() => setAnchor(null)} setBusy={setBusy} />
+        <ReactionChoices
+          context={menu}
+          thread={thread}
+          message={message}
+          close={() => setAnchor(null)}
+          setBusy={setBusy}
+        />
       </Suspense>
     </Popover>
   );

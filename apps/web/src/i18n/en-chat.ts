@@ -180,6 +180,8 @@ export const enChat = {
   "msg.quickReact": "Quick reaction",
   "msg.copySelection": "Copy selection",
   "msg.copyReply": "Copy reply",
+  "msg.copyMarkdown": "Copy reply as Markdown",
+  "msg.attachContext": "Attach message as context",
   "msg.copyFailed": "Could not copy the text.",
   "msg.editReaction": "Change or remove reaction",
   "msg.reactionUnavailable": "The APX service doesn't support reactions yet. Update and restart it to react.",
