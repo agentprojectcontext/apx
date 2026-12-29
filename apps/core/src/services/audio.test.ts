@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { type SpawnOptions, spawn } from "node:child_process";
 import path from "node:path";
 import { test } from "node:test";
-import { toOggOpus, toPcm16k, toWav16k } from "./audio.ts";
+import { pcmFromWav16k, toOggOpus, toPcm16k, toWav16k, wav16k } from "./audio.ts";
 
 const FAKE = path.join(import.meta.dirname, "fake-ffmpeg.test-support.mjs");
 const viaNode = ((_cmd: string, args: readonly string[], options: SpawnOptions) =>
@@ -27,4 +27,27 @@ test("whisper.cpp gets a WAV whose header says 16 kHz mono and how long it is", 
   assert.equal(wav.readUInt32LE(24), 16_000);
   assert.equal(wav.readUInt32LE(40), pcm.length);
   assert.deepEqual(wav.subarray(44), pcm);
+});
+
+test("only canonical 16 kHz mono WAV skips decoding, without changing the samples", () => {
+  const pcm = Buffer.from([0, 128, 21, 64, 255, 127, 0, 0]);
+  const wav = wav16k(pcm);
+  assert.deepEqual(pcmFromWav16k(wav), pcm);
+  assert.equal(pcmFromWav16k(wav.subarray(0, -2)), undefined);
+  assert.equal(pcmFromWav16k(wav16k(Buffer.alloc(0))), undefined);
+  assert.equal(pcmFromWav16k(wav16k(Buffer.alloc(3))), undefined);
+  for (const [offset, value] of [
+    [8, "AVI "],
+    [20, "xx"],
+    [22, "xx"],
+    [24, "xx"],
+    [28, "xx"],
+    [32, "xx"],
+    [34, "xx"],
+    [36, "LIST"],
+  ] as const) {
+    const other = Buffer.from(wav);
+    other.write(value, offset);
+    assert.equal(pcmFromWav16k(other), undefined, `header at ${offset}`);
+  }
 });

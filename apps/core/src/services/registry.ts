@@ -12,7 +12,7 @@ import type { Log } from "../log.ts";
 import { createLogGate } from "../log-gate.ts";
 import { serviceSecret } from "../secret-names.ts";
 import type { Secrets } from "../secrets.ts";
-import { toOggOpus, toPcm16k, toPcm24k, toWav16k, wav16k } from "./audio.ts";
+import { pcmFromWav16k, toOggOpus, toPcm16k, toPcm24k, toWav16k, wav16k } from "./audio.ts";
 import { CODEX_IMAGE_SERVICE, type CodexImages } from "./codex-images.ts";
 import { EMBED_PROBE, embed } from "./embeddings.ts";
 import { createFfmpeg, type Ffmpeg } from "./ffmpeg.ts";
@@ -95,7 +95,7 @@ export function createServices(deps: {
   const { store, secrets, log } = deps;
   const f = deps.fetch ?? fetch;
   const ffmpeg = deps.ffmpeg ?? createFfmpeg({ dir: path.join(deps.home, "bin"), log });
-  const toPcm = deps.toPcm ?? (async (audio: Buffer) => toPcm16k(audio, await ffmpeg.path()));
+  const toPcm = deps.toPcm ?? (async (audio: Buffer) => pcmFromWav16k(audio) ?? toPcm16k(audio, await ffmpeg.path()));
   const whisperCpp =
     deps.whisperCpp ?? createWhisperCpp({ log, toWav: async (audio) => toWav16k(audio, await ffmpeg.path()) });
   const now = deps.now ?? Date.now;

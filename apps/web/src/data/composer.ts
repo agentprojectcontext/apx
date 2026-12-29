@@ -134,9 +134,11 @@ export async function transcribePiece(audio: Blob, thread: string | undefined): 
  * What the microphone has heard so far, while it still records. undefined when it cannot be heard live (no engine on
  * this machine, or it failed): the words still come when it stops.
  */
-export async function listen(audio: Blob): Promise<{ text: string; live: boolean } | undefined> {
+export async function listen(audio: Blob, signal: AbortSignal): Promise<{ text: string; live: boolean } | undefined> {
   try {
-    return await client.call("media.listen", { data: await base64(audio), mime: audio.type });
+    const data = await base64(audio);
+    signal.throwIfAborted();
+    return await client.withSignal(signal).call("media.listen", { data, mime: audio.type });
   } catch {
     return undefined;
   }

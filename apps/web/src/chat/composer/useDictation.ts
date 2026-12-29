@@ -3,11 +3,12 @@ import { type Attached, listen, transcribe, transcribePiece, upload } from "../.
 import { notify } from "../../data/notices.ts";
 import { t } from "../../i18n/index.ts";
 import { loadVoiceMeter } from "../../lazy.ts";
+import { dictationPreview } from "./dictationPreview.ts";
 import type { VoiceTap } from "./voiceCuts.ts";
 
 export type DictationState = "idle" | "starting" | "recording" | "transcribing" | "unsupported";
 
-/** How often the words heard so far are read again while recording. */
+/** Shorter snapshots can give Whisper too little speech to identify the language. */
 const LISTEN_MS = 2000;
 /** Past this much audio the live words stop updating; the full transcript still comes at the end. */
 const LISTEN_MAX_BYTES = 8_000_000;
@@ -22,8 +23,10 @@ type Take = {
   words: (string | null | undefined)[];
   /** One piece is transcribed at a time, in order. */
   queue: Promise<void>;
-  /** The live words, and the first piece they start at. */
-  live: { from: number; text: string };
+  preview: ReturnType<typeof dictationPreview>;
+  stopped?: boolean;
+  /** A preview snapshot includes everything from this piece to the end of its audio. */
+  live?: { from: number; text: string } | undefined;
 };
 
 /** How many pieces from the start have their final words. */
@@ -57,32 +60,33 @@ export function useDictation(
   const listening = useRef<{ stop(): void; poke(): void } | undefined>(undefined);
   const alive = useRef(true);
   const starting = useRef(false);
-  const deliver = useRef(onWords);
-  deliver.current = onWords;
-  const keep = useRef(onKept);
-  keep.current = onKept;
-
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
       stopMeter.current?.();
       listening.current?.stop();
+      current.current?.preview.cancel();
       current.current?.tap?.end();
+      current.current = undefined;
       const r = rec.current;
-      if (r && r.state !== "inactive") {
+      rec.current = null;
+      if (r) {
         r.ondataavailable = null;
         r.onstop = null;
-        r.stop();
+        if (r.state !== "inactive") r.stop();
       }
       for (const tr of r?.stream.getTracks() ?? []) tr.stop();
     };
   }, []);
 
   const show = (take: Take) => {
-    if (!alive.current || current.current !== take) return;
+    if (!alive.current || current.current !== take || take.stopped) return;
     const done = settled(take);
-    setHeard(said([...take.words.slice(0, done), take.live.from === done ? take.live.text : ""]));
+    // Keep the current text until a fresh snapshot covers the unconfirmed audio. The old tail
+    // includes words just finalized, so appending it would repeat them and removing it would flash.
+    if (take.live && take.live.from !== done) return;
+    take.preview.update(said([...take.words.slice(0, done), take.live?.text]));
   };
 
   /** A piece cut from the recording: queued for its final words (a silent one has none). */
@@ -90,7 +94,9 @@ export function useDictation(
     take.words[index] = audio ? null : "";
     if (!audio) return;
     take.queue = take.queue.then(async () => {
+      if (!alive.current || current.current !== take) return;
       take.words[index] = await transcribePiece(audio, thread);
+      if (current.current !== take) return;
       show(take);
       listening.current?.poke();
     });
@@ -98,14 +104,18 @@ export function useDictation(
 
   /** Reads what has no final words yet every LISTEN_MS, one request at a time; a late answer after the stop is dropped. */
   const listenTo = (take: Take) => {
-    let on = true;
+    const request = new AbortController();
     let busy = false;
     let read = 0;
     const next = () => {
       if (take.tap) {
         const from = settled(take);
         const audio = take.tap.since(from);
-        return audio ? { audio, from } : undefined;
+        if (!audio && take.live && take.live.from < from) {
+          take.live = undefined;
+          show(take);
+        }
+        return audio && audio.size <= LISTEN_MAX_BYTES ? { audio, from } : undefined;
       }
       if (take.chunks.length === read) return undefined;
       const audio = new Blob(take.chunks, { type: take.mime });
@@ -114,14 +124,15 @@ export function useDictation(
       return { audio, from: 0 };
     };
     const tick = () => {
-      if (!on || busy) return;
+      if (request.signal.aborted || busy) return;
       const got = next();
       if (!got) return;
       busy = true;
-      void listen(got.audio).then((r) => {
+      void listen(got.audio, request.signal).then((r) => {
         busy = false;
-        if (!on || !alive.current) return;
+        if (request.signal.aborted || !alive.current) return;
         if (r?.live === false) stop();
+        else if (got.from !== settled(take)) tick();
         else if (r) {
           take.live = { from: got.from, text: r.text };
           show(take);
@@ -130,38 +141,47 @@ export function useDictation(
     };
     const timer = setInterval(tick, LISTEN_MS);
     const stop = () => {
-      on = false;
+      request.abort();
       clearInterval(timer);
     };
     return { stop, poke: tick };
   };
 
+  const stopPreview = (take: Take) => {
+    take.stopped = true;
+    listening.current?.stop();
+    take.preview.flush();
+  };
+
   const finish = async (take: Take) => {
     const audio = new Blob(take.chunks, { type: take.mime });
+    const isCurrent = () => alive.current && current.current === take;
     try {
       await take.queue;
-      if (!alive.current) return;
+      if (!isCurrent()) return;
       // Every piece came back with words: those are the words. Otherwise (a piece failed, or a recording too short
       // to count as speech) the whole recording goes again, as one.
       const pieces = take.tap && !take.words.includes(undefined) ? said(take.words) : "";
       if (pieces) {
-        deliver.current(pieces);
+        onWords(pieces);
         return;
       }
       const words = await transcribe(audio, thread);
-      if (!alive.current) return;
-      if (words) deliver.current(words);
+      if (!isCurrent()) return;
+      if (words) onWords(words);
       else if (words === undefined) {
         const ext = audio.type.startsWith("audio/mp4") ? "m4a" : audio.type.startsWith("audio/ogg") ? "ogg" : "webm";
         const file = new File([audio], `${t("composer.voiceNote")}.${ext}`, { type: audio.type });
-        keep.current(await upload(file, thread));
+        const attached = await upload(file, thread);
+        if (isCurrent()) onKept(attached);
       }
     } catch (error) {
-      if (alive.current)
+      if (isCurrent())
         notify(t("composer.dictationFailed", { error: error instanceof Error ? error.message : String(error) }));
     } finally {
-      if (current.current === take) current.current = undefined;
-      if (alive.current) {
+      if (isCurrent()) {
+        current.current = undefined;
+        rec.current = null;
         setHeard("");
         setState("idle");
       }
@@ -188,7 +208,10 @@ export function useDictation(
         mime: r.mimeType || "audio/webm",
         words: [],
         queue: Promise.resolve(),
-        live: { from: 0, text: "" },
+        preview: dictationPreview(setHeard, () => matchMedia("(prefers-reduced-motion: reduce)").matches, {
+          schedule: (fn, ms) => window.setTimeout(fn, ms),
+          cancel: (id) => window.clearTimeout(id),
+        }),
       };
       try {
         take.tap = startVoiceTap(stream, (index, audio) => piece(take, index, audio));
@@ -201,8 +224,9 @@ export function useDictation(
         if (e.data.size) take.chunks.push(e.data);
       };
       r.onstop = () => {
+        if (current.current !== take) return;
         stopMeter.current?.();
-        listening.current?.stop();
+        stopPreview(take);
         if (take.tap) {
           const last = take.tap.end();
           piece(take, last.index, last.audio);
@@ -234,7 +258,8 @@ export function useDictation(
 
   /** Starts, or stops and leaves the words in the field. */
   const toggle = () => {
-    if (state === "recording" && rec.current?.state === "recording") {
+    if (state === "recording" && rec.current?.state === "recording" && current.current) {
+      stopPreview(current.current);
       setState("transcribing");
       rec.current.stop();
     } else if (state === "idle") void start();

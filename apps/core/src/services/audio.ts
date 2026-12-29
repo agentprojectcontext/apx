@@ -7,6 +7,41 @@ import os from "node:os";
 import path from "node:path";
 
 const CONVERT_MS = 60_000;
+const WAV_HEADER_BYTES = 44;
+const PCM16K_MONO = Buffer.from([
+  1,
+  0,
+  1,
+  0, // linear PCM, one channel
+  0x80,
+  0x3e,
+  0,
+  0,
+  0,
+  0x7d,
+  0,
+  0, // 16 kHz, 32 kB/s
+  2,
+  0,
+  16,
+  0, // two bytes per sample, 16 bits
+]);
+
+/** The microphone already sends this exact format. Other WAV layouts and codecs go through ffmpeg. */
+export function pcmFromWav16k(input: Buffer): Buffer | undefined {
+  const bytes = input.length - WAV_HEADER_BYTES;
+  if (bytes <= 0 || bytes % 2 !== 0) return;
+  if (
+    input.toString("latin1", 0, 4) === "RIFF" &&
+    input.readUInt32LE(4) === input.length - 8 &&
+    input.toString("latin1", 8, 16) === "WAVEfmt " &&
+    input.readUInt32LE(16) === PCM16K_MONO.length &&
+    input.subarray(20, 36).equals(PCM16K_MONO) &&
+    input.toString("latin1", 36, 40) === "data" &&
+    input.readUInt32LE(40) === bytes
+  )
+    return input.subarray(WAV_HEADER_BYTES);
+}
 
 export const toOggOpus = (input: Buffer, bin = "ffmpeg", run = spawn) =>
   convert(input, ["-c:a", "libopus", "-b:a", "32k", "-f", "ogg"], bin, run);
@@ -27,17 +62,12 @@ export const toWav16k = async (input: Buffer, bin = "ffmpeg", run = spawn) => wa
 
 /** 16 kHz mono 16-bit PCM with its WAV header (the header is written here: ffmpeg cannot fill it in on a pipe). */
 export function wav16k(pcm: Buffer): Buffer {
-  const h = Buffer.alloc(44);
+  const h = Buffer.alloc(WAV_HEADER_BYTES);
   h.write("RIFF", 0);
-  h.writeUInt32LE(36 + pcm.length, 4);
+  h.writeUInt32LE(WAV_HEADER_BYTES - 8 + pcm.length, 4);
   h.write("WAVEfmt ", 8);
-  h.writeUInt32LE(16, 16);
-  h.writeUInt16LE(1, 20);
-  h.writeUInt16LE(1, 22);
-  h.writeUInt32LE(16_000, 24);
-  h.writeUInt32LE(32_000, 28);
-  h.writeUInt16LE(2, 32);
-  h.writeUInt16LE(16, 34);
+  h.writeUInt32LE(PCM16K_MONO.length, 16);
+  PCM16K_MONO.copy(h, 20);
   h.write("data", 36);
   h.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([h, pcm]);
