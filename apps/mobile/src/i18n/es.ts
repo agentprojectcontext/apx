@@ -688,7 +688,7 @@ export const es: Record<Key, string> = {
   dictate: "Dictar",
   dictationDenied: "Permití el acceso al micrófono y al reconocimiento de voz en los ajustes del teléfono para dictar.",
   dictationStarting: "Iniciando el dictado…",
-  dictationListening: "Escuchando en este teléfono…",
+  dictationListening: "Escuchando",
   dictationUnavailable:
     "No está disponible el dictado en este teléfono. Comprobá que admita el reconocimiento sin conexión y que tenga tu idioma descargado. No se envió audio.",
   dictationFailed:

@@ -83,19 +83,21 @@ export function ChatComposer({
           </View>
         ) : null}
         {talking ? (
-          <>
+          <View style={s.recording}>
+            <View
+              accessible
+              accessibilityLabel={t(
+                recording ? "dictationListening" : finalizing ? "transcribing" : "dictationStarting",
+              )}
+            >
+              {recording ? <View style={s.redDot} /> : <Spinner size={12} />}
+            </View>
             {preview ? (
               <Text style={s.preview} numberOfLines={5} ellipsizeMode="head">
                 {preview}
               </Text>
             ) : null}
-            <View style={s.recording}>
-              {recording ? <View style={s.redDot} /> : <Spinner size={14} />}
-              <Text style={s.recordingText}>
-                {t(recording ? "dictationListening" : finalizing ? "transcribing" : "dictationStarting")}
-              </Text>
-            </View>
-          </>
+          </View>
         ) : (
           <TextInput
             ref={field}
@@ -272,9 +274,8 @@ const useStyles = makeStyles((theme) => ({
     justifyContent: "center",
   },
   recording: { minHeight: 38, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 8 },
-  redDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.danger },
-  recordingText: { color: theme.fgMuted, fontSize: 14 },
-  preview: { color: theme.fgMuted, fontSize: 16, lineHeight: 24, paddingHorizontal: 8, paddingTop: 8 },
+  redDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.danger },
+  preview: { flex: 1, color: theme.fg, fontSize: 16, lineHeight: 24, paddingVertical: 6 },
   wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {
     padding: 8,

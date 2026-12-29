@@ -681,7 +681,7 @@ export const en = {
   dictate: "Dictate",
   dictationDenied: "Allow microphone and speech recognition access in your phone’s settings to dictate.",
   dictationStarting: "Starting dictation…",
-  dictationListening: "Listening on this phone…",
+  dictationListening: "Listening",
   dictationUnavailable:
     "On-device dictation isn’t available. Check that your phone supports offline voice recognition and has your language downloaded. No audio was sent.",
   dictationFailed: "Dictation stopped before the text was ready. Try again. No audio was sent.",
