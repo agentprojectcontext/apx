@@ -684,9 +684,9 @@ export const en = {
   dictationDenied: "Allow microphone and speech recognition access in your phone’s settings to dictate.",
   dictationStarting: "Starting dictation…",
   dictationListening: "Listening",
-  dictationUnavailable:
-    "On-device dictation isn’t available. Check that your phone supports offline voice recognition and has your language downloaded. No audio was sent.",
-  dictationFailed: "Dictation stopped before the text was ready. Try again. No audio was sent.",
+  dictationUnavailable: "Could not start the microphone. Check permissions and whether another app is using it.",
+  dictationOffline: "Connect to APX to dictate. APX receives the audio as you speak and turns it into text.",
+  dictationFailed: "Could not confirm the dictation. Check your draft and connection to APX. No message was sent.",
   transcribing: "Transcribing…",
   micDenied: "APX needs the microphone to record a voice note. Allow it in the system settings.",
   attachedOnly: "See the attached files.",

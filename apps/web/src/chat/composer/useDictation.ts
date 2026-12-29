@@ -49,7 +49,6 @@ export function useDictation(
   );
   const [meter, setMeter] = useState({ levels: [] as number[], seconds: 0 });
   const [heard, setHeard] = useState("");
-  const [confirmed, setConfirmed] = useState("");
   const rec = useRef<MediaRecorder | null>(null);
   const current = useRef<Take | undefined>(undefined);
   const stopMeter = useRef<(() => void) | undefined>(undefined);
@@ -78,10 +77,6 @@ export function useDictation(
 
   const show = (take: Take, corrected = false) => {
     if (!alive.current || current.current !== take || take.stopped) return;
-    if (corrected) {
-      const pending = take.words.findIndex((word) => typeof word !== "string");
-      setConfirmed(said(pending < 0 ? take.words : take.words.slice(0, pending)));
-    }
     const words = take.words.map((word, i) => word ?? take.drafts[i]);
     take.preview.update(said([...words, take.drafts[take.words.length]]), corrected);
   };
@@ -179,7 +174,6 @@ export function useDictation(
         current.current = undefined;
         rec.current = null;
         setHeard("");
-        setConfirmed("");
         setState("idle");
       }
     }
@@ -262,6 +256,5 @@ export function useDictation(
       rec.current.stop();
     } else if (state === "idle") void start();
   };
-  const live = heard.startsWith(confirmed) ? heard.slice(confirmed.length).trimStart() : heard;
-  return { state, toggle, heard, live, ...meter };
+  return { state, toggle, heard, ...meter };
 }
