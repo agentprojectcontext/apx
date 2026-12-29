@@ -102,14 +102,32 @@ const hear = (session: number, state: DictationWords["state"], text = "") =>
 
 test("preview appears while speaking and gets revised; stop leaves the final text in the existing draft", async () => {
   const { ui, press, start, audioCalls, sent } = await mount();
+  const editor = {
+    color: themes.dark.fg,
+    fontSize: 16,
+    lineHeight: 24,
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 8,
+  };
+  expect(ui.getByLabelText(t("message"))).toHaveStyle(editor);
   await fireEvent.changeText(ui.getByLabelText(t("message")), "Nota:");
   const session = await start();
   expect(ui.queryByText(t("dictationListening"))).toBeNull();
   const indicator = ui.getByLabelText(t("dictationListening"));
   expect(indicator).toBeVisible();
-  expect(indicator).toHaveStyle({ position: "absolute", backgroundColor: themes.dark.danger });
+  expect(indicator).toHaveStyle({
+    position: "absolute",
+    end: 0,
+    width: 6,
+    height: 6,
+    backgroundColor: themes.dark.danger,
+  });
   await hear(session, "partial", "comprar peras");
   await waitFor(() => expect(ui.getByText("Nota: comprar peras")).toBeVisible());
+  expect(ui.getByText("Nota: comprar peras")).toHaveStyle(editor);
+  expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^comprar peras$/);
+  expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
   await hear(session, "partial", "comprar pan");
   await waitFor(() => expect(ui.getByText("Nota: comprar pan")).toBeVisible());
   await press(t("stopRecording"));

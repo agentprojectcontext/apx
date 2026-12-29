@@ -145,7 +145,7 @@ export function ChatComposer({
                 showsVerticalScrollIndicator={false}
                 nestedScrollEnabled
               >
-                <Text style={s.preview}>
+                <Text textBreakStrategy="simple" style={s.words}>
                   {settled}
                   {settled && live ? " " : null}
                   {live ? (
@@ -166,7 +166,8 @@ export function ChatComposer({
             onChangeText={onChangeText}
             placeholder={hint ?? t("writeToAgent", { name: agentName })}
             placeholderTextColor={theme.fgSubtle}
-            style={s.input}
+            textBreakStrategy="simple"
+            style={[s.words, s.input]}
           />
         )}
         <View style={s.line}>
@@ -332,20 +333,20 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  recording: { minHeight: 38, paddingStart: 8, paddingEnd: 30, flexDirection: "row", alignItems: "center" },
+  // Both indicators fit inside the existing 8 dp text inset, even while finalizing.
+  recording: { minHeight: 38 },
   liveDot: {
     position: "absolute",
-    top: 8,
-    end: 6,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
+    top: 5,
+    end: 0,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: theme.danger,
   },
-  dots: { position: "absolute", top: 8, end: 6, flexDirection: "row", gap: 3 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: theme.fgMuted },
-  transcript: { flex: 1, maxHeight: 132 },
-  preview: { color: theme.fg, fontSize: 16, lineHeight: 24, paddingVertical: 6 },
+  dots: { position: "absolute", top: 6, end: 1, gap: 2 },
+  dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: theme.fgMuted },
+  transcript: { maxHeight: 132 },
   wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {
     padding: 8,
@@ -353,15 +354,15 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: theme.fill,
   },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
-  input: {
-    maxHeight: 132,
+  input: { maxHeight: 132, textAlignVertical: "center" },
+  words: {
     minHeight: 38,
     color: theme.fg,
     fontSize: 16,
+    lineHeight: 24,
     paddingHorizontal: 8,
     paddingTop: 6,
     paddingBottom: 8,
-    textAlignVertical: "center",
   },
   round: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
   filled: { backgroundColor: theme.fillStrong },
