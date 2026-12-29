@@ -4,7 +4,7 @@ import { Alert, AppState, type AppStateStatus, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { type DictationWords, nativeDictation } from "../modules/apx-dictation";
 import { ChatScreen } from "../src/ChatScreen";
-import { useLocalDictation } from "../src/chat/useLocalDictation";
+import { useDictation } from "../src/chat/useDictation";
 import { useThread } from "../src/hooks/useThread";
 import { emptyWorkspace, type Thread } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
@@ -45,7 +45,7 @@ const native = jest.mocked(nativeDictation);
 let threads = 0;
 
 async function mount({ online = true, working = false } = {}) {
-  const call = jest.fn(async (_method: string) => ({}));
+  const call = jest.fn(async (_method: string, _params: unknown): Promise<unknown> => ({}));
   const send = jest.fn(async (..._args: unknown[]) => undefined);
   const thread = {
     id: `test-thread-${++threads}`,
@@ -63,7 +63,7 @@ async function mount({ online = true, working = false } = {}) {
     online,
     state: thread.state,
     send,
-    client: { call, on: () => () => undefined },
+    client: { call, withSignal: () => ({ call }), on: () => () => undefined },
   } as never);
   const ui = await render(
     <SafeAreaProvider initialMetrics={metrics}>
@@ -89,19 +89,29 @@ async function mount({ online = true, working = false } = {}) {
     ui,
     press,
     start,
+    call,
     audioCalls: () =>
       call.mock.calls.filter(([m]) => m === "media.upload" || m === "media.transcribe" || m === "media.listen"),
     sent: () => send.mock.calls.map(([text, files]) => [text, files]),
   };
 }
 
-const hear = (session: number, state: DictationWords["state"], text = "") =>
+const hear = (session: number, state: "preview" | "piece" | "end", data = "") =>
   act(async () => {
-    for (const listener of mockHear) listener({ session, state, text });
+    for (const listener of mockHear) listener({ session, state, data });
   });
 
-test("preview appears while speaking and gets revised; stop leaves the final text in the existing draft", async () => {
-  const { ui, press, start, audioCalls, sent } = await mount();
+function pending() {
+  let resolve!: (value: unknown) => void;
+  const promise = new Promise<unknown>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+test("Android previews from APX, corrects a pause and keeps all new words gray until stop", async () => {
+  jest.replaceProperty(Platform, "OS", "android");
+  const { ui, press, start, call, audioCalls, sent } = await mount();
   const editor = {
     color: themes.dark.fg,
     fontSize: 16,
@@ -113,140 +123,119 @@ test("preview appears while speaking and gets revised; stop leaves the final tex
   expect(ui.getByLabelText(t("message"))).toHaveStyle(editor);
   await fireEvent.changeText(ui.getByLabelText(t("message")), "Nota:");
   const session = await start();
-  expect(ui.queryByText(t("dictationListening"))).toBeNull();
-  const indicator = ui.getByLabelText(t("dictationListening"));
-  expect(indicator).toBeVisible();
-  expect(indicator).toHaveStyle({
+  expect(ui.getByLabelText(t("dictationListening"))).toHaveStyle({
     position: "absolute",
     end: 0,
     width: 6,
     height: 6,
     backgroundColor: themes.dark.danger,
   });
-  await hear(session, "partial", "comprar peras");
-  await waitFor(() => expect(ui.getByText("Nota: comprar peras")).toBeVisible());
-  expect(ui.getByText("Nota: comprar peras")).toHaveStyle(editor);
-  expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^comprar peras$/);
+  const first = pending();
+  const last = pending();
+  call
+    .mockResolvedValueOnce({ live: true, text: "comprar peras" })
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce({ live: true, text: "y queso" })
+    .mockReturnValueOnce(last.promise);
+  await hear(session, "preview", "A");
+  await waitFor(() => expect(ui.getByText("Nota: comprar peras")).toHaveStyle(editor));
+  expect(audioCalls()[0]).toEqual(["media.listen", { data: "A", mime: "audio/wav" }]);
+  await hear(session, "piece", "B");
+  await hear(session, "preview", "C");
+  await waitFor(() => expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^comprar peras y queso$/));
+  await act(async () => first.resolve({ text: "comprar pan" }));
+  await waitFor(() => expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^comprar pan y queso$/));
   expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
-  await hear(session, "partial", "comprar pan");
-  await waitFor(() => expect(ui.getByText("Nota: comprar pan")).toBeVisible());
   await press(t("stopRecording"));
   expect(native.stop).toHaveBeenLastCalledWith(session);
+  await hear(session, "end", "D");
   expect(ui.queryByLabelText(t("dictationListening"))).toBeNull();
   expect(ui.getByLabelText(t("transcribing"))).toBeVisible();
-  expect(ui.getByLabelText(t("transcribing"))).not.toHaveStyle({ backgroundColor: themes.dark.danger });
-  await hear(session, "final", "comprar pan.");
-  expect(ui.getByDisplayValue("Nota: comprar pan.")).toBeVisible();
-  expect(audioCalls()).toEqual([]);
+  expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^comprar pan y queso$/);
+  await act(async () => last.resolve({ text: "y queso." }));
+  expect(ui.getByDisplayValue("Nota: comprar pan y queso.")).toHaveStyle(editor);
+  expect(audioCalls().map(([method]) => method)).toEqual([
+    "media.listen",
+    "media.transcribe",
+    "media.listen",
+    "media.transcribe",
+  ]);
+  expect(audioCalls()[3]?.[1]).toEqual({ data: "D", mime: "audio/wav", thread: expect.stringMatching(/^test-thread/) });
   expect(sent()).toEqual([]);
   await ui.unmount();
 });
 
-test.each([false, true])("send waits for final words and sends no audio (after stop: %s)", async (afterStop) => {
-  const { ui, press, start, audioCalls, sent } = await mount({ working: true });
+test.each([false, true])("send waits for final APX words exactly once (after stop: %s)", async (afterStop) => {
+  const { ui, start, press, call, sent } = await mount({ working: true });
   const session = await start();
-  await hear(session, "partial", "comprar peras");
+  const final = pending();
+  call.mockResolvedValueOnce({ live: true, text: "comprar peras" }).mockReturnValueOnce(final.promise);
+  await hear(session, "preview", "A");
   if (afterStop) await press(t("stopRecording"));
   await press(t("send"));
   await press(t("send"));
+  await hear(session, "end", "B");
   expect(sent()).toEqual([]);
-  await hear(session, "final", "comprar pan");
-  await hear(session, "final", "no repetir");
+  await act(async () => final.resolve({ text: "comprar pan" }));
+  await hear(session, "end", "B");
   expect(sent()).toEqual([["comprar pan", []]]);
+  await ui.unmount();
+});
+
+test("an offline Android never opens the microphone or asks for a language pack", async () => {
+  jest.replaceProperty(Platform, "OS", "android");
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { ui, press, audioCalls } = await mount({ online: false });
+  await press(t("dictate"));
+  expect(alert).toHaveBeenCalledWith(t("dictate"), t("dictationOffline"));
+  expect(native.start).not.toHaveBeenCalled();
   expect(audioCalls()).toEqual([]);
   await ui.unmount();
 });
 
-test("works with the server offline and ignores finals from old sessions", async () => {
-  const { ui, press, start, audioCalls, sent } = await mount({ online: false });
-  const first = await start();
-  await hear(first, "final");
-  const second = await start();
-  await hear(first, "final", "del anterior");
-  await hear(second, "partial", "sin conexión");
-  await waitFor(() => expect(ui.getByText("sin conexión")).toBeVisible());
-  expect(ui.getByRole("button", { name: t("send") })).toBeDisabled();
-  await press(t("stopRecording"));
-  await hear(second, "final", "Sin conexión.");
-  expect(ui.getByDisplayValue("Sin conexión.")).toBeVisible();
-  expect(audioCalls()).toEqual([]);
-  expect(sent()).toEqual([]);
-  await ui.unmount();
-});
-
-test("even a final-only Android phrase starts gray, then settles without recoloring the next phrase", async () => {
-  jest.replaceProperty(Platform, "OS", "android");
-  const { ui, start } = await mount();
-  const first = await start();
-  await hear(first, "final", "Una frase.");
-  expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
-  expect(ui.getByTestId("dictation-live")).toHaveTextContent("Una frase.");
-  await waitFor(() => expect(ui.queryByTestId("dictation-live")).toBeNull(), { timeout: 2000 });
-  const second = native.start.mock.calls.at(-1)?.[0];
-  if (!second) throw Error("No second phrase");
-  await hear(second, "partial", "Y otra");
-  await waitFor(() => expect(ui.getByText("Una frase. Y otra")).toHaveStyle({ color: themes.dark.fg }));
-  expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^Y otra$/);
-  expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
-  await ui.unmount();
-});
-
-test.each([true, false])("Android pauses keep confirmed words until an explicit stop (send: %s)", async (send) => {
-  jest.replaceProperty(Platform, "OS", "android");
-  const { ui, start, press, sent, audioCalls } = await mount();
-  const first = await start();
-  await hear(first, "final", "Una frase.");
-  const latest = () => {
-    const session = native.start.mock.calls.at(-1)?.[0];
-    if (!session) throw Error("No active segment");
-    return session;
-  };
-  const second = latest();
-  await hear(first, "final", "duplicado");
-  await hear(second, "partial", "Y otra");
-  await waitFor(() => expect(ui.getByText("Una frase. Y otra")).toBeVisible());
-  await hear(second, "final", "Y otra.");
-  await hear(latest(), "final");
-  const last = latest();
-  expect(sent()).toEqual([]);
-  await press(t(send ? "send" : "stopRecording"));
-  expect(native.stop).toHaveBeenCalledWith(last);
-  await hear(last, "final");
-  expect(native.start).toHaveBeenCalledTimes(4);
-  expect(sent()).toEqual(send ? [["Una frase. Y otra.", []]] : []);
-  if (!send) expect(ui.getByDisplayValue("Una frase. Y otra.")).toBeVisible();
-  expect(audioCalls()).toEqual([]);
-  await ui.unmount();
-});
-
-test("empty Android updates never erase words or send a recovered draft without review", async () => {
-  jest.replaceProperty(Platform, "OS", "android");
-  const { ui, start, press, sent } = await mount();
-  const first = await start();
-  await hear(first, "partial", "Una frase");
-  await hear(first, "partial", "  ");
-  await waitFor(() => expect(ui.getByText("Una frase")).toBeVisible());
-  await hear(first, "final");
-  const next = native.start.mock.calls.at(-1)?.[0];
-  if (!next) throw Error("No second phrase");
-  await hear(next, "partial", "y otra");
-  await waitFor(() => expect(ui.getByText("Una frase y otra")).toBeVisible());
-  await press(t("send"));
-  await hear(next, "final", "y otra más.");
-  expect(ui.getByDisplayValue("Una frase y otra más.")).toBeVisible();
-  expect(sent()).toEqual([]);
-  await ui.unmount();
-});
-
-test("Android keeps earlier phrases in the draft if the next recognizer fails", async () => {
-  jest.replaceProperty(Platform, "OS", "android");
+test.each(["empty", "rejected"])("an %s final keeps the draft for review and never auto-sends", async (reason) => {
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  const { ui, start, sent } = await mount();
-  const first = await start();
-  native.start.mockResolvedValueOnce("unavailable");
-  await hear(first, "final", "Una frase.");
-  expect(ui.getByDisplayValue("Una frase.")).toBeVisible();
+  const { ui, press, start, call, sent } = await mount();
+  const session = await start();
+  call.mockResolvedValueOnce({ live: true, text: "Una frase" });
+  if (reason === "empty") call.mockResolvedValueOnce({ text: "" });
+  else call.mockRejectedValueOnce(Error("offline"));
+  await hear(session, "preview", "A");
+  await press(t("send"));
+  await hear(session, "end", "B");
+  expect(ui.getByDisplayValue("Una frase")).toBeVisible();
   expect(sent()).toEqual([]);
+  await ui.unmount();
+});
+
+test("only one live request, stale results cannot replace a final or enter a new recording", async () => {
+  const { ui, start, call, audioCalls } = await mount();
+  const session = await start();
+  const late = pending();
+  call.mockReturnValueOnce(late.promise).mockResolvedValueOnce({ text: "Listo." });
+  await hear(session, "preview", "A");
+  await hear(session, "preview", "B");
+  expect(audioCalls()).toHaveLength(1);
+  await hear(session, "piece", "C");
+  await act(async () => late.resolve({ live: true, text: "Viejo" }));
+  await hear(session, "end");
+  expect(ui.getByDisplayValue("Listo.")).toBeVisible();
+  const next = await start();
+  await hear(session, "end", "D");
+  await hear(next, "end");
+  expect(audioCalls()).toHaveLength(2);
+  expect(ui.getByDisplayValue("Listo.")).toBeVisible();
+  await ui.unmount();
+});
+
+test("iOS still accepts on-device text without audio RPCs", async () => {
+  const { ui, start, audioCalls } = await mount();
+  const session = await start();
+  await act(async () => {
+    for (const listener of mockHear) listener({ session, state: "final", text: "Listo." });
+  });
+  expect(ui.getByDisplayValue("Listo.")).toBeVisible();
+  expect(audioCalls()).toEqual([]);
   await ui.unmount();
 });
 
@@ -275,7 +264,7 @@ test("the permission prompt may pause the chat; a real background transition sti
     return { granted: true } as Permission;
   });
   const deliver = jest.fn();
-  const hook = await renderHook(() => useLocalDictation("chat", deliver));
+  const hook = await renderHook(() => useDictation("chat", {} as never, true, "chat", deliver));
   await act(async () => {
     void hook.result.current.start();
   });
@@ -290,7 +279,7 @@ test("the permission prompt may pause the chat; a real background transition sti
   await hook.unmount();
 });
 
-test("an unavailable local engine does not fall back to uploading audio", async () => {
+test("a microphone failure sends no audio", async () => {
   const { ui, press, audioCalls, sent } = await mount();
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   native.start.mockResolvedValueOnce("unavailable");

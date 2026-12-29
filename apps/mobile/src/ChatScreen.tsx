@@ -7,7 +7,7 @@ import { type CatalogEngine, choiceLabel, type ModelChoice } from "./chat/models
 import { isNewChat } from "./chat/newChat";
 import { showsStartHint, type TranscriptRow, usageText, withDays } from "./chat/transcript";
 import { useAttachments } from "./chat/useAttachments";
-import { useLocalDictation } from "./chat/useLocalDictation";
+import { useDictation } from "./chat/useDictation";
 import { useSlash } from "./chat/useSlash";
 import { inLine, pendingChat } from "./chat/waiting";
 import type { Creds } from "./creds";
@@ -270,7 +270,7 @@ export function ChatScreen({
       },
     );
   };
-  const voice = useLocalDictation(base.id, (words, sendNow) => {
+  const voice = useDictation(base.id, live.client, live.online, fresh ? undefined : base.id, (words, sendNow) => {
     const combined = [text.trimEnd(), words].filter(Boolean).join(" ");
     sendKeys.edited();
     setText(combined);

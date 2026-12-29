@@ -682,10 +682,9 @@ export const es: Record<Key, string> = {
   dictationDenied: "Permití el acceso al micrófono y al reconocimiento de voz en los ajustes del teléfono para dictar.",
   dictationStarting: "Iniciando el dictado…",
   dictationListening: "Escuchando",
-  dictationUnavailable:
-    "No está disponible el dictado en este teléfono. Comprobá que admita el reconocimiento sin conexión y que tenga tu idioma descargado. No se envió audio.",
-  dictationFailed:
-    "El dictado se interrumpió antes de que el texto estuviera listo. Probá de nuevo. No se envió audio.",
+  dictationUnavailable: "No se pudo iniciar el micrófono. Revisá los permisos y si otra app lo está usando.",
+  dictationOffline: "Conectate a APX para dictar. APX recibe el audio mientras hablás y lo pasa a texto.",
+  dictationFailed: "No se pudo confirmar el dictado. Revisá el borrador y la conexión con APX. No se mandó el mensaje.",
   transcribing: "Transcribiendo…",
   micDenied: "APX necesita el micrófono para grabar una nota de voz. Permitilo en los ajustes del sistema.",
   attachedOnly: "Mirá los archivos adjuntos.",
