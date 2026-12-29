@@ -22,7 +22,8 @@ export type Divider = {
 /** Never more windows than this, whatever the room; each also keeps the size below. */
 export const MAX_WINDOWS = 6;
 const WINDOW_MIN = { w: 360, h: 300 };
-const GAP = 9;
+/** Only the line between two windows: its handle reaches over both of them (styles/split-chats.css). */
+const GAP = 1;
 const MIN_SHARE = 0.1;
 
 const isLeaf = (n: SplitNode): n is { id: string } => "id" in n;

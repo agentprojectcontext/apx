@@ -81,6 +81,8 @@ body {
   margin: 0 calc(var(--shell-main-inset) - 2px) calc(var(--shell-main-inset) - 2px) 0;
   border: 1px solid var(--apx-border);
   border-radius: 20px;
+  /* The curve inside that border, for what is drawn along it (styles/split-chats.css). */
+  --sheet-corner: 19px;
   background: var(--apx-bg);
   overflow: hidden;
 }
