@@ -1,6 +1,6 @@
 import type { Message, Thread } from "@apx/protocol";
 import { IconButton, Icons, Popover } from "@apx/ui";
-import { type MouseEvent, Suspense, useEffect, useState } from "react";
+import { type MouseEvent, Suspense, useState } from "react";
 import { useT } from "../i18n/index.ts";
 import { ReactionChoices } from "../lazy.ts";
 
@@ -8,28 +8,10 @@ import { ReactionChoices } from "../lazy.ts";
 export function useAnswerReactions(thread: Thread, message: Message, enabled: boolean) {
   const t = useT();
   const [anchor, setAnchor] = useState<
-    "button" | HTMLElement | { getBoundingClientRect: () => DOMRect; selection: string; plain: string } | null
+    "button" | HTMLElement | { getBoundingClientRect: () => DOMRect; selection: string; turn: Element } | null
   >(null);
   const menu = anchor && typeof anchor === "object" && "selection" in anchor ? anchor : undefined;
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!anchor) return;
-    const close = (e: Event) => {
-      if (e.target instanceof Element && e.target.closest(".reaction-choices")) return;
-      setAnchor(null);
-    };
-    // A button stays anchored through layout changes (e.g. the first-reaction guide); a pointer doesn't.
-    const event = anchor === "button" || anchor instanceof HTMLElement ? "wheel" : "scroll";
-    window.addEventListener(event, close, true);
-    window.addEventListener("touchmove", close, true);
-    // A second context click (including on another message or image) replaces this picker.
-    window.addEventListener("contextmenu", close, true);
-    return () => {
-      window.removeEventListener("contextmenu", close, true);
-      window.removeEventListener(event, close, true);
-      window.removeEventListener("touchmove", close, true);
-    };
-  }, [anchor]);
   const context = (event: MouseEvent) => {
     const target = event.target;
     if (
@@ -50,13 +32,9 @@ export function useAnswerReactions(thread: Thread, message: Message, enabled: bo
     const selected =
       range && body?.contains(range.anchorNode) && body.contains(range.focusNode) ? range.toString() : "";
     const rect = new DOMRect(event.clientX, event.clientY - 8, 0, 16);
-    const plain = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(".apx-msg__bubble > .apx-md"), (el) =>
-      el.innerText.trim(),
-    )
-      .filter(Boolean)
-      .join("\n\n");
-    setAnchor({ getBoundingClientRect: () => rect, selection: selected, plain: plain || body?.textContent || "" });
+    setAnchor({ getBoundingClientRect: () => rect, selection: selected, turn: event.currentTarget });
   };
+  const mine = message.reactions?.find((r) => r.by === "owner");
   const button = enabled && (
     <Popover
       open={!!anchor}
@@ -66,15 +44,7 @@ export function useAnswerReactions(thread: Thread, message: Message, enabled: bo
       align="center"
       label={t("msg.react")}
       className="reaction-choices"
-      trigger={
-        <IconButton
-          size="sm"
-          active={message.reactions?.some((r) => r.by === "owner") ?? false}
-          disabled={busy}
-          label={t("msg.react")}
-          icon={<Icons.Smile />}
-        />
-      }
+      trigger={<IconButton size="sm" active={!!mine} disabled={busy} label={t("msg.react")} icon={<Icons.Smile />} />}
     >
       <Suspense fallback={null}>
         <ReactionChoices
@@ -87,7 +57,6 @@ export function useAnswerReactions(thread: Thread, message: Message, enabled: bo
       </Suspense>
     </Popover>
   );
-  const mine = message.reactions?.find((r) => r.by === "owner");
   const show = (e: MouseEvent<HTMLButtonElement>) => setAnchor(e.currentTarget);
   const quick = enabled && (
     <IconButton
