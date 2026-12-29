@@ -29,8 +29,8 @@ export function dictationPreview<T>(paint: (text: string) => void, reduced: () =
     write(target);
   };
   return {
-    update(text: string) {
-      if (reduced() || !graphemes) {
+    update(text: string, corrected = false) {
+      if (corrected || reduced() || !graphemes) {
         target = text;
         flush();
         return;

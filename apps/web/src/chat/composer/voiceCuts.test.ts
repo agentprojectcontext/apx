@@ -22,16 +22,22 @@ function cutAll(...parts: Float32Array[]) {
   return { pieces: out, open: { seconds: open.samples.length / RATE, speech: open.speech } };
 }
 
-test("a mid-sentence pause keeps language context, and a later pause cuts without losing audio", () => {
-  const head = [voice(6), room(0.5), voice(5), room(0.6)];
-  assert.deepEqual(cutAll(...head).pieces, []);
-  const { pieces, open } = cutAll(...head, voice(4), room(0.6), voice(3));
+test("a brief pause keeps context and a clear break confirms a phrase without losing its tail", () => {
+  assert.deepEqual(cutAll(voice(2), room(1), voice(3), room(0.5)).pieces, []);
+  const { pieces, open } = cutAll(voice(4), room(0.7), voice(3));
   assert.equal(pieces.length, 1);
   const [first] = pieces;
-  assert.ok(first && first.seconds > 16.1 && first.seconds < 16.7, `cut at ${first?.seconds}`);
-  assert.equal(first?.speech, true);
-  assert.ok(Math.abs((first?.seconds ?? 0) + open.seconds - 19.7) < 0.01);
+  assert.ok(first && first.seconds > 4.2 && first.seconds < 4.5);
+  assert.equal(first.speech, true);
+  assert.ok(Math.abs(first.seconds + open.seconds - 7.7) < 0.01);
   assert.equal(open.speech, true);
+});
+
+test("a shorter pause confirms a longer thought, with no repeats during silence", () => {
+  const { pieces, open } = cutAll(voice(8), room(0.5), voice(1));
+  assert.equal(pieces.length, 1);
+  assert.ok(Math.abs((pieces[0]?.seconds ?? 0) + open.seconds - 9.5) < 0.01);
+  assert.equal(cutAll(voice(4), room(3)).pieces.length, 1);
 });
 
 test("talking without a pause is still cut, every 25 seconds at most", () => {
@@ -42,7 +48,7 @@ test("talking without a pause is still cut, every 25 seconds at most", () => {
 });
 
 test("a stretch of silence is a piece with no voice, so it is not sent to be transcribed", () => {
-  assert.equal(cutAll(room(11)).open.speech, false);
+  assert.equal(cutAll(room(6)).open.speech, false);
   const { pieces, open } = cutAll(room(16), voice(2));
   assert.ok(pieces.length >= 1 && pieces.every((p) => !p.speech));
   assert.equal(open.speech, true);

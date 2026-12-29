@@ -26,14 +26,8 @@ type Take = {
   queue: Promise<void>;
   preview: ReturnType<typeof dictationPreview>;
   stopped?: boolean;
-  /** A preview snapshot includes everything from this piece to the end of its audio. */
-  live?: { from: number; text: string } | undefined;
-};
-
-/** How many pieces from the start have their final words. */
-const settled = (take: Take) => {
-  const i = take.words.indexOf(null);
-  return i < 0 ? take.words.length : i;
+  /** The lightweight words for each piece, replaced independently as final words arrive. */
+  drafts: string[];
 };
 
 const said = (words: (string | null | undefined)[]) => words.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
@@ -58,7 +52,7 @@ export function useDictation(
   const rec = useRef<MediaRecorder | null>(null);
   const current = useRef<Take | undefined>(undefined);
   const stopMeter = useRef<(() => void) | undefined>(undefined);
-  const listening = useRef<{ stop(): void; poke(): void } | undefined>(undefined);
+  const listening = useRef<{ stop(): void } | undefined>(undefined);
   const alive = useRef(true);
   const starting = useRef(false);
   useEffect(() => {
@@ -81,13 +75,10 @@ export function useDictation(
     };
   }, []);
 
-  const show = (take: Take) => {
+  const show = (take: Take, corrected = false) => {
     if (!alive.current || current.current !== take || take.stopped) return;
-    const done = settled(take);
-    // Keep the current text until a fresh snapshot covers the unconfirmed audio. The old tail
-    // includes words just finalized, so appending it would repeat them and removing it would flash.
-    if (take.live && take.live.from !== done) return;
-    take.preview.update(said([...take.words.slice(0, done), take.live?.text]));
+    const words = take.words.map((word, i) => word ?? take.drafts[i]);
+    take.preview.update(said([...words, take.drafts[take.words.length]]), corrected);
   };
 
   /** A piece cut from the recording: queued for its final words (a silent one has none). */
@@ -98,24 +89,19 @@ export function useDictation(
       if (!alive.current || current.current !== take) return;
       take.words[index] = await transcribePiece(audio, thread);
       if (current.current !== take) return;
-      show(take);
-      listening.current?.poke();
+      show(take, true);
     });
   };
 
-  /** Reads what has no final words yet every LISTEN_MS, one request at a time; a late answer after the stop is dropped. */
+  /** Reads only the open piece every LISTEN_MS, one request at a time; a late answer after the stop is dropped. */
   const listenTo = (take: Take) => {
     const request = new AbortController();
     let busy = false;
     let read = 0;
     const next = () => {
       if (take.tap) {
-        const from = settled(take);
+        const from = take.words.length;
         const audio = take.tap.since(from);
-        if (!audio && take.live && take.live.from < from) {
-          take.live = undefined;
-          show(take);
-        }
         return audio && audio.size <= LISTEN_MAX_BYTES ? { audio, from } : undefined;
       }
       if (take.chunks.length === read) return undefined;
@@ -133,9 +119,8 @@ export function useDictation(
         busy = false;
         if (request.signal.aborted || !alive.current) return;
         if (r?.live === false) stop();
-        else if (got.from !== settled(take)) tick();
-        else if (r) {
-          take.live = { from: got.from, text: r.text };
+        else if (r?.text && got.from === take.words.length) {
+          take.drafts[got.from] = r.text;
           show(take);
         }
       });
@@ -150,7 +135,7 @@ export function useDictation(
       window.clearTimeout(first);
       window.clearInterval(timer);
     };
-    return { stop, poke: tick };
+    return { stop };
   };
 
   const stopPreview = (take: Take) => {
@@ -213,6 +198,7 @@ export function useDictation(
         chunks: [],
         mime: r.mimeType || "audio/webm",
         words: [],
+        drafts: [],
         queue: Promise.resolve(),
         preview: dictationPreview(setHeard, () => matchMedia("(prefers-reduced-motion: reduce)").matches, {
           schedule: (fn, ms) => window.setTimeout(fn, ms),
