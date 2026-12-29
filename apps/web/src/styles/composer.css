@@ -164,7 +164,7 @@
   flex: 1;
 }
 
-/* Dictating: what is heard shows in the field, slanted until the words are final. */
+/* During dictation the mirror colors the live tail. The field still owns layout and scrolling. */
 .chat__composer.is-dictating .apx-composer.is-disabled {
   opacity: 1;
 }
@@ -184,9 +184,39 @@
   width: 12px;
   height: 12px;
 }
-.chat__composer.is-dictating .apx-composer__input {
+.chat__composer.is-dictating .apx-composer__input:not(:placeholder-shown) {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.chat__composer.is-dictating .apx-composer__mirror {
+  color: var(--apx-fg);
+}
+.composer__live {
   color: var(--apx-fg-muted);
-  font-style: italic;
+}
+.chat__composer.is-dictating .apx-composer__field {
+  margin-inline-end: 18px;
+}
+.chat__composer.is-dictating:has(.composer__mic.is-recording) .apx-composer__field::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -14px;
+  top: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--apx-danger);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat__composer.is-dictating .apx-composer__field::after {
+    animation: composer-recording 650ms ease-in-out infinite alternate;
+  }
+}
+@keyframes composer-recording {
+  to {
+    opacity: 0.42;
+  }
 }
 .composer__mic.is-transcribing svg {
   animation: composer-spin 1s linear infinite;
