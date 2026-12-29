@@ -180,7 +180,7 @@ export function ChatMessage({
     rows.every((row) => row.kind === "part" && isRestartNotice(row.part));
   const skills = event ? undefined : message.parts.find((part) => part.type === "skills");
   const guide = message.reactions?.find((r) => r.by === "owner")?.guide;
-  const reactionClient = client && thread && !live && !event && canReact(thread, message) ? client : undefined;
+  const reactionClient = client && thread && !event && canReact(thread, message) ? client : undefined;
   const [open, setOpen] = useState<Open>();
   // A copy is the message's words as they read: the owner's as typed, an agent's without the markdown marks.
   const words = () => {
