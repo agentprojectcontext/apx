@@ -1,0 +1,26 @@
+.apx-popover.reaction-choices {
+  display: flex;
+  padding: 4px;
+  border-radius: var(--apx-radius-pill);
+}
+.reaction-choices .apx-iconbtn {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 38px;
+  height: 38px;
+  font-size: 22px;
+  line-height: 1;
+}
+.reaction-choices .apx-iconbtn.is-active {
+  background: var(--apx-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--apx-brand);
+}
+.reaction-choices .apx-iconbtn:hover {
+  background: var(--apx-popup-hover, var(--apx-fill-hover));
+}
+@media (pointer: coarse) {
+  .reaction-choices .apx-iconbtn {
+    width: 44px;
+    height: 44px;
+  }
+}

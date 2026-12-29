@@ -387,6 +387,7 @@ export const SurfacePart = lazy(() => import("./chat/parts/SurfacePart.tsx").the
 // A browser card shows only in a chat whose agent used a browser.
 export const BrowserPart = lazy(() => import("./chat/parts/BrowserPart.tsx").then((m) => ({ default: m.BrowserPart })));
 export const TaskPart = lazy(() => import("./chat/parts/TaskPart.tsx").then((m) => ({ default: m.TaskPart })));
+export const ReactionChoices = lazy(() => import("./chat/parts/ReactionChoices.tsx"));
 export const ReactionGuide = lazy(() => import("./chat/parts/ReactionGuide.tsx"));
 export const ChoicesPart = lazy(() => import("./chat/parts/ChoicesPart.tsx").then((m) => ({ default: m.ChoicesPart })));
 export const ConnectPart = lazy(

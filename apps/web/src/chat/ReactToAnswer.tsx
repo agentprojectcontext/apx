@@ -1,39 +1,40 @@
 import type { Message } from "@apx/protocol";
-import { OWNER_REACTIONS } from "@apx/protocol/owner-reactions";
-import { IconButton, Menu } from "@apx/ui";
-import { useState } from "react";
-import { client } from "../data/client.ts";
-import { notify } from "../data/notices.ts";
+import { IconButton, Icons, Popover } from "@apx/ui";
+import { Suspense, useEffect, useState } from "react";
 import { useT } from "../i18n/index.ts";
+import { ReactionChoices } from "../lazy.ts";
 
 export function ReactToAnswer({ message }: { message: Message }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const mine = message.reactions?.find((r) => r.by === "owner")?.emoji;
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    return () => window.removeEventListener("scroll", close, true);
+  }, [open]);
   return (
-    <Menu
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      side="bottom"
+      align="center"
+      label={t("msg.react")}
+      className="reaction-choices"
       trigger={
         <IconButton
           size="sm"
+          active={message.reactions?.some((r) => r.by === "owner") ?? false}
           disabled={busy}
           label={t("msg.react")}
-          icon={<span aria-hidden="true">{mine ?? "☺"}</span>}
+          icon={<Icons.Smile />}
         />
       }
-      items={OWNER_REACTIONS.map((emoji) => ({
-        label: emoji === mine ? `${emoji} ${t("msg.removeReaction")}` : emoji,
-        onSelect: () => {
-          setBusy(true);
-          void client
-            .call("threads.react", {
-              thread: message.thread_id,
-              message: message.id,
-              emoji: mine === emoji ? null : emoji,
-            })
-            .catch((e) => notify(e instanceof Error ? e.message : String(e)))
-            .finally(() => setBusy(false));
-        },
-      }))}
-    />
+    >
+      <Suspense fallback={null}>
+        <ReactionChoices message={message} close={() => setOpen(false)} setBusy={setBusy} />
+      </Suspense>
+    </Popover>
   );
 }

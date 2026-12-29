@@ -179,6 +179,7 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "msg.reactionOther":
     "Los demás emojis solo marcan la respuesta. Elegí otro para cambiar tu reacción o el mismo para quitarla. Reaccionar nunca autoriza una acción.",
   "msg.react": "Reaccionar a la respuesta",
+  "msg.reactionUnavailable": "El servicio de APX todavía no admite reacciones. Actualizalo y reinicialo para poder reaccionar.",
   "msg.removeReaction": "Quitar reacción",
   "msg.reactionOwner": "Tu reacción",
   "msg.quote": "Citar",
