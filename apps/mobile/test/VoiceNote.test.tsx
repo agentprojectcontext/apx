@@ -1,8 +1,10 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react-native";
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
+import { Alert, AppState, type AppStateStatus } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { type DictationWords, nativeDictation } from "../modules/apx-dictation";
 import { ChatScreen } from "../src/ChatScreen";
+import { useLocalDictation } from "../src/chat/useLocalDictation";
 import { useThread } from "../src/hooks/useThread";
 import { emptyWorkspace, type Thread } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
@@ -19,7 +21,19 @@ jest.mock("../modules/apx-dictation", () => ({
     },
   },
 }));
-jest.mock("expo-audio", () => ({ requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })) }));
+jest.mock("expo-audio", () => ({
+  getRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
+}));
+const initialState = AppState.currentState;
+beforeEach(() => {
+  AppState.currentState = "active";
+  jest.clearAllMocks();
+});
+afterEach(() => {
+  AppState.currentState = initialState;
+  jest.restoreAllMocks();
+});
 jest.mock("../src/chat/mediaFiles", () => ({}));
 jest.mock("expo-video", () => ({ VideoView: "VideoView", useVideoPlayer: jest.fn() }));
 jest.mock("../src/hooks/useThread");
@@ -133,6 +147,46 @@ test("works with the server offline and ignores finals from old sessions", async
   expect(audioCalls()).toEqual([]);
   expect(sent()).toEqual([]);
   await ui.unmount();
+});
+
+test("a granted microphone starts without opening the Android permissions activity again", async () => {
+  const { ui, start } = await mount();
+  await start();
+  expect(getRecordingPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(requestRecordingPermissionsAsync).not.toHaveBeenCalled();
+  await ui.unmount();
+});
+
+test("the permission prompt may pause the chat; a real background transition still stops the mic", async () => {
+  const listeners = new Set<(state: AppStateStatus) => void>();
+  jest.spyOn(AppState, "addEventListener").mockImplementation((event, listener) => {
+    if (event === "change") listeners.add(listener);
+    return { remove: () => listeners.delete(listener) } as never;
+  });
+  const change = (status: AppStateStatus) => {
+    AppState.currentState = status;
+    for (const listener of listeners) listener(status);
+  };
+  type Permission = Awaited<ReturnType<typeof getRecordingPermissionsAsync>>;
+  jest.mocked(getRecordingPermissionsAsync).mockResolvedValueOnce({ granted: false, canAskAgain: true } as Permission);
+  jest.mocked(requestRecordingPermissionsAsync).mockImplementationOnce(async () => {
+    change("background");
+    return { granted: true } as Permission;
+  });
+  const deliver = jest.fn();
+  const hook = await renderHook(() => useLocalDictation("chat", deliver));
+  await act(async () => {
+    void hook.result.current.start();
+  });
+  expect(requestRecordingPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(native.start).not.toHaveBeenCalled();
+  await act(async () => change("active"));
+  expect(native.start).toHaveBeenCalledTimes(1);
+  await act(async () => change("background"));
+  expect(native.cancel).toHaveBeenCalledWith(native.start.mock.calls[0]?.[0]);
+  expect(hook.result.current.state).toBe("idle");
+  expect(deliver).not.toHaveBeenCalled();
+  await hook.unmount();
 });
 
 test("an unavailable local engine does not fall back to uploading audio", async () => {
