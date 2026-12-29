@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, TextInput, View } from "react-native";
 import type { Thread } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import { confirmation } from "./ConfirmSheet";
 import { Icon, type IconName } from "./Icon";
 import { BottomSheet, Button, type HatLook, HatMark, ListRow, type SheetDismiss } from "./kit";
 import { makeStyles, useTheme } from "./theme";
@@ -118,7 +119,7 @@ export function ChatMenu({
             "deleteChat",
             "Trash2",
             () =>
-              Alert.alert(t("deleteChat"), t("deleteChatAsk", { title: thread.title }), [
+              confirmation.ask(t("deleteChat"), t("deleteChatAsk", { title: thread.title }), [
                 { text: t("cancel"), style: "cancel" },
                 {
                   text: t("delete"),

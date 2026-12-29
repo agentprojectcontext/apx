@@ -42,7 +42,7 @@ export function Button({
   accessibilityHint?: string;
   accessibilityExpanded?: boolean;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: Size;
   icon?: IconName;
   disabled?: boolean;
@@ -52,7 +52,8 @@ export function Button({
   const t = useTheme();
   const s = useStyles();
   const m = BUTTON[size];
-  const fg = variant === "primary" ? t.accentFg : variant === "ghost" ? t.fgMuted : t.fg;
+  const fg =
+    variant === "danger" ? t.dangerSoftFg : variant === "primary" ? t.accentFg : variant === "ghost" ? t.fgMuted : t.fg;
   return (
     <Pressable
       accessibilityRole="button"
@@ -65,7 +66,16 @@ export function Button({
       style={({ pressed }) => [
         s.button,
         { height: m.height, paddingHorizontal: m.px },
-        { backgroundColor: variant === "primary" ? t.accent : variant === "ghost" ? "transparent" : t.fill },
+        {
+          backgroundColor:
+            variant === "danger"
+              ? t.dangerSoft
+              : variant === "primary"
+                ? t.accent
+                : variant === "ghost"
+                  ? "transparent"
+                  : t.fill,
+        },
         (pressed || disabled) && { opacity: disabled ? 0.45 : 0.85 },
         style,
       ]}

@@ -12,6 +12,7 @@ import { NewTaskPage } from "../src/pages/NewTaskPage";
 import { TasksPage } from "../src/pages/TasksPage";
 import { TripPage } from "../src/pages/TripPage";
 import { ErrandPlaceEditor } from "../src/tasks/ErrandPlaceFields";
+import { confirmation } from "../src/ui/ConfirmSheet";
 import { credentials } from "./transport.test-support";
 
 const mockNative = {
@@ -194,7 +195,7 @@ test("background location explains the choice before asking, respects cancel and
   const before = mockNative.status;
   mockNative.status = { ...before, listener: true, background_location: false };
   jest.spyOn(SecureStore, "getItemAsync").mockResolvedValue("on");
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const alert = jest.spyOn(confirmation, "ask").mockImplementation(() => undefined);
   const settings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
   const call = jest.fn(async () => coreStatus(true));
   const ui = await mount(<CarModePage creds={credentials} call={call} back={jest.fn()} />);
@@ -207,7 +208,6 @@ test("background location explains the choice before asking, respects cancel and
       t("carNeedBackgroundLocation"),
       t("carBackgroundLocationExplain"),
       expect.arrayContaining([expect.objectContaining({ text: t("cancel"), onPress: expect.any(Function) })]),
-      expect.objectContaining({ cancelable: true }),
     );
     await fireEvent.press(ui.getByRole("button", { name: t("carAllow") }));
     expect(alert).toHaveBeenCalledTimes(1);
@@ -241,7 +241,7 @@ test("background location opens app settings after confirmation when Android can
     expires: "never",
   });
   const settings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const alert = jest.spyOn(confirmation, "ask").mockImplementation(() => undefined);
   const ui = await mount(<CarModePage creds={credentials} call={async () => coreStatus(true)} back={jest.fn()} />);
   try {
     await act(async () => undefined);
@@ -262,7 +262,7 @@ test("leaving background location setup before confirming cannot request permiss
   const before = mockNative.status;
   mockNative.status = { ...before, listener: true, background_location: false };
   jest.spyOn(SecureStore, "getItemAsync").mockResolvedValue("on");
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const alert = jest.spyOn(confirmation, "ask").mockImplementation(() => undefined);
   const ui = await mount(<CarModePage creds={credentials} call={async () => coreStatus(true)} back={jest.fn()} />);
   await act(async () => undefined);
   await fireEvent.press(ui.getByRole("button", { name: t("carAllow") }));

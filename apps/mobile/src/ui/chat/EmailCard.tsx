@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState } from "react";
-import { Alert, Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { t } from "../../i18n";
 import {
   type ApxClient,
@@ -13,6 +13,7 @@ import {
   type MailRoute,
   type SentDraft,
 } from "../../protocol";
+import { confirmation } from "../ConfirmSheet";
 import { copyText } from "../copy";
 import { Icon } from "../Icon";
 import { Button } from "../kit";
@@ -185,7 +186,7 @@ export function EmailCard({ mail }: { mail: EmailBlock }) {
                     icon="Send"
                     label={t("mailSend")}
                     onPress={() => {
-                      Alert.alert(
+                      confirmation.ask(
                         t("mailConfirmSend", {
                           from: route.address ?? route.label,
                           to: [...mail.to, ...mail.cc].join(", "),
@@ -219,7 +220,7 @@ export function EmailCard({ mail }: { mail: EmailBlock }) {
                       size="sm"
                       label={t("mailDiscard")}
                       onPress={() =>
-                        Alert.alert(t("mailDiscard"), t("mailConfirmDiscard"), [
+                        confirmation.ask(t("mailDiscard"), t("mailConfirmDiscard"), [
                           { text: t("cancel"), style: "cancel" },
                           { text: t("mailDiscard"), style: "destructive", onPress: () => void discard() },
                         ])

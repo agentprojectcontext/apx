@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-nativ
 import { type Call, EMPTY_HAT, type HatForm, type OwnerHat, saveHat } from "../hats/hats";
 import { t } from "../i18n";
 import type { Result } from "../protocol";
+import { confirmation } from "../ui/ConfirmSheet";
 import { HAT_IMAGES } from "../ui/hatImages";
 import { Button, Card, HatMark, Page, Screen, TopBar, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
@@ -52,7 +53,7 @@ export function HatEditPage({
   // What they wrote is never replaced without asking.
   const askWrite = () =>
     form.instructions.trim()
-      ? Alert.alert(t("hatsRewrite"), undefined, [
+      ? confirmation.ask(t("hatsRewrite"), undefined, [
           { text: t("cancel"), style: "cancel" },
           { text: t("hatsReplace"), onPress: write },
         ])
