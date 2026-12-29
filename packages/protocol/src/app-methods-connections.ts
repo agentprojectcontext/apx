@@ -13,6 +13,7 @@ import {
   SurfaceSummary,
   Thread,
 } from "./domain.ts";
+import { OWNER_REACTIONS } from "./owner-reactions.ts";
 
 export const appConnectionsMethods = {
   /** Removes a person (never the owner) with their addresses, or only one address. */
@@ -615,6 +616,12 @@ export const appConnectionsMethods = {
         ),
       }),
     effect: false,
+    access: "human",
+  }),
+  "threads.react": deferMethod({
+    params: () => z.object({ thread: Id, message: Id, emoji: z.enum(OWNER_REACTIONS).nullable() }).strict(),
+    result: () => z.object({ ok: z.literal(true) }),
+    effect: true,
     access: "human",
   }),
   "threads.read": deferMethod({

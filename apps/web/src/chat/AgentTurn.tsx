@@ -1,4 +1,5 @@
 import type { Agent, Message as Msg, Part, Thread } from "@apx/protocol";
+import { canReact } from "@apx/protocol/owner-reactions";
 import { isRestartNotice } from "@apx/protocol/restart-notice";
 import {
   AgentAvatar,
@@ -54,6 +55,7 @@ import { PlanPart } from "./parts/PlanPart.tsx";
 import { ToolGroup } from "./parts/ToolGroup.tsx";
 import { planLast } from "./planLast.ts";
 import { QuietMark } from "./QuietMark.tsx";
+import { ReactToAnswer } from "./ReactToAnswer.tsx";
 import { type ReplySegment, replySegments } from "./replySegments.ts";
 import { runEnded } from "./runEnded.ts";
 import { Speaker } from "./Speaker.tsx";
@@ -301,6 +303,7 @@ export function AgentTurn({
                   text={tail ?? whole ?? (part.type === "text" ? part.text : "")}
                   speechKey={`${message.id}:${key}`}
                 >
+                  {last && !live && canReact(thread, message) && <ReactToAnswer message={message} />}
                   {last && lookIn}
                   {last && actions}
                 </MessageActions>

@@ -11,7 +11,15 @@ import { makeStyles, useTheme } from "./theme";
  * What a long press on a message offers: copy it whole, pick part of it, or share it. Picking happens in a page of
  * its own, since text in the chat's upside-down list cannot be selected on Android.
  */
-export function MessageSheet({ text, onClose }: { text: string; onClose: () => void }) {
+export function MessageSheet({
+  text,
+  onClose,
+  reactions,
+}: {
+  text: string;
+  onClose: () => void;
+  reactions?: React.ReactNode;
+}) {
   const theme = useTheme();
   const [selecting, setSelecting] = useState(false);
   if (selecting) return <SelectText text={text} onClose={onClose} />;
@@ -22,6 +30,7 @@ export function MessageSheet({ text, onClose }: { text: string; onClose: () => v
   ];
   return (
     <BottomSheet onClose={onClose}>
+      {reactions}
       {actions.map(([label, icon, run]) => (
         <ListRow
           key={label}

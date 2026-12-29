@@ -9,7 +9,7 @@ import { clock } from "../format";
 import { engineName } from "../hooks/chatSelectors";
 import type { Agent, Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { type ApxClient, isRestartNotice, type Message, receivedMail } from "../protocol";
+import { type ApxClient, canReact, isRestartNotice, type Message, receivedMail } from "../protocol";
 import { PassedWords, TaskChips } from "../tasks/TaskChips";
 import { stepTasks, wordsPassed } from "../tasks/taskLists";
 import { ActionGroup } from "./ActionGroup";
@@ -45,6 +45,7 @@ import { MediaSheet } from "./media/MediaSheet";
 import { MediaViewer } from "./media/MediaViewer";
 import { VideoCarousel } from "./media/VideoCarousel";
 import { PersonAvatar } from "./PersonAvatar";
+import { ReactionPicker } from "./ReactionPicker";
 import { makeStyles, useTheme } from "./theme";
 
 export type { ContinueSession, GoOn, Respond };
@@ -420,7 +421,17 @@ export function ChatMessage({
             {ticks}
           </View>
         ) : null}
-        {open?.kind === "text" ? <MessageSheet text={words()} onClose={() => setOpen(undefined)} /> : null}
+        {open?.kind === "text" ? (
+          <MessageSheet
+            reactions={
+              client && thread && !live && !event && canReact(thread, message) ? (
+                <ReactionPicker client={client} message={message} close={() => setOpen(undefined)} />
+              ) : null
+            }
+            text={words()}
+            onClose={() => setOpen(undefined)}
+          />
+        ) : null}
         {open?.kind === "media" ? <MediaSheet item={open.item} onClose={() => setOpen(undefined)} /> : null}
         {open?.kind === "viewer" ? (
           <MediaViewer items={open.items} start={open.start} onClose={() => setOpen(undefined)} />

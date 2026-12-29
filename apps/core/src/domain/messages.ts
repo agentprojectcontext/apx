@@ -478,7 +478,7 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
       run(qb.updateTable("messages").set({ delivery: state }).where("id", "=", id));
       bus.emit({ type: "message.updated", message: { ...was, delivery: state } });
     },
-    /** One side's emoji on a channel message (it replaces that side's earlier one; "" takes it off). */
+    /** One source’s emoji on a message (it replaces that side's earlier one; "" takes it off). */
     setReaction(id: string, by: MessageReaction["by"], emoji: string): void {
       const was = repo.get(id);
       if (!was) return;

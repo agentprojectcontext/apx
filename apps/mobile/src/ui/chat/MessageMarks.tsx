@@ -50,7 +50,12 @@ export function Reactions({ list, agentName }: { list: Reaction[]; agentName: st
   return (
     <View style={s.reactions}>
       {list.map((reaction) => {
-        const label = reaction.by === "agent" ? t("reactionAgent", { agent: agentName }) : t("reactionThem");
+        const label =
+          reaction.by === "owner"
+            ? t("reactionOwner")
+            : reaction.by === "agent"
+              ? t("reactionAgent", { agent: agentName })
+              : t("reactionThem");
         return (
           <View key={reaction.by} style={s.reaction} accessible accessibilityLabel={`${label}: ${reaction.emoji}`}>
             <Text style={s.emoji}>{reaction.emoji}</Text>

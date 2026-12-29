@@ -6,11 +6,11 @@ import { schemaFields } from "./schema-fields.ts";
 
 export const MessageDelivery = z.enum(["pending", "sent", "delivered", "read", "failed"]);
 export type MessageDelivery = z.infer<typeof MessageDelivery>;
-/** An emoji on a channel message: the agent's own, or the other side's (the contact, or the owner on their chat). */
+/** The owner in APX, or either side of a channel conversation. Channel reactions never count as owner feedback. */
 export const MessageReaction = z.object(
   schemaFields({
     emoji: () => z.string().min(1).max(32),
-    by: () => z.enum(["agent", "them"]),
+    by: () => z.enum(["agent", "them", "owner"]),
   }),
 );
 export type MessageReaction = z.infer<typeof MessageReaction>;
@@ -49,7 +49,7 @@ export const Message = z.object(
     model_reported: () => z.boolean().optional(),
     /** Sent on a channel: queued, taken by the platform, on their device, seen by them, or not sent. */
     delivery: () => MessageDelivery.optional(),
-    /** Emoji put on it on a channel, at most one per side. */
+    /** At most one emoji per source. */
     reactions: () => z.array(MessageReaction).optional(),
     /**
      * The channel (its id) it came on or went out on; a chat everyone writes into (Home) shows each channel's part.

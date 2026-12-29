@@ -217,6 +217,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "threads.delete": PANEL,
   "threads.fork": PANEL,
   "threads.read": PANEL,
+  "threads.react": PANEL,
   "threads.rewind": PANEL,
   "media.upload": PANEL,
   "media.discard": PANEL,
