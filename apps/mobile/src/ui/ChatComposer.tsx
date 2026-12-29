@@ -39,6 +39,7 @@ export function ChatComposer({
   voice: {
     state: "idle" | "starting" | "recording" | "transcribing";
     heard: string;
+    confirmed?: string;
     start: () => void;
     /** Stops and waits for final words. If asked to send, sends text only. */
     stop: (send?: boolean) => void;
@@ -69,7 +70,8 @@ export function ChatComposer({
   const recording = voice.state === "recording";
   const finalizing = voice.state === "transcribing";
   const talking = voice.state !== "idle";
-  const preview = [text.trimEnd(), voice.heard].filter(Boolean).join(" ");
+  const settled = [text.trimEnd(), voice.confirmed].filter(Boolean).join(" ");
+  const preview = settled || voice.heard;
   // With nothing typed while the agent works, the main button stops it; with words, they go in (and steer it).
   const mainStops = busy && !typed && !talking;
   const disabled = !online || uploading || (talking ? !(recording || finalizing) : stopping || (!mainStops && !typed));
@@ -103,7 +105,11 @@ export function ChatComposer({
                 showsVerticalScrollIndicator={false}
                 nestedScrollEnabled
               >
-                <Text style={s.preview}>{preview}</Text>
+                <Text style={s.preview}>
+                  {settled}
+                  {settled && voice.heard ? " " : null}
+                  {voice.heard ? <Text style={{ color: theme.fgMuted }}>{voice.heard}</Text> : null}
+                </Text>
               </ScrollView>
             ) : null}
           </View>
