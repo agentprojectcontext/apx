@@ -8,7 +8,7 @@ export function voiceLevel(samples: Uint8Array): number {
 
 export function startVoiceMeter(
   stream: MediaStream,
-  update: (meter: { levels: number[]; seconds: number }) => void,
+  update: (meter: { level: number; seconds: number }) => void,
 ): () => void {
   let context: AudioContext | undefined;
   let source: MediaStreamAudioSourceNode | undefined;
@@ -26,13 +26,10 @@ export function startVoiceMeter(
     analyser = undefined;
   }
   const samples = new Uint8Array(256);
-  const levels = Array<number>(64).fill(0);
   const started = performance.now();
   const timer = window.setInterval(() => {
     analyser?.getByteTimeDomainData(samples);
-    levels.shift();
-    levels.push(analyser ? voiceLevel(samples) : 0);
-    update({ levels: [...levels], seconds: Math.floor((performance.now() - started) / 1000) });
+    update({ level: analyser ? voiceLevel(samples) : 0, seconds: Math.floor((performance.now() - started) / 1000) });
   }, 80);
   return () => {
     window.clearInterval(timer);

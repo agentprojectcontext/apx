@@ -437,7 +437,7 @@ export function ChatComposer({
               <span className="composer__voice">
                 {mic.state === "recording" && (
                   <Suspense fallback={null}>
-                    <MicWave levels={mic.levels} seconds={mic.seconds} />
+                    <MicWave level={mic.level} seconds={mic.seconds} />
                   </Suspense>
                 )}
                 <IconButton

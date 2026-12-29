@@ -47,7 +47,7 @@ export function useDictation(
   const [state, setState] = useState<DictationState>(() =>
     typeof MediaRecorder === "undefined" || !navigator.mediaDevices ? "unsupported" : "idle",
   );
-  const [meter, setMeter] = useState({ levels: [] as number[], seconds: 0 });
+  const [meter, setMeter] = useState({ level: 0, seconds: 0 });
   const [heard, setHeard] = useState("");
   const [confirmed, setConfirmed] = useState("");
   const rec = useRef<MediaRecorder | null>(null);
@@ -237,7 +237,7 @@ export function useDictation(
       // A chunk each second, so the words so far can be read while it records when the audio cannot be cut.
       r.start(1000);
       setHeard("");
-      setMeter({ levels: [] as number[], seconds: 0 });
+      setMeter({ level: 0, seconds: 0 });
       stopMeter.current = startVoiceMeter(stream, setMeter);
       listening.current = listenTo(take);
       setState("recording");
