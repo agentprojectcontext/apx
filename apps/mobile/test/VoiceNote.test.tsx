@@ -156,6 +156,23 @@ test("works with the server offline and ignores finals from old sessions", async
   await ui.unmount();
 });
 
+test("even a final-only Android phrase starts gray, then settles without recoloring the next phrase", async () => {
+  jest.replaceProperty(Platform, "OS", "android");
+  const { ui, start } = await mount();
+  const first = await start();
+  await hear(first, "final", "Una frase.");
+  expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
+  expect(ui.getByTestId("dictation-live")).toHaveTextContent("Una frase.");
+  await waitFor(() => expect(ui.queryByTestId("dictation-live")).toBeNull(), { timeout: 2000 });
+  const second = native.start.mock.calls.at(-1)?.[0];
+  if (!second) throw Error("No second phrase");
+  await hear(second, "partial", "Y otra");
+  await waitFor(() => expect(ui.getByText("Una frase. Y otra")).toHaveStyle({ color: themes.dark.fg }));
+  expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^Y otra$/);
+  expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
+  await ui.unmount();
+});
+
 test.each([true, false])("Android pauses keep confirmed words until an explicit stop (send: %s)", async (send) => {
   jest.replaceProperty(Platform, "OS", "android");
   const { ui, start, press, sent, audioCalls } = await mount();
