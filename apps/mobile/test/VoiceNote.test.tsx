@@ -8,6 +8,7 @@ import { useLocalDictation } from "../src/chat/useLocalDictation";
 import { useThread } from "../src/hooks/useThread";
 import { emptyWorkspace, type Thread } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
+import { themes } from "../src/ui/theme";
 
 const mockHear = new Set<(value: DictationWords) => void>();
 jest.mock("../modules/apx-dictation", () => ({
@@ -104,14 +105,18 @@ test("preview appears while speaking and gets revised; stop leaves the final tex
   await fireEvent.changeText(ui.getByLabelText(t("message")), "Nota:");
   const session = await start();
   expect(ui.queryByText(t("dictationListening"))).toBeNull();
-  expect(ui.getByLabelText(t("dictationListening"))).toBeVisible();
+  const indicator = ui.getByLabelText(t("dictationListening"));
+  expect(indicator).toBeVisible();
+  expect(indicator).toHaveStyle({ position: "absolute", backgroundColor: themes.dark.danger });
   await hear(session, "partial", "comprar peras");
   await waitFor(() => expect(ui.getByText("Nota: comprar peras")).toBeVisible());
   await hear(session, "partial", "comprar pan");
   await waitFor(() => expect(ui.getByText("Nota: comprar pan")).toBeVisible());
   await press(t("stopRecording"));
   expect(native.stop).toHaveBeenLastCalledWith(session);
+  expect(ui.queryByLabelText(t("dictationListening"))).toBeNull();
   expect(ui.getByLabelText(t("transcribing"))).toBeVisible();
+  expect(ui.getByLabelText(t("transcribing"))).not.toHaveStyle({ backgroundColor: themes.dark.danger });
   await hear(session, "final", "comprar pan.");
   expect(ui.getByDisplayValue("Nota: comprar pan.")).toBeVisible();
   expect(audioCalls()).toEqual([]);
