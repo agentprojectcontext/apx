@@ -233,6 +233,11 @@ export function ChatComposer({
   }, [mic.state, sendHeard]);
   const pick = (input: HTMLInputElement | null) => input?.click();
   const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!micBusy || !mic.heard || !field.current) return;
+    const input = field.current;
+    input.scrollTop = input.scrollHeight;
+  }, [micBusy, mic.heard]);
   // After a pick in the + menu (which hands the focus back to +), typing goes on in the field, at its end.
   const backToField = () =>
     window.setTimeout(() => {
@@ -308,7 +313,16 @@ export function ChatComposer({
       />
       <Composer
         className="composer--slim"
-        highlight={(value) => composerMarks(value, isKnownMention)}
+        highlight={(value) => {
+          if (!micBusy) return composerMarks(value, isKnownMention);
+          const split = value.length - mic.live.length;
+          return (
+            <>
+              {value.slice(0, split)}
+              {mic.live && <span className="composer__live">{mic.live}</span>}
+            </>
+          );
+        }}
         inputLabel={hint}
         // The one shortcut worth knowing while the agent works; its name stays the field's own.
         placeholder={
