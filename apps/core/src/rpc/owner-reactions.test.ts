@@ -4,6 +4,34 @@ import type { Params } from "@apx/protocol";
 import { ownerFeedback } from "../engine/owner-feedback.ts";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 
+test("a restart does not erase the feedback target, but the notice itself is not an answer", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("ok")) });
+  try {
+    const {
+      client,
+      core: { store },
+    } = env;
+    const { id: thread } = await client.call("threads.create", { kind: "agent", agent_id: "superagent" });
+    for (const code of ["run.interrupted", "run.resumed"] as const) {
+      const notice = { type: "notice", level: "warn", code, text: "Restart" } as const;
+      const add = (words: string) =>
+        store.messages.add({
+          thread_id: thread,
+          author: { kind: "agent", id: "superagent" },
+          parts: words ? [{ type: "text", text: words }, notice] : [notice],
+        }).id;
+      const react = (message: string) => client.call("threads.react", { thread, message, emoji: "👍" });
+      await assert.rejects(react(add("")));
+      const message = add("Work so far");
+      await react(message);
+      assert.equal(store.messages.get(message)?.reactions?.[0]?.emoji, "👍");
+    }
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
 test("owner feedback is reversible, local to a chat and agent and never starts a turn", async () => {
   const llm = scriptedLlm(() => say("ok"));
   const env = await startCore({ llm });
