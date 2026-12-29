@@ -52,10 +52,14 @@ test("dictar deja solo el texto; un audio adjunto conserva audio y texto", async
     await expect(input).toBeDisabled();
     await expect(page.getByRole("button", { name: "Enviar", exact: true })).toBeEnabled();
     await expect
-      .poll(() => page.locator(".composer__signal").evaluate((el) => Number(getComputedStyle(el).opacity)))
-      .toBeGreaterThan(0.05);
-    await expect(page.locator(".composer__wave")).toHaveCount(0);
-    await expect(page.locator(".composer__time")).toHaveCSS("position", "absolute");
+      .poll(() =>
+        page
+          .locator(".composer__wave > span")
+          .evaluateAll((bars) =>
+            bars.some((bar) => Number((bar as HTMLElement).style.transform.match(/scaleY\(([^)]+)/)?.[1]) > 0.2),
+          ),
+      )
+      .toBe(true);
     await expect(page.locator(".composer__time")).not.toHaveText("0:00");
     // The words show in the field as they are heard.
     await expect(input).toHaveValue("Revisá publicaciones");

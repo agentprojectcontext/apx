@@ -69,7 +69,6 @@
   background: color-mix(in srgb, var(--apx-fg) 18%, var(--apx-fill-strong));
 }
 .composer--slim .composer__voice {
-  position: relative;
   grid-column: 3;
   grid-row: 2;
   display: inline-flex;
@@ -95,19 +94,36 @@
   padding-block: 5px;
 }
 
-/* Keep the normal grid even while recording. The mic becomes stop, with a small audio-responsive rim. */
-.composer--slim .composer__mic.is-recording,
-.composer--slim .composer__mic.is-recording:hover:not(:disabled) {
-  background: var(--apx-danger);
-  color: var(--apx-accent-fg);
+/* While dictating, what the mic hears, beside it. */
+.composer__wave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  height: var(--composer-btn);
+  color: var(--apx-fg-muted);
 }
-.composer__signal {
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 2px solid var(--apx-danger);
-  pointer-events: none;
-  transition: opacity 100ms linear;
+.composer__heard {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px 0 6px;
+}
+.composer__time {
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.composer__wave > span {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: transform 80ms ease-out;
 }
 
 /* Under the line, at the right: the chat's model (its provider's mark, the model, the effort) */
@@ -152,6 +168,18 @@
 .chat__composer.is-dictating .apx-composer.is-disabled {
   opacity: 1;
 }
+/* The words take the whole width over the buttons, which stay where they were. */
+.chat__composer.is-dictating .composer--slim > .apx-composer__row {
+  grid-column: 1 / -1;
+  padding: 0 8px;
+}
+.chat__composer.is-dictating .composer--slim :is(.composer__plus, .composer__voice, .apx-composer__send) {
+  grid-row: 3;
+}
+.chat__composer.is-dictating .composer__voice {
+  grid-column: 2 / 4;
+  justify-content: flex-end;
+}
 .composer__mic.is-recording svg {
   width: 12px;
   height: 12px;
@@ -166,6 +194,30 @@
 .composer__live {
   color: var(--apx-fg-muted);
 }
+.chat__composer.is-dictating .apx-composer__field {
+  margin-inline-end: 18px;
+}
+.chat__composer.is-dictating:has(.composer__mic.is-recording) .apx-composer__field::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -14px;
+  top: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--apx-danger);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat__composer.is-dictating .apx-composer__field::after {
+    animation: composer-recording 650ms ease-in-out infinite alternate;
+  }
+}
+@keyframes composer-recording {
+  to {
+    opacity: 0.42;
+  }
+}
 .composer__mic.is-transcribing svg {
   animation: composer-spin 1s linear infinite;
 }
@@ -179,8 +231,8 @@
   font-size: var(--apx-text-xs);
 }
 @media (prefers-reduced-motion: reduce) {
-  .composer__signal {
-    display: none;
+  .composer__wave > span {
+    transition: none;
   }
   .composer__mic.is-transcribing svg {
     animation: none;

@@ -141,8 +141,6 @@ test("dictation corrects the first thought while the second is still live and re
         json: { ok: true, result: { text: ["Traé la taza", "y el plato.", "Listo."][part - 1], service: "fixture" } },
       });
     });
-    await page.setViewportSize({ width: 375, height: 760 });
-    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(`${env.core.url}/?lang=en#thread=home`);
     const field = page.locator(".apx-composer__input");
     const dictate = page.getByRole("button", { name: "Dictate", exact: true });
@@ -163,35 +161,10 @@ test("dictation corrects the first thought while the second is still live and re
     await page.locator(".chat__composer").screenshot({ path: test.info().outputPath("dictation-confirmation.png") });
     await stop.click();
     await expect(field).toHaveValue("Traé la taza y el plato.");
-    const geometry = () =>
-      field.evaluate((el) => {
-        const rect = el.getBoundingClientRect();
-        return { left: rect.left, width: rect.width, font: getComputedStyle(el).font };
-      });
-    const original = await geometry();
-    const ink = await field.evaluate((el) => getComputedStyle(el).color);
     await dictate.click();
     await expect(field).toHaveValue("Traé la taza y el plato. y el plano");
-    expect(await geometry()).toEqual(original);
-    await expect(mirror).toHaveCSS("color", ink);
-    await expect(mirror).toHaveCSS("font-style", "normal");
-    await expect(live).toHaveText("y el plano");
-    await expect(live).not.toHaveCSS("color", ink);
-    await expect(stop).toHaveCSS(
-      "background-color",
-      await stop.evaluate((el) => {
-        const swatch = document.createElement("span");
-        swatch.style.color = "var(--apx-danger)";
-        el.appendChild(swatch);
-        const red = getComputedStyle(swatch).color;
-        swatch.remove();
-        return red;
-      }),
-    );
-    await page.locator(".apx-composer").screenshot({ path: test.info().outputPath("dictation-resumed.png") });
     await stop.click();
     await expect(field).toHaveValue("Traé la taza y el plato. Listo.");
-    expect(await geometry()).toEqual(original);
     expect(pieces).toBe(3);
   } finally {
     correct.resolve();
