@@ -43,6 +43,8 @@ export const splitChats = createStore<{
   tree?: SplitNode | undefined;
   /** The windows in reading order. */
   panes: string[];
+  /** Temporarily show only the focused view, without changing the saved arrangement. */
+  expanded?: boolean;
   /** Side panels of the windows that are not focused. */
   sides: Record<string, SideState>;
   dragging?: string | undefined;

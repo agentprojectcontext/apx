@@ -1,5 +1,5 @@
 import "../styles/split-chats.css";
-import { IconButton, Icons, ResizeHandle } from "@apx/ui";
+import { Button, IconButton, Icons, ResizeHandle, Tooltip } from "@apx/ui";
 import { type CSSProperties, type DragEvent, type KeyboardEvent, Suspense } from "react";
 import { prefs } from "../data/prefs.ts";
 import { useRoutines } from "../data/routines.ts";
@@ -73,7 +73,8 @@ function persist() {
 }
 
 function setTree(tree: SplitNode | undefined) {
-  splitChats.set({ tree, panes: leaves(tree) });
+  const panes = leaves(tree);
+  splitChats.set({ tree, panes, ...(panes.length < 2 ? { expanded: false } : {}) });
   persist();
 }
 
@@ -243,11 +244,11 @@ const BAR_H = 31;
 const px = (r: Rect): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
 
 /** Where a window's side panel goes in its box: beside the chat, or over its right edge when the box is narrow. */
-function sideBox(r: Rect, side: SideState | undefined, panelW: number) {
+function sideBox(r: Rect, side: SideState | undefined, panelW: number, compact: boolean, barH: number) {
   if (!side?.panel) return undefined;
   // Full: over its whole window but the window's own bar.
-  if (side.panelWide)
-    return { chat: r, side: { ...r, y: r.y + BAR_H, h: r.h - BAR_H }, max: r.w, float: false, full: true };
+  const content = { ...r, y: r.y + barH, h: Math.max(0, r.h - barH) };
+  if (compact || side.panelWide) return { chat: r, side: content, max: r.w, float: false, full: true };
   const want = panelW || LAYOUT.panelWNarrow;
   const max = r.w - LAYOUT.chatMinW;
   if (max >= LAYOUT.panelMinW) {
@@ -256,13 +257,14 @@ function sideBox(r: Rect, side: SideState | undefined, panelW: number) {
   }
   // Floating, it leaves the window's bar uncovered so the window can still be moved and closed.
   const w = Math.max(0, Math.min(want, r.w - 48));
-  return { chat: r, side: { x: r.x + r.w - w, y: r.y + BAR_H, w, h: r.h - BAR_H }, max: w, float: true, full: false };
+  return { chat: r, side: { ...content, x: r.x + r.w - w, w }, max: w, float: true, full: false };
 }
 
 function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps) {
-  const { tree, panes, sides, dragging, drop } = splitChats.get();
+  const { tree, panes, sides, dragging, drop, expanded } = splitChats.get();
   const size = { w: room.w, h: room.h };
-  const split = panes.length > 1 && !compact;
+  const split = panes.length > 1;
+  const showBar = split && (!compact || expanded);
   const sideFor = (id: string) => (id === active ? sideOf(nav.get()) : sides[id]);
   // A window with its side panel open needs room for both; without it the panel lies over the chat.
   const wanted = paneExtras(panes, sideFor);
@@ -271,11 +273,11 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
   for (const id of tree && size.w ? leaves(tree) : [])
     if (wanted[id] && fits(tree as SplitNode, size, { ...extra, [id]: wanted[id] })) extra[id] = wanted[id];
   const fit = Boolean(tree && (!size.w || fits(tree, size, extra)));
-  const shown: SplitNode = fit && tree ? tree : { id: active };
+  const shown: SplitNode = !expanded && !compact && fit && tree ? tree : { id: active };
   const { boxes, dividers } = layout(shown, size, extra);
   const absolute = split && size.w > 0;
   const panelW = prefs.get().panelW;
-  const titled = split && fit;
+  const titled = expanded || fit;
 
   const targetAt = (event: DragEvent<HTMLElement>) => {
     const frame = event.currentTarget.getBoundingClientRect();
@@ -331,8 +333,11 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
     >
       {panes.flatMap((id) => {
         const r = boxes.get(id);
-        const visible = compact ? id === active : Boolean(r);
-        const side = absolute && r ? sideBox(r, sideFor(id), panelW) : undefined;
+        const visible = Boolean(r);
+        // Hidden tools stay mounted just like their chats: restoring is not a reopen.
+        const side = absolute
+          ? sideBox(r ?? { x: 0, y: 0, ...size }, sideFor(id), panelW, compact, showBar ? BAR_H : 0)
+          : undefined;
         const store = id === active ? nav : paneStore(id);
         return [
           <div
@@ -344,7 +349,11 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
             onPointerDownCapture={() => focusChat(id)}
             onFocusCapture={() => focusChat(id)}
           >
-            {split && visible ? <PaneBar threadId={id} titled={titled} /> : false}
+            {showBar && visible ? (
+              <PaneBar threadId={id} titled={titled} hiddenCount={expanded ? panes.length - 1 : 0} />
+            ) : (
+              false
+            )}
             <div className="chatpane__body" key="body">
               <PaneScope.Provider value={id === active && !split ? null : { store }}>
                 <ChatPaneView
@@ -361,6 +370,7 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
               key={`side:${id}`}
               className={`chatpane__side${side.float ? " is-float" : ""}`}
               data-pane-side={id}
+              hidden={!visible}
               style={{ ...px(side.side), ["--shell-panel-w" as string]: `${side.side.w}px` }}
               onPointerDownCapture={() => focusChat(id)}
               onFocusCapture={() => focusChat(id)}
@@ -426,7 +436,7 @@ function PaneDivider({ divider, tree }: { divider: Divider; tree: SplitNode }) {
   );
 }
 
-function PaneBar({ threadId, titled }: { threadId: string; titled: boolean }) {
+function PaneBar({ threadId, titled, hiddenCount }: { threadId: string; titled: boolean; hiddenCount: number }) {
   const t = useT();
   const title = usePaneTitle(threadId) ?? t("thread.chat");
   if (!titled)
@@ -436,6 +446,10 @@ function PaneBar({ threadId, titled }: { threadId: string; titled: boolean }) {
         <span>{t("chat.split.hidden")}</span>
       </div>
     );
+  const restore = hiddenCount > 0;
+  const toggleLabel = restore
+    ? t(hiddenCount === 1 ? "chat.split.restoreOne" : "chat.split.restoreMany", { count: hiddenCount })
+    : t("chat.split.expand");
   return (
     <div className="chatpane__bar">
       <IconButton
@@ -453,7 +467,24 @@ function PaneBar({ threadId, titled }: { threadId: string; titled: boolean }) {
         onDragEnd={() => splitChats.set({ dragging: undefined, drop: undefined })}
         onKeyDown={(event) => moveWithKeys(threadId, event)}
       />
-      <span className="chatpane__name">{title}</span>
+      <div className="chatpane__title">
+        <span className="chatpane__name">{title}</span>
+        <Tooltip content={toggleLabel} side="bottom">
+          <Button
+            size="sm"
+            variant="ghost"
+            className={`chatpane__toggle${restore ? " is-restore" : ""}`}
+            aria-label={toggleLabel}
+            leadingIcon={restore ? <Icons.LayoutGrid size={14} /> : <Icons.Maximize2 size={14} />}
+            onClick={() => {
+              focusChat(threadId);
+              splitChats.set({ expanded: !restore });
+            }}
+          >
+            {restore ? toggleLabel : undefined}
+          </Button>
+        </Tooltip>
+      </div>
       <IconButton
         size="sm"
         label={t("chat.split.close", { name: title })}
