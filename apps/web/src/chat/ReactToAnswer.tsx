@@ -13,7 +13,7 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
     if (!anchor) return;
     const close = () => setAnchor(null);
     // A button stays anchored through layout changes (e.g. the first-reaction guide); a pointer doesn't.
-    const event = anchor === "button" ? "wheel" : "scroll";
+    const event = anchor === "button" || anchor instanceof HTMLElement ? "wheel" : "scroll";
     window.addEventListener(event, close, true);
     window.addEventListener("touchmove", close, true);
     return () => {
@@ -63,5 +63,31 @@ export function useAnswerReactions(message: Message, enabled: boolean) {
       </Suspense>
     </Popover>
   );
-  return { button, onContextMenu: enabled ? context : undefined };
+  const mine = message.reactions?.find((r) => r.by === "owner");
+  const show = (e: MouseEvent<HTMLButtonElement>) => setAnchor(e.currentTarget);
+  const quick = enabled && (
+    <IconButton
+      className="answer-quick"
+      size="sm"
+      label={t("msg.quickReact")}
+      icon={<Icons.Smile />}
+      disabled={busy}
+      onClick={show}
+      aria-haspopup="dialog"
+    />
+  );
+  const owner = enabled && mine && (
+    <IconButton
+      key="owner"
+      className="answer-vote"
+      size="sm"
+      label={`${t("msg.reactionOwner")}: ${mine.emoji}`}
+      tooltip={t("msg.editReaction")}
+      icon={<span aria-hidden="true">{mine.emoji}</span>}
+      disabled={busy}
+      onClick={show}
+      aria-haspopup="dialog"
+    />
+  );
+  return { button, quick, owner, onContextMenu: enabled ? context : undefined };
 }
