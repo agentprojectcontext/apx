@@ -169,6 +169,13 @@ export const enChat = {
   "msg.forkTitle": "{title} (fork)",
   "msg.received": "See what it received",
   "msg.readAloud": "Read aloud",
+  "msg.reactionIntro": "I just saw your first reaction! Want to know how it helps?",
+  "msg.reactionYes": "Yes, tell me",
+  "msg.reactionNo": "No thanks",
+  "msg.reactionThumbs":
+    "If your last three votes for the same agent in this chat are all 👍, APX suggests keeping that style. Three 👎 suggest trying a different explanation.",
+  "msg.reactionOther":
+    "Other emoji just mark the answer. Pick another emoji to switch, or the same one to remove it. A reaction never approves an action.",
   "msg.react": "React to answer",
   "msg.removeReaction": "Remove reaction",
   "msg.reactionOwner": "Your reaction",

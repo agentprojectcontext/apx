@@ -29,6 +29,7 @@ import { InputCard, type Respond } from "./chat/InputCard";
 import { DeliveryTicks, Reactions, ViaMark } from "./chat/MessageMarks";
 import { type ContinueSession, type GoOn, NoticeCard, type SessionState } from "./chat/NoticeCard";
 import { PlanCard } from "./chat/PlanCard";
+import { ReactionGuide } from "./chat/ReactionGuide";
 import { SkillsRow } from "./chat/SkillsRow";
 import { SubthreadCard } from "./chat/SubthreadCard";
 import { SurfaceCard } from "./chat/SurfaceCard";
@@ -178,6 +179,7 @@ export function ChatMessage({
     rows.length > 0 &&
     rows.every((row) => row.kind === "part" && isRestartNotice(row.part));
   const skills = event ? undefined : message.parts.find((part) => part.type === "skills");
+  const guide = message.reactions?.find((r) => r.by === "owner")?.guide;
   const reactionClient = client && thread && !live && !event && canReact(thread, message) ? client : undefined;
   const [open, setOpen] = useState<Open>();
   // A copy is the message's words as they read: the owner's as typed, an agent's without the markdown marks.
@@ -426,6 +428,7 @@ export function ChatMessage({
             {ticks}
           </View>
         ) : null}
+        {client && guide ? <ReactionGuide message={message} guide={guide} client={client} /> : null}
         {open?.kind === "text" ? (
           <MessageSheet
             reactions={

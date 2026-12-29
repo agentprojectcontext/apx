@@ -660,6 +660,13 @@ export const es: Record<Key, string> = {
   copyText: "Copiar",
   selectText: "Seleccionar texto",
   shareText: "Compartir",
+  reactionIntro: "¡Vi tu primera reacción! ¿Querés que te cuente para qué sirve?",
+  reactionYes: "Sí, contame",
+  reactionNo: "No, gracias",
+  reactionThumbs:
+    "Si tus últimos tres votos para el mismo agente en este chat son 👍, APX le sugiere seguir con ese estilo. Si son 👎, le sugiere probar otra forma de explicarlo.",
+  reactionOther:
+    "Los demás emojis solo marcan la respuesta. Elegí otro para cambiar tu reacción o el mismo para quitarla. Reaccionar nunca autoriza una acción.",
   quickReactionHint: "Tocá para reaccionar. Mantené apretado para copiar o compartir.",
   messageMenuHint: "Mantené apretado para copiar o compartir",
   mediaOptions: "Opciones",

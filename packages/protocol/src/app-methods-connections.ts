@@ -618,6 +618,12 @@ export const appConnectionsMethods = {
     effect: false,
     access: "human",
   }),
+  "threads.reaction_guide": deferMethod({
+    params: () => z.object({ thread: Id, message: Id, explain: z.boolean() }).strict(),
+    result: () => z.object({ ok: z.literal(true) }),
+    effect: true,
+    access: "human",
+  }),
   "threads.react": deferMethod({
     params: () => z.object({ thread: Id, message: Id, emoji: z.enum(OWNER_REACTIONS).nullable() }).strict(),
     result: () => z.object({ ok: z.literal(true) }),

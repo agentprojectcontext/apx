@@ -207,7 +207,7 @@ export const NEWS: readonly NewsEntry[] = [
       es: "Elegí un emoji debajo de la respuesta o tocá el texto en el celular. Elegí el mismo para quitarlo.",
     },
     applies: () => true,
-    text: "In your own chats, the last three thumbs in the same direction on this agent's answers among the last 40 messages guide presentation. Other emoji are just for display. Reactions never send a message or approve an action.",
+    text: "In your own chats, the last three thumbs in the same direction on this agent's answers among the last 40 messages guide presentation. Other emoji are just for display. The first reaction offers an optional explanation once across devices. Reactions never start a turn or approve an action.",
     actions: [
       {
         label: { en: "Show me how", es: "Mostrame cómo" },

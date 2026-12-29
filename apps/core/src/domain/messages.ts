@@ -479,10 +479,13 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
       bus.emit({ type: "message.updated", message: { ...was, delivery: state } });
     },
     /** One source’s emoji on a message (it replaces that side's earlier one; "" takes it off). */
-    setReaction(id: string, by: MessageReaction["by"], emoji: string): void {
+    setReaction(id: string, by: MessageReaction["by"], emoji: string, guide?: MessageReaction["guide"]): void {
       const was = repo.get(id);
       if (!was) return;
-      const reactions = [...(was.reactions ?? []).filter((r) => r.by !== by), ...(emoji ? [{ emoji, by }] : [])];
+      const reactions = [
+        ...(was.reactions ?? []).filter((r) => r.by !== by),
+        ...(emoji ? [{ emoji, by, ...(guide ? { guide } : {}) }] : []),
+      ];
       run(
         qb
           .updateTable("messages")

@@ -653,6 +653,13 @@ export const en = {
   copyText: "Copy",
   selectText: "Select text",
   shareText: "Share",
+  reactionIntro: "I just saw your first reaction! Want to know how it helps?",
+  reactionYes: "Yes, tell me",
+  reactionNo: "No thanks",
+  reactionThumbs:
+    "If your last three votes for the same agent in this chat are all 👍, APX suggests keeping that style. Three 👎 suggest trying a different explanation.",
+  reactionOther:
+    "Other emoji just mark the answer. Pick another emoji to switch, or the same one to remove it. A reaction never approves an action.",
   quickReactionHint: "Tap to react. Hold to copy or share.",
   messageMenuHint: "Long press to copy or share",
   mediaOptions: "Options",

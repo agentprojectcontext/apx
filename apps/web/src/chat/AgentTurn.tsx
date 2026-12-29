@@ -32,6 +32,7 @@ import {
   MessageLink,
   NoticePart,
   PassedWords,
+  ReactionGuide,
   ReceivedDialog,
   SkillsPart,
   StepTasks,
@@ -241,6 +242,7 @@ export function AgentTurn({
     );
   }
   // The turn's words when it ends in a card rather than in words; undefined otherwise.
+  const guide = message.reactions?.find((r) => r.by === "owner")?.guide;
   const lastItem = items.at(-1);
   const endsInCard = items.length > 1 && !(lastItem?.part.type === "text" && lastItem.segment?.kind !== "block");
   const tail = endsInCard
@@ -339,6 +341,11 @@ export function AgentTurn({
           </Message>
         );
       })}
+      {guide && (
+        <Suspense fallback={null}>
+          <ReactionGuide message={message} guide={guide} />
+        </Suspense>
+      )}
       {items.length === 0 && passed}
       {restartLine}
       {received && message.run_id && (

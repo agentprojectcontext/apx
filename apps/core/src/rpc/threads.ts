@@ -1,6 +1,5 @@
 import path from "node:path";
 import type { Thread } from "@apx/protocol";
-import { canReact } from "@apx/protocol/owner-reactions";
 import { takesWords } from "@apx/protocol/task-talk";
 import type { AgentRecord } from "../domain/agents.ts";
 import { ownerActsOn } from "../domain/channels.ts";
@@ -34,6 +33,7 @@ import { insideReal } from "../paths.ts";
 import { folderInProject } from "../tools/folders.ts";
 import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
+import { reactionHandlers } from "./owner-reactions.ts";
 import { attachedFiles, postWords } from "./post-words.ts";
 import { fitsAnswer, questionOf } from "./question-answer.ts";
 
@@ -727,15 +727,7 @@ export function threadHandlers(
       return upkeep.compact(thread);
     },
     "threads.aside": (p) => aside.ask(p),
-    "threads.react": ({ thread, message, emoji }) => {
-      const chat = store.threads.get(thread);
-      const target = store.messages.get(message);
-      if (!chat || target?.thread_id !== thread) throw notFound("answer");
-      if (!canReact(chat, target)) throw badRequest("Only an agent answer in your chat can receive feedback");
-      if ((target.reactions?.find((r) => r.by === "owner")?.emoji ?? null) !== emoji)
-        store.messages.setReaction(message, "owner", emoji ?? "");
-      return { ok: true };
-    },
+    ...reactionHandlers(store),
     "threads.read": ({ thread }) => {
       if (!store.threads.get(thread)) throw notFound(`thread ${thread}`);
       store.tx(() => {

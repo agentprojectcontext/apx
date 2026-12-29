@@ -11,6 +11,8 @@ export const MessageReaction = z.object(
   schemaFields({
     emoji: () => z.string().min(1).max(32),
     by: () => z.enum(["agent", "them", "owner"]),
+    /** The secretary's one-time note beside the owner's first reaction, outside the conversation's turns. */
+    guide: () => z.object({ name: z.string(), explained: z.boolean() }).optional(),
   }),
 );
 export type MessageReaction = z.infer<typeof MessageReaction>;
