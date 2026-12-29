@@ -9,9 +9,6 @@
 .chatpanes.is-placed .chatpane__body {
   contain: size layout;
 }
-.chatpane[hidden] {
-  display: none;
-}
 .chatpanes.is-split > .chatpane {
   position: relative;
   display: flex;
@@ -48,6 +45,10 @@
 .chatpanes.is-placed > .chatpane__side,
 .chatpanes.is-placed > .chatpanes__divider {
   position: absolute;
+}
+.chatpanes > .chatpane[hidden],
+.chatpanes > .chatpane__side[hidden] {
+  display: none;
 }
 .chatpanes__divider::before {
   position: absolute;
@@ -107,6 +108,33 @@
 }
 .chatpane__grip {
   cursor: grab;
+}
+.chatpane__title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.chatpane__toggle.apx-btn {
+  height: 24px;
+  min-height: 0;
+  padding-inline: 6px;
+}
+.chatpane__toggle:not(.is-restore) {
+  width: 24px;
+  padding-inline: 0;
+}
+.chatpane__toggle.is-restore {
+  flex: none;
+  color: var(--apx-fg);
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chatpane__title:not(:hover) .chatpane__toggle:not(.is-restore, :focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 .chatpane__name {
   flex: 1;

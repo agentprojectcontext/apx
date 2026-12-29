@@ -40,23 +40,14 @@ export function ChatWorkspace({ layout, list = <InboxList /> }: { layout: Layout
     ) : (
       <ChatPanes wideHeader={wideHeader} compact={compact} />
     );
-  if (layout.compact)
-    return (
-      <div className="workspace">
-        {listInFront || !(threadId || routineId || contact || taskId) ? (
-          list
-        ) : panel != null ? (
-          <PanelColumn />
-        ) : (
-          chat(false, true)
-        )}
-      </div>
-    );
+  const listOnly = layout.compact && (listInFront || !(threadId || routineId || contact || taskId));
+  const workspaceHasSplit = split && !taskId && !contact;
+  const hasSeparatePanel = panel != null && !workspaceHasSplit && !listOnly;
   return (
-    <div className={layout.panelFloat ? "workspace is-panelfloat" : "workspace"}>
-      {layout.listW > 0 && <ListColumn width={layout.listW}>{list}</ListColumn>}
-      {chat(layout.wideHeader, false)}
-      {panel != null && !(split && !taskId && !contact) && <PanelColumn />}
+    <div className={!layout.compact && layout.panelFloat ? "workspace is-panelfloat" : "workspace"}>
+      {listOnly ? list : !layout.compact && layout.listW > 0 && <ListColumn width={layout.listW}>{list}</ListColumn>}
+      {!listOnly && !(layout.compact && hasSeparatePanel) && chat(!layout.compact && layout.wideHeader, layout.compact)}
+      {hasSeparatePanel && <PanelColumn />}
     </div>
   );
 }

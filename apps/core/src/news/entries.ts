@@ -200,6 +200,23 @@ export type NewsEntry = {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: "expand-split-view",
+    since: "2.22.0",
+    title: { en: "Focus on one split view", es: "Concentrate en una vista dividida" },
+    about: {
+      en: "Hover over any split view’s title to expand it. Show the hidden views to bring them back at their original sizes without losing your place.",
+      es: "Pasá el mouse sobre el título de cualquier vista dividida para expandirla. Mostrá las vistas ocultas para recuperarlas con su tamaño anterior sin perder lo que estabas haciendo.",
+    },
+    applies: (facts) => facts.desktop === true,
+    text: "In a split workspace, expand any view from its title bar or use Tab to reach the action. The other views stay open, and the expanded view can still use its browser and side panel. The Show hidden views button gives the count and restores the arrangement.",
+    actions: [
+      {
+        label: { en: "Show me how", es: "Mostrame cómo" },
+        prompt: "Explain how to expand one split view and then bring all my views back.",
+      },
+    ],
+  },
+  {
     id: "owner-reactions",
     since: "2.22.0",
     title: { en: "React to an answer", es: "Reaccioná a una respuesta" },
