@@ -86,6 +86,87 @@ test("a message put in line waits for the turn to end, then runs below its answe
   ]);
 });
 
+test("send reaches the decision between two tools once, ahead of the explicit queue", async () => {
+  const decisions: string[][] = [];
+  const model = scriptedLlm((req, { said }) => {
+    if (said === "later") return say("Queued answer");
+    decisions.push(
+      req.messages.filter((m) => m.role === "user").map((m) => String(m.content).split("\n").at(-1) ?? ""),
+    );
+    return decisions.length <= 2 ? callTool(`step${decisions.length}`, "hold", {}) : say("Done");
+  });
+  const core = await startCore({ llm: model, extraTools: [hold] });
+  try {
+    const { id: thread } = await core.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    const send = (text: string, mode: "send" | "queue" = "send") =>
+      core.client.call("threads.send", { thread, text, mode });
+    const first = await send("start");
+    await waitFor(() => gates.length === 1, "first tool");
+    const queued = await send("later", "queue");
+    const a = await send("metric");
+    const b = await send("rounded");
+    assert.equal(core.core.store.runs.steps(first.run.id)[0]?.state, "running");
+    release();
+    await waitFor(() => gates.length === 1, "second tool");
+    assert.deepEqual(decisions[1], ["start", "metric", "rounded"]);
+    const snapshot = await core.client.call("threads.get", { thread });
+    for (const s of [a, b]) {
+      assert.equal(s.run.id, first.run.id);
+      assert.equal(s.message.waiting?.until, "step");
+      assert.deepEqual(
+        snapshot.messages.filter((m) => m.id === s.message.id).map((m) => m.waiting),
+        [undefined],
+      );
+      await assert.rejects(core.client.call("runs.send_now", { message: s.message.id }), /already took/);
+    }
+    assert.equal(snapshot.messages.find((m) => m.id === queued.message.id)?.waiting?.until, "turn");
+    release();
+    const { runs } = await core.settle(thread);
+    assert.equal(runs.length, 2);
+    assert.deepEqual(decisions[2], decisions[1]);
+  } finally {
+    release();
+    await core.core.close();
+    await core.cleanup();
+  }
+});
+
+test("send during the final answer stays in chat and runs once before the tray", async () => {
+  const answering = Promise.withResolvers<void>();
+  const done = Promise.withResolvers<void>();
+  const model = scriptedLlm(async (_req, { said }) => {
+    if (said === "start") {
+      answering.resolve();
+      await done.promise;
+    }
+    return say(`Reply: ${said}`);
+  });
+  const app = await startCore({ llm: model });
+  try {
+    const { id: thread } = await app.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    await app.client.call("threads.send", { thread, text: "start" });
+    await answering.promise;
+    await app.client.call("threads.send", { thread, text: "queued", mode: "queue" });
+    const late = await app.client.call("threads.send", { thread, text: "late", mode: "send" });
+    assert.equal(late.message.waiting?.until, "step");
+    done.resolve();
+    const { messages } = await app.settle(thread);
+    assert.deepEqual(messages.filter((m) => m.author.kind === "agent").map(said), [
+      "Reply: start",
+      "Reply: late",
+      "Reply: queued",
+    ]);
+    assert.deepEqual(
+      messages.filter((m) => m.id === late.message.id).map((m) => m.waiting),
+      [undefined],
+    );
+  } finally {
+    done.resolve();
+    await app.core.close();
+    await app.cleanup();
+  }
+});
+
 test("dispatch moves selected messages out of the tray and waits for the whole turn", async () => {
   const { thread, run } = await working("work first");
   const queue = (text: string) => env.client.call("threads.send", { thread, text, mode: "queue" });
@@ -98,8 +179,12 @@ test("dispatch moves selected messages out of the tray and waits for the whole t
   assert.deepEqual(await dispatch(c.message.id), third);
   const first = await dispatch(a.message.id);
   assert.equal(first.message.id, a.message.id);
-  const direct = await env.client.call("threads.send", { thread, text: "delta", mode: "send" });
-  assert.deepEqual(direct.message.waiting, { until: "turn", run: direct.run.id, place: "chat" });
+  const direct = await queue("delta");
+  assert.deepEqual((await dispatch(direct.message.id)).message.waiting, {
+    until: "turn",
+    run: direct.run.id,
+    place: "chat",
+  });
   assert.equal(message(b.message.id)?.waiting?.place, undefined);
   assert.equal((await env.client.call("runs.get", { run })).state, "working");
   assert.equal(env.core.store.runs.steps(run)[0]?.state, "running");
@@ -129,7 +214,8 @@ test("regenerating an answer to the first sent message in line rewinds to the ri
   const { thread } = await working("work first");
   const first = await env.client.call("threads.send", { thread, text: "first question", mode: "queue" });
   await env.client.call("runs.dispatch_queued", { message: first.message.id });
-  const second = await env.client.call("threads.send", { thread, text: "second question", mode: "send" });
+  const second = await env.client.call("threads.send", { thread, text: "second question", mode: "queue" });
+  await env.client.call("runs.dispatch_queued", { message: second.message.id });
   release();
   const { messages } = await env.settle(thread);
   const answer = messages.find((m) => m.run_id === first.run.id && said(m) === "Plain: first question");
@@ -266,6 +352,7 @@ test("what waits survives a restart: the line and the order it runs in", async (
   const t = (await first.client.call("threads.create", { kind: "loose", agent_id: "superagent" })).id;
   const w = await first.client.call("threads.send", { thread: t, text: "work before restart" });
   await waitFor(() => first.core.store.runs.steps(w.run.id).length > 0, "the turn at work");
+  await first.client.call("threads.send", { thread: t, text: "just before restart", mode: "send" });
   const a = await first.client.call("threads.send", { thread: t, text: "first in line", mode: "queue" });
   const b = await first.client.call("threads.send", { thread: t, text: "second in line", mode: "queue" });
   await first.client.call("runs.reorder", { thread: t, runs: [b.run.id, a.run.id] });
@@ -277,7 +364,7 @@ test("what waits survives a restart: the line and the order it runs in", async (
   try {
     const { messages } = await second.settle(t);
     const owner = messages.filter((m) => m.author.kind === "user").map(said);
-    assert.deepEqual(owner.slice(-2), ["second in line", "first in line"]);
+    assert.deepEqual(owner, ["work before restart", "just before restart", "second in line", "first in line"]);
     assert.ok(messages.every((m) => !m.waiting));
   } finally {
     await second.core.close();

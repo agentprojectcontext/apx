@@ -618,6 +618,7 @@ export function createEngine(deps: {
               task_assignment: s.task_assignment ?? null,
               ...(s.message_id ? { message_id: s.message_id } : {}),
             },
+            waitInChat: Boolean(s.message_id),
             text: s.text,
           },
         );
@@ -731,8 +732,9 @@ export function createEngine(deps: {
         trigger: "user",
         origin: { kind: "user", message_id: m.id, task_assignment: m.waiting.task_assignment ?? null },
         text,
+        waitInChat: true,
       });
-      store.messages.setWaiting(m.id, { until: "turn", run: run.id });
+      store.messages.setWaiting(m.id, { until: "turn", run: run.id, place: "chat" });
     }
   }
 

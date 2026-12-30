@@ -502,7 +502,8 @@ export const appWorkspaceMethods = {
           text: z.string().min(1).max(50000),
           /**
            * queue: after what is running. interrupt: stop the running turn, then this. steer: into the running turn
-           * at its next step (APX's own loop); when nothing can take it, it queues.
+           * at its next step. send: owner text at the next step too, but if the turn cannot take it,
+           * wait in the chat without interrupting.
            */
           mode: z.enum(["queue", "interrupt", "steer", "send"]).default("queue"),
           /** Owner-only: continue this stopped delegated run, only if it is still the session's latest run. */

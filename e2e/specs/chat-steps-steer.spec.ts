@@ -2,6 +2,24 @@
 // one line; what the owner writes while it works stays where they wrote it, and the agent's answer to it comes below.
 import { expect, open, rpc, test } from "./kit.ts";
 
+test("Enter reaches the running turn without Send now, including after reconnect", async ({ page }) => {
+  await rpc("setup.finish", {});
+  const chat = await rpc<{ id: string }>("threads.create", { kind: "loose", agent_id: "scout", title: "Espera" });
+  await open(page, `#thread=${chat.id}`);
+  const box = page.getByRole("textbox", { name: /Escribile/ });
+  await box.fill("work for a moment");
+  await box.press("Enter");
+  await expect(page.locator(".turn__tools")).toContainText("Trabajando · paso 1");
+  await box.fill("use metric units");
+  await box.press("Enter");
+  await expect(page.getByText("En espera", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".transcript").getByText("Got it: use metric units")).toBeVisible();
+  await expect(page.getByText("En espera", { exact: true })).toHaveCount(0);
+  const { runs } = await rpc<{ runs: unknown[] }>("threads.get", { thread: chat.id });
+  expect(runs).toHaveLength(1);
+});
+
 test("the owner's words mid-turn stay in order, and the folded steps say how many and how long", async ({ page }) => {
   await rpc("setup.finish", {});
   const chat = await rpc<{ id: string }>("threads.create", { kind: "loose", agent_id: "scout", title: "Pasos" });
@@ -11,7 +29,7 @@ test("the owner's words mid-turn stay in order, and the folded steps say how man
   await page.keyboard.press("Enter");
   await expect(page.locator(".turn__tools")).toContainText("Trabajando · paso 1");
 
-  // Enter shows the message immediately; only Send now passes it to the running turn.
+  // Enter waits for this step; Send now cuts it short.
   await box.fill("use metric units");
   await page.keyboard.press("Enter");
   const pending = page.locator(".apx-msg", { hasText: "use metric units" });

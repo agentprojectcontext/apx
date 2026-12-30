@@ -57,7 +57,7 @@ test("messages in line are edited, moved and removed, and Send now has the agent
   await scratched.getByRole("button", { name: "Quitar" }).click();
   await expect(scratched).toHaveCount(0);
 
-  // Sent with Enter: it waits for the turn to finish, with "Send now" in sight.
+  // Sent with Enter: it waits for the step to finish, with "Send now" in sight.
   await box.fill("use metric units");
   await page.keyboard.press("Enter");
   const sent = page.locator(".apx-msg", { hasText: "use metric units" });

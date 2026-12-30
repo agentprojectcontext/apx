@@ -412,7 +412,9 @@ notice when there is no text. Tools that touch core state call protocol methods 
   a project folder; opening an owner's shell and browsing files still need a folder.
 - **Terminal jobs** (`engine/jobs.ts`): the `shell` tool runs commands in the project's folder; background ones
   are `jobs` rows with an output file, and their end wakes the agent.
-- **Steer**: `threads.send` with `mode: "steer"` puts the owner's text into the running turn at its next step; the
+- **Steer**: `threads.send` with `mode: "send"` (normal app text) or `"steer"` puts the owner's text into a
+  running native or Claude turn at its next step. Normal send never interrupts; when a separate turn is needed
+  (files, a change of context, an unsupported loop or a turn that already finished), it waits in chat ahead of the tray. The
   message carries `waiting: {until: "step"}` until the loop takes it. `runs.send_now` cuts the step in progress
   (`TurnIO.stepSignal`) so the loop takes it at once; `runs.unsend` takes a waiting message back before it is read. `mode: "queue"` while a turn works puts the message in line
   (`waiting: {until: "turn", run}`), ordered by `runs.queue_order`; `runs.update_queued`, `runs.reorder` and

@@ -630,7 +630,8 @@ export function threadHandlers(
           reply_to: contact ? { channel: contact.id, conversation: contact.conversation } : undefined,
         });
         // There the words need their own turn to be framed as what to answer: they never steer.
-        return postWords(store, engine, thread, text, { kind: "user" }, mode === "steer" && !contact && !about_task, {
+        const midTurn = mode === "steer" || (mode === "send" && !chrome);
+        return postWords(store, engine, thread, text, { kind: "user" }, midTurn && !contact && !about_task, {
           ...(mode === "send" ? { waitInChat: true } : {}),
           agent_id: agent.id,
           trigger: "user",
