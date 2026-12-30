@@ -17,6 +17,12 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
   const t = useT();
   const pointer = useRef(false);
   const [open, setOpen] = useState(false);
+  function jump(q: PendingInput) {
+    setOpen(false);
+    pointToQuestion(q);
+    if (q.message_id) go.message(thread.id, q.message_id, thread.engine);
+    else go.inboxThread(thread.id);
+  }
   const label = `${t("map.waiting")} · ${thread.title}`;
   return (
     <Popover
@@ -57,7 +63,7 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
           {canReply(q) ? (
             <Suspense fallback={q.prompt}>
               <InputPart
-                quick
+                quick={() => jump(q)}
                 part={{
                   type: "input",
                   input_id: q.id,
@@ -75,20 +81,11 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
           )}
           <div className="question-pop__links">
             <Dismiss q={q} close={() => setOpen(false)} />
-            <Button
-              className="question-pop__go"
-              variant="outline"
-              trailingIcon={<Icons.ArrowRight size={13} />}
-              size="sm"
-              onClick={() => {
-                setOpen(false);
-                pointToQuestion(q);
-                if (q.message_id) go.message(thread.id, q.message_id, thread.engine);
-                else go.inboxThread(thread.id);
-              }}
-            >
-              {t("map.go")}
-            </Button>
+            {!canReply(q) && (
+              <Button variant="outline" trailingIcon={<Icons.ArrowRight size={13} />} size="sm" onClick={() => jump(q)}>
+                {t("map.go")}
+              </Button>
+            )}
           </div>
         </section>
       ))}

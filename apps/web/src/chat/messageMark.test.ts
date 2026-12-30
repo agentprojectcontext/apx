@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Message, Part } from "@apx/protocol";
-import { railWindow } from "../routines/railWindow.ts";
+import { railWindow } from "../common/railWindow.ts";
 import { messageMark } from "./messageMark.ts";
 
 const mark = (...parts: Part[]) => messageMark({ parts, author: { kind: "user" } } as Message, false, {});

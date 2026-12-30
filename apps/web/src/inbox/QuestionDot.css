@@ -79,6 +79,7 @@
 }
 .question-pop__links {
   flex-wrap: wrap;
+  justify-content: space-between;
 }
 .question-pop__links .apx-btn {
   min-height: 24px;
@@ -86,9 +87,6 @@
   padding: 2px 9px;
   font-size: var(--apx-text-xs);
   gap: 4px;
-}
-.question-pop__go {
-  margin-inline-start: auto;
 }
 .question-pop__reply input {
   min-width: 0;

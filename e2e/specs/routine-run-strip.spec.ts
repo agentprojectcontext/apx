@@ -26,7 +26,7 @@ for (const width of [1440, 900, 390]) {
   test(`the strip of runs keeps to the left and waves around the pointer (${width}px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, `#routine=${id}`);
-    const marks = page.locator(".rtchat__dot");
+    const marks = page.locator(".rtchat__body .timeline__mark");
     await expect(marks).toHaveCount(RUNS);
     const lines = () =>
       marks.evaluateAll((all) => all.map((el) => Number.parseFloat(getComputedStyle(el, "::before").width)));
@@ -60,7 +60,7 @@ for (const width of [1440, 900, 390]) {
 test("with more runs than fit, how many came before stays clear of the text", async ({ page }, info) => {
   await page.setViewportSize({ width: 900, height: 280 });
   await open(page, `#routine=${id}`);
-  const before = page.locator(".rtchat__rail .rtchat__more").first();
+  const before = page.locator(".rtchat__body .timeline__more").first();
   await expect(before).toBeVisible();
   const [box, text] = [await before.boundingBox(), await page.locator(".rtchat__divider").last().boundingBox()];
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(text?.x ?? 0);
