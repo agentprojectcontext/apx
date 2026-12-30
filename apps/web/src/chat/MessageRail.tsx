@@ -1,10 +1,10 @@
 import "./MessageRail.css";
 import type { Message } from "@apx/protocol";
-import { Button, Icons, type StickyScrollHandle, Tooltip } from "@apx/ui";
+import { Button, Icons, type StickyScrollHandle } from "@apx/ui";
 import { type RefObject, useEffect, useState } from "react";
+import { Timeline } from "../common/Timeline.tsx";
 import { useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { RAIL_SLOT, railWindow } from "../routines/railWindow.ts";
 import { messageMark } from "./messageMark.ts";
 
 function at(rows: NodeListOf<HTMLElement>, y: number) {
@@ -62,7 +62,6 @@ export function MessageRail({
     };
   }, [scroll]);
   const active = messages.findIndex((m) => m.id === id);
-  const { from, to } = railWindow(messages.length, active, height - 16);
   function jump(index: number) {
     const content = scroll.current?.content();
     const box = content?.parentElement;
@@ -89,60 +88,36 @@ export function MessageRail({
   if (height < 96 || messages.length < 2) return null;
   return (
     <div className="msgmap">
-      <nav style={{ height }} aria-label={t("map.chat")}>
-        {from > 0 && (
+      <div className="msgmap__side" style={{ height }}>
+        <Timeline
+          items={messages}
+          active={active}
+          label={t("map.chat")}
+          earlier={(n) => t("map.earlier", { n })}
+          later={(n) => t("map.later", { n })}
+          onJump={jump}
+          describe={(message, i) => {
+            const mark = messageMark(message, i === messages.length - 1, tasks);
+            return {
+              id: message.id,
+              tone: mark.tone,
+              width: mark.width,
+              label: `${t(`map.${mark.tone}`)} · ${mark.excerpt}`,
+            };
+          }}
+        />
+        {place && (
           <Button
-            variant="ghost"
             size="sm"
-            aria-label={t("chat.older")}
-            onClick={() => jump(Math.max(0, from - Math.ceil((to - from) / 2)))}
+            variant="secondary"
+            className="msgmap__back"
+            onClick={back}
+            leadingIcon={<Icons.RotateCcw size={13} />}
           >
-            <Icons.ChevronUp size={14} />
+            {t("map.back")}
           </Button>
         )}
-        {messages.slice(from, to).map((m, k) => {
-          const i = from + k;
-          const mark = messageMark(m, i === messages.length - 1, tasks);
-          const label = `${t(`map.${mark.tone}`)} · ${i + 1} ${mark.excerpt}`;
-          return (
-            <Tooltip key={m.id} content={<span className="msgmap__preview">{label}</span>} side="right" delay={80}>
-              <Button
-                className={`msgmap__mark is-${mark.tone}`}
-                style={{ height: RAIL_SLOT }}
-                size="sm"
-                variant="ghost"
-                aria-label={label}
-                aria-current={i === active ? "step" : undefined}
-                onClick={() => jump(i)}
-              >
-                <span style={{ width: mark.width }} />
-              </Button>
-            </Tooltip>
-          );
-        })}
-        {to < messages.length && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("map.later")}
-            onClick={() => jump(Math.min(messages.length - 1, to + Math.floor((to - from) / 2)))}
-          >
-            <Icons.ChevronDown size={14} />
-          </Button>
-        )}
-      </nav>
-      {place && (
-        <Button
-          size="sm"
-          variant="secondary"
-          className="msgmap__back"
-          style={{ top: height - 44 }}
-          onClick={back}
-          leadingIcon={<Icons.RotateCcw size={13} />}
-        >
-          {t("map.back")}
-        </Button>
-      )}
+      </div>
     </div>
   );
 }

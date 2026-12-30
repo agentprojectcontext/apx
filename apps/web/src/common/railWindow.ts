@@ -1,4 +1,4 @@
-/** The height of one mark, in px (RoutineChat.css). */
+/** The height of one mark, in px (Timeline.css). */
 export const RAIL_SLOT = 8;
 /** Room for the "N earlier" / "N later" marks at the ends. */
 const ENDS = 2 * 26;

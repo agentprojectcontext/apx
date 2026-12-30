@@ -61,7 +61,7 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     const notices = page.locator(".question-notice");
     await expect(notices).toHaveCount(2);
     const scroll = page.locator(".chat__scroll").first();
-    const marks = page.locator(".msgmap__mark");
+    const marks = page.locator(".msgmap .timeline__mark");
     await expect(marks.first()).toBeVisible();
     const spacing = () =>
       marks.evaluateAll(([first, second]) =>
@@ -71,12 +71,26 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     const top = () => scroll.evaluate((el) => el.scrollTop);
     const start = await top();
 
+    const widths = () =>
+      marks.evaluateAll((all) => all.map((el) => Number.parseFloat(getComputedStyle(el, "::before").width)));
+    const rest = await widths();
+    expect(Math.max(...rest)).toBeLessThanOrEqual(8);
+    await page.screenshot({ path: info.outputPath("rest.png") });
     await marks.nth(12).hover();
+    await expect
+      .poll(async () => {
+        const w = await widths();
+        return [9, 10, 11].every((i) => (w[i] ?? 0) < (w[i + 1] ?? 0)) && (w[12] ?? 0) > (w[13] ?? 0);
+      })
+      .toBe(true);
     await expect(page.locator(".apx-tooltip")).toContainText("Propuesta");
     expect(await top()).toBe(start);
     await page.screenshot({ path: info.outputPath("timeline.png") });
+    await page.mouse.move(1, 1);
+    await expect.poll(widths).toEqual(rest);
     await marks.nth(12).click();
     await expect.poll(top).toBeLessThan(start);
+    await expect(page.locator(".msgmap__back")).toHaveText("Volver");
     await page.locator(".msgmap__back").click();
     await expect.poll(top).toBeCloseTo(start, 0);
     await notices.first().getByRole("button", { name: "Descartar aviso" }).click();
@@ -86,8 +100,8 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect(notices).toHaveCount(1);
     await expect(notices).toContainText(second.prompt);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(marks.first()).toBeVisible();
-    await expect.poll(spacing).toBe(8);
+    await expect(page.locator(".msgmap .timeline")).toBeHidden();
+    await expect(scroll).toBeVisible();
     await page.screenshot({ path: info.outputPath("phone.png") });
     await notices.getByRole("button", { name: /Ir a la pregunta/ }).click();
     const card = page.locator(`[data-question="${second.id}"]`);
@@ -99,6 +113,10 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect(page.locator(`[data-question="${first.id}"]`)).toContainText(first.prompt);
     await page.screenshot({ path: info.outputPath("phone-card.png") });
     await page.setViewportSize({ width: 1380, height: 860 });
+    await expect(marks.first()).toBeVisible();
+    await expect.poll(spacing).toBe(8);
+    await expect(page.locator(".msgmap .is-waiting").first()).toBeVisible();
+    await page.screenshot({ path: info.outputPath("pending.png") });
     await page.goto(`${env.core.url}/#thread=home`);
     const draft = page.getByRole("textbox", { name: /Escribile/ }).first();
     await draft.fill("Borrador de prueba");

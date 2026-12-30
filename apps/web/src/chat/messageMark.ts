@@ -19,6 +19,6 @@ export function messageMark(message: Message, last: boolean, tasks: Record<strin
   return {
     tone: card ? (card.pending ? "waiting" : "settled") : message.author.kind === "user" ? "owner" : "reply",
     excerpt: words.trim().replace(/\s+/g, " ").slice(0, 132),
-    width: Math.min(18, 5 + Math.round(Math.sqrt(Math.max(text.length, words.length) / 10))),
+    width: Math.min(8, 5 + Math.round(Math.sqrt(Math.max(text.length, words.length) / 100))),
   } as const;
 }
