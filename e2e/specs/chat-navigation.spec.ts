@@ -35,6 +35,13 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
       store.runs.setState(run, "completed");
       return q;
     };
+    // A separate session is a decision on the timeline, not an unanswered question in the inbox.
+    const offer = "Preparar otra sesión";
+    store.messages.add({
+      thread_id: "home",
+      author: { kind: "agent", id: agent },
+      parts: [{ type: "work_offer", offer_id: "off_separate", kind: "session", title: offer, state: "offered" }],
+    });
     const first = ask("¿Qué día hacemos la revisión?");
     const second = ask("¿Cuándo presentamos el diseño?");
     for (let i = 1; i <= 55; i++)
@@ -95,7 +102,13 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await page.goto(`${env.core.url}/#thread=home`);
     const draft = page.getByRole("textbox", { name: /Escribile/ }).first();
     await draft.fill("Borrador de prueba");
-    const dot = page.locator(".question-dot:visible").first();
+    await expect(page.getByText(offer, { exact: true }).first()).toBeVisible();
+    await expect(page.locator(".question-notice")).toHaveCount(0);
+    const dots = page.locator(".question-dot:visible");
+    await expect(dots.first()).toBeVisible();
+    await expect(dots.first()).toHaveAccessibleName(/Encuentro de diseño/);
+    await expect(page.locator('.question-dot[aria-label$="Home"]')).toHaveCount(0);
+    const dot = dots.first();
     await dot.hover();
     const pop = page.locator(".question-pop");
     await expect(pop).toContainText(first.prompt);
