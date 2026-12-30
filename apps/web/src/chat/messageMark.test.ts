@@ -14,7 +14,8 @@ test("timeline distinguishes a pending decision even after another one was answe
   assert.ok(mark({ type: "text", text: "long".repeat(500) }).width > mark({ type: "text", text: "Hi" }).width);
   assert.equal(mark({ type: "text", text: "Hi" }).tone, "owner");
 });
-test("large chats keep the current message within a thumb-sized window", () => {
-  const { from, to } = railWindow(5000, 4520, 300, 24);
-  assert.ok(from <= 4520 && to > 4520 && (to - from) * 24 + 52 <= 300);
+test("large chats fit the same compact window as routine runs around the current message", () => {
+  const { from, to } = railWindow(5000, 4520, 300);
+  assert.equal(to - from, 31);
+  assert.ok(from <= 4520 && to > 4520 && (to - from) * 8 + 52 <= 300);
 });

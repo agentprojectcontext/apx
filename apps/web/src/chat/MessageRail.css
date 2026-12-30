@@ -32,11 +32,7 @@
   background: currentColor;
   opacity: 0.65;
 }
-.msgmap nav .is-owner {
-  justify-content: end;
-  padding-right: 3px;
-  color: var(--apx-fg-muted);
-}
+.msgmap nav .is-owner,
 .msgmap nav .is-settled {
   color: var(--apx-fg-muted);
 }
