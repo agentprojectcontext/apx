@@ -1,5 +1,5 @@
 // A task an agent proposed in a chat is created, scheduled or discarded from its card, with the project, model and
-// mode under Change options (DECISIONS.md#d-322).
+// mode under the summary (DECISIONS.md#d-322).
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { expect, test } from "./kit.ts";
 import { expectAlignedProposal } from "./proposal-alignment.ts";
@@ -81,7 +81,7 @@ for (const width of [1280, 390]) {
       await expect(outline.locator(".taskoffer__panel")).toHaveCount(0);
       await outline.getByRole("button", { name: "Ver menos" }).click();
       // Options: the model changes; nothing else has to be touched.
-      await outline.getByRole("button", { name: "Cambiar opciones" }).click();
+      await outline.locator(".taskoffer__summary").click();
       await expect(outline.getByRole("combobox", { name: "Proyecto", exact: true })).toBeVisible();
       await expect(outline.getByRole("combobox", { name: "Modo", exact: true })).toContainText("Como el agente");
       await outline.getByRole("button", { name: "Modelo", exact: true }).click();
@@ -93,10 +93,10 @@ for (const width of [1280, 390]) {
       await expect(outline.locator(".taskoffer__summary")).toContainText("acme-2");
       await outline.screenshot({ path: info.outputPath(`panel-${width}.png`) });
       await expectAlignedProposal(outline);
-      // From something read outside: the card says so, and a mode that asks less is warned about, still allowed.
+      // From something read outside: a mode that asks less is warned about, still allowed.
       const outlineId = (await taskOf("Read the revised outline")).id;
       env.core.store.tasks.change(outlineId, { proposal_from: "web" }, "owner");
-      await expect(outline.getByText("Esto salió de algo que leyó afuera (una web).")).toBeVisible();
+      await expect(outline.getByText(/Esto salió de algo/)).toHaveCount(0);
       const warning = outline.getByText("No te va a preguntar antes de actuar.");
       await expect(warning).toHaveCount(0);
       await outline.getByRole("combobox", { name: "Modo", exact: true }).click();
@@ -127,7 +127,7 @@ for (const width of [1280, 390]) {
       await page.screenshot({ path: info.outputPath(`t13-scheduled-${width}.png`) });
       // A mode the owner set before goes back to the agent's own when they pick it on the card.
       await env.client.call("tasks.update", { task: (await taskOf("Rotate the staging keys")).id, mode: "plan" });
-      await keys.getByRole("button", { name: "Cambiar opciones" }).click();
+      await keys.locator(".taskoffer__summary").click();
       const keysMode = keys.getByRole("combobox", { name: "Modo", exact: true });
       await expect(keysMode).toContainText("Plan");
       await keysMode.click();

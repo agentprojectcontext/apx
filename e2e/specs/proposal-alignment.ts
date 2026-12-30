@@ -22,15 +22,13 @@ export async function expectAlignedProposal(card: Locator) {
       if (arrow) arrows.push(arrow.getBoundingClientRect().left);
       return spread([center(label), center(icon), center(value), ...(arrow ? [center(arrow)] : [])]);
     });
-    for (const selector of [
-      ".workoffer__head",
-      ".taskoffer__agent",
-      ".workoffer__options button:last-child",
-      ".workoffer__pref",
-    ]) {
+    for (const selector of [".workoffer__head", ".taskoffer__agent", ".taskoffer__summary", ".workoffer__pref"]) {
       const group = root.querySelector(selector);
       const text = group?.querySelector(".apx-cap");
-      const icon = group?.querySelector('[role="img"], svg');
+      const icon =
+        selector === ".taskoffer__summary"
+          ? group?.querySelector(":scope > svg")
+          : group?.querySelector('[role="img"], svg');
       if (!text || !icon) throw new Error(`Missing text or icon in ${selector}`);
       offsets.push(spread([center(text), center(icon)]));
     }

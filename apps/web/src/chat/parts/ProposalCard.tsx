@@ -3,8 +3,20 @@ import "./work-offer.css";
 import type { Autonomy, ModelChoice, Params, Task, WorkOffer } from "@apx/protocol";
 import { AUTONOMY_MODES, DEFAULT_AUTONOMY, strictestMode } from "@apx/protocol/autonomy";
 import { secureRequestKey } from "@apx/protocol/client";
-import { AgentAvatar, Button, Card, Field, IconButton, Icons, Menu, ProjectTile, Select, Textarea } from "@apx/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  AgentAvatar,
+  Button,
+  Card,
+  Field,
+  IconButton,
+  Icons,
+  Menu,
+  ProjectTile,
+  Select,
+  Textarea,
+  Tooltip,
+} from "@apx/ui";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { aheadLabel, dueLabel } from "../../common/format.ts";
 import { AgentSelect } from "../../common/pickers/AgentSelect.tsx";
 import { availableAgents } from "../../common/pickers/agents.ts";
@@ -12,7 +24,7 @@ import { ProjectSelect } from "../../common/pickers/ProjectSelect.tsx";
 import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
 import { client } from "../../data/client.ts";
 import { blobOf, DEFAULT_PID, projectEntries, projectInitial, projectTone } from "../../data/identity.ts";
-import { choiceLabel, effectiveChoice, splitRef, useModels } from "../../data/models.ts";
+import { effectiveChoice, splitRef, useModels } from "../../data/models.ts";
 import { answerOffer, type OfferRefusal } from "../../data/offers.ts";
 import { useData } from "../../data/state.ts";
 
@@ -73,7 +85,6 @@ function useDestination({ task, part }: Props) {
   const agents = useData((s) => s.agents);
   const projects = useData((s) => s.projects);
   const base = useData((s) => s.base);
-  const catalog = useModels((s) => s.catalog);
   const config = useModels((s) => s.config);
   const [selected, setSelected] = useState<string | null>();
   const [assignee, setAssignee] = useState<string>();
@@ -104,9 +115,7 @@ function useDestination({ task, part }: Props) {
     DEFAULT_AUTONOMY;
   const modeName = (m: Autonomy) => t(`taskCard.mode.${m}`);
   const effective = effectiveChoice(model, who?.model_choice, config);
-  const modelName = effective.model
-    ? (splitRef(effective.model).model ?? effective.model)
-    : choiceLabel(effective, catalog, config);
+  const modelName = effective.model ? (splitRef(effective.model).model ?? effective.model) : t("models.router");
   const looser = (task?.proposal_from || part.untrusted) && mode && strictestMode(mode, ownMode) !== mode;
   const capture = task?.proposal_intent === "capture";
   const changeAgent = (id: string | undefined, pid: string | undefined) => {
@@ -124,23 +133,25 @@ function useDestination({ task, part }: Props) {
     // Session starts must not silently ignore a different agent on a core that only accepts task assignees.
     ...(!task && assignee ? { project: project ?? null } : {}),
   };
-  const ceiling = place?.autonomy;
-  const shownMode =
-    mode && (ceiling === "plan" || ceiling === "manual") ? strictestMode(mode, ceiling) : (mode ?? ownMode);
   const summary = (
-    <div className="taskoffer__summary">
+    <>
       <span className="apx-cap">{projectName}</span>
       {!capture && (
         <>
+          <span aria-hidden="true">·</span>
           <span className="taskoffer__agent">
             {who && <AgentAvatar name={who.name} blob={blobOf(who)} size={16} animated={false} />}
             <span className="apx-cap">{who?.name ?? t("workOffer.nobody")}</span>
           </span>
-          <span className="apx-cap">{modelName}</span>
-          <span className="apx-cap">{modeName(shownMode)}</span>
+          {who && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="apx-cap">{modelName}</span>
+            </>
+          )}
         </>
       )}
-    </div>
+    </>
   );
   const controls = (
     <>
@@ -215,7 +226,7 @@ function useDestination({ task, part }: Props) {
       )}
     </>
   );
-  return { controls, summary, fields, looser, projectName, ready: (!project || !!place) && (capture || !!who) };
+  return { controls, summary, fields, looser, ready: (!project || !!place) && (capture || !!who) };
 }
 
 export function ProposalCard(props: Props) {
@@ -224,6 +235,7 @@ export function ProposalCard(props: Props) {
   const dest = useDestination(props);
   const { answer, busy, remember, setPreference, refusal } = useAnswer(props);
   const [open, setOpen] = useState(false);
+  const panelId = useId();
   const [options, setOptions] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [start, setStart] = useState(pickerValue(task?.start_at));
@@ -233,13 +245,7 @@ export function ProposalCard(props: Props) {
   const needsBrief = task && !capture && !task.description.trim();
   const later = start && momentOf(start) > new Date() ? start : undefined;
   const detail = task?.description || part.brief || task?.goal || part.title;
-  const heading = task
-    ? part.offer_id === task.id
-      ? t("tasks.card.proposed")
-      : t("workOffer.askTask", { project: dest.projectName })
-    : part.project_id
-      ? t("workOffer.askSessionIn", { project: dest.projectName })
-      : t("workOffer.askSession");
+  const heading = t(task ? "tasks.card.proposed" : "workOffer.askSession");
   const send = async (choice: Answer["choice"]) => {
     const changed = await answer(choice, {
       ...dest.fields,
@@ -265,9 +271,20 @@ export function ProposalCard(props: Props) {
       </div>
       <div className="workoffer__body">
         <p className="workoffer__title">{task?.title ?? part.title}</p>
-        {dest.summary}
-        {task?.proposal_from && <p className="inputcard__reason">{t(`taskCard.from.${task.proposal_from}`)}</p>}
-        {part.untrusted && <p className="inputcard__reason">{t("workOffer.outside")}</p>}
+        <Tooltip content={t("workOffer.optionsHint")}>
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
+            className="taskoffer__summary"
+            aria-expanded={options}
+            aria-controls={options ? panelId : undefined}
+            trailingIcon={options ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
+            onClick={() => setOptions(!options)}
+          >
+            {dest.summary}
+          </Button>
+        </Tooltip>
         {dest.looser && <p className="taskoffer__warn">{t("taskCard.looser")}</p>}
         {task && (capture || later || due || open) && (
           <p className="taskoffer__what">
@@ -285,20 +302,11 @@ export function ProposalCard(props: Props) {
           <Button variant="link" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
             {t(open ? "workOffer.less" : "workOffer.all")}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={options}
-            trailingIcon={options ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
-            onClick={() => setOptions(!options)}
-          >
-            {t("workOffer.options")}
-          </Button>
         </div>
         {open && <p className="inputcard__description workoffer__brief">{detail}</p>}
         {options && (
           <Card variant="soft" padding="sm">
-            <dl className="apx-field-list taskoffer__panel">
+            <dl id={panelId} className="apx-field-list taskoffer__panel">
               {dest.controls}
               {task && !capture && (
                 <Row label={t("taskCard.when")}>
