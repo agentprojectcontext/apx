@@ -9,7 +9,7 @@ import { clock } from "../format";
 import { engineName } from "../hooks/chatSelectors";
 import type { Agent, Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { type ApxClient, canReact, isRestartNotice, type Message, receivedMail } from "../protocol";
+import { type ApxClient, canReact, displayHatNotice, isRestartNotice, type Message, receivedMail } from "../protocol";
 import { PassedWords, TaskChips } from "../tasks/TaskChips";
 import { stepTasks, wordsPassed } from "../tasks/taskLists";
 import { ActionGroup } from "./ActionGroup";
@@ -67,7 +67,7 @@ export type ChatOf = {
 };
 
 export function ChatMessage({
-  message,
+  message: original,
   agents,
   waiting: chatWaiting = false,
   runState: chatRunState,
@@ -131,6 +131,10 @@ export function ChatMessage({
   /** What the owner can do with their own message while it waits; `line` when it waits in line for the next turn. */
   queue?: { actions: WaitingActions; line?: Message[] };
 }) {
+  const message = displayHatNotice(
+    original,
+    agents.find((one) => one.id === thread?.agent_ids[0]),
+  );
   // A newer turn must not make the history look active again.
   const runState = message.run_id && runStates ? runStates[message.run_id] : chatRunState;
   const waiting = message.run_id && runStates ? runState === "input-required" : chatWaiting;

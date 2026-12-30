@@ -111,9 +111,8 @@ test("a routine's assignment picks the face, independently of the hat", async ()
         />,
       );
       expect(ui.queryByTestId("base-robot") !== null).toBe(agent_id !== worker.id);
-      expect(
-        ui.getByLabelText(hat ? t("agentInHat", { name: worker.name, hat: "Edición" }) : worker.name),
-      ).toBeTruthy();
+      const name = agent_id === worker.id ? worker.name : t("genericAgent");
+      expect(ui.getByLabelText(hat ? t("agentInHat", { name, hat: "Edición" }) : name)).toBeTruthy();
       await ui.unmount();
     }
   }
@@ -142,6 +141,18 @@ test("the agent putting a hat on is a line of the chat, not one of its steps", a
     <ChatMessage message={message} agents={[{ id: "nilo", name: "Nilo" }]} respond={jest.fn() as never} />,
   );
   expect(ui.getByText(/Nilo.*Edición/)).toBeVisible();
+  await ui.rerender(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ChatMessage
+        message={message}
+        thread={{ id: "th", kind: "routine", agent_ids: ["nilo"] } as Thread}
+        agents={[{ id: "nilo", name: t("genericAgent"), blob: "base-robot" }]}
+        respond={jest.fn() as never}
+      />
+    </SafeAreaProvider>,
+  );
+  expect(ui.getByText(new RegExp(`^${t("genericAgent")} .*Edición`))).toBeVisible();
+  expect(ui.queryByText(/Nilo/)).toBeNull();
   expect(ui.queryByText("Loaded the skill")).toBeNull();
   await ui.unmount();
 });

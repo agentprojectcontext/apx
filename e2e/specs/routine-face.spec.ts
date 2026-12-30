@@ -52,7 +52,22 @@ for (const [width, scheme] of [
       await inbox.screenshot({ path: info.outputPath(`faces-${width}.png`) });
       await morning.click();
       await expect(page.locator(".rtchat__run").first()).toBeVisible();
+      const signature = page.locator(".rtchat__run .apx-msgmeta__agent");
+      await expect(signature).toHaveText("Agente genérico");
+      await expect(signature.locator(".apx-blob__body")).toHaveAttribute("src", /base-robot/);
+      await expect(page.locator(".rtchat__run .noticeline.is-hat")).toHaveText(
+        "Agente genérico se puso el sombrero de Markets",
+      );
       await page.screenshot({ path: info.outputPath(`chat-${width}.png`) });
+      if (width > 600) {
+        const { agents } = await env.client.call("agents.list", {});
+        const home = agents.find((a) => a.id === SUPER_AGENT_ID);
+        if (!home) throw new Error("Missing Home agent");
+        await dressed.click();
+        await expect(signature).toHaveText(home.name);
+        await plain.click();
+        await expect(signature).toHaveText("Agente genérico");
+      }
       expect(errors).toEqual([]);
     } finally {
       try {

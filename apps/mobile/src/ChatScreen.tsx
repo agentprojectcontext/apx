@@ -149,13 +149,14 @@ export function ChatScreen({
   const hat = thread.hat ? data.former.find((item) => item.id === thread.hat) : undefined;
   const wearing = hat ? hatName(hat) : t(thread.hat ? "hatGone" : "hatNone");
   // An engine session speaks as its engine; the agent that opened it is only who started it (DECISIONS.md#d-274).
-  const name = thread.engine ? engineName(thread.engine) : (face?.name ?? thread.title);
   const startedBy = thread.engine && thread.parent_id && agent ? { agent, from: thread.parent_id } : undefined;
   // A routine's chat is one of its runs: its header names the routine and which run, and switches to another.
   const routineId = thread.kind === "routine" ? thread.routine_id : undefined;
   const routine = routineId ? data.routines.find((item) => item.id === routineId) : undefined;
   const blob = runBlob(thread, face, routine ? data.former.find((a) => a.id === routine.agent_id) : undefined);
-  const speakers = blob && blob !== face?.blob ? agents.map((a) => (a.id === face?.id ? { ...a, blob } : a)) : agents;
+  const speaker = blob === "base-robot" && face ? { ...face, blob, name: t("genericAgent") } : face;
+  const speakers = speaker && speaker !== face ? agents.map((a) => (a.id === speaker.id ? speaker : a)) : agents;
+  const name = thread.engine ? engineName(thread.engine) : (speaker?.name ?? thread.title);
   // Its task is the page behind: the chat says who it is with, and under it which task.
   const ofWork = work && !thread.engine && !thread.parent_id ? work : undefined;
   const title = routineId ? (routine?.name ?? routineName(thread)) : ofWork ? name : thread.title || name;

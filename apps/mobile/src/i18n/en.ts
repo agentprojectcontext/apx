@@ -232,6 +232,7 @@ export const en = {
   hatOff: "Take the hat off",
   hatNone: "No hat",
   hatGone: "A deleted hat",
+  genericAgent: "Generic agent",
   agentInHat: "{name}, with the {hat} hat",
   hatLabel: "Hat of this chat: {hat}",
   hatFailed: "The hat did not change. Try again.",

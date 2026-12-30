@@ -11,7 +11,7 @@ import type {
 } from "@apx/protocol";
 import { runBlob } from "@apx/protocol/hat-place";
 import { useMemo } from "react";
-import { t } from "../i18n/index.ts";
+import { t, useT } from "../i18n/index.ts";
 import { client } from "./client.ts";
 import { createStore, useSlice } from "./createStore.ts";
 import { notify } from "./notices.ts";
@@ -23,7 +23,11 @@ export function useRunFace(thread: Thread, worker: Agent | undefined, agents: Re
   );
   const assigned = id ? agents[id] : undefined;
   const blob = runBlob(thread, worker, assigned);
-  return useMemo(() => (worker && blob && blob !== worker.blob ? { ...worker, blob } : worker), [worker, blob]);
+  const label = useT()("agent.generic");
+  return useMemo(
+    () => (worker && blob === "base-robot" ? { ...worker, blob, name: label } : worker),
+    [worker, blob, label],
+  );
 }
 
 type State = { routines: Routine[]; ready: boolean };

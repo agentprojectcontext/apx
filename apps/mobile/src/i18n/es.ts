@@ -238,6 +238,7 @@ export const es: Record<Key, string> = {
   hatOff: "Sacarse el sombrero",
   hatNone: "Sin sombrero",
   hatGone: "Un sombrero borrado",
+  genericAgent: "Agente genérico",
   agentInHat: "{name}, con el sombrero {hat}",
   hatLabel: "Sombrero de este chat: {hat}",
   hatFailed: "El sombrero no cambió. Probá de nuevo.",
