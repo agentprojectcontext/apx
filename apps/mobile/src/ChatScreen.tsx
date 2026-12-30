@@ -475,6 +475,7 @@ export function ChatScreen({
                           runStates={live.runStates}
                           thread={thread}
                           projects={data.projects}
+                          former={data.former}
                           last={item.message.id === live.messages.at(-1)?.id}
                           client={live.client}
                           // A card in a chat the owner only looks at has no buttons to write with.

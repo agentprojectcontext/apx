@@ -26,7 +26,15 @@ export {
   receivedMail,
 } from "../../../packages/protocol/src/email-block.ts";
 export { folderFile } from "../../../packages/protocol/src/folder-file.ts";
-export { atName, hatName, hatsOf, letUseHat, offersHats } from "../../../packages/protocol/src/hat-place.ts";
+export {
+  atName,
+  hatName,
+  hatsOf,
+  letUseHat,
+  offeredHat,
+  offersHats,
+  offerText,
+} from "../../../packages/protocol/src/hat-place.ts";
 export { type HatsState, hatsStep } from "../../../packages/protocol/src/hats-step.ts";
 export type {
   CoreEvent,
