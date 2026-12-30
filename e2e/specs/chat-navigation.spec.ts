@@ -108,6 +108,7 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect(card).toBeInViewport();
     await expect(card).toContainText(second.prompt);
     await expect(card.locator(".inputcard__head").getByRole("button", { name: "Omitir" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Ir a la pregunta" })).toHaveCount(0);
     await expect(card.locator(".inputcard__options + div .inputcard__input")).toBeVisible();
     await expect(notices).toHaveCount(0);
     await expect(page.locator(`[data-question="${first.id}"]`)).toContainText(first.prompt);
@@ -153,7 +154,8 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     const target = ask("¿A qué hora nos encontramos para revisar las propuestas del equipo?");
     await dot.hover();
     await expect(pop).toContainText(target.prompt);
-    await pop.getByRole("button", { name: "Ir a la pregunta" }).click();
+    await expect(pop.getByRole("button", { name: "Ir a la pregunta" })).toHaveCount(1);
+    await pop.locator(".inputcard__head").getByRole("button", { name: "Ir a la pregunta" }).click();
     const opened = page.locator(`[data-question="${target.id}"]`);
     await expect(opened).toBeInViewport();
     await expect(opened).toContainText(target.prompt);
