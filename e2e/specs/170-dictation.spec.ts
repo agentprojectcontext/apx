@@ -80,9 +80,7 @@ for (const reduced of [false, true]) {
           expect(
             frames.slice(0, first).some((frame) => frame.startsWith(`${prefix} `) && text(draft).startsWith(frame)),
           ).toBe(true);
-          expect(
-            revision.every((frame) => frame.startsWith(text("Revisá el cuaderno ")) && frame.endsWith(" mañana")),
-          ).toBe(true);
+          expect(revision).toEqual([text(fixed)]);
         }
         await expect.poll(() => listens).toBe(3);
         await page.getByRole("button", { name: en ? "Send" : "Enviar", exact: true }).click();

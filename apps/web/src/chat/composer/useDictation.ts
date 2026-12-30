@@ -82,7 +82,8 @@ export function useDictation(
   const show = (take: Take, corrected = false) => {
     if (!alive.current || current.current !== take || take.handoff || (take.stopped && !take.local)) return;
     const words = take.words.map((word, i) => word ?? take.drafts[i]);
-    take.preview.update(said([...words, take.drafts[take.words.length]]), corrected);
+    const source = corrected ? "confirmed" : take.local ? "local" : "snapshot";
+    take.preview.update(said([...words, take.drafts[take.words.length]]), source);
   };
 
   /** A piece cut from the recording: queued for its final words (a silent one has none). */
