@@ -387,7 +387,10 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     run: () => run,
     display,
     signal,
-    untrusted: startedUntrusted,
+    untrusted:
+      startedUntrusted ||
+      (turn.input.origin.kind === "agent" &&
+        Boolean(turn.input.origin.session_followup || turn.input.origin.session_reply)),
     onlyOwner: "onlyOwner" in prepared && prepared.onlyOwner,
     inView,
     external: () => harness !== "native",
@@ -488,7 +491,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     if ("err" in chosen) throw chosen.err;
     const outcome = await runEngine(deps, chosen.engine, { io, input, signal, thread, run: () => run });
     // An engine keeps its own session: what it read from outside stays in its context for the next turns too.
-    if (thread.engine && exec.untrusted && !startedUntrusted)
+    if (thread.engine && exec.readOutside && !startedUntrusted)
       store.modelLog.append(thread.id, run.id, [{ role: "user", content: OUTSIDE_IN_SESSION }]);
     run = await finishRun(store, {
       run,

@@ -40,11 +40,21 @@ const DIRECT_TOOLS: Partial<Record<HarnessId, ReadonlySet<string>>> = {
  * to show the engine's own checklist (Codex's, an ACP agent's) but the model is not offered. Undefined for an engine
  * without a list (a one-shot CLI), which keeps the turn's tools.
  */
-export function directTools(harness: HarnessId, allowed: Tool[]): { tools: Tool[]; mirror?: Tool } | undefined {
+export function directTools(
+  harness: HarnessId,
+  allowed: Tool[],
+  peer: boolean,
+): { tools: Tool[]; mirror?: Tool } | undefined {
   const offered = DIRECT_TOOLS[harness];
   if (!offered) return undefined;
   const plan = harness === "claude" ? undefined : allowed.find((t) => t.name === "plan");
-  return { tools: allowed.filter((t) => offered.has(t.name)), ...(plan ? { mirror: plan } : {}) };
+  const connects = harness === "claude" && peer;
+  return {
+    tools: allowed.filter(
+      (t) => offered.has(t.name) || (connects && (t.name === "list_sessions" || t.name === "continue_session")),
+    ),
+    ...(plan ? { mirror: plan } : {}),
+  };
 }
 
 /**

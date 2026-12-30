@@ -5,10 +5,12 @@ import { BROWSER_CAP, CHROME_CAP } from "@apx/protocol";
 import { isConsult } from "../domain/contact-consult.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
+import { asksSessionPeer, projectSession } from "../domain/project-followup.ts";
 import { harnessOf } from "../domain/refs.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import { answersChecked, chromeReach, type Origin, reachIn, taskOrigin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { ownerSaid } from "../domain/task-asked.ts";
 import { CONTACT_TOOLS, contactHolder, contactToolNames } from "../tools/contact.ts";
 import { STICKER_TOOL, stickersFor } from "../tools/directory.ts";
 import { IMESSAGE_TOOLS } from "../tools/imessage.ts";
@@ -243,7 +245,16 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
     : [];
   const tools = services.length ? [...kept, ...services] : kept;
   // An engine's own session brings its own tools: APX adds only what it has none of (DECISIONS.md#d-313).
-  const session = turn.thread.engine ? directTools(harnessOf(turn.thread.engine), tools) : undefined;
+  const session = turn.thread.engine
+    ? directTools(
+        harnessOf(turn.thread.engine),
+        tools,
+        turn.thread.engine === "claude" &&
+          projectSession(deps.store, turn.thread) &&
+          ownerSaid(deps.store, run.id) &&
+          asksSessionPeer(deps.store, turn.input.text),
+      )
+    : undefined;
   if (session) return { policy, ...session, mcpLate: async () => [] };
   // A connected app's tools, APX's rarely used ones and those outside the agent's focus are found and run through the
   // bridge, unless the turn's tools were named one by one. A turn with no bridge (on the computer, a contact's, a

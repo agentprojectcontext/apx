@@ -228,12 +228,18 @@ const CONTACT = any(
   "(?:manda|mandar|envia|enviar|deja|dejar)~?(?: (?:un|una|el|la|este|esta)(?: \\S+){1,4}?)? (?:a|al|en)",
   "(?:talk|speak|reach out|write) to|contact|message|send (?:a|the|this)(?: \\S+){1,4}? to",
 );
-const SESSION_ORDER = new RegExp(`^(?:${CONTINUE}|${CONTACT}) ${RECIPIENT}`, "u");
 const PURPOSE = "(?:para|sobre|y (?:hacer|preguntar|consultar)|for|to|about|and (?:ask|find out|check|get|have))";
-const SESSION_REQUEST = new RegExp(
-  `^(?:podes|puedes|podrias|can you|could you|would you) (?:${ASK_SESSION} ${RECIPIENT}(?: \\S+){0,6}? (?:si|que|whether|if)|(?:${CONTACT}|${CONTINUE}|retomar|continuar|reanudar) ${RECIPIENT}(?: \\S+){0,6}? ${PURPOSE})(?= \\S)`,
-  "u",
-);
+const TOPIC = "(?:si|que|cual(?:es)?|como|cuand[oa]|donde|quien|whether|if|what|when|where|which|who|how|why)";
+const namedRecipient = (peer: string) => `(?:${peer})(?=$| (?:${TOPIC}|para|sobre|y|for|to|about|that|and) )`;
+const sessionPatterns = (recipient: string) => ({
+  order: new RegExp(`^(?:${CONTINUE}|${CONTACT}) ${recipient}`, "u"),
+  request: new RegExp(
+    `^(?:podes|puedes|podrias|can you|could you|would you) (?:${ASK_SESSION} ${recipient}(?: \\S+){0,6}? ${TOPIC}|(?:${CONTACT}|${CONTINUE}|retomar|continuar|reanudar) ${recipient}(?: \\S+){0,6}? ${PURPOSE})(?= \\S)`,
+    "u",
+  ),
+});
+const DEFAULT_SESSION = sessionPatterns(RECIPIENT);
+const CLAUDE_SESSION = sessionPatterns(any(RECIPIENT, namedRecipient("claude(?: code)?")));
 const SESSION_LEAD =
   /^(?:genial|perfecto|dale|bueno|ok(?:ay)?|great|perfect|yes|cuando puedas|when you can)(?: (?:hacer|do) a2a)?(?: |$)/u;
 const SESSION_VETO =
@@ -241,7 +247,15 @@ const SESSION_VETO =
 const SESSION_UNCERTAIN =
   /\b(?:(?:solo|solamente|unicamente) si|only if|unless|o (?:(?:todavia |aun )?no se puede|solo|solamente|es algo que no se puede)|or (?:only|can you not|is it possible|is that not possible))\b/u;
 
-export function asksToContinueSession(text: string): boolean {
+export function asksToContinueSession(
+  text: string,
+  peer?: { claude: true } | { homeName: string | undefined },
+): boolean {
+  const { order, request } = !peer
+    ? DEFAULT_SESSION
+    : "claude" in peer
+      ? CLAUDE_SESSION
+      : sessionPatterns(any(RECIPIENT, namedRecipient(any("home", escaped(plain(peer.homeName ?? "Home"))))));
   if (/^\s*[>?]/u.test(text) || /(?:^|\n)(?: {4}|\t|[ \t]*(?:>|```|~~~))/u.test(text)) return false;
   const said = text.replace(QUOTED, " … ");
   const clauses = clausesOf(said);
@@ -249,7 +263,7 @@ export function asksToContinueSession(text: string): boolean {
   if (SESSION_UNCERTAIN.test(words) || clauses.some((c) => SESSION_VETO.test(c))) return false;
   for (let clause of clauses) {
     while (SESSION_LEAD.test(clause)) clause = clause.replace(SESSION_LEAD, "");
-    if (clause) return (!said.includes("¿") && unnegated(clause, SESSION_ORDER)) || unnegated(clause, SESSION_REQUEST);
+    if (clause) return (!said.includes("¿") && unnegated(clause, order)) || unnegated(clause, request);
   }
   return false;
 }

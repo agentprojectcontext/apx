@@ -1,9 +1,14 @@
 import type { Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { canReadChat } from "../domain/chat-access.ts";
-import { asksToContinueSession } from "../domain/owner-intent.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
-import { canFollowUpFromHome, sessionAuthor, sessionPeer, sessionStopped } from "../domain/project-followup.ts";
+import {
+  asksSessionPeer,
+  canFollowUpFromHome,
+  sessionPeer,
+  sessionSender,
+  sessionStopped,
+} from "../domain/project-followup.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerSaid } from "../domain/task-asked.ts";
@@ -47,7 +52,7 @@ export function sendProjectFollowup(
   if (
     ctx.sessionFollowup?.outside ||
     !ownerSaid(store, parent.id) ||
-    (fromHome && !asksToContinueSession(parent.input?.text ?? ""))
+    ((fromHome || source.engine === "claude") && !asksSessionPeer(store, parent.input?.text ?? "", target))
   )
     throw unauthorized("A direct session message needs an owner-led turn without unapproved outside content");
   if (ctx.sessionFollowup?.reply && !sessionPeer(store, target, source))
@@ -66,14 +71,15 @@ export function sendProjectFollowup(
     const previous = store.idempotency.get(key, "threads.send") as ReturnType<typeof postWords> | undefined;
     if (previous) return previous;
     if (target.archived) store.threads.arrange(target.id, { archived: false });
-    const sent = postWords(store, engine, target.id, text, sessionAuthor(store, source, sender), false, {
+    const identity = sessionSender(store, source, sender);
+    const sent = postWords(store, engine, target.id, text, identity.author, false, {
       agent_id: recipient.id,
       trigger: "a2a",
       reply_to: null,
       origin: {
         kind: "agent",
         id: sender.id,
-        name: sender.name,
+        name: identity.name,
         thread_id: source.id,
         run_id: parent.id,
         session_followup: true,

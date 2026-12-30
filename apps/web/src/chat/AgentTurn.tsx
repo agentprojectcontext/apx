@@ -199,10 +199,11 @@ export function AgentTurn({
     : message.model && baseRef(message.model);
   // The engine notes when the agent's own model did not answer and a fallback did (engine.fallback).
   const fellBack = message.parts.some((p) => p.type === "notice" && p.code === "engine.fallback");
-  // With its face and name over the turn (a chat with several speakers), the meta line leaves the name out.
+  const directMessage = message.author.kind === "agent" && (message.author.from_home ?? message.author.from_session);
+  // Direct messages already show their sender in the disclosure header.
   const meta = (
     <MessageMeta
-      agent={avatar ? undefined : (engine?.label ?? agent?.name)}
+      agent={avatar || directMessage ? undefined : (engine?.label ?? agent?.name)}
       face={
         engine ? (
           <EngineIcon engine={engine.id} size={16} />
