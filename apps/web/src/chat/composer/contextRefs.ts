@@ -2,11 +2,10 @@
 // chat like its draft, shown as chips, and told to the agent with the message.
 import { useSyncExternalStore } from "react";
 
-export type ContextRef = {
-  kind: "project" | "chat" | "task" | "file" | "widget";
-  id: string;
-  label: string;
-};
+export type ContextRef = { id: string; label: string } & (
+  | { kind: "project" | "chat" | "task" | "file" | "widget" }
+  | { kind: "message"; text: string }
+);
 
 const refs = new Map<string, readonly ContextRef[]>();
 const listeners = new Set<() => void>();
@@ -94,6 +93,9 @@ export function useContextRefs(chat: string): readonly ContextRef[] {
  */
 export function withRefs(words: string, added: readonly ContextRef[]): string {
   if (!added.length) return words;
-  const lines = added.map((r) => (r.kind === "file" ? `- file: ${r.id}` : `- ${r.kind} ${r.id}: ${r.label}`));
+  const lines = added.map((r) => {
+    if (r.kind === "message") return `- quoted agent message ${r.id}:\n${r.text.replace(/^/gm, "> ")}`;
+    return r.kind === "file" ? `- file: ${r.id}` : `- ${r.kind} ${r.id}: ${r.label}`;
+  });
   return `${words}\n\n[context the owner added]\n${lines.join("\n")}`;
 }

@@ -198,6 +198,24 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  {
+    id: "owner-reactions",
+    since: "2.22.0",
+    title: { en: "React to an answer", es: "Reaccioná a una respuesta" },
+    about: {
+      en: "Right-click to copy text or Markdown, attach a reply as context or react. On your phone, tap the reply. Drag the emoji row to see more.",
+      es: "Hacé clic derecho para copiar texto o Markdown, adjuntar una respuesta como contexto o reaccionar. En el celular, tocá la respuesta. Deslizá la fila para ver más emojis.",
+    },
+    applies: () => true,
+    text: "In your own chats, the last three thumbs in the same direction on this agent's answers among the last 40 messages guide presentation. Drag the row for more emoji; recent choices appear first on each device. Only thumbs guide answers. The first reaction offers an optional explanation once across devices. Reactions never start a turn or approve an action.",
+    actions: [
+      {
+        label: { en: "Show me how", es: "Mostrame cómo" },
+        prompt:
+          "Explain how I can react, change or remove feedback on an answer on desktop and phone, and which emoji guide later answers.",
+      },
+    ],
+  },
   KEYS_ANYWHERE_NEWS,
   BLOCKED_LIST_NEWS,
   SIMPLE_CHANNELS_NEWS,

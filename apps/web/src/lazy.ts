@@ -387,6 +387,8 @@ export const SurfacePart = lazy(() => import("./chat/parts/SurfacePart.tsx").the
 // A browser card shows only in a chat whose agent used a browser.
 export const BrowserPart = lazy(() => import("./chat/parts/BrowserPart.tsx").then((m) => ({ default: m.BrowserPart })));
 export const TaskPart = lazy(() => import("./chat/parts/TaskPart.tsx").then((m) => ({ default: m.TaskPart })));
+export const ReactionChoices = lazy(() => import("./chat/parts/ReactionChoices.tsx"));
+export const ReactionGuide = lazy(() => import("./chat/parts/ReactionGuide.tsx"));
 export const ChoicesPart = lazy(() => import("./chat/parts/ChoicesPart.tsx").then((m) => ({ default: m.ChoicesPart })));
 export const ConnectPart = lazy(
   withPacks(["resources"], () => import("./chat/parts/ConnectPart.tsx").then((m) => ({ default: m.ConnectPart }))),
@@ -486,5 +488,6 @@ export const MoveAgentDialog = lazy(
 // Plain modules loaded on first use.
 export const loadOsNotices = () => import("./shell/osNotices.ts");
 export const loadMedia = () => import("./data/mediaLoader.ts");
+export const loadSpeech = () => import("./data/prepareSpeech.ts");
 export const loadSounds = () => import("./shell/sounds.ts");
 export const loadVoiceMeter = () => import("./chat/composer/voiceMeter.ts");

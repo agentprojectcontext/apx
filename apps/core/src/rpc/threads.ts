@@ -33,6 +33,7 @@ import { insideReal } from "../paths.ts";
 import { folderInProject } from "../tools/folders.ts";
 import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
+import { reactionHandlers } from "./owner-reactions.ts";
 import { attachedFiles, postWords } from "./post-words.ts";
 import { fitsAnswer, questionOf } from "./question-answer.ts";
 
@@ -727,6 +728,7 @@ export function threadHandlers(
       return upkeep.compact(thread);
     },
     "threads.aside": (p) => aside.ask(p),
+    ...reactionHandlers(store),
     "threads.read": ({ thread }) => {
       if (!store.threads.get(thread)) throw notFound(`thread ${thread}`);
       store.tx(() => {

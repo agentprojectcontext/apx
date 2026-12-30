@@ -6,6 +6,8 @@ import { useApx } from "./ApxProvider";
 export interface PopoverProps {
   /** The element that toggles the popover. */
   trigger: ReactElement;
+  /** Position at a context click instead of the trigger. */
+  anchor?: { getBoundingClientRect: () => DOMRect } | undefined;
   children: ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
@@ -24,6 +26,7 @@ export interface PopoverProps {
 /** Anchored panel with arbitrary content (process list, share picker). For a list of actions use Menu. */
 export function Popover({
   trigger,
+  anchor,
   children,
   open,
   defaultOpen,
@@ -40,7 +43,7 @@ export function Popover({
     <BasePopover.Root open={open} defaultOpen={defaultOpen} onOpenChange={(o) => onOpenChange?.(o)}>
       <BasePopover.Trigger render={trigger} openOnHover={openOnHover} delay={150} />
       <BasePopover.Portal container={portalRef}>
-        <BasePopover.Positioner side={side} align={align} sideOffset={8}>
+        <BasePopover.Positioner anchor={anchor} side={side} align={align} sideOffset={8}>
           <BasePopover.Popup className={cx("apx-popover", className)} style={{ width }} aria-label={label}>
             {children}
           </BasePopover.Popup>

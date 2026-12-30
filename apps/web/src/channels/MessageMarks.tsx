@@ -29,10 +29,24 @@ export function DeliveryTicks({ state }: { state: MessageDelivery }) {
 }
 
 /** The emoji on a message, the agent's and theirs, each saying whose it is. */
-export function ReactionList({ list, agentName }: { list: MessageReaction[]; agentName: string }) {
+export function ReactionList({
+  list,
+  agentName,
+  owner,
+}: {
+  list: MessageReaction[];
+  agentName: string;
+  owner?: ReactNode;
+}) {
   const t = useT();
   return list.map((r) => {
-    const label = r.by === "agent" ? t("ch.reaction.agent", { agent: agentName }) : t("ch.reaction.them");
+    if (r.by === "owner" && owner) return owner;
+    const label =
+      r.by === "owner"
+        ? t("msg.reactionOwner")
+        : r.by === "agent"
+          ? t("ch.reaction.agent", { agent: agentName })
+          : t("ch.reaction.them");
     return (
       <Tooltip key={r.by} content={label}>
         <span role="img" aria-label={`${label}: ${r.emoji}`}>

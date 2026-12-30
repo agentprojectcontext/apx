@@ -1,4 +1,5 @@
 import type { Agent, Message as Msg, Part, Thread } from "@apx/protocol";
+import { canReact } from "@apx/protocol/can-react";
 import { isRestartNotice } from "@apx/protocol/restart-notice";
 import {
   AgentAvatar,
@@ -31,6 +32,7 @@ import {
   MessageLink,
   NoticePart,
   PassedWords,
+  ReactionGuide,
   ReceivedDialog,
   SkillsPart,
   StepTasks,
@@ -54,6 +56,7 @@ import { PlanPart } from "./parts/PlanPart.tsx";
 import { ToolGroup } from "./parts/ToolGroup.tsx";
 import { planLast } from "./planLast.ts";
 import { QuietMark } from "./QuietMark.tsx";
+import { useAnswerReactions } from "./ReactToAnswer.tsx";
 import { type ReplySegment, replySegments } from "./replySegments.ts";
 import { runEnded } from "./runEnded.ts";
 import { Speaker } from "./Speaker.tsx";
@@ -227,6 +230,7 @@ export function AgentTurn({
       <NoticePart part={restart} />
     </Suspense>
   );
+  const reaction = useAnswerReactions(thread, message, canReact(thread, message));
   // The chips label an answer: a finished turn that said nothing (a mail it let pass, a signal) shows nothing at all,
   // but for SKIP, which says there was nothing worth telling.
   if (!live && tools.length === 0 && items.length === 0) {
@@ -239,8 +243,9 @@ export function AgentTurn({
     );
   }
   // The turn's words when it ends in a card rather than in words; undefined otherwise.
-  const lastItem = items.at(-1);
-  const endsInCard = items.length > 1 && !(lastItem?.part.type === "text" && lastItem.segment?.kind !== "block");
+  const guide = message.reactions?.find((r) => r.by === "owner")?.guide;
+  const lastWords = items.findLastIndex((it) => it.part.type === "text" && it.segment?.kind !== "block");
+  const endsInCard = lastWords >= 0 && lastWords < items.length - 1;
   const tail = endsInCard
     ? items
         .filter((it) => it.part.type === "text" && it.segment?.kind !== "block")
@@ -250,7 +255,7 @@ export function AgentTurn({
     : undefined;
   const touched = stepTasks(message.parts);
   return (
-    <div className="turn">
+    <article className="turn" onContextMenu={reaction.onContextMenu}>
       {avatar && <Speaker face={avatar} name={engine?.label ?? agent?.name} />}
       {skills && (
         <Suspense fallback={null}>
@@ -289,8 +294,12 @@ export function AgentTurn({
             grouped={i > 0}
             meta={last ? meta : undefined}
             reactions={
-              last && message.reactions?.length ? (
-                <ReactionList list={message.reactions} agentName={engine?.label ?? agent?.name ?? ""} />
+              (lastWords < 0 ? last : i === lastWords) && message.reactions?.length ? (
+                <ReactionList
+                  list={message.reactions}
+                  agentName={engine?.label ?? agent?.name ?? ""}
+                  owner={reaction.owner}
+                />
               ) : undefined
             }
             actions={
@@ -299,8 +308,8 @@ export function AgentTurn({
                   thread={thread}
                   message={message}
                   text={tail ?? whole ?? (part.type === "text" ? part.text : "")}
-                  speechKey={`${message.id}:${key}`}
                 >
+                  {last && reaction.button}
                   {last && lookIn}
                   {last && actions}
                 </MessageActions>
@@ -332,10 +341,16 @@ export function AgentTurn({
             ) : (
               renderCard(part, agent, message, ended)
             )}
+            {words && reaction.quick}
             {last && passed}
           </Message>
         );
       })}
+      {guide && (
+        <Suspense fallback={null}>
+          <ReactionGuide message={message} guide={guide} />
+        </Suspense>
+      )}
       {items.length === 0 && passed}
       {restartLine}
       {received && message.run_id && (
@@ -343,7 +358,7 @@ export function AgentTurn({
           <ReceivedDialog run={message.run_id} onClose={() => setReceived(false)} />
         </Suspense>
       )}
-    </div>
+    </article>
   );
 }
 

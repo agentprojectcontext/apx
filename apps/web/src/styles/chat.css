@@ -252,6 +252,43 @@
 .turn > .apx-msg {
   margin-top: 0;
 }
+.turn .answer-quick {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 600px) {
+  .turn .apx-msg__bubble > .answer-quick {
+    position: absolute;
+    inset-inline-start: 100%;
+    top: 0;
+    display: inline-grid;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--apx-duration);
+  }
+  .turn .apx-msg__bubble:is(:hover, :focus-within) > .answer-quick {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.turn .apx-msg__bubble > .apx-msg__reactions {
+  left: 6px;
+  right: auto;
+}
+.turn .apx-msg__bubble:has(> .apx-msg__reactions) {
+  margin-bottom: 10px;
+}
+.turn .apx-msg__bubble:has(> .apx-msg__reactions) > .apx-md {
+  padding-bottom: 13px;
+}
+.turn .apx-msg__reactions:has(.answer-vote) {
+  padding: 0 3px;
+  z-index: 1;
+}
+.turn .apx-msg__reactions .answer-vote {
+  font-size: inherit;
+  width: 26px;
+  height: 24px;
+}
 .turn .apx-msg__col {
   max-width: min(82%, 640px);
 }

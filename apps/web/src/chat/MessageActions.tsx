@@ -20,7 +20,6 @@ export function MessageActions({
   thread,
   message,
   text,
-  speechKey,
   speak = true,
   children,
 }: {
@@ -28,8 +27,6 @@ export function MessageActions({
   message: Msg;
   /** What this bubble says (one bubble of an answer, not the whole answer). */
   text: string;
-  /** Tells this bubble's reading apart from the other bubbles of the same message. */
-  speechKey: string;
   /** Read aloud: an agent's or a contact's words, not the owner's own. */
   speak?: boolean;
   /** Controls of its own kind (edit, ask again), after these. */
@@ -59,18 +56,8 @@ export function MessageActions({
           )}
         </>
       )}
-      {!pending && canFork(thread) && (
-        <IconButton
-          size="sm"
-          label={t("msg.fork")}
-          icon={<Icons.GitBranch size={13} />}
-          onClick={async () => {
-            const id = await forkThread(thread.id, message.id, t("msg.forkTitle", { title: thread.title }));
-            if (id) go.thread(id);
-          }}
-        />
-      )}
-      {speak && text.trim() && <ReadAloud text={text} speechKey={speechKey} />}
+      {!pending && <ForkAnswer thread={thread} message={message} />}
+      {speak && text.trim() && <ReadAloud text={text} speechKey={message.id} />}
       {children}
       <Tooltip content={new Date(message.created_at).toLocaleString()}>
         <time className="msgactions__when" dateTime={message.created_at}>
@@ -106,11 +93,37 @@ export function CopyButton({ text }: { text: string | (() => string) }) {
   );
 }
 
-/** With no voice set up it stays, crossed out, and says where to add one. */
-function ReadAloud({ text, speechKey }: { text: string; speechKey: string }) {
+export function useForkAnswer(thread: Thread, message: Msg) {
+  const t = useT();
+  if (!canFork(thread)) return null;
+  return async () => {
+    const id = await forkThread(thread.id, message.id, t("msg.forkTitle", { title: thread.title }));
+    if (id) go.thread(id);
+  };
+}
+
+function ForkAnswer({ thread, message }: { thread: Thread; message: Msg }) {
+  const t = useT();
+  const fork = useForkAnswer(thread, message);
+  return fork && <IconButton size="sm" label={t("msg.fork")} icon={<Icons.GitBranch size={13} />} onClick={fork} />;
+}
+
+export function useReadAloud(text: string, speechKey: string) {
   const t = useT();
   const ready = useSpeechReady();
   const state = useSpeaking(speechKey);
+  const toggle = () => {
+    if (!ready) return notify(t("msg.noVoice"));
+    if (state) return stopSpeaking();
+    void speak(speechKey, text).catch((e) => notify(t("error.readAloud", { error: errText(e) })));
+  };
+  return { ready, state, toggle };
+}
+
+/** With no voice set up it stays, crossed out, and says where to add one. */
+function ReadAloud({ text, speechKey }: { text: string; speechKey: string }) {
+  const t = useT();
+  const { ready, state, toggle } = useReadAloud(text, speechKey);
   if (ready === undefined) return null;
   if (!ready)
     return (
@@ -131,11 +144,7 @@ function ReadAloud({ text, speechKey }: { text: string; speechKey: string }) {
       icon={
         state === "loading" ? <Spinner size={13} /> : state ? <Icons.Square size={11} /> : <Icons.Volume2 size={13} />
       }
-      onClick={() =>
-        state
-          ? stopSpeaking()
-          : speak(speechKey, text).catch((e) => notify(t("error.readAloud", { error: errText(e) })))
-      }
+      onClick={toggle}
     />
   );
 }

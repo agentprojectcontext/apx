@@ -1,17 +1,14 @@
 // Reading a message aloud with the owner's voice service: whether one is set up, and the one message playing now.
 
+import { loadSpeech } from "../lazy.ts";
 import { audioEnded } from "./audioEnd.ts";
 import { client } from "./client.ts";
 import { createStore, useSlice } from "./createStore.ts";
-import { mediaUrl } from "./media.ts";
-
-/** media.speak takes at most this many characters. */
-const SPEAK_CHARS = 4000;
 
 type SpeechState = {
   /** Unknown until the first check; true while an enabled voice service exists. */
   ready: boolean | undefined;
-  /** The key of what is being read (a message's bubble), and whether its audio is still being made. */
+  /** The ID of the message being read, and whether its audio is still being made. */
   playing: string | undefined;
   loading: boolean;
 };
@@ -39,7 +36,10 @@ export function useSpeaking(key: string): "playing" | "loading" | undefined {
   return useSlice(speech, (s) => (s.playing !== key ? undefined : s.loading ? "loading" : "playing"));
 }
 
+// Restarting the same answer must not revive its previous request.
+let generation = 0;
 export function stopSpeaking(): void {
+  generation++;
   audio?.pause();
   audio = undefined;
   speech.set({ playing: undefined, loading: false });
@@ -48,11 +48,12 @@ export function stopSpeaking(): void {
 /** Reads `text` aloud as plain words; starting another stops the one playing. Throws when no voice answers. */
 export async function speak(key: string, text: string): Promise<void> {
   stopSpeaking();
+  const request = generation;
   speech.set({ playing: key, loading: true });
   try {
-    const r = await client.call("media.speak", { text: plainWords(text).slice(0, SPEAK_CHARS) });
-    if (speech.get().playing !== key) return;
-    const player = new Audio(await mediaUrl(r.media.id));
+    const { prepareSpeech } = await loadSpeech();
+    const player = await prepareSpeech(text, () => generation === request);
+    if (!player || generation !== request) return;
     audio = player;
     player.onended = () => {
       if (audio !== player) return;
@@ -62,20 +63,8 @@ export async function speak(key: string, text: string): Promise<void> {
     speech.set({ loading: false });
     await player.play();
   } catch (e) {
-    if (speech.get().playing === key) stopSpeaking();
+    if (generation !== request) return;
+    stopSpeaking();
     throw e;
   }
-}
-
-/** Markdown as it would be said: no code fences, link targets, emphasis marks or list bullets. */
-function plainWords(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
-    .replace(/(\*\*|__|\*|_|~~)(.+?)\1/g, "$2")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }

@@ -1,5 +1,5 @@
 import { type ReactNode, useContext, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { type GestureResponderEvent, Pressable, Text, View } from "react-native";
 import { DocumentNavigation } from "../chat/documents";
 import { linkedTasks, parseMarkdown, plainText } from "../chat/markdown";
 import { type MediaItem, mediaRows } from "../chat/media";
@@ -9,7 +9,7 @@ import { clock } from "../format";
 import { engineName } from "../hooks/chatSelectors";
 import type { Agent, Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { type ApxClient, isRestartNotice, type Message, receivedMail } from "../protocol";
+import { type ApxClient, canReact, isRestartNotice, type Message, receivedMail } from "../protocol";
 import { PassedWords, TaskChips } from "../tasks/TaskChips";
 import { stepTasks, wordsPassed } from "../tasks/taskLists";
 import { ActionGroup } from "./ActionGroup";
@@ -29,6 +29,7 @@ import { InputCard, type Respond } from "./chat/InputCard";
 import { DeliveryTicks, Reactions, ViaMark } from "./chat/MessageMarks";
 import { type ContinueSession, type GoOn, NoticeCard, type SessionState } from "./chat/NoticeCard";
 import { PlanCard } from "./chat/PlanCard";
+import { ReactionGuide } from "./chat/ReactionGuide";
 import { SkillsRow } from "./chat/SkillsRow";
 import { SubthreadCard } from "./chat/SubthreadCard";
 import { SurfaceCard } from "./chat/SurfaceCard";
@@ -45,6 +46,8 @@ import { MediaSheet } from "./media/MediaSheet";
 import { MediaViewer } from "./media/MediaViewer";
 import { VideoCarousel } from "./media/VideoCarousel";
 import { PersonAvatar } from "./PersonAvatar";
+import type { ShowReactions } from "./QuickReactions";
+import { ReactionPicker } from "./ReactionPicker";
 import { makeStyles, useTheme } from "./theme";
 
 export type { ContinueSession, GoOn, Respond };
@@ -87,9 +90,11 @@ export function ChatMessage({
   queue,
   showPlan = true,
   restartSuperseded = false,
+  quickReact,
   hatChat,
 }: {
   message: Message;
+  quickReact?: ShowReactions;
   /** Where a hat written here can be put on. */
   hatChat?: HatChat | undefined;
   agents: Agent[];
@@ -174,6 +179,8 @@ export function ChatMessage({
     rows.length > 0 &&
     rows.every((row) => row.kind === "part" && isRestartNotice(row.part));
   const skills = event ? undefined : message.parts.find((part) => part.type === "skills");
+  const guide = message.reactions?.find((r) => r.by === "owner")?.guide;
+  const reactionClient = client && thread && !event && canReact(thread, message) ? client : undefined;
   const [open, setOpen] = useState<Open>();
   // A copy is the message's words as they read: the owner's as typed, an agent's without the markdown marks.
   const words = () => {
@@ -188,6 +195,20 @@ export function ChatMessage({
     const r = await client.call("setup.onboard", { step, answer: said });
     if (r.say) await send(r.say);
   };
+  const chatAgent = agents.find((one) => one.id === thread?.agent_ids[0])?.name;
+  const marks = message.reactions?.length ? <Reactions list={message.reactions} agentName={chatAgent ?? name} /> : null;
+  const anchor =
+    marks && author.kind !== "person" && !event
+      ? rows
+          .filter(
+            (row) =>
+              row.kind === "part" &&
+              row.part.type === "text" &&
+              row.part.text.trim() &&
+              (mine || !isSkipAnswer(row.part.text)),
+          )
+          .at(-1)
+      : undefined;
   const body: ReactNode[] = rows.map((row) => {
     const key = row.key;
     if (row.kind === "images")
@@ -203,7 +224,7 @@ export function ChatMessage({
     if (row.kind === "media") return <MediaRow key={key} item={row.item} onMenu={menu} />;
     const part = row.part;
     switch (part.type) {
-      case "text":
+      case "text": {
         if (!part.text.trim()) return null;
         // SKIP is the agent saying there was nothing worth telling, not words for the owner.
         if (!mine && isSkipAnswer(part.text))
@@ -217,13 +238,23 @@ export function ChatMessage({
           const { subject, body } = receivedMail(part.text);
           return <EmailCard key={key} mail={{ to: [], cc: [], from: author.name, subject, date: "", body }} />;
         }
-        return (
+        const react =
+          reactionClient && quickReact
+            ? (e: GestureResponderEvent) => quickReact(e, message, reactionClient)
+            : undefined;
+        const bubble = (
           <Pressable
             key={key}
-            accessibilityHint={t("messageMenuHint")}
+            accessibilityHint={react ? t("quickReactionHint") : t("messageMenuHint")}
+            onPress={react}
             onLongPress={() => setOpen({ kind: "text" })}
             delayLongPress={350}
-            style={({ pressed }) => [s.bubble, mine ? s.mineBox : s.theirs, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [
+              s.bubble,
+              mine ? s.mineBox : s.theirs,
+              row === anchor && s.marked,
+              pressed && { opacity: 0.85 },
+            ]}
           >
             {mine ? (
               <Text style={s.mineText}>{part.text}</Text>
@@ -232,6 +263,24 @@ export function ChatMessage({
             )}
           </Pressable>
         );
+        if (row !== anchor) return bubble;
+        return (
+          <View key={key} style={[!mine && s.theirs, s.anchor]}>
+            {bubble}
+            <Pressable
+              testID="text-reaction"
+              disabled={!react}
+              onPress={react}
+              hitSlop={6}
+              accessibilityRole={react ? "button" : undefined}
+              accessibilityLabel={react ? t("reactionOwner") : undefined}
+              style={[s.badge, mine ? { right: 6 } : { left: 6 }]}
+            >
+              {marks}
+            </Pressable>
+          </View>
+        );
+      }
       case "input":
         return <InputCard client={client} key={key} part={part} respond={respond} />;
       case "notice":
@@ -362,8 +411,6 @@ export function ChatMessage({
       ?.project_id;
     return id ? projects?.find((one) => one.id === id)?.name : undefined;
   })();
-  // An emoji "by the agent" is the chat's own agent's, whoever wrote the message.
-  const chatAgent = agents.find((one) => one.id === thread?.agent_ids[0])?.name;
   const ticks = message.delivery ? <DeliveryTicks state={message.delivery} /> : null;
   const taken = useTaken(message);
   // The engine notes when the agent's own model did not answer and a fallback did.
@@ -387,7 +434,7 @@ export function ChatMessage({
         ) : (
           content
         )}
-        {message.reactions?.length ? <Reactions list={message.reactions} agentName={chatAgent ?? name} /> : null}
+        {!anchor && marks}
         {mine ? (
           <>
             {message.waiting && queue ? (
@@ -420,7 +467,18 @@ export function ChatMessage({
             {ticks}
           </View>
         ) : null}
-        {open?.kind === "text" ? <MessageSheet text={words()} onClose={() => setOpen(undefined)} /> : null}
+        {client && guide ? <ReactionGuide message={message} guide={guide} client={client} /> : null}
+        {open?.kind === "text" ? (
+          <MessageSheet
+            reactions={
+              reactionClient ? (
+                <ReactionPicker client={reactionClient} message={message} close={() => setOpen(undefined)} />
+              ) : null
+            }
+            text={words()}
+            onClose={() => setOpen(undefined)}
+          />
+        ) : null}
         {open?.kind === "media" ? <MediaSheet item={open.item} onClose={() => setOpen(undefined)} /> : null}
         {open?.kind === "viewer" ? (
           <MediaViewer items={open.items} start={open.start} onClose={() => setOpen(undefined)} />
@@ -436,6 +494,9 @@ const useStyles = makeStyles((theme) => ({
   mineWrap: { alignSelf: "flex-end", alignItems: "flex-end", maxWidth: "82%" },
   theirsWrap: { alignSelf: "stretch", alignItems: "flex-start" },
   bubble: { paddingVertical: 11, paddingHorizontal: 14, overflow: "hidden" },
+  anchor: { paddingBottom: 12, minWidth: 44 },
+  marked: { paddingBottom: 15 },
+  badge: { position: "absolute", bottom: 0, height: 24, justifyContent: "center" },
   // As in the panel: only the owner's words sit in a quiet bubble; the agent writes on the chat itself, full width.
   mineBox: {
     backgroundColor: theme.fillStrong,

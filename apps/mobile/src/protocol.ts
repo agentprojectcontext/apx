@@ -60,6 +60,7 @@ export { isInMessageQueue } from "../../../packages/protocol/src/message-queue.t
 export { type NoticeTarget, noticeTarget } from "../../../packages/protocol/src/notice-target.ts";
 export { noticeChannelChoice, noticeText } from "../../../packages/protocol/src/notices.ts";
 export { isOwnPage } from "../../../packages/protocol/src/own-page.ts";
+export { canReact, reactionOrder } from "../../../packages/protocol/src/owner-reactions.ts";
 export { isRestartNotice, supersededRestarts } from "../../../packages/protocol/src/restart-notice.ts";
 export { type PlanStep, planSteps } from "../../../packages/protocol/src/task-plan.ts";
 export { restOf, type TaskRest } from "../../../packages/protocol/src/task-talk.ts";
