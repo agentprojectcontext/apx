@@ -55,6 +55,10 @@ persistente acotada de eventos terminados. Teams cancela la consulta de claves y
 en una caché acotada mientras vive el adaptador, no entre reinicios. Cancelar no revierte una entrega ya realizada
 ni garantiza ejecución exactamente una vez.
 
+## Native webhooks
+
+Only a Flow with `webhook.native` configured may replace the bearer check per method. An address still needs its own active key in production. With `queryKey`, GET verifies the same key once in that named parameter (do not log request targets on a reverse proxy), removed from the event. `challenge` echoes one nonempty `field` as plain text, optionally requiring a single matching `guard.name`/`guard.value`; no run, model or test event consumed. Never use the key parameter as the echo. POST with `signature` requires a SHA-256 HMAC of the exact request bytes, lowercase or uppercase hex, optionally prefixed with `sha256=`. Configure a header and a separate project signing secret reference. Never trust query parameters as signed data. Revoke that signing key at the provider when rotating it; rotating the URL key does not change the signing secret. Disable the Flow to stop both. A test uses its pinned drawing, and a GET query key still requires a key configured. Other routes do not opt in. See [Flows](FLOWS.md).
+
 ## Route credentials
 
 Human-only protocol operations run through the private router:

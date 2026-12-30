@@ -95,6 +95,25 @@ test("a schedule is set by days and times, switched to a webhook in place, which
   await card.getByRole("radio", { name: "Webhook", exact: true }).click();
   await expect(trigger).toContainText(`POST /flows/${route}`);
   await expect(card).toContainText(`${HOST}/flows/${route}`);
+  await card.getByRole("radio", { name: "Both", exact: true }).click();
+  await card.getByRole("radio", { name: "Original payload" }).click();
+  await card.getByLabel("When a GET arrives", { exact: true }).first().click();
+  await page.getByRole("option", { name: "Return a challenge" }).click();
+  await expect(card.getByLabel("Parameter to return")).toHaveValue("hub.challenge");
+  await card.getByLabel("Response", { exact: true }).first().click();
+  await page.getByRole("option", { name: "Send text immediately" }).click();
+  await card.getByLabel("Response text").fill("RECEIVED");
+  await shot(page, "native-webhook", card.getByLabel("Response text"));
+  await editor.getByRole("button", { name: "Save draft" }).click();
+  await expect(editor.getByRole("status")).toContainText("Draft saved");
+  expect((await docOf(flow)).draft?.nodes[0]).toMatchObject({
+    native: {
+      challenge: { field: "hub.challenge" },
+      queryKey: "hub.verify_token",
+      reply: { status: 200, text: "RECEIVED" },
+    },
+  });
+  await card.getByRole("radio", { name: "APX", exact: true }).click();
   await card.getByRole("radio", { name: "GET", exact: true }).click();
   await expect(trigger).toContainText(`GET /flows/${route}`);
   await editor.getByRole("button", { name: "Save draft" }).click();

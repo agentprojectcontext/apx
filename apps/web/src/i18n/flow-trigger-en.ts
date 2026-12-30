@@ -1,5 +1,33 @@
 // The Flow editor's trigger cards: what starts a Flow, its schedule and its webhook. Loaded with the flow pack.
 export const enFlowTrigger = {
+  "flow.native.payload": "Request body",
+  "flow.native.original": "Original payload",
+  "flow.native.hint":
+    "Read the original data in $trigger.body and the request in $trigger.method and $trigger.query. JSON, forms, text or bytes (base64). Up to 32 KiB including fields.",
+  "flow.native.get": "When a GET arrives",
+  "flow.native.run": "Run the flow",
+  "flow.native.challenge": "Return a challenge",
+  "flow.native.key": "Query parameter for the key",
+  "flow.native.echo": "Parameter to return",
+  "flow.native.guard": "Parameter to check (optional)",
+  "flow.native.expect": "Required value",
+  "flow.native.verify":
+    "Use the webhook key as the verification token. Enter parameter names here, never the key. Leave the key field empty for Bearer. A valid challenge returns plain text without starting a run.",
+  "flow.native.post": "Verify POST with",
+  "flow.native.header": "Signature header",
+  "flow.native.sign":
+    "For HMAC-SHA256, save the provider’s signing key in Variables, then select it here. Create a webhook key to enable the address.",
+  "flow.native.reply": "Response",
+  "flow.native.accept": "Confirm receipt (202)",
+  "flow.native.fixed": "Send text immediately",
+  "flow.native.step": "Wait for: {name}",
+  "flow.native.status": "HTTP status",
+  "flow.native.format": "Response format",
+  "flow.native.plain": "Text",
+  "flow.native.body": "Response text",
+  "flow.native.wait":
+    "The caller receives the entire step result. Allow up to 15 seconds including upload. For slower work, confirm receipt immediately.",
+  "flow.native.approve": "Return the result of “{name}” to the webhook caller.",
   "flow.trig.startsWith": "Starts with",
   "flow.trig.webhook": "Webhook",
   "flow.trig.schedule": "Schedule",

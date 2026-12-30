@@ -111,6 +111,14 @@ La barra de arriba del editor tiene el nombre del flow a la izquierda y **Salir*
 guardado, **Escuchar un evento de prueba**, **Simular**, **Guardar borrador** y **Guardar** (en el teléfono, **Borrador** y un ícono para salir). Si
 hay cambios sin guardar, pregunta antes de salir y ofrece **Guardar borrador** para conservarlos.
 
+### Recibir la solicitud original y contestarla
+
+En **Webhook entrante**, elegí **Formato original** si el servicio no puede enviar `id` y `data` en el formato de APX. Leé el JSON, formulario, texto o bytes en base64 con `$trigger.body`, el método con `$trigger.method` y los parámetros con `$trigger.query`. El evento completo tiene que entrar en 32 KiB.
+
+Para verificar una dirección y recibir eventos ahí mismo, elegí **Los dos** y después **Devolver un challenge**. Usá los nombres de parámetros que pide tu servicio. Creá la clave del webhook y usala como token de verificación en el servicio. El GET devuelve el challenge sin ejecutar el flow. Si el servicio firma los POST con HMAC-SHA256, elegí la clave de firma de Variables e indicá el encabezado. Si no, enviá la clave del webhook como Bearer. Evitá registrar URLs con claves.
+
+Confirmá la recepción al instante para tareas largas o esperá a un paso para devolver todo su resultado como JSON o texto. Elegí solo un paso con datos que pueda ver quien llama. La conexión espera hasta 15 segundos, incluida la carga. El trabajo aceptado continúa aunque venza ese plazo.
+
 ### Probar un flow con un evento real
 
 La dirección de un flow es `https://<tu dirección pública>/flows/<nombre>`, donde el final sale del nombre del flow

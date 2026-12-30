@@ -9,7 +9,7 @@ import { useT } from "../i18n/index.ts";
 import type { FlowGraph } from "./steps.tsx";
 
 type Outward = Result<"flows.outward">;
-type Asking = { outward: Outward; answer: (ok: boolean) => void };
+type Asking = { reply?: string | undefined; outward: Outward; answer: (ok: boolean) => void };
 const store = createStore<{ asking: Asking | undefined }>({ asking: undefined });
 
 /**
@@ -25,7 +25,10 @@ export async function approveOutward(
   if (!now.keys.length) return [];
   const before = published ? (await client.call("flows.outward", { flow, graph: published })).keys : [];
   if (now.keys.every((k) => before.includes(k))) return now.keys;
-  const ok = await new Promise<boolean>((answer) => store.set({ asking: { outward: now, answer } }));
+  const hook = draft.nodes.find((n) => n.kind === "webhook");
+  const after = hook?.kind === "webhook" ? hook.native?.reply?.after : undefined;
+  const reply = draft.nodes.find((n) => n.id === after)?.label;
+  const ok = await new Promise<boolean>((answer) => store.set({ asking: { outward: now, answer, reply } }));
   return ok ? now.keys : undefined;
 }
 
@@ -57,6 +60,12 @@ export function OutwardConfirm() {
       }
     >
       <ul className="fe-outward">
+        {asking?.reply && (
+          <li>
+            <Icons.Send size={16} />
+            {t("flow.native.approve", { name: asking.reply })}
+          </li>
+        )}
         {once(asking?.outward.sends ?? [], (s) => `${s.channel}\u0000${s.to}`).map((s) => (
           <li key={s.node}>
             {s.type ? <ChannelIcon channel={s.type} size={16} /> : <Icons.Send size={16} />}

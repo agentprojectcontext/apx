@@ -71,7 +71,7 @@ export function nativeEvent(request: HookRequest, native: Native): HookResponse 
 }
 
 /** A challenge checks ownership, not an event: no history, queue, model, or side effects. */
-export function challenge(query: string | undefined, config: NonNullable<Native["challenge"]>): HookResponse {
+function challenge(query: string | undefined, config: NonNullable<Native["challenge"]>): HookResponse {
   const fields = new URLSearchParams(query);
   const values = fields.getAll(config.field);
   if (
