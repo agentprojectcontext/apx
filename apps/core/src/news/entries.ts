@@ -204,15 +204,15 @@ export const NEWS: readonly NewsEntry[] = [
     since: "2.22.0",
     title: { en: "Find your place in a chat", es: "Retomá la lectura del chat" },
     about: {
-      en: "Preview messages in the left margin and jump back to a question without losing your place.",
-      es: "Mirá los mensajes desde el margen izquierdo y saltá a una pregunta sin perder tu lugar.",
+      en: "Preview messages in the left margin and jump to a pending question.",
+      es: "Mirá los mensajes desde el margen izquierdo y saltá a una pregunta pendiente.",
     },
     applies: (facts) => facts.desktop === true,
-    text: "Hover or focus a chat timeline mark to preview it. Select one to jump, then use Back to return. Green marks need a decision. Open the question mark beside a chat to reply there without leaving your current chat. Dismiss a reminder above the chat without answering the question.",
+    text: "Hover or focus a chat timeline mark to preview it. Select a mark to jump to its message. Green marks need a decision. Open the question mark beside a chat to reply there without leaving your current chat. Dismiss a reminder above the chat without answering the question.",
     actions: [
       {
         label: { en: "Show me how", es: "Mostrame cómo" },
-        prompt: "Explain how to find a question and return to my place with the chat timeline.",
+        prompt: "Explain how to find a pending question with the chat timeline.",
       },
     ],
   },

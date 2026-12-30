@@ -7,7 +7,6 @@ export const enChat = {
   "map.settled": "Closed choice",
   "map.earlier": "{n} earlier messages",
   "map.later": "{n} later messages",
-  "map.back": "Back",
   "map.go": "Go to question",
   "map.retry": "Try dictating again",
   "map.dismiss": "Dismiss this notice",
