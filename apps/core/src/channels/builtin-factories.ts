@@ -8,6 +8,7 @@ import {
   emailAdapter,
   googlechatAdapter,
   imessageAdapter,
+  instagramAdapter,
   ircAdapter,
   lineAdapter,
   matrixAdapter,
@@ -55,6 +56,7 @@ export function builtinFactories(config: CoreConfig, store: Store, log: Log): Re
     irc: (c, secret) => ircAdapter(c, secret),
     twitch: (c, secret) => twitchAdapter(c, secret),
     line: (c, secret) => lineAdapter(c, secret, { dir: dir(c.id) }),
+    instagram: (_c, secret) => instagramAdapter(secret),
     teams: (c, secret) => teamsAdapter(c, secret, { dir: dir(c.id) }),
   };
 }

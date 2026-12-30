@@ -24,6 +24,7 @@ Letters, digits, `_`, `.` and `-`, starting with a letter or digit, at most 64. 
   send the form.
 - A new channel (a mailbox, a bot): `apx_settings`, method `channels.add`, with `token: secret://NAME`; then
   `channels.finish`. The owner approves both on a card.
+- Instagram in Channels: `channels.add` takes `type: instagram` and three lines in `token`: the numeric Instagram account ID, `secret://APP_SECRET`, `secret://VERIFY_TOKEN` (a distinct 16–128 character token: letters, digits, `_`, `-`, `.`). Use Instagram Login → Webhooks with the channel's public `/hooks/<id>` URL. Finish with a serving agent for drafts or nobody for read-only. Comments share one room, lives have their own and private messages leave only a notice. No public replies. Saved credentials are copied at connection time; reconnect after rotating a variable.
 - An MCP server or an engine: `secret://NAME` in its env or header.
 
 If the owner says the key is saved, do not ask them to paste it: name it. If none has that name, `apx secrets list`

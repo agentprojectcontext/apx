@@ -25,6 +25,7 @@ export const ChannelType = z.enum([
   "twitch",
   "teams",
   "line",
+  "instagram",
 ]);
 export type ChannelType = z.infer<typeof ChannelType>;
 
