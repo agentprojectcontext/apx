@@ -34,6 +34,7 @@ const ROOM_ID: Record<RoomsKind, RegExp> = {
   irc: /^[#&][^\s,]{1,39}$/,
   twitch: /^#\w{3,25}$/,
   teams: /^19:\S{8,116}$/,
+  instagram: /^(comments|messages|live_comments)$/,
   line: /^[CR][0-9a-f]{32}$/,
 };
 /** The platforms that list every room the account is in: typing an id is only the fallback there. */
@@ -80,6 +81,7 @@ export const ROOM_TEXTS = {
   irc: SEEN,
   twitch: SEEN,
   teams: SEEN,
+  instagram: SEEN,
   line: SEEN,
 } as const satisfies Record<RoomsKind, Record<string, MessageKey>>;
 
@@ -163,8 +165,8 @@ export function RoomList({
           )}
           <Select
             label={t("rooms.mode", { room: shown(r) })}
-            value={readOnly ? "read" : r.mode}
-            disabled={readOnly}
+            value={readOnly || (kind === "instagram" && r.id !== "comments") ? "read" : r.mode}
+            disabled={readOnly || (kind === "instagram" && r.id !== "comments")}
             onValueChange={(v) =>
               v && set({ rooms: cur.rooms.map((x) => (x.id === r.id ? { ...x, mode: v as RoomMode } : x)) })
             }

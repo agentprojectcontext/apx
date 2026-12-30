@@ -1309,6 +1309,17 @@ export const es: Partial<Record<MessageKey, string>> = {
   "channel.mattermost.text": "Un bot en tu servidor de Mattermost.",
   "channel.email.text": "Una casilla: lee lo que llega y responde por mail.",
   "channel.sms.text": "Un número de teléfono para mensajes de texto (con Twilio).",
+  "channel.instagram.name": "Instagram",
+  "channel.instagram.text": "Canal social · Comentarios de reels y publicaciones en una sola conversación.",
+  "ig.start":
+    "En Meta for Developers, abrí Instagram con inicio de sesión de Instagram. Usá el ID de la cuenta profesional, no el de la app.",
+  "ig.subscribe":
+    "Elegí un token de verificación distinto de la clave. Después de conectar, copiá la URL pública a Meta y suscribite a comments, live_comments y messages.",
+  "ig.local":
+    "Solo borradores en APX. Los vivos y los avisos de privados se guardan aparte, sin el texto de los privados. No se publica nada.",
+  "ig.account": "ID de la cuenta de Instagram",
+  "ig.secret": "Clave secreta de la app de Instagram",
+  "ig.verify": "Token de verificación",
   "channel.line.text": "Una cuenta oficial de LINE.",
   "channel.whatsapp.text":
     "Una cuenta vinculada por QR. No le contesta a nadie hasta que digas quién es, empezando por vos.",

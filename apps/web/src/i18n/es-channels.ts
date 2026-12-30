@@ -225,6 +225,7 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "chs.how.irc": "Un nick en un servidor",
   "chs.how.twitch": "Con el chat de tu canal",
   "chs.how.teams": "Con una app de Azure",
+  "chs.how.instagram": "Con un canal social de Instagram",
   "chs.how.line": "Con un canal de LINE",
   "wa.qr": "Código QR",
   "chs.groups.one": "1 grupo",

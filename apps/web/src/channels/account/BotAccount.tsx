@@ -21,6 +21,7 @@ export type BotKind =
   | "irc"
   | "twitch"
   | "teams"
+  | "instagram"
   | "line";
 
 /**
@@ -157,6 +158,15 @@ const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSp
       { label: "tm.tenant", placeholder: "00000000-0000-0000-0000-000000000000", pattern: GUID, plain: true },
     ],
   },
+  instagram: {
+    name: "Instagram",
+    steps: ["ig.start", "ig.subscribe", "ig.local"],
+    tokens: [
+      { label: "ig.account", placeholder: "178…", plain: true, pattern: /^\d{1,32}$/ },
+      { label: "ig.secret", placeholder: "0123456789abcdef…", pattern: /^[a-f0-9]{32}$/i },
+      { label: "ig.verify", placeholder: "16–128", pattern: /^[\w.-]{16,128}$/ },
+    ],
+  },
   line: {
     name: "LINE",
     steps: ["ln.step1", "ln.step2", "ln.step3", "ln.step4"],
@@ -168,7 +178,7 @@ const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSp
 };
 
 /** Kinds that deliver only to a webhook: their screen shows the public address to paste into the platform. */
-export const WEBHOOK_KINDS: readonly BotKind[] = ["teams", "line"];
+export const WEBHOOK_KINDS: readonly BotKind[] = ["teams", "instagram", "line"];
 
 /** Kinds whose last step, for the first run's own bot, is to link the owner with a code: a new channel sends none. */
 const LINKS_BY_CODE: readonly BotKind[] = ["discord", "slack"];
@@ -377,7 +387,11 @@ export function BotAccount({ kind, ...pane }: PaneProps & { kind: BotKind }) {
           <StoredToken channel={channel} kind={kind} onSave={saveNow} />
         </SettingRow>
       )}
-      <OwnerLink channelId={channel.id} type={channel.type} name={name} />
+      {kind === "instagram" ? (
+        <p className="pform__hint">{t("ig.local")}</p>
+      ) : (
+        <OwnerLink channelId={channel.id} type={channel.type} name={name} />
+      )}
       {WEBHOOK_KINDS.includes(kind) && <PublicAddress channelId={channel.id} />}
     </>
   );
