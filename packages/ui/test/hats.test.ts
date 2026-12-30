@@ -12,6 +12,21 @@ const bowler = { shape: "bowler" };
 const mark = (shape: string) => renderToStaticMarkup(createElement(HatMark, { look: { shape } }));
 const drawing = (html: string) => /href="([^"]+)"/.exec(html)?.[1] ?? "";
 
+test("the fixed robot has its own eyes, is not a random face, and every brim sits above its eyes", () => {
+  const blob = "base-robot";
+  assert.ok(!Object.hasOwn(BLOBS, blob));
+  const bare = renderToStaticMarkup(createElement(AgentAvatar, { name: "Daily", blob }));
+  assert.match(bare, /base-robot\.webp/);
+  assert.doesNotMatch(bare, /apx-blob__eyes|apx-hat/);
+  for (const shape of HAT_SHAPE_NAMES) {
+    const { x, y, width, height, room, eyes } = seatHat(shape, blob, []);
+    assert.ok(y < 0 && y + height > 70 && y + height < 132, shape);
+    assert.ok(room >= 0.6 && 256 - (256 - y) * room >= -0.5, shape);
+    assert.ok(x >= 0 && x + width <= 256, shape);
+    assert.equal(eyes, 0);
+  }
+});
+
 test("every hat has a drawing of its own, there to be loaded", () => {
   const drawn = HAT_SHAPE_NAMES.map((shape) => drawing(mark(shape)));
   assert.equal(new Set(drawn).size, 35);

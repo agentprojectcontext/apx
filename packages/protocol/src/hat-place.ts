@@ -54,6 +54,37 @@ export const hatsOf = <A extends HatAgent>(former: readonly A[], project: string
   ];
 };
 
+type Face = HatAgent & {
+  id: string;
+  kind?: string | undefined;
+  blob?: string | undefined;
+  look?: { shape: string } | undefined;
+};
+
+/** An owner's standalone specialty has no identity. Its drawing can outlive it being selectable. */
+export const baseFace = (assigned: Face | undefined): boolean =>
+  !!assigned &&
+  !assigned.project_id &&
+  assigned.kind !== "secretary" &&
+  !assigned.blob &&
+  !!(assigned.is_hat || assigned.look);
+
+/** A routine assigned to a specialty runs under Home's ID. Taking off its hat does not change that assignment. */
+export function runBlob(
+  chat: Pick<Chat, "kind" | "project_id" | "agent_ids">,
+  worker: Face | undefined,
+  assigned: Face | undefined,
+): string | undefined {
+  return chat.kind === "routine" &&
+    !chat.project_id &&
+    worker?.kind === "secretary" &&
+    worker.id === chat.agent_ids[0] &&
+    assigned?.id !== worker.id &&
+    baseFace(assigned)
+    ? "base-robot"
+    : worker?.blob;
+}
+
 type HatCalls = {
   call(
     method: "hats.list",

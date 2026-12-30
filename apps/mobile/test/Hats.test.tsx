@@ -82,11 +82,41 @@ test("a chat's face wears the hat it has on, says it, and wears none that is gon
       thread={thread}
       agents={[{ id: "nilo", name: "Nilo" }]}
       size={22}
-      data={{ channels: [], persons: [], former: hats }}
+      data={{ channels: [], persons: [], former: hats, routines: [] }}
     />,
   );
   expect(ui.getByLabelText(t("agentInHat", { name: "Nilo", hat: "Edición" }))).toBeTruthy();
   await ui.unmount();
+});
+
+test("a routine's assignment picks the face, independently of the hat", async () => {
+  const worker: Agent = { id: "custom-home", name: "Home", kind: "secretary", blob: "menta" };
+  for (const hat of ["h1", undefined]) {
+    for (const agent_id of ["h1", worker.id]) {
+      const thread = {
+        id: "th",
+        kind: "routine",
+        title: "Daily",
+        agent_ids: [worker.id],
+        routine_id: "r",
+        hat,
+      } as Thread;
+      const routines = [{ id: "r", agent_id }] as import("../src/hooks/useWorkspace").Routine[];
+      const ui = await mount(
+        <ThreadAvatar
+          thread={thread}
+          agents={[worker]}
+          size={24}
+          data={{ channels: [], persons: [], former: hats, routines }}
+        />,
+      );
+      expect(ui.queryByTestId("base-robot") !== null).toBe(agent_id !== worker.id);
+      expect(
+        ui.getByLabelText(hat ? t("agentInHat", { name: worker.name, hat: "Edición" }) : worker.name),
+      ).toBeTruthy();
+      await ui.unmount();
+    }
+  }
 });
 
 test("the agent putting a hat on is a line of the chat, not one of its steps", async () => {
@@ -119,7 +149,12 @@ test("the agent putting a hat on is a line of the chat, not one of its steps", a
 test("a chat kept to read shows in the list who it was with", async () => {
   const thread = { id: "t1", title: "Photos", kind: "chat", agent_ids: ["h1"], former: true } as Thread;
   const ui = await mount(
-    <ThreadAvatar thread={thread} agents={[]} data={{ channels: [], persons: [], former: hats }} size={24} />,
+    <ThreadAvatar
+      thread={thread}
+      agents={[]}
+      data={{ channels: [], persons: [], former: hats, routines: [] }}
+      size={24}
+    />,
   );
   expect(ui.getByLabelText("Edición")).toBeTruthy();
 });

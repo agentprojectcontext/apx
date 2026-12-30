@@ -1,13 +1,13 @@
 import type { Routine } from "@apx/protocol";
-import { AgentAvatar, IconButton, Icons, Menu, Switch } from "@apx/ui";
+import { IconButton, Icons, Menu, Switch } from "@apx/ui";
 import type { ReactNode } from "react";
 import { aheadLabel, shortWhen } from "../common/format.ts";
-import { blobOf } from "../data/identity.ts";
 import { draftOf, removeRoutine, runRoutine, saveRoutine } from "../data/routines.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { QuickMark, quickItem } from "../shell/quickItem.tsx";
 import { ActivationBars, useRuns } from "./ActivationBars.tsx";
+import { RoutineFace } from "./RoutineFace.tsx";
 import { hasAgent } from "./runOutcome.ts";
 import { scheduleText } from "./scheduleText.ts";
 
@@ -94,7 +94,7 @@ function RoutineRow(props: {
       <div className="rtrow__line">
         <button type="button" className="rtrow__main" aria-pressed={props.open} onClick={props.onOpen}>
           {hasAgent(r.action) && agent ? (
-            <AgentAvatar name={agent.name} blob={blobOf(agent)} size={28} animated={false} />
+            <RoutineFace agent={agent} name={r.name} size={28} />
           ) : (
             <span className="rtrow__icon">
               {r.action === "message" ? <Icons.Send size={14} /> : <Icons.Terminal size={14} />}

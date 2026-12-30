@@ -265,6 +265,16 @@ const between = (min: number, n: number, max: number) => Math.min(max, Math.max(
 /** Where a hat goes on a face: as deep and as wide as the head takes it without hiding its eyes. */
 export function seatHat(shape: string, blob: string | undefined, eyes: readonly HatEye[]): HatSeat {
   const art = HAT_ART[hatName(shape)] as HatArt;
+  // The robot's eyes are baked in at y=132. Cover the antenna base (y=67) without moving the eyes.
+  if (blob === "base-robot") {
+    const [cx, cy, opening] = art.at;
+    const width = 136 / opening;
+    const height = width * art.ratio;
+    const x = FACE / 2 - cx * width;
+    const y = Math.min(78 - cy * height, 122 - height);
+    const room = Math.min(FACE / (FACE - y), 0.94);
+    return { x, y, width, height, room, eyes: 0 };
+  }
   const head = HAT_HEADS[blob ?? ""] ?? (HAT_HEADS.menta as Head);
   const [cx, cy, opening] = art.at;
   const [hx, hy, size] = head.at;

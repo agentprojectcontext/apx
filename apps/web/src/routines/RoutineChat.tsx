@@ -2,7 +2,6 @@ import "../styles/screens.css";
 import "./RoutineChat.css";
 import type { Agent, Routine, RoutineRun } from "@apx/protocol";
 import {
-  AgentAvatar,
   Button,
   EmptyState,
   IconButton,
@@ -17,7 +16,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatComposer } from "../chat/composer/ChatComposer.tsx";
 import { loadThread } from "../data/actions.ts";
 import { client } from "../data/client.ts";
-import { blobOf } from "../data/identity.ts";
 import { draftOf, loadRoutines, routinesLoaded, useRoutines } from "../data/routines.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
@@ -25,6 +23,7 @@ import { PanelSwitcher } from "../panel/PanelSwitcher.tsx";
 import { go, useNav } from "../shell/nav.ts";
 import { RoutineDrawer } from "./RoutineDrawer.tsx";
 import { RoutineEditor } from "./RoutineEditor.tsx";
+import { RoutineFace } from "./RoutineFace.tsx";
 import { RunBlock } from "./RunBlock.tsx";
 import { RunRail } from "./RunRail.tsx";
 import { scheduleText } from "./scheduleText.ts";
@@ -304,7 +303,7 @@ function RoutineHeader({
       {compact && (
         <IconButton size="sm" label={t("chat.toList")} icon={<Icons.ArrowLeft size={14} />} onClick={go.showList} />
       )}
-      <AgentAvatar name={agent?.name ?? routine.name} blob={blobOf(agent)} size={32} />
+      <RoutineFace agent={agent} name={routine.name} size={32} />
       <div className="chat__titles">
         <div className="chat__title">
           {!paneTitled && <span className="chat__name">{routine.name}</span>}

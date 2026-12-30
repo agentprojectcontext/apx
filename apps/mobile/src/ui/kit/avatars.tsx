@@ -3,6 +3,8 @@ import { blobEyes } from "../blobEyes";
 import { makeStyles, useTheme } from "../theme";
 import { type HatLook, hatSeat, WornHat } from "./hats";
 
+// Keep the fixed face out of the pool used to derive an agent's own face from its id.
+const robot = require("../../../../../packages/ui/src/blobs/bodies/base-robot.webp");
 const BLOBS: Record<string, number> = {
   menta: require("../../../../../packages/ui/src/blobs/bodies/menta.webp"),
   parche: require("../../../../../packages/ui/src/blobs/bodies/parche.webp"),
@@ -95,7 +97,9 @@ export function AgentAvatar({
   const seat = hat ? hatSeat(hat, blobName) : undefined;
   const face = (
     <>
-      {blobName && BLOBS[blobName] ? (
+      {blobName === "base-robot" ? (
+        <Image testID="base-robot" source={robot} resizeMode="contain" style={{ width: size, height: size }} />
+      ) : blobName && BLOBS[blobName] ? (
         <Image source={BLOBS[blobName]} resizeMode="contain" style={{ width: size, height: size }} />
       ) : (
         <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors[hue] }]}>

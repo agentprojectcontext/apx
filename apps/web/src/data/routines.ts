@@ -1,9 +1,30 @@
 // Routines (routines.*): read when their screen opens and after every change; runs show up as normal runs.
-import type { CallModel, Routine, RoutineAction, RoutineAutonomy, RoutineRun, Schedule } from "@apx/protocol";
+import type {
+  Agent,
+  CallModel,
+  Routine,
+  RoutineAction,
+  RoutineAutonomy,
+  RoutineRun,
+  Schedule,
+  Thread,
+} from "@apx/protocol";
+import { runBlob } from "@apx/protocol/hat-place";
+import { useMemo } from "react";
 import { t } from "../i18n/index.ts";
 import { client } from "./client.ts";
 import { createStore, useSlice } from "./createStore.ts";
 import { notify } from "./notices.ts";
+
+/** Display only. Never replace the worker used for messages, permissions or opening its profile. */
+export function useRunFace(thread: Thread, worker: Agent | undefined, agents: Record<string, Agent>) {
+  const id = useRoutines((s) =>
+    thread.routine_id ? s.routines.find((r) => r.id === thread.routine_id)?.agent_id : undefined,
+  );
+  const assigned = id ? agents[id] : undefined;
+  const blob = runBlob(thread, worker, assigned);
+  return useMemo(() => (worker && blob && blob !== worker.blob ? { ...worker, blob } : worker), [worker, blob]);
+}
 
 type State = { routines: Routine[]; ready: boolean };
 const store = createStore<State>({ routines: [], ready: false });
