@@ -160,6 +160,57 @@ const homeRuns = () => env.core.store.runs.list(HOME_THREAD_ID, 1000).length;
 const titled = (title: string) =>
   env.core.store.threads.list({ include_subthreads: true }).filter((t) => t.title === title);
 
+test("a session selection belongs only to that session and cannot cross projects", async () => {
+  await ask("mirá lo del viaje");
+  const card = latest();
+  assert.ok(card);
+  const base = {
+    thread: HOME_THREAD_ID,
+    message: card.message,
+    offer: card.part.offer_id,
+    choice: "start" as const,
+    assignee: bruno,
+  };
+  await assert.rejects(env.client.call("offers.answer", base), /another project/);
+  const model_choice = { model: "fake/model", router: false };
+  const before = env.core.store.agents.get(bruno);
+  const r = await env.client.call("offers.answer", { ...base, project, mode: "plan", model_choice });
+  assert.ok(r.thread);
+  const { store } = env.core;
+  assert.equal(store.threads.get(r.thread)?.project_id, project);
+  assert.deepEqual(store.threads.get(r.thread)?.agent_ids, [bruno]);
+  assert.equal(store.threads.context(r.thread).model_choice?.model, model_choice.model);
+  assert.equal(store.threads.context(r.thread).session_mode?.mode, "plan");
+  assert.deepEqual(store.agents.get(bruno)?.model_choice, before?.model_choice);
+  assert.equal(store.agents.get(bruno)?.autonomy, before?.autonomy);
+  assert.equal(store.threads.context(HOME_THREAD_ID).session_mode, undefined);
+});
+
+test("discard is final and here is delivered exactly once even on retry", async () => {
+  await ask("mirá lo del viaje");
+  const card = latest();
+  assert.ok(card);
+  const base = { thread: HOME_THREAD_ID, message: card.message, offer: card.part.offer_id };
+  await env.client.call("offers.answer", { ...base, choice: "discard" });
+  assert.equal((await answer("start")).part.state, "closed");
+  assert.equal(titled("Trip plan").length, 0);
+  await ask("mirá lo del viaje");
+  const next = latest();
+  assert.ok(next);
+  const count = homeRuns();
+  const here = {
+    ...base,
+    message: next.message,
+    offer: next.part.offer_id,
+    choice: "here" as const,
+    deliver: true as const,
+  };
+  assert.equal((await env.client.call("offers.answer", here)).part.state, "here");
+  await env.client.call("offers.answer", here);
+  assert.equal(homeRuns(), count + 1);
+  assert.equal(titled("Trip plan").length, 0);
+});
+
 test("from Home, a session nobody asked for leaves a card and starts nothing", async () => {
   const { result } = await ask("mirá lo del viaje");
   assert.match(result, /^offered: a card in this chat asks the owner/);

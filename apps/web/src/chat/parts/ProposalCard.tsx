@@ -1,0 +1,403 @@
+import "../../styles/chat-cards.css";
+import "./work-offer.css";
+import type { Autonomy, ModelChoice, Params, Task, WorkOffer } from "@apx/protocol";
+import { AUTONOMY_MODES, DEFAULT_AUTONOMY, strictestMode } from "@apx/protocol/autonomy";
+import { secureRequestKey } from "@apx/protocol/client";
+import { AgentAvatar, Button, Field, Icons, Menu, Select, Textarea } from "@apx/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { aheadLabel, dueLabel } from "../../common/format.ts";
+import { AgentSelect } from "../../common/pickers/AgentSelect.tsx";
+import { availableAgents } from "../../common/pickers/agents.ts";
+import { ProjectSelect } from "../../common/pickers/ProjectSelect.tsx";
+import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
+import { client } from "../../data/client.ts";
+import { blobOf, DEFAULT_PID, projectEntries } from "../../data/identity.ts";
+import { choiceLabel, effectiveChoice, splitRef, useModels } from "../../data/models.ts";
+import { answerOffer, type OfferRefusal } from "../../data/offers.ts";
+import { useData } from "../../data/state.ts";
+
+import { useT } from "../../i18n/index.ts";
+import { DueField } from "../../tasks/TaskFields.tsx";
+import { momentOf, pickerValue } from "../../tasks/when.ts";
+
+const AGENT_MODE = "~agent";
+
+type Answer = Params<"offers.answer">;
+type Props = { task: Task | undefined; part: WorkOffer; thread: string; message: string };
+
+function useAnswer({ part, thread, message, task }: Props) {
+  const [busy, setBusy] = useState<Answer["choice"]>();
+  const [refusal, setRefusal] = useState<Exclude<OfferRefusal, "needs_assignee">>();
+  const [preference, setPreference] = useState<Answer["preference"]>();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void client
+      .call("offers.prefs", {})
+      .then((r) => {
+        if (live) setSaved(r[part.kind] !== "ask");
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [part.kind]);
+  const attempt = useRef<{ intent: string; key: string } | undefined>(undefined);
+  async function answer(choice: Answer["choice"], fields: Partial<Answer>) {
+    if (busy) return;
+    const params: Answer = {
+      ...fields,
+      thread,
+      message,
+      offer: part.offer_id,
+      proposal_updated_at: task?.updated_at,
+      choice,
+      deliver: true,
+      preference: preference === "start" && choice === "here" ? "here" : preference,
+    };
+    const intent = JSON.stringify(params);
+    if (attempt.current?.intent !== intent) attempt.current = { intent, key: secureRequestKey() };
+    setBusy(choice);
+    setRefusal(undefined);
+    const r = await answerOffer(params, attempt.current.key);
+    if (r.ok || r.final) attempt.current = undefined;
+    setBusy(undefined);
+    if (!r.ok) setRefusal(r.reason === "needs_assignee" ? "other" : r.reason);
+    return !r.ok && r.reason === "proposal_changed";
+  }
+  return { answer, busy, refusal, remember: preference === undefined ? saved : preference !== "ask", setPreference };
+}
+
+function useDestination({ task, part }: Props) {
+  const t = useT();
+  const agents = useData((s) => s.agents);
+  const projects = useData((s) => s.projects);
+  const base = useData((s) => s.base);
+  const catalog = useModels((s) => s.catalog);
+  const config = useModels((s) => s.config);
+  const [selected, setSelected] = useState<string | null>();
+  const [assignee, setAssignee] = useState<string>();
+  const project = selected === undefined ? (task?.project_id ?? part.project_id) : (selected ?? undefined);
+  const place = projects.find((p) => p.id === project);
+  const projectName = projectEntries(projects).find((p) => p.id === (project ?? DEFAULT_PID))?.name ?? "";
+  const candidates = availableAgents(Object.values(agents), project, false, "all", place?.parent).filter(
+    (a) => a.id !== task?.reviewer,
+  );
+  const id =
+    assignee ??
+    task?.assignee ??
+    part.agent_id ??
+    (task?.tags.includes("Activity review") ? task.proposed_by : undefined);
+  const who = candidates.find((a) => a.id === id);
+  const [pickedModel, setModel] = useState<ModelChoice | null>();
+  const [pickedMode, setMode] = useState<Autonomy | null>();
+  const suggested = part.engine ? { model: part.model ?? part.engine, router: false } : null;
+  const model = pickedModel === undefined ? (task?.model_choice ?? suggested) : pickedModel;
+  const mode = pickedMode === undefined ? task?.mode : (pickedMode ?? undefined);
+  const ownProject = projects.find((p) => p.id === who?.project_id);
+  const parent = projects.find((p) => p.id === ownProject?.parent);
+  const ownMode =
+    who?.autonomy ??
+    ownProject?.autonomy ??
+    parent?.autonomy ??
+    (!ownProject || ownProject.parent === DEFAULT_PID ? base.autonomy : undefined) ??
+    DEFAULT_AUTONOMY;
+  const modeName = (m: Autonomy) => t(`taskCard.mode.${m}`);
+  const effective = effectiveChoice(model, who?.model_choice, config);
+  const modelName = effective.model
+    ? (splitRef(effective.model).model ?? effective.model)
+    : choiceLabel(effective, catalog, config);
+  const looser = (task?.proposal_from || part.untrusted) && mode && strictestMode(mode, ownMode) !== mode;
+  const capture = task?.proposal_intent === "capture";
+  const changeAgent = (id: string | undefined, pid: string | undefined) => {
+    if (!id || id === who?.id) return;
+    setAssignee(id);
+    if (pid) setSelected(pid);
+    setModel(null);
+    setMode(null);
+  };
+  const fields: Partial<Answer> = {
+    ...(project !== (task ? task.project_id : part.project_id) ? { project: project ?? null } : {}),
+    ...(!capture ? { assignee: who?.id, model_choice: pickedModel, mode: pickedMode } : {}),
+  };
+  const ceiling = place?.autonomy;
+  const shownMode =
+    mode && (ceiling === "plan" || ceiling === "manual") ? strictestMode(mode, ceiling) : (mode ?? ownMode);
+  const summary = (
+    <div className="taskoffer__summary">
+      <span>{projectName}</span>
+      {!capture && (
+        <>
+          {" "}
+          ·{" "}
+          <span>
+            {who ? (
+              <>
+                <AgentAvatar name={who.name} blob={blobOf(who)} size={16} animated={false} />
+                {who.name}
+              </>
+            ) : (
+              t("workOffer.nobody")
+            )}
+          </span>{" "}
+          · <span>{modelName}</span> · <span>{modeName(shownMode)}</span>
+        </>
+      )}
+    </div>
+  );
+  const controls = (
+    <>
+      {!capture && (
+        <Row label={t("taskCard.agent")}>
+          <AgentSelect
+            size="sm"
+            all
+            label={t("taskCard.agent")}
+            value={who?.id}
+            exclude={task?.reviewer}
+            onChange={changeAgent}
+          />
+        </Row>
+      )}
+      <Row label={t("taskCard.project")}>
+        {who?.project_id && !capture ? (
+          projectName
+        ) : (
+          <ProjectSelect
+            size="sm"
+            label={t("taskCard.project")}
+            value={project}
+            onChange={(v) => setSelected(v ?? null)}
+          />
+        )}
+      </Row>
+      {!capture && (
+        <>
+          {" "}
+          <Row label={t("taskCard.model")}>
+            <ModelChoicePicker
+              slim
+              align="start"
+              label={t("taskCard.model")}
+              value={model}
+              {...(who?.model_choice ? { inherited: who.model_choice } : {})}
+              none={{
+                title: t("composer.agentModel"),
+                desc: t(task ? "taskCard.agentModelDesc" : "composer.agentModelDesc", {
+                  name: who?.name ?? t("composer.yourAgent"),
+                }),
+                action: t("composer.backToAgentModel"),
+              }}
+              onChange={setModel}
+            />
+          </Row>
+          <Row label={t("taskCard.mode")}>
+            <Select
+              size="sm"
+              label={t("taskCard.mode")}
+              value={mode ?? AGENT_MODE}
+              onValueChange={(v) => setMode(v && v !== AGENT_MODE ? (v as Autonomy) : null)}
+              options={[
+                { value: AGENT_MODE, label: t("taskCard.modeAgent", { mode: modeName(ownMode) }) },
+                ...AUTONOMY_MODES.map((m) => ({ value: m, label: modeName(m) })),
+              ]}
+            />
+          </Row>
+        </>
+      )}
+    </>
+  );
+  return { controls, summary, fields, looser, projectName, ready: (!project || !!place) && (capture || !!who) };
+}
+
+export function ProposalCard(props: Props) {
+  const t = useT();
+  const { task, part } = props;
+  const dest = useDestination(props);
+  const { answer, busy, remember, setPreference, refusal } = useAnswer(props);
+  const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [start, setStart] = useState(pickerValue(task?.start_at));
+  const [due, setDue] = useState(pickerValue(task?.due_at));
+  const [brief, setBrief] = useState("");
+  const capture = task?.proposal_intent === "capture";
+  const needsBrief = task && !capture && !task.description.trim();
+  const later = start && momentOf(start) > new Date() ? start : undefined;
+  const detail = task?.description || part.brief || task?.goal || part.title;
+  const heading = task
+    ? part.offer_id === task.id
+      ? t("tasks.card.proposed")
+      : t("workOffer.askTask", { project: dest.projectName })
+    : part.project_id
+      ? t("workOffer.askSessionIn", { project: dest.projectName })
+      : t("workOffer.askSession");
+  const send = async (choice: Answer["choice"]) => {
+    const changed = await answer(choice, {
+      ...dest.fields,
+      ...(needsBrief && brief.trim() ? { description: brief.trim() } : {}),
+      ...(start !== pickerValue(task?.start_at) ? { start_at: start ?? null } : {}),
+      ...(due !== pickerValue(task?.due_at) ? { due_at: due ?? null } : {}),
+    });
+    if (changed) setOpen(true);
+  };
+  const ask = t("workOffer.askNext"),
+    dont = t("workOffer.dontAsk");
+  return (
+    <div className={`inputcard workoffer${task ? " taskoffer" : ""}`}>
+      <div className="workoffer__head">
+        <span>{heading}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("tasks.drop")}
+          disabled={!!busy}
+          onClick={() => setConfirm(!confirm)}
+        >
+          <Icons.X size={14} />
+        </Button>
+      </div>
+      <div className="workoffer__body">
+        <p className="workoffer__title">{task?.title ?? part.title}</p>
+        {dest.summary}
+        {task?.proposal_from && <p className="inputcard__reason">{t(`taskCard.from.${task.proposal_from}`)}</p>}
+        {part.untrusted && <p className="inputcard__reason">{t("workOffer.outside")}</p>}
+        {dest.looser && <p className="taskoffer__warn">{t("taskCard.looser")}</p>}
+        {task && (capture || later || due || open) && (
+          <p className="taskoffer__what">
+            <span>
+              {capture
+                ? t("taskCard.saved")
+                : later
+                  ? t("taskCard.startsAt", { when: aheadLabel(momentOf(later).toISOString()) })
+                  : t("taskCard.startsNow")}
+            </span>
+            {due && <span>{t("taskCard.dueAt", { when: dueLabel(momentOf(due).toISOString()).text })}</span>}
+          </p>
+        )}
+        <div className="workoffer__options">
+          <Button variant="link" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t(open ? "workOffer.less" : "workOffer.all")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={options}
+            trailingIcon={options ? <Icons.ChevronUp size={14} /> : <Icons.ChevronDown size={14} />}
+            onClick={() => setOptions(!options)}
+          >
+            {t("workOffer.options")}
+          </Button>
+        </div>
+        {open && <p className="inputcard__description workoffer__brief">{detail}</p>}
+        {options && (
+          <dl className="taskoffer__panel">
+            {dest.controls}
+            {task && !capture && (
+              <Row label={t("taskCard.when")}>
+                <DueField size="sm" label={t("taskCard.now")} value={start} onChange={setStart} />
+              </Row>
+            )}
+            {task && (
+              <Row label={t("taskCard.due")}>
+                <DueField size="sm" label={t("taskCard.due")} value={due} onChange={setDue} />
+              </Row>
+            )}
+          </dl>
+        )}
+        {needsBrief && options && (
+          <Field label={t("tasks.proposal.brief")}>
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={3}
+                maxLength={10000}
+                disabled={!!busy}
+                value={brief}
+                onChange={(e) => setBrief(e.currentTarget.value)}
+              />
+            )}
+          </Field>
+        )}
+        {refusal && (
+          <p className="inputcard__reason" role="alert">
+            {t(`workOffer.error.${refusal}`)}
+          </p>
+        )}
+        <div className="workoffer__actions">
+          {confirm ? (
+            <>
+              <span>{t("workOffer.confirm")}</span>
+              <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setConfirm(false)}>
+                {t("workOffer.cancel")}
+              </Button>
+              <Button size="sm" disabled={!!busy} onClick={() => void send("discard")}>
+                {t("workOffer.discard")}
+              </Button>
+            </>
+          ) : (
+            <>
+              {!capture && (
+                <Menu
+                  align="start"
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="workoffer__pref"
+                      trailingIcon={<Icons.ChevronDown size={12} />}
+                    >
+                      {remember ? dont : ask}
+                    </Button>
+                  }
+                  items={[
+                    { label: ask, checked: !remember, onSelect: () => setPreference("ask") },
+                    { label: dont, checked: remember, onSelect: () => setPreference("start") },
+                  ]}
+                />
+              )}
+              <div className="workoffer__buttons">
+                {!capture && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!!busy}
+                    loading={busy === "here"}
+                    onClick={() => void send("here")}
+                  >
+                    {t("workOffer.here")}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  disabled={!!busy || !dest.ready || !!(needsBrief && !brief.trim())}
+                  loading={busy === "start"}
+                  onClick={() => void send("start")}
+                >
+                  {!task ? (
+                    t("workOffer.newSession")
+                  ) : later ? (
+                    <>
+                      {t("taskCard.schedule")}
+                      <span className="taskoffer__date"> · {aheadLabel(momentOf(later).toISOString())}</span>
+                    </>
+                  ) : (
+                    t("taskCard.create")
+                  )}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="workoffer__label">{label}</dt>
+      <dd>{children}</dd>
+    </>
+  );
+}

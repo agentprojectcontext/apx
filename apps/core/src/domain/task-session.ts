@@ -131,6 +131,15 @@ export function workHat(store: Store, threadId: string): string | undefined {
   return hat ?? (task ? store.tasks.get(task)?.hat : undefined);
 }
 
+export function sessionMode(store: Store, threadId: string, agent: string): Autonomy | undefined {
+  const choice = store.threads.context(threadId).session_mode;
+  if (!choice || choice.agent !== agent) return undefined;
+  const thread = store.threads.get(threadId);
+  if (!thread || thread.agent_ids[0] !== agent) return undefined;
+  const capped = modeInProject(store, choice.mode, thread.project_id);
+  return thread.write ? modeWithin(capped, thread.write) : capped;
+}
+
 /** A mode no looser for writes than the project allows now; outside a project, as it is. */
 export function modeInProject(store: Store, mode: Autonomy, projectId: string | undefined): Autonomy {
   const project = projectId ? store.projects.get(projectId) : undefined;

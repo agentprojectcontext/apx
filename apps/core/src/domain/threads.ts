@@ -69,6 +69,8 @@ export type ThreadContext = {
   promoted_seeded?: boolean;
   /** Its delegated chain's mode, stricter than its agent's own when made: it keeps acting in it (engine/permissions.ts). */
   kept_mode?: Autonomy;
+  /** Owner choice on this session only; never inherited by a different agent. */
+  session_mode?: { agent: string; mode: Autonomy };
   /** A read-only record of a sealed channel consultation; never an agent turn. */
   audience_consult_record?: boolean;
   /** Mail capture alone leaves an unknown sender under the account's stranger policy. */

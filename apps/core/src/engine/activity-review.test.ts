@@ -23,7 +23,7 @@ function fixture() {
   const store = createStore(db, bus);
   seed(store, "Nova");
   const thread = store.threads.create({ kind: "loose", title: "Working notes", agent_ids: ["superagent"] });
-  const add = (target = thread, text = words, origin: "user" | "system" = "user") => {
+  const add = (target = thread, text = words, origin: "user" | "system" = "user", focus?: string) => {
     const message = store.messages.add({
       thread_id: target.id,
       author: { kind: "user" },
@@ -36,6 +36,7 @@ function fixture() {
       trigger: origin,
       input: {
         text,
+        ...(focus ? { project_focus: focus } : {}),
         origin: origin === "user" ? { kind: "user", message_id: message.id } : { kind: "mail", count: 1 },
       },
       deadline_at: END,
@@ -67,6 +68,25 @@ function proposal(id: string, project: string | null = null) {
     evidence: [{ message: id, quote: words }],
   };
 }
+
+test("Home review uses the owner's project focus, not title text or another turn's project", async () => {
+  const f = fixture();
+  try {
+    const home = f.store.threads.get("home");
+    assert.ok(home);
+    f.store.projects.upsert({ id: "north", name: "North" });
+    const focused = f.add(home, words, "user", "north");
+    const other = f.add(home, `North · ${words}`);
+    f.add(home, words, "user", "deleted");
+    const sources = activityReviewSources(f.store, START, END);
+    assert.equal(sources.length, 2);
+    assert.equal(sources.find((s) => s.id === focused.id)?.project, "north");
+    assert.equal(sources.find((s) => s.id === other.id)?.project, undefined);
+    assert.equal(activityReviewBatches(sources).length, 2);
+  } finally {
+    await f.close();
+  }
+});
 
 test("defaults, cadence, no activity and restart are silent and durable", async () => {
   const f = fixture();

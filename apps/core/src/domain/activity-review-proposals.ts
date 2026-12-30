@@ -13,6 +13,7 @@ export type ReviewSource = {
   id: string;
   thread: string;
   project?: string;
+  hint?: string;
   at: string;
   text: string;
   reply: string;
@@ -79,7 +80,7 @@ function descriptionOf(store: Store, p: ReviewProposal, sources: ReviewSource[])
  * A proposal is said in each chat its evidence came from, by that chat's agent, with the card to accept or drop it:
  * the owner sees it where they asked, not only in the tray (DECISIONS.md#d-315).
  */
-function tellInChats(store: Store, task: Task, threads: Set<string>): void {
+function tellInChats(store: Store, task: Task, threads: Set<string>, hint?: string): void {
   const en = store.settings.get("owner_language") === "en";
   const text = en
     ? "From what we talked about here, I proposed a task. Accept it to start it, or drop it."
@@ -94,7 +95,7 @@ function tellInChats(store: Store, task: Task, threads: Set<string>): void {
       text,
       parts: [
         { type: "text", text },
-        { type: "task", task_id: task.id, title: task.title },
+        { type: "task", task_id: task.id, title: task.title, ...(hint ? { suggested_project: hint } : {}) },
       ],
       note: `APX: the activity review read this chat and proposed the task ${JSON.stringify(task.title)} (${task.id}) for what was asked here. It starts only when the owner accepts it; you told them with its card.`,
       unread: true,
@@ -145,10 +146,13 @@ export function commitReviewProposals(deps: {
         by: boss,
       });
       noticeTaskProposed(store, task);
+      const hints = new Set(p.evidence.map((e) => sources.find((s) => s.id === e.message)?.hint));
+      const [hint] = hints;
       tellInChats(
         store,
         task,
         new Set(p.evidence.flatMap((e) => sources.find((s) => s.id === e.message)?.thread ?? [])),
+        !task.project_id && hints.size === 1 && hint && store.projects.get(hint) ? hint : undefined,
       );
       made.push({ task: task.id, title: task.title });
       seen.add(key);

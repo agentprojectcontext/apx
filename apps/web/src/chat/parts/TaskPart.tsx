@@ -9,7 +9,6 @@ import { go } from "../../shell/nav.ts";
 import { ChannelPlanPart } from "./ChannelPlanPart.tsx";
 import { HatListPart } from "./HatListPart.tsx";
 import { HatPlanPart } from "./HatPlanPart.tsx";
-import { ProposedTaskCard } from "./ProposedTaskCard.tsx";
 import { WorkOfferPart } from "./WorkOfferPart.tsx";
 
 /**
@@ -29,21 +28,45 @@ export function TaskPart({
     return <ChannelPlanPart part={part} threadId={message.thread_id} messageId={message.id} />;
   if (part.type === "hat_plan") return <HatPlanPart part={part} threadId={message.thread_id} messageId={message.id} />;
   if (part.type === "hat_list") return <HatListPart part={part} />;
-  return <ProposedTask part={part} />;
+  return <ProposedTask part={part} message={message} />;
 }
 
 /**
  * A task an agent proposed in this chat: created, scheduled or discarded here where it was proposed
- * (ProposedTaskCard). Once decided it shows where the task stands and still opens it.
+ * (WorkOfferPart). Once decided it shows where the task stands and still opens it.
  */
-function ProposedTask({ part }: { part: Extract<Part, { type: "task" }> }) {
+function ProposedTask({ part, message }: { message: Message; part: Extract<Part, { type: "task" }> }) {
   const t = useT();
   const cards = usePack("cards");
   const task = useTasks((s) => s.tasks[part.task_id]);
   const columns = useTasks((s) => s.columns);
   useEffect(() => ensureTask(part.task_id), [part.task_id]);
   const waiting = task?.state === "open" && task.proposed;
-  if (waiting && cards) return <ProposedTaskCard key={task.id} task={task} />;
+  if (waiting && cards)
+    return (
+      <WorkOfferPart
+        key={task.id}
+        threadId={message.thread_id}
+        messageId={message.id}
+        part={{
+          type: "work_offer",
+          kind: "task",
+          state: "offered",
+          title: task.title,
+          offer_id: task.id,
+          task_id: task.id,
+          project_id: task.project_id ?? part.suggested_project,
+          agent_id: task.assignee,
+        }}
+      />
+    );
+  if (cards && task?.state === "dropped")
+    return (
+      <div className="inputcard taskcard workoffer--done">
+        <span className="workoffer__name">{task.title}</span>
+        <span className="workoffer__state">{t("workOffer.closed")}</span>
+      </div>
+    );
   return (
     <div className="inputcard taskcard">
       <div className="inputcard__head">

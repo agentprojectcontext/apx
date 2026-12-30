@@ -527,7 +527,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...continuationHandlers(d.store, d.clock),
     ...flowHandlers(d.store, d.flows, d.publicCredentials, d.flowModel, d.bus),
     ...noticeHandlers(d.store, d.nudges),
-    ...offerHandlers(d.store, d.engine.admit, d.internal),
+    ...offerHandlers(d.store, d.engine.admit, d.internal, (ref) => refProblem(ref, d.engines, undefined)),
     ...notificationHandlers(d.store),
     ...clientHandlers(d.store),
     ...deviceHandlers(d.store, { addresses: d.addresses, onRevoke: (id) => d.vm?.revokeDevice(id) }),

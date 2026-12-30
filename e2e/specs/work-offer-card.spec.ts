@@ -71,10 +71,17 @@ for (const width of [1280, 390]) {
       await ask("mirá lo del viaje");
       const trip = cards.filter({ hasText: "Trip plan" });
       await expect(trip.getByText("¿Iniciar esto en su propia sesión?")).toBeVisible();
-      await expect(trip.getByText("Opciones", { exact: true })).toBeVisible();
+      await expect(trip.getByText("Opciones", { exact: true })).toHaveCount(0);
+      await expect(trip.locator(".taskoffer__panel")).toHaveCount(0);
+      await trip.screenshot({ path: info.outputPath(`session-${width}.png`) });
       await expect(trip.getByRole("button", { name: "Hacelo acá" })).toBeVisible();
-      await trip.getByRole("button", { name: "Trip plan" }).click();
+      await trip.getByRole("button", { name: "Ver todo" }).click();
       await expect(trip.getByText("Flights and hotel.")).toBeVisible();
+      await expect(trip.locator(".taskoffer__panel")).toHaveCount(0);
+      await trip.getByRole("button", { name: "Ver menos" }).click();
+      await trip.getByRole("button", { name: "Cambiar opciones" }).click();
+      await expect(trip.getByRole("combobox", { name: "Proyecto", exact: true })).toBeVisible();
+      await trip.screenshot({ path: info.outputPath(`session-panel-${width}.png`) });
       await trip.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-session-${width}.png`) });
       await trip.getByRole("button", { name: "Nueva sesión" }).click();
@@ -95,9 +102,11 @@ for (const width of [1280, 390]) {
       // Do it here, with Don't ask again: the owner's words go to the chat and the choice is kept.
       await ask("mirá lo de la boda");
       const wedding = cards.filter({ hasText: "Wedding plan" });
-      await wedding.getByRole("button", { name: /^Opciones/ }).click();
+      await wedding.getByRole("button", { name: "Preguntar siempre" }).click();
       await page.getByRole("menuitem", { name: "No volver a preguntar" }).click();
-      await expect(wedding.getByRole("button", { name: /^Opciones/ })).toContainText("No volver a preguntar");
+      await expect(wedding.getByRole("button", { name: "No volver a preguntar" })).toContainText(
+        "No volver a preguntar",
+      );
       await wedding.getByRole("button", { name: "Hacelo acá" }).click();
       await expect(wedding.getByText("Se hace en este chat")).toBeVisible();
       await expect(page.getByText("Hacelo acá: «Wedding plan».")).toBeVisible();
@@ -109,12 +118,14 @@ for (const width of [1280, 390]) {
       await expect(filters.getByText("¿Iniciar esto como tarea de Northwind CRM?")).toBeVisible();
       await filters.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-task-${width}.png`) });
-      await filters.getByRole("button", { name: "Nueva tarea" }).click();
-      const dialog = page.getByRole("dialog", { name: "¿Aceptar esta propuesta?" });
-      await dialog.getByRole("combobox", { name: "Responsable", exact: true }).click();
-      await page.getByRole("option", { name: "Bruno", exact: true }).click();
-      await dialog.getByRole("button", { name: "Aceptar propuesta", exact: true }).click();
-      await expect(dialog).toBeHidden();
+      await expect(filters.getByText("Sin agente")).toBeVisible();
+      await expect(filters.locator(".taskoffer__panel")).toHaveCount(0);
+      await filters.getByRole("button", { name: "Cambiar opciones" }).click();
+      await filters.getByRole("combobox", { name: "Agente", exact: true }).click();
+      await page.getByRole("option", { name: /^Bruno\b/ }).click();
+      await expect(filters.locator(".taskoffer__summary")).toContainText("Bruno");
+      await expect(filters.getByRole("combobox", { name: "Proyecto", exact: true })).toHaveCount(0);
+      await filters.getByRole("button", { name: "Crear tarea" }).click();
       await expect(filters.getByRole("button", { name: "Abrir tarea" })).toBeVisible();
       const task = (await env.client.call("tasks.list", {})).tasks.find((t) => t.title === "Check the CRM filters");
       expect(task?.proposed).toBeFalsy();
