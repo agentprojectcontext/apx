@@ -31,6 +31,15 @@ class VoiceWindowTest {
     assertEquals(261 * 640, events.filter { it.first == "piece" || it.first == "end" }.sumOf { it.second.size - 44 })
   }
 
+  @Test fun localDecoderAndCorrectionsShareExactCutsWithoutSnapshots() {
+    val live = VoiceWindow(streaming = true) { state, data -> events.add(state to data) }
+    repeat(183) { i -> live.push(ShortArray(320) { if (i < 150) 3000 else 0 }) }
+    repeat(1300) { live.push(ShortArray(320) { 3000 }) }
+    live.finish()
+    assertFalse(events.any { it.first == "preview" })
+    assertEquals(listOf(183, 1250, 50), events.filter { it.second.isNotEmpty() }.map { (it.second.size - 44) / 640 })
+  }
+
   @Test fun noSpeechProducesNoAudio() {
     feed(500, 0)
     window.finish()

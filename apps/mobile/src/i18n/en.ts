@@ -683,6 +683,7 @@ export const en = {
   recording: "Recording",
   dictate: "Dictate",
   dictationDenied: "Allow microphone and speech recognition access in your phone’s settings to dictate.",
+  dictateLocal: "Hold to dictate without sending audio to APX.",
   dictationStarting: "Starting dictation…",
   dictationListening: "Listening",
   dictationUnavailable: "Could not start the microphone. Check permissions and whether another app is using it.",

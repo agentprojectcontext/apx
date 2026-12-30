@@ -690,6 +690,7 @@ export const es: Record<Key, string> = {
   recording: "Grabando",
   dictate: "Dictar",
   dictationDenied: "Permití el acceso al micrófono y al reconocimiento de voz en los ajustes del teléfono para dictar.",
+  dictateLocal: "Mantené apretado para dictar sin enviar el audio a APX.",
   dictationStarting: "Iniciando el dictado…",
   dictationListening: "Escuchando",
   dictationUnavailable: "No se pudo iniciar el micrófono. Revisá los permisos y si otra app lo está usando.",

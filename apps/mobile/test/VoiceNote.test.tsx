@@ -101,6 +101,92 @@ const hear = (session: number, state: "speech" | "preview" | "piece" | "end", da
     for (const listener of mockHear) listener({ session, state, data });
   });
 
+describe("local Android dictation", () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, "OS", "android");
+    native.hasTiny = true;
+  });
+  afterEach(() => {
+    delete native.hasTiny;
+  });
+  const emit = (session: number, state: "local" | "piece" | "end", text: string, data = "") =>
+    act(async () => {
+      for (const listener of mockHear) {
+        listener(state === "local" ? { session, state, text } : { session, state, data, text });
+      }
+    });
+
+  test.each([true, false])("no audio leaves the phone in local mode, online=%s", async (online) => {
+    const { ui, audioCalls, sent, start, press } = await mount({ online });
+    await fireEvent.changeText(ui.getByLabelText(t("message")), "Nota:");
+    if (online) await fireEvent(ui.getByRole("button", { name: t("dictate") }), "longPress");
+    else await start();
+    const id = native.start.mock.calls.at(-1)?.[0];
+    if (!id) throw Error("Did not start locally");
+    await emit(id, "local", "uno");
+    await emit(id, "piece", "Uno.", "a");
+    await press(online ? t("send") : t("stopRecording"));
+    await emit(id, "end", "Dos.", "b");
+    expect(ui.getByDisplayValue("Nota: Uno. Dos.")).toBeVisible();
+    expect(audioCalls()).toEqual([]);
+    expect(sent()).toEqual([]);
+    await ui.unmount();
+  });
+
+  test("one correction per WAV, a later failure retains both segments as a draft", async () => {
+    const { ui, call, start, press, audioCalls, sent } = await mount();
+    const id = await start();
+    const first = pending();
+    call.mockReturnValueOnce(first.promise).mockRejectedValueOnce(Error("offline"));
+    await emit(id, "local", "uno");
+    expect(audioCalls()).toEqual([]);
+    await emit(id, "piece", "Uno", "a");
+    await emit(id, "local", "y dos");
+    await act(async () => first.resolve({ text: "Uno," }));
+    await waitFor(() => expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^Uno, y dos$/));
+    await press(t("send"));
+    await emit(id, "end", "y dos.", "b");
+    expect(ui.getByDisplayValue("Uno, y dos.")).toBeVisible();
+    expect(audioCalls().map(([name, args]) => [name, args])).toEqual(
+      ["a", "b"].map((data) => ["media.transcribe", expect.objectContaining({ data })]),
+    );
+    expect(sent()).toEqual([]);
+    await ui.unmount();
+  });
+
+  test("a missing server answer cannot replace an edit or send the fallback", async () => {
+    const { ui, call, start, press, sent } = await mount();
+    const id = await start();
+    const last = pending();
+    call.mockReturnValueOnce(last.promise);
+    await press(t("send"));
+    jest.useFakeTimers();
+    try {
+      await emit(id, "end", "Texto local", "a");
+      await act(async () => jest.advanceTimersByTime(5001));
+      await fireEvent.changeText(ui.getByDisplayValue("Texto local"), "Mi edición");
+      await act(async () => last.resolve({ text: "Late" }));
+      expect(ui.getByDisplayValue("Mi edición")).toBeVisible();
+      expect(sent()).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+      await ui.unmount();
+    }
+  });
+
+  test("leaving the chat cancels the local recognizer and ignores a late correction", async () => {
+    const { ui, call, start, sent } = await mount();
+    const id = await start();
+    const first = pending();
+    call.mockReturnValueOnce(first.promise);
+    await emit(id, "piece", "Uno", "a");
+    await ui.unmount();
+    expect(native.cancel).toHaveBeenCalledWith(id);
+    await act(async () => first.resolve({ text: "Late" }));
+    expect(sent()).toEqual([]);
+  });
+});
+
 function pending() {
   let resolve!: (value: unknown) => void;
   const promise = new Promise<unknown>((done) => {
