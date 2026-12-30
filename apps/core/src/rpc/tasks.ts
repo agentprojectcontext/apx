@@ -462,7 +462,11 @@ export function taskHandlers(
     ) => {
       const { changed, forced, requestReview } = assets.write((attach) => {
         const cur = writable(task, ctx);
-        const { hat: named, ...worker } = workedBy(store, c.assignee, cur.project_id);
+        const { hat: named, ...worker } = workedBy(
+          store,
+          c.assignee,
+          project === undefined ? cur.project_id : (project ?? undefined),
+        );
         // The owner giving it to the agent alone takes the hat off; the agent taking it again keeps the one it has.
         const hat = named ?? (c.assignee && !ctx.agent ? null : undefined);
         // Its session would start over with the other one: there the agent changes hats itself.

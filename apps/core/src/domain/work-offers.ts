@@ -62,6 +62,7 @@ export const taskOffered = (task: Task) => ({
 export type OfferedWork = {
   kind: WorkOffer["kind"];
   title: string;
+  hat?: string | undefined;
   agent_id?: string | undefined;
   project_id?: string | undefined;
 };

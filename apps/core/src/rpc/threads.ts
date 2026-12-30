@@ -106,7 +106,7 @@ function createThread(
   if (caller) checkSessionBudget(store, caller.id, agent);
   // A session the owner asked for is theirs: no parent, the project's folder and write (DECISIONS.md#d-311).
   const owners = Boolean(for_owner && caller && ctx.agent);
-  if (owners && !ownerAskedFor(store, ctx, { title: title ?? "", agent_id, project_id }))
+  if (owners && !ownerAskedFor(store, ctx, { title: title ?? "", agent_id: agent.id, hat: worker.hat, project_id }))
     throw unauthorized("only the owner's own request opens a session of theirs");
   if (owners && caller)
     return store.tx(() => {

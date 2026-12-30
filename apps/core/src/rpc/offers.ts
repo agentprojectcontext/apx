@@ -15,6 +15,7 @@ import {
   workOfferPrefs,
 } from "../domain/work-offers.ts";
 import type { AdmitFn } from "../engine/engine.ts";
+import { hatsFor, wearNamed, workedBy } from "../engine/hats.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
 import type { InternalCall } from "./internal.ts";
@@ -47,7 +48,8 @@ export function offerHandlers(
     const project_id = a.project === undefined ? old.project_id : (a.project ?? undefined);
     const agent_id = a.assignee ?? old.agent_id;
     const changed = old.project_id !== project_id || old.agent_id !== agent_id;
-    const p = { ...old, agent_id, project_id };
+    const hat = a.hat === undefined ? (changed ? undefined : old.hat) : (a.hat ?? undefined);
+    const p = { ...old, agent_id, project_id, hat };
     for (const ref of [a.model_choice?.model, ...(a.model_choice?.fallbacks ?? [])]) {
       const problem = ref && checkModel(ref);
       if (problem) throw badRequest(problem);
@@ -79,6 +81,11 @@ export function offerHandlers(
         model: changed || a.model_choice !== undefined ? undefined : p.model,
         opener: offer.message.thread_id,
       });
+      if (hat) {
+        if (!hatsFor(store, agent, thread).some((h) => h.id === hat))
+          throw badRequest("choose a hat available to this agent");
+        wearNamed(store, thread, hat);
+      }
       store.threads.mergeContext(thread.id, {
         ...(a.model_choice ? { model_choice: a.model_choice } : {}),
         ...(a.mode ? { session_mode: { agent: agent.id, mode: a.mode } } : {}),
@@ -95,7 +102,7 @@ export function offerHandlers(
       });
       store.threads.patch(thread.id, { preview: previewOf(brief) });
       admit({ thread_id: thread.id, agent_id: agent.id, trigger: "a2a", origin, text: brief });
-      return setOffer(store, offer, { state: "started", thread_id: thread.id, project_id, agent_id });
+      return setOffer(store, offer, { state: "started", thread_id: thread.id, project_id, agent_id, hat });
     });
   }
 
@@ -106,6 +113,16 @@ export function offerHandlers(
     const who = a.assignee ?? offer.part.agent_id;
     if (!who && offered.proposal_intent !== "capture")
       throw badRequest("choose who does this task", { reason: "needs_assignee" });
+    const project = a.project === undefined ? offered.project_id : (a.project ?? undefined);
+    const same = who === offered.assignee && project === offered.project_id;
+    const hat = a.hat === undefined ? (same ? offered.hat : undefined) : a.hat;
+    if (hat) {
+      const agent = who && store.agents.get(who);
+      const worker = workedBy(store, hat, project);
+      if (!agent || worker.assignee !== who || worker.hat !== hat || !hatsFor(store, agent).some((h) => h.id === hat))
+        throw badRequest("choose a hat available to this agent");
+    }
+    const assignee = hat ?? (a.hat === null || !same ? who : undefined);
     const task = await call(
       "tasks.update",
       {
@@ -117,7 +134,7 @@ export function offerHandlers(
         start_at: a.start_at,
         due_at: a.due_at,
         proposal_updated_at: offered.updated_at,
-        ...(a.assignee ? { assignee: a.assignee } : {}),
+        ...(assignee ? { assignee } : {}),
         ...(a.description && !offered.description.trim() ? { description: a.description } : {}),
       },
       { actor: "human" },

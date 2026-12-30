@@ -47,6 +47,7 @@ export function ownerAcceptsSession(store: Store, caller: Caller, session: Omit<
       o.part.state === "offered" &&
       o.message.run_id !== caller.run_id &&
       o.message.seq < yes.seq &&
+      o.part.hat === session.hat &&
       sameWork(o.part, { ...session, kind: "session" }),
   );
 }
