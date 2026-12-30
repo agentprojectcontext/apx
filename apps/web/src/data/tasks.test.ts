@@ -97,6 +97,33 @@ test("task board merges open and recent closed lists, and task events update and
   assert.equal(tasks.tasksLoaded(), true);
 });
 
+test("a delayed board refresh keeps live additions, updates and deletions until the next refresh", async (t) => {
+  const created = task("created");
+  const older = task("edited");
+  const newer = { ...older, title: "Updated live", updated_at: "2026-01-01T00:00:02Z" };
+  const removed = task("removed");
+  const requested = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  mockRpc(t, {
+    "tasks.list": async ({ state }: { state: string }) => {
+      if (state === "open") return { tasks: [older, removed], columns: [] };
+      requested.resolve();
+      await release.promise;
+      return { tasks: [], columns: [] };
+    },
+  });
+  const refresh = tasks.loadTasks();
+  await requested.promise;
+  tasks.taskChanged(created);
+  tasks.taskChanged(newer);
+  tasks.taskDeleted(removed.id);
+  release.resolve();
+  await refresh;
+  assert.deepEqual(boardSnapshot().tasks, { created, edited: newer });
+  await tasks.loadTasks();
+  assert.deepEqual(boardSnapshot().tasks, { edited: older, removed });
+});
+
 test("a delayed mutation reply cannot replace a newer task status received live", async (t) => {
   const older = { ...task("delayed_reopen"), status: "doing", updated_at: "2026-01-01T00:00:01Z" };
   let reply: ((value: Task) => void) | undefined;
