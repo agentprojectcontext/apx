@@ -96,7 +96,10 @@ test("on a phone the chat header's subtitle stops before its tools", async ({ pa
   await expect(subtitle).toBeVisible();
   // Calls are the super-agent's alone, at the top: none in a chat.
   await expect(header.getByRole("button", { name: /^Llamar a / })).toHaveCount(0);
+  // A short display name can fit. Exercise both the real subtitle and an overflowing one.
+  await expect(subtitle).not.toBeEmpty();
   const { subtitleRight, toolsLeft, isTruncated } = await subtitle.evaluate((label) => {
+    label.prepend("Northwind international customer support and operations ");
     const tools = label.closest(".chat__header")?.querySelector(".chat__tools");
     if (!tools) throw new Error("The chat header must have tools");
     return {
