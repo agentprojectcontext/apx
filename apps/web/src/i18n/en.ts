@@ -159,6 +159,7 @@ export const en = {
   "error.load": "Could not load: {error}",
   "agent.super.profile": "Profile",
   "agent.super.owner": "What it knows about you",
+  "agent.generic": "Generic agent",
   "agent.hat": "Hat: {hat}",
   "agent.avatarHint": "{name} · {project}",
   "agent.editorHint": "{name} · {project}. Click to open the editor.",

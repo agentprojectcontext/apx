@@ -133,6 +133,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "error.load": "No se pudo cargar: {error}",
   "agent.super.profile": "Perfil",
   "agent.super.owner": "Lo que sabe de vos",
+  "agent.generic": "Agente genérico",
   "agent.hat": "Sombrero: {hat}",
   "agent.avatarHint": "{name} · {project}",
   "agent.editorHint": "{name} · {project}. Hacé clic para abrir el editor.",

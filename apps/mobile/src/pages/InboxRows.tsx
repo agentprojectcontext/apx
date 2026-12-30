@@ -101,10 +101,10 @@ export function ThreadAvatar({
       </View>
     );
   }
-  const name = a?.name ?? thread.title;
   const hat = hatWorn(thread, data?.former);
   const assigned = thread.routine_id ? data?.routines.find((r) => r.id === thread.routine_id)?.agent_id : undefined;
   const blob = runBlob(thread, a, agentOf(assigned, known));
+  const name = blob === "base-robot" ? t("genericAgent") : (a?.name ?? thread.title);
   return (
     <View
       accessible

@@ -111,9 +111,8 @@ test("a routine's assignment picks the face, independently of the hat", async ()
         />,
       );
       expect(ui.queryByTestId("base-robot") !== null).toBe(agent_id !== worker.id);
-      expect(
-        ui.getByLabelText(hat ? t("agentInHat", { name: worker.name, hat: "Edición" }) : worker.name),
-      ).toBeTruthy();
+      const name = agent_id === worker.id ? worker.name : t("genericAgent");
+      expect(ui.getByLabelText(hat ? t("agentInHat", { name, hat: "Edición" }) : name)).toBeTruthy();
       await ui.unmount();
     }
   }
