@@ -4,6 +4,7 @@ import { Button, Popover } from "@apx/ui";
 import { Suspense, useState } from "react";
 import { useQuestions } from "../data/pendingQuestions.ts";
 import { canReply } from "../data/questionKinds.ts";
+import { dismiss, pointToQuestion, useDismissed } from "../data/questionNotice.ts";
 import { useT } from "../i18n/index.ts";
 import { InputPart } from "../lazy.ts";
 import { go } from "../shell/nav.ts";
@@ -68,15 +69,34 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
               size="sm"
               onClick={() => {
                 setOpen(false);
+                pointToQuestion(q);
                 if (q.message_id) go.message(thread.id, q.message_id, thread.engine);
                 else go.inboxThread(thread.id);
               }}
             >
               {t("map.go")}
             </Button>
+            <Dismiss q={q} close={() => setOpen(false)} />
           </div>
         </section>
       ))}
     </Popover>
+  );
+}
+
+function Dismiss({ q, close }: { q: PendingInput; close: () => void }) {
+  const t = useT();
+  const hidden = useDismissed(q);
+  return hidden ? null : (
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={() => {
+        dismiss(q);
+        close();
+      }}
+    >
+      {t("map.dismiss")}
+    </Button>
   );
 }

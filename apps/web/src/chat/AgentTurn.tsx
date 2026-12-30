@@ -405,9 +405,11 @@ function renderCard(p: Part, agent: Agent | undefined, message: Msg, ended: bool
       );
     case "input":
       return (
-        <Suspense fallback={null}>
-          <InputPart part={p} />
-        </Suspense>
+        <div data-question={p.input_id}>
+          <Suspense fallback={<span>{p.prompt}</span>}>
+            <InputPart part={p} />
+          </Suspense>
+        </div>
       );
     case "changes":
       return (

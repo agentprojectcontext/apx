@@ -207,7 +207,7 @@ export const NEWS: readonly NewsEntry[] = [
       es: "Mirá los mensajes desde el margen izquierdo y saltá a una pregunta sin perder tu lugar.",
     },
     applies: (facts) => facts.desktop === true,
-    text: "Hover or focus a chat timeline mark to preview it. Select one to jump, then use Back to reading. Thick yellow marks need an answer. Open the question mark beside a chat to reply there without leaving your current chat.",
+    text: "Hover or focus a chat timeline mark to preview it. Select one to jump, then use Back to reading. Thick yellow marks need an answer. Open the question mark beside a chat to reply there without leaving your current chat. Dismiss a reminder above the chat without answering the question.",
     actions: [
       {
         label: { en: "Show me how", es: "Mostrame cómo" },

@@ -24,6 +24,7 @@ import { showTranscript } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
 import { projectDispatches } from "../data/dispatches.ts";
 import { blobOf, isWorking, routineName, threadAgent } from "../data/identity.ts";
+import { questionTarget } from "../data/questionNotice.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import {
@@ -35,6 +36,7 @@ import {
   MessageRail,
   NoticePart,
   OlderMessages,
+  QuestionBanner,
   TaskBlank,
   TaskDescription,
   WornHat,
@@ -119,11 +121,14 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tried again as the thread's messages arrive
   useEffect(() => {
     if (!focus?.startsWith("msg:")) return;
-    const row = scroll.current?.content()?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(focus.slice(4))}"]`);
-    if (!row) return;
+    const message = scroll.current?.content()?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(focus.slice(4))}"]`);
+    if (!message) return;
+    const row = questionTarget(message) ?? message;
     scroll.current?.release();
     nav.set({ focus: undefined });
-    row.scrollIntoView({ block: "center" });
+    row.scrollIntoView({
+      block: row.offsetHeight > (scroll.current?.content()?.parentElement?.clientHeight ?? 0) ? "start" : "center",
+    });
     row.tabIndex = -1;
     row.focus({ preventScroll: true });
     row.classList.add("is-flash");
@@ -154,6 +159,11 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   const ofTask = Boolean(thread.about_task || thread.task_id);
   return (
     <ViaFilter.Provider value={via}>
+      {!comments && !via && thread.kind !== "routine" && (
+        <Suspense fallback={null}>
+          <QuestionBanner key={thread.id} thread={thread.id} scroll={scroll} />
+        </Suspense>
+      )}
       {!comments && thread.kind !== "routine" && messages.length > 1 && (
         <Suspense fallback={null}>
           <MessageRail key={thread.id} messages={messages} scroll={scroll} />
