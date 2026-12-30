@@ -16,7 +16,7 @@ export type History = Record<string, number>;
 type Out = { write(chunk: string): unknown; isTTY?: boolean; columns?: number };
 
 // APX_TEST_SHARDS=4 runs the unit tests in that many parts at once on this machine (the remote runner's box has the
-// cores for it; the core's own tests run one file at a time), and coverage's parts (unit, panel in eight, desktop) side
+// cores for it; the core's own tests run one file at a time), and coverage's parts (unit, panel shards, desktop) side
 // by side, as CI does on separate machines.
 const shards = Number(process.env.APX_TEST_SHARDS ?? 0);
 
