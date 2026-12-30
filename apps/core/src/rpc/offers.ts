@@ -1,8 +1,9 @@
 // The owner's answer on a card that asks before work apart from Home (DECISIONS.md#d-322): New session or New task
 // starts it with the agent's brief and no model turn; Do it here leaves it to the chat.
-import { DEFAULT_AUTONOMY, type WorkOffer } from "@apx/protocol";
+import { DEFAULT_AUTONOMY, type Params, type WorkOffer } from "@apx/protocol";
 import { ownerIdentity } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
+import { checkAssignee } from "../domain/tasks.ts";
 import { previewOf, strictestWrite, writeOfMode } from "../domain/threads.ts";
 import {
   doItHere,
@@ -22,10 +23,35 @@ import { briefOrigin, ownersThread } from "./threads.ts";
 
 type Answer = { part: WorkOffer; thread?: string; say?: string };
 
-export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) {
+type Request = Params<"offers.answer">;
+
+// A task part can occur in several source chats. Bind the answer to the stored part, not just a client-supplied id.
+function proposalAt(store: Store, a: Request): OfferAt | undefined {
+  const message = store.messages.get(a.message);
+  if (message?.author.kind !== "agent" || !a.proposal_updated_at) return;
+  const index = message.parts.findIndex((p) => p.type === "task" && p.task_id === a.offer);
+  const task = index >= 0 ? store.tasks.get(a.offer) : undefined;
+  if (!task) return;
+  return { message, index, part: { type: "work_offer", offer_id: task.id, state: "offered", ...taskOffered(task) } };
+}
+
+export function offerHandlers(
+  store: Store,
+  admit: AdmitFn,
+  call: InternalCall,
+  checkModel: (ref: string) => string | undefined = () => undefined,
+) {
   /** The session the card offered, opened now with what holds now: the project's mode, the agent, no move under way. */
-  function startSession(offer: OfferAt): WorkOffer {
-    const p = offer.part;
+  function startSession(offer: OfferAt, a: Request): WorkOffer {
+    const old = offer.part;
+    const project_id = a.project === undefined ? old.project_id : (a.project ?? undefined);
+    const agent_id = a.assignee ?? old.agent_id;
+    const changed = old.project_id !== project_id || old.agent_id !== agent_id;
+    const p = { ...old, agent_id, project_id };
+    for (const ref of [a.model_choice?.model, ...(a.model_choice?.fallbacks ?? [])]) {
+      const problem = ref && checkModel(ref);
+      if (problem) throw badRequest(problem);
+    }
     const project = p.project_id ? store.projects.get(p.project_id) : undefined;
     if (p.project_id && !project) throw notFound(`project ${p.project_id}`);
     if (project && store.projectProtection.list().some((m) => m.project === project.id))
@@ -33,6 +59,7 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
     const agent = store.agents.get(p.agent_id ?? "");
     if (!agent || !store.agents.active(agent.id))
       throw conflict("the agent that would do this is no longer active", { reason: "agent_inactive" });
+    checkAssignee(store, agent.id, project?.id);
     const author = offer.message.author;
     const from = author.kind === "agent" ? store.agents.get(author.id) : undefined;
     if (!from) throw notFound("the agent that offered it");
@@ -46,11 +73,15 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
         agent,
         title: p.title,
         project_id: project?.id,
-        cwd: project ? p.cwd : undefined,
+        cwd: project && old.project_id === project.id ? p.cwd : undefined,
         write,
-        engine: p.engine,
-        model: p.model,
+        engine: changed || a.model_choice !== undefined ? undefined : p.engine,
+        model: changed || a.model_choice !== undefined ? undefined : p.model,
         opener: offer.message.thread_id,
+      });
+      store.threads.mergeContext(thread.id, {
+        ...(a.model_choice ? { model_choice: a.model_choice } : {}),
+        ...(a.mode ? { session_mode: { agent: agent.id, mode: a.mode } } : {}),
       });
       // The agent's brief, as its words to the session: team content, or untrusted when its turn read outside content.
       const origin = briefOrigin(from, offer.message.thread_id, offer.message.run_id ?? "", {
@@ -64,51 +95,44 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
       });
       store.threads.patch(thread.id, { preview: previewOf(brief) });
       admit({ thread_id: thread.id, agent_id: agent.id, trigger: "a2a", origin, text: brief });
-      return setOffer(store, offer, { state: "started", thread_id: thread.id });
+      return setOffer(store, offer, { state: "started", thread_id: thread.id, project_id, agent_id });
     });
   }
 
   /** The proposed task the card offered, accepted as the board's Accept does (DECISIONS.md#d-319). */
-  async function startTask(
-    offer: OfferAt,
-    a: { assignee?: string | undefined; description?: string | undefined },
-  ): Promise<WorkOffer> {
+  async function startTask(offer: OfferAt, a: Request): Promise<WorkOffer> {
     const offered = store.tasks.get(offer.part.task_id ?? "");
     if (!offered) throw notFound(`task ${offer.part.task_id}`);
-    // Changed since the card asked: it shows the task as it is now, and the owner answers that one.
-    if (offer.part.task_updated_at !== offered.updated_at) {
-      setOffer(store, offer, taskOffered(offered));
-      throw conflict("this task changed since it was offered: read it again", { reason: "proposal_changed" });
-    }
     const who = a.assignee ?? offer.part.agent_id;
-    if (!who) throw badRequest("choose who does this task", { reason: "needs_assignee" });
+    if (!who && offered.proposal_intent !== "capture")
+      throw badRequest("choose who does this task", { reason: "needs_assignee" });
     const task = await call(
       "tasks.update",
       {
         task: offered.id,
         proposed: false,
+        project: a.project,
+        model_choice: a.model_choice,
+        mode: a.mode,
+        start_at: a.start_at,
+        due_at: a.due_at,
         proposal_updated_at: offered.updated_at,
         ...(a.assignee ? { assignee: a.assignee } : {}),
         ...(a.description && !offered.description.trim() ? { description: a.description } : {}),
       },
       { actor: "human" },
     );
-    return setOffer(store, offer, { state: "started", thread_id: task.thread_id });
+    const done = { ...taskOffered(task), state: "started" as const, thread_id: task.thread_id };
+    return offer.message.parts[offer.index]?.type === "task"
+      ? { ...offer.part, ...done }
+      : setOffer(store, offer, done);
   }
 
   const answered = (part: WorkOffer) => ({ part, ...(part.thread_id ? { thread: part.thread_id } : {}) });
   const answering = new Map<string, Promise<Answer>>();
 
-  async function answer(a: {
-    thread: string;
-    message: string;
-    offer: string;
-    choice: "start" | "here";
-    remember?: true | undefined;
-    assignee?: string | undefined;
-    description?: string | undefined;
-  }): Promise<Answer> {
-    const found = offerAt(store, a.message, a.offer);
+  async function answer(a: Request): Promise<Answer> {
+    const found = offerAt(store, a.message, a.offer) ?? proposalAt(store, a);
     if (!found || found.message.thread_id !== a.thread) throw notFound(`card ${a.offer}`);
     // Answered already (another device, a retry, the board): as it is now.
     if (found.part.state !== "offered") return answered(found.part);
@@ -120,27 +144,54 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
       setOffer(store, found, { state: "closed" });
       throw conflict("this task was already closed", { reason: "task_closed" });
     }
+    if (
+      task &&
+      (task.updated_at !== found.part.task_updated_at ||
+        (a.proposal_updated_at && task.updated_at !== a.proposal_updated_at))
+    ) {
+      if (found.message.parts[found.index]?.type === "work_offer") setOffer(store, found, taskOffered(task));
+      throw conflict("this task changed since it was offered: read it again", { reason: "proposal_changed" });
+    }
     let result: Answer;
-    if (a.choice === "here") {
+    if (a.choice !== "start") {
+      const project = a.project === undefined ? found.part.project_id : (a.project ?? undefined);
+      const say = doItHere(found.part.title, ownerIdentity(store).language);
+      if (a.choice === "here") {
+        if (project && !store.projects.get(project)) throw notFound(`project ${project}`);
+        store.threads.mergeContext(a.thread, { project_focus: project ? { project, text: say } : undefined });
+        if (a.deliver) {
+          try {
+            await call(
+              "threads.send",
+              { thread: a.thread, text: say, mode: "queue" },
+              { actor: "human" },
+              `offer-here:${a.offer}`,
+            );
+          } catch (error) {
+            store.threads.mergeContext(a.thread, { project_focus: undefined });
+            throw error;
+          }
+        }
+      }
       if (found.part.kind === "task" && found.part.task_id)
         await call(
           "tasks.close",
-          { task: found.part.task_id, state: "dropped", note: "The owner chose to do it in the chat." },
+          {
+            task: found.part.task_id,
+            state: "dropped",
+            ...(a.choice === "here" ? { note: "The owner chose to do it in the chat." } : {}),
+          },
           { actor: "human" },
         );
-      const part = setOffer(store, found, { state: "here" });
-      const say = doItHere(part.title, ownerIdentity(store).language);
-      // The turn those words start, and only it, brings the card's project in (DECISIONS.md#d-322).
-      store.threads.mergeContext(a.thread, {
-        project_focus: part.project_id ? { project: part.project_id, text: say } : undefined,
-      });
-      result = { part, say };
+      const part = setOffer(store, found, { state: a.choice === "here" ? "here" : "closed" });
+      if (a.choice === "discard") return { part };
+      result = a.deliver ? { part } : { part, say };
     } else {
-      const part = found.part.kind === "session" ? startSession(found) : await startTask(found, a);
+      const part = found.part.kind === "session" ? startSession(found, a) : await startTask(found, a);
       result = answered(part);
     }
     // Kept only once the answer took effect.
-    if (a.remember) saveWorkOfferPrefs(store, { [found.part.kind]: a.choice });
+    if (a.preference || a.remember) saveWorkOfferPrefs(store, { [found.part.kind]: a.preference ?? a.choice });
     return result;
   }
 

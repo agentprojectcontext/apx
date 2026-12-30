@@ -3,12 +3,14 @@ import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
 import {
   AppointmentMode,
+  Autonomy,
   ContactBooking,
   ContactSuggestion,
   Id,
   ImageDefaults,
   LocalEmbedding,
   LocalTranscription,
+  ModelChoice,
   NoticePrefs,
   Nudge,
   OutboxItem,
@@ -533,7 +535,16 @@ export const appAccountMethods = {
           thread: Id,
           message: Id,
           offer: Id,
-          choice: z.enum(["start", "here"]),
+          choice: z.enum(["start", "here", "discard"]),
+          /** The panel asks the core to deliver Here once, even across transport retries. */
+          deliver: z.literal(true).optional(),
+          preference: WorkOfferChoice.optional(),
+          project: Id.nullable().optional(),
+          model_choice: ModelChoice.nullable().optional(),
+          mode: Autonomy.nullable().optional(),
+          start_at: z.string().max(40).nullable().optional(),
+          due_at: z.string().max(40).nullable().optional(),
+          proposal_updated_at: z.string().max(40).optional(),
           remember: z.literal(true).optional(),
           /** New task on a card with nobody on it: who does it (else `needs_assignee`). */
           assignee: Id.optional(),

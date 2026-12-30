@@ -5,7 +5,7 @@
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import type { Store } from "../domain/store.ts";
-import { taskMode, workHat } from "../domain/task-session.ts";
+import { sessionMode, taskMode, workHat } from "../domain/task-session.ts";
 import { withFileReader } from "../services/file-reader.ts";
 import { accessPolicy } from "../tools/folder-policy.ts";
 import {
@@ -60,7 +60,11 @@ export function createPermissions(o: { store: Store; home: string }) {
       const own = withProjectAutonomy(store, a);
       // A task's mode is the owner's pick while it is open; closed, only a stricter pick still holds (DECISIONS.md#d-322).
       const forTask = taskMode(store, thread);
-      const picked = forTask && (forTask.open ? forTask.mode : strictestMode(forTask.mode, modeOf(own)));
+      const picked = forTask
+        ? forTask.open
+          ? forTask.mode
+          : strictestMode(forTask.mode, modeOf(own))
+        : sessionMode(store, thread, a.id);
       const working = picked ? { ...own, autonomy: picked } : own;
       // A session made the owner's from a delegated one keeps its chain's mode when stricter (DECISIONS.md#d-322).
       return ctx.kept_mode ? { ...working, autonomy: strictestMode(modeOf(working), ctx.kept_mode) } : working;
