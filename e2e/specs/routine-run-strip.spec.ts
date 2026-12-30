@@ -1,7 +1,8 @@
 // The strip of runs in a routine's chat: on the left, away from the scrollbar and the text, with a wave under the pointer.
 import { expect, open, rpc, test, until } from "./kit.ts";
 
-const RUNS = 14;
+// Fill a page of runs so compact marks overflow the short viewport.
+const RUNS = 20;
 let id = "";
 
 test.beforeAll(async () => {
@@ -58,7 +59,7 @@ for (const width of [1440, 900, 390]) {
 }
 
 test("with more runs than fit, how many came before stays clear of the text", async ({ page }, info) => {
-  await page.setViewportSize({ width: 900, height: 280 });
+  await page.setViewportSize({ width: 900, height: 235 });
   await open(page, `#routine=${id}`);
   const before = page.locator(".rtchat__body .timeline__more").first();
   await expect(before).toBeVisible();
