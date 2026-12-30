@@ -96,7 +96,7 @@ async function mount({ online = true, working = false } = {}) {
   };
 }
 
-const hear = (session: number, state: "preview" | "piece" | "end", data = "") =>
+const hear = (session: number, state: "speech" | "preview" | "piece" | "end", data = "") =>
   act(async () => {
     for (const listener of mockHear) listener({ session, state, data });
   });
@@ -146,7 +146,9 @@ test("Android previews from APX, corrects a pause and keeps all new words gray u
   await act(async () => first.resolve({ text: "comprar pan" }));
   await waitFor(() => expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^comprar pan y queso$/));
   expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
+  expect(ui.getByTestId("dictation-typing")).toBeVisible();
   await press(t("stopRecording"));
+  expect(ui.queryByTestId("dictation-typing")).toBeNull();
   expect(native.stop).toHaveBeenLastCalledWith(session);
   expect(ui.queryByLabelText(t("dictationListening"))).toBeNull();
   const loading = ui.getByRole("button", { name: t("transcribing"), busy: true });
@@ -166,6 +168,31 @@ test("Android previews from APX, corrects a pause and keeps all new words gray u
   ]);
   expect(audioCalls()[3]?.[1]).toEqual({ data: "D", mime: "audio/wav", thread: expect.stringMatching(/^test-thread/) });
   expect(sent()).toEqual([]);
+  await ui.unmount();
+});
+
+test("speech shows three inline dots before words, a completed pause clears them, and resuming brings them back", async () => {
+  const { ui, start, call, audioCalls, press } = await mount();
+  const session = await start();
+  const dots = () => ui.queryByTestId("dictation-typing");
+  expect(dots()).toBeNull();
+  await hear(session, "speech");
+  expect(dots()).toBeVisible();
+  expect(dots()?.children).toHaveLength(3);
+  expect(audioCalls()).toEqual([]);
+  call.mockResolvedValueOnce({ text: "Hola." }).mockResolvedValueOnce({ text: "Otra frase." });
+  await hear(session, "piece", "one");
+  await waitFor(() => expect(ui.getByTestId("dictation-live")).toHaveTextContent("Hola."));
+  expect(dots()).toBeNull();
+  expect(ui.getByLabelText(t("dictationListening"))).toBeVisible();
+  await hear(session, "speech");
+  expect(dots()).toBeVisible();
+  expect(dots()?.parent).toBe(ui.getByTestId("dictation-live").parent);
+  await press(t("stopRecording"));
+  expect(dots()).toBeNull();
+  await hear(session, "end", "two");
+  expect(ui.getByDisplayValue("Hola. Otra frase.")).toBeVisible();
+  expect(ui.getByRole("button", { name: t("dictate") })).toBeEnabled();
   await ui.unmount();
 });
 

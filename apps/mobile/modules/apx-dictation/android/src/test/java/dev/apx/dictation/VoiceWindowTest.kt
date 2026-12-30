@@ -11,8 +11,11 @@ class VoiceWindowTest {
   private fun feed(n: Int, level: Short) = repeat(n) { window.push(ShortArray(VoiceWindow.FRAME) { level }) }
 
   @Test fun liveBeforeStopAndCorrectionsAtPauses() {
-    feed(88, 3500)
-    val (kind, bytes) = events.single()
+    feed(10, 3500)
+    assertEquals("speech", events.single().first)
+    assertTrue(events.single().second.isEmpty())
+    feed(78, 3500)
+    val (kind, bytes) = events.last()
     assertEquals("preview", kind)
     val wav = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
     assertEquals("RIFF", String(bytes, 0, 4))
@@ -25,7 +28,7 @@ class VoiceWindowTest {
     feed(60, 4200)
     window.finish()
     assertEquals("end", events.last().first)
-    assertEquals(261 * 640, events.filter { it.first != "preview" }.sumOf { it.second.size - 44 })
+    assertEquals(261 * 640, events.filter { it.first == "piece" || it.first == "end" }.sumOf { it.second.size - 44 })
   }
 
   @Test fun noSpeechProducesNoAudio() {
@@ -38,6 +41,6 @@ class VoiceWindowTest {
     feed(4500, 3000)
     window.finish()
     assertTrue(events.all { it.second.size <= 25 * 32000 + 44 })
-    assertEquals(90 * 32000, events.filter { it.first != "preview" }.sumOf { it.second.size - 44 })
+    assertEquals(90 * 32000, events.filter { it.first == "piece" || it.first == "end" }.sumOf { it.second.size - 44 })
   }
 }

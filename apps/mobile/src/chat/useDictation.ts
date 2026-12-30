@@ -48,6 +48,7 @@ export function useDictation(
 ) {
   const [state, setState] = useState<State>("idle");
   const [heard, setHeard] = useState("");
+  const [pendingWindow, setPendingWindow] = useState<number | null>(null);
   const current = useRef<Take | undefined>(undefined);
   const deliver = useRef(onWords);
   deliver.current = onWords;
@@ -113,9 +114,14 @@ export function useDictation(
         } else if (take.state === "recording" && text) take.preview.update(text);
         return;
       }
+      const index = take.index;
+      if (event.state === "speech") {
+        setPendingWindow(index);
+        return;
+      }
       if (event.state !== "preview" && event.state !== "piece" && event.state !== "end")
         return problem(take, event.state);
-      const index = take.index;
+      if (event.data && event.state !== "end") setPendingWindow(index);
       const data = event.data;
       const mime = "audio/wav";
       if (event.state === "preview") {
@@ -166,7 +172,11 @@ export function useDictation(
           }
         } else if (take.drafts[index]) take.failed = true;
         if (event.state === "end") finish(take);
-        else take.preview.update(words(take));
+        else {
+          // A delayed correction must not hide the next phrase's typing indicator.
+          setPendingWindow((pending) => (pending === index ? null : pending));
+          take.preview.update(words(take));
+        }
       });
     });
     const lifecycle = AppState.addEventListener("change", (status) => {
@@ -219,6 +229,7 @@ export function useDictation(
       preview: dictationPreview(setHeard, reducedMotion, previewClock),
     };
     current.current = take;
+    setPendingWindow(null);
     setState("starting");
     Keyboard.dismiss();
     try {
@@ -253,5 +264,5 @@ export function useDictation(
       problem(take, "error");
     }
   };
-  return { state, heard, start, stop };
+  return { state, heard, waiting: pendingWindow !== null, start, stop };
 }

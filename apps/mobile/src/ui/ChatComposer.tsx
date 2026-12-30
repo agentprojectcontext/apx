@@ -7,7 +7,7 @@ import { Spinner } from "./kit";
 import { MOVE, reducedMotion } from "./motion";
 import { makeStyles, useTheme } from "./theme";
 
-function RecordingDot() {
+function DictationIndicator({ inline = false }: { inline?: boolean }) {
   const s = useStyles();
   const pulse = useRef(new Animated.Value(0)).current;
   const still = reducedMotion();
@@ -19,6 +19,23 @@ function RecordingDot() {
     loop.start();
     return () => loop.stop();
   }, [pulse, still]);
+  if (inline) {
+    // A fixed-size inline attachment follows the cursor without changing the draft or reflowing on each pulse.
+    return (
+      <View style={s.typing} testID="dictation-typing" pointerEvents="none" accessible={false}>
+        {[0, 1, 2].map((index) => {
+          const peak = 0.3 + index * 0.2;
+          const opacity = still
+            ? 1
+            : pulse.interpolate({
+                inputRange: [0, peak - 0.25, peak, peak + 0.25, 1],
+                outputRange: [0.32, 0.32, 1, 0.32, 0.32],
+              });
+          return <Animated.View key={index} style={[s.typingDot, { opacity }]} />;
+        })}
+      </View>
+    );
+  }
   const opacity = still ? 1 : pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.42, 1] });
   return (
     <Animated.View
@@ -62,6 +79,7 @@ export function ChatComposer({
   voice: {
     state: "idle" | "starting" | "recording" | "transcribing";
     heard: string;
+    waiting?: boolean;
     start: () => void;
     /** Stops and waits for final words. If asked to send, sends text only. */
     stop: (send?: boolean) => void;
@@ -102,7 +120,8 @@ export function ChatComposer({
         : "dictate";
   const settled = text.trimEnd();
   const live = voice.heard;
-  const preview = settled || live;
+  const typing = recording && voice.waiting;
+  const preview = settled || live || typing;
   // With nothing typed while the agent works, the main button stops it; with words, they go in (and steer it).
   const mainStops = busy && !typed && !talking;
   const disabled = !online || uploading || (talking ? !(recording || finalizing) : stopping || (!mainStops && !typed));
@@ -119,7 +138,7 @@ export function ChatComposer({
         ) : null}
         {talking ? (
           <View style={s.recording}>
-            {recording ? <RecordingDot /> : null}
+            {recording ? <DictationIndicator /> : null}
             {preview ? (
               <ScrollView
                 ref={transcript}
@@ -137,6 +156,7 @@ export function ChatComposer({
                       {live}
                     </Text>
                   ) : null}
+                  {typing ? <DictationIndicator inline /> : null}
                 </Text>
               </ScrollView>
             ) : null}
@@ -333,6 +353,8 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 3,
     backgroundColor: theme.danger,
   },
+  typing: { width: 19, height: 10, flexDirection: "row", gap: 2, alignItems: "center", justifyContent: "center" },
+  typingDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: theme.fgMuted },
   transcript: { maxHeight: 132 },
   wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {
