@@ -76,6 +76,8 @@
   font-size: var(--apx-text-sm);
 }
 .taskoffer__summary .apx-cap {
+  /* Keep accents and descenders inside the ellipsis clip. */
+  padding-block: var(--apx-space-1);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

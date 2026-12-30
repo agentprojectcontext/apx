@@ -32,7 +32,16 @@ export async function expectAlignedProposal(card: Locator) {
       if (!text || !icon) throw new Error(`Missing text or icon in ${selector}`);
       offsets.push(spread([center(text), center(icon)]));
     }
+    const labels = Array.from(root.querySelectorAll(".taskoffer__summary .apx-cap"));
+    const clipped = labels.some((label) => {
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const bounds = label.getBoundingClientRect();
+      const line = text.getBoundingClientRect();
+      return line.bottom > bounds.bottom + 1 || line.top < bounds.top - 1;
+    });
     return {
+      clipped,
       offsets,
       values: spread(left),
       arrows: spread(arrows),
@@ -40,6 +49,7 @@ export async function expectAlignedProposal(card: Locator) {
       overflow: root.scrollWidth - root.clientWidth,
     };
   });
+  expect(geometry.clipped).toBe(false);
   expect(geometry.count).toBe(4);
   expect(geometry.overflow).toBeLessThanOrEqual(1);
   expect(Math.max(...geometry.offsets, geometry.values, geometry.arrows), JSON.stringify(geometry)).toBeLessThanOrEqual(
