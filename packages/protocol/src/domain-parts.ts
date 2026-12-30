@@ -563,6 +563,7 @@ const KnownPart = z.discriminatedUnion("type", [
   z.object(
     schemaFields({
       type: () => z.literal("task"),
+      suggested_project: () => Id.optional(),
       task_id: () => Id,
       title: () => z.string(),
     }),

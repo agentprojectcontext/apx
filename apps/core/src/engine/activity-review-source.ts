@@ -14,6 +14,8 @@ export function activityReviewSources(store: Store, from: string, until: string)
     if (!thread || thread.archived || !memoryEligibleChat(store, thread) || thread.kind === "routine") continue;
     if (store.tasks.byThread(thread.id)?.tags.includes("Activity review")) continue;
     if (run.input?.project_at_start && run.input.project_at_start.id !== thread.project_id) continue;
+    const focus = thread.kind === "home" ? run.input?.project_focus : undefined;
+    if (focus && !store.projects.get(focus)) continue;
     const ended = run.ended_at;
     if (!ended) continue;
     for (const source of ownerMemorySource(store, run)) {
@@ -21,9 +23,15 @@ export function activityReviewSources(store: Store, from: string, until: string)
       const text = source.text.slice(0, Math.min(2000, remaining));
       // Recognizable credentials and sensitive topics are not sent, even when the owner wrote them.
       if (memorySensitive(text) || JSON.parse(redactedJson(text)) !== text) continue;
-      const reply = store.messages
-        .ofRun(thread.id, run.id)
-        .filter((m) => m.author.kind === "agent")
+      const answers = store.messages.ofRun(thread.id, run.id).filter((m) => m.author.kind === "agent");
+      // A same-turn card can suggest a destination, never expand the review's read scope.
+      const targets = new Set(
+        answers.flatMap((m) =>
+          m.parts.flatMap((part) => (part.type === "work_offer" && part.state !== "closed" ? [part.project_id] : [])),
+        ),
+      );
+      const [hint] = targets;
+      const reply = answers
         .map(messageText)
         .join("\n")
         .slice(0, Math.min(1000, remaining - text.length));
@@ -31,7 +39,8 @@ export function activityReviewSources(store: Store, from: string, until: string)
       sources.push({
         id: source.id,
         thread: thread.id,
-        project: thread.project_id,
+        project: thread.project_id ?? focus,
+        ...(thread.kind === "home" && targets.size === 1 && hint ? { hint } : {}),
         at: ended,
         text,
         reply: safeReply,
@@ -59,7 +68,7 @@ export function reviewReference(store: Store, sources: ReviewSource[]) {
   const projects = project ? [project] : [];
   return {
     language: store.settings.get("owner_language") === "en" ? "English" : "Spanish",
-    sources,
+    sources: sources.map(({ hint: _hint, ...source }) => source),
     projects: projects.flatMap((id) => {
       const p = store.projects.get(id);
       if (!p) return [];
