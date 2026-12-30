@@ -225,8 +225,8 @@ const CONTACT = any(
   ASK_SESSION,
   "(?:habla|hablar|conversa|conversar)~? con",
   "(?:escribi(?:r)?|avisa(?:r)?)(?:le|les)?~? (?:a|al)",
-  "(?:manda|mandar|envia|enviar|deja|dejar)~?(?: (?:un|el) (?:mensaje|aviso))? (?:a|al|en)",
-  "(?:talk|speak|reach out|write) to|contact|message|send (?:a|the) (?:message|note) to",
+  "(?:manda|mandar|envia|enviar|deja|dejar)~?(?: (?:un|una|el|la|este|esta)(?: \\S+){1,4}?)? (?:a|al|en)",
+  "(?:talk|speak|reach out|write) to|contact|message|send (?:a|the|this)(?: \\S+){1,4}? to",
 );
 const SESSION_ORDER = new RegExp(`^(?:${CONTINUE}|${CONTACT}) ${RECIPIENT}`, "u");
 const PURPOSE = "(?:para|sobre|y (?:hacer|preguntar|consultar)|for|to|about|and (?:ask|find out|check|get|have))";
@@ -237,12 +237,12 @@ const SESSION_REQUEST = new RegExp(
 const SESSION_LEAD =
   /^(?:genial|perfecto|dale|bueno|ok(?:ay)?|great|perfect|yes|cuando puedas|when you can)(?: (?:hacer|do) a2a)?(?: |$)/u;
 const SESSION_VETO =
-  /(?:^|\b(?:y|and) )(?:(?:pero|but) )?(?:mejor |todavia |por ahora |not yet |please )?(?:(?:no|not|not yet)$|(?:no|never|do not|don't) (?:(?:le|les|lo|la|los|las|yet) )*(?:hables|escribas|contactes|preguntes|consultes|mandes|envies|avises|retomes|reanudes|continues|talk|speak|contact|message|ask|send|write|resume|continue)\b)/u;
+  /(?:^|\b(?:y|and) )(?:(?:pero|but) )?(?:mejor |todavia |por ahora |not yet |please )?(?:(?:no|not|not yet)$|(?:no|never|do not|don't) (?:(?:le|les|lo|la|los|las|yet) )*(?:hagas|hables|escribas|contactes|preguntes|consultes|mandes|envies|avises|retomes|reanudes|continues|do (?:it|that)|talk|speak|contact|message|ask|send|write|resume|continue)\b)/u;
 const SESSION_UNCERTAIN =
-  /\b(?:(?:solo|solamente|unicamente) si|only if|unless|o (?:solo|solamente|no se puede|es algo que no se puede)|or (?:only|can you not|is it possible))\b/u;
+  /\b(?:(?:solo|solamente|unicamente) si|only if|unless|o (?:(?:todavia |aun )?no se puede|solo|solamente|es algo que no se puede)|or (?:only|can you not|is it possible|is that not possible))\b/u;
 
 export function asksToContinueSession(text: string): boolean {
-  if (/^\s*[>?]/u.test(text) || /(?:^|\n)[ \t]*>/u.test(text)) return false;
+  if (/^\s*[>?]/u.test(text) || /(?:^|\n)(?: {4}|\t|[ \t]*(?:>|```|~~~))/u.test(text)) return false;
   const said = text.replace(QUOTED, " … ");
   const clauses = clausesOf(said);
   const words = clauses.join(" ");
