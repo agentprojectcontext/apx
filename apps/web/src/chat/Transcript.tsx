@@ -32,6 +32,7 @@ import {
   FromTask,
   GroupPart,
   MediaGroup,
+  MessageRail,
   NoticePart,
   OlderMessages,
   TaskBlank,
@@ -153,6 +154,11 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   const ofTask = Boolean(thread.about_task || thread.task_id);
   return (
     <ViaFilter.Provider value={via}>
+      {!comments && thread.kind !== "routine" && messages.length > 1 && (
+        <Suspense fallback={null}>
+          <MessageRail key={thread.id} messages={messages} scroll={scroll} />
+        </Suspense>
+      )}
       <StickyScroll
         ref={scroll}
         resetKey={thread.id}

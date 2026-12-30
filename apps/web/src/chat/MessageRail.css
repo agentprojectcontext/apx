@@ -1,0 +1,72 @@
+.msgmap {
+  position: relative;
+  flex: none;
+  height: 0;
+  z-index: 2;
+}
+.msgmap nav {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+}
+.msgmap nav button {
+  width: 24px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+}
+.msgmap nav .msgmap__mark {
+  justify-content: start;
+  padding-left: 3px;
+  color: var(--apx-info);
+}
+.msgmap__mark > span > span {
+  display: block;
+  height: 2px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.65;
+}
+.msgmap nav .is-owner {
+  justify-content: end;
+  padding-right: 3px;
+  color: var(--apx-fg-muted);
+}
+.msgmap nav .is-settled {
+  color: var(--apx-fg-muted);
+}
+.msgmap nav .is-waiting {
+  color: var(--apx-warning);
+}
+.msgmap .is-waiting > span > span {
+  height: 6px;
+  opacity: 1;
+  filter: hue-rotate(14deg);
+}
+.msgmap .is-settled > span > span {
+  height: 4px;
+  background: transparent;
+  border: 1px solid;
+}
+.msgmap .msgmap__mark:is(:hover, :focus-visible, [aria-current]) > span > span {
+  opacity: 1;
+  box-shadow: 0 0 0 1px currentColor;
+}
+.msgmap nav [aria-current] {
+  background: var(--apx-info-soft);
+  box-shadow: inset 2px 0 var(--apx-info);
+}
+.msgmap__back {
+  position: absolute;
+  left: 28px;
+}
+@media (max-width: 640px) {
+  .msgmap + .chat__scroll > .transcript {
+    padding-left: 26px;
+  }
+}

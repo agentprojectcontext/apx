@@ -1,5 +1,12 @@
 // UI strings, English: the chat's composer and its Usage panel.
 export const enChat = {
+  "map.chat": "Chat timeline",
+  "map.owner": "You",
+  "map.reply": "Reply",
+  "map.waiting": "Needs your answer",
+  "map.settled": "Closed choice",
+  "map.later": "Later messages",
+  "map.back": "Back to reading",
   "chat.modelUnconfirmed": "Model unconfirmed",
   "chat.modelFallback": "Fallback",
   "chat.modelFallbackHint": "Its own model did not answer this time, so a fallback model did.",

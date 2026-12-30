@@ -198,6 +198,23 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  {
+    id: "chat-timeline",
+    since: "2.22.0",
+    title: { en: "Find your place in a chat", es: "Retomá la lectura del chat" },
+    about: {
+      en: "Preview messages in the left margin and jump back to a question without losing your place.",
+      es: "Mirá los mensajes desde el margen izquierdo y saltá a una pregunta sin perder tu lugar.",
+    },
+    applies: (facts) => facts.desktop === true,
+    text: "Hover or focus a chat timeline mark to preview it. Select one to jump, then use Back to reading. Thick yellow marks need an answer.",
+    actions: [
+      {
+        label: { en: "Show me how", es: "Mostrame cómo" },
+        prompt: "Explain how to find a question and return to my place with the chat timeline.",
+      },
+    ],
+  },
   KEYS_ANYWHERE_NEWS,
   BLOCKED_LIST_NEWS,
   SIMPLE_CHANNELS_NEWS,
