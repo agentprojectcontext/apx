@@ -1,6 +1,6 @@
 import "./QuestionDot.css";
 import type { PendingInput, Thread } from "@apx/protocol";
-import { Button, Icons, Popover } from "@apx/ui";
+import { Button, Popover } from "@apx/ui";
 import { Suspense, useRef, useState } from "react";
 import { useQuestions } from "../data/pendingQuestions.ts";
 import { canReply } from "../data/questionKinds.ts";
@@ -63,7 +63,7 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
           {canReply(q) ? (
             <Suspense fallback={q.prompt}>
               <InputPart
-                quick={() => jump(q)}
+                quick
                 part={{
                   type: "input",
                   input_id: q.id,
@@ -79,33 +79,26 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
           ) : (
             <p>{q.prompt}</p>
           )}
-          <div className="question-pop__links">
-            <Dismiss q={q} close={() => setOpen(false)} />
-            {!canReply(q) && (
-              <Button variant="outline" trailingIcon={<Icons.ArrowRight size={13} />} size="sm" onClick={() => jump(q)}>
-                {t("map.go")}
-              </Button>
-            )}
-          </div>
+          <QuestionLinks q={q} jump={() => jump(q)} />
         </section>
       ))}
     </Popover>
   );
 }
 
-function Dismiss({ q, close }: { q: PendingInput; close: () => void }) {
+function QuestionLinks({ q, jump }: { q: PendingInput; jump: () => void }) {
   const t = useT();
   const hidden = useDismissed(q);
-  return hidden ? null : (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={() => {
-        dismiss(q);
-        close();
-      }}
-    >
-      {t("map.dismiss")}
-    </Button>
+  return (
+    <div className="question-pop__links">
+      {!hidden && (
+        <Button size="sm" variant="ghost" onClick={() => dismiss(q)}>
+          {t("map.dismiss")}
+        </Button>
+      )}
+      <Button variant="outline" size="sm" onClick={jump}>
+        {t("map.go")}
+      </Button>
+    </div>
   );
 }
