@@ -56,6 +56,11 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     const scroll = page.locator(".chat__scroll").first();
     const marks = page.locator(".msgmap__mark");
     await expect(marks.first()).toBeVisible();
+    const spacing = () =>
+      marks.evaluateAll(([first, second]) =>
+        first && second ? second.getBoundingClientRect().top - first.getBoundingClientRect().top : 0,
+      );
+    await expect.poll(spacing).toBe(8);
     const top = () => scroll.evaluate((el) => el.scrollTop);
     const start = await top();
 
@@ -75,6 +80,7 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect(notices).toContainText(second.prompt);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(marks.first()).toBeVisible();
+    await expect.poll(spacing).toBe(8);
     await page.screenshot({ path: info.outputPath("phone.png") });
     await notices.getByRole("button", { name: /Ir a la pregunta/ }).click();
     const card = page.locator(`[data-question="${second.id}"]`);

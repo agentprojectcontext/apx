@@ -4,7 +4,7 @@ import { Button, Icons, type StickyScrollHandle, Tooltip } from "@apx/ui";
 import { type RefObject, useEffect, useState } from "react";
 import { useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { railWindow } from "../routines/railWindow.ts";
+import { RAIL_SLOT, railWindow } from "../routines/railWindow.ts";
 import { messageMark } from "./messageMark.ts";
 
 function at(rows: NodeListOf<HTMLElement>, y: number) {
@@ -29,7 +29,7 @@ export function MessageRail({
   const t = useT();
   const tasks = useTasks((s) => s.tasks);
   const [place, setPlace] = useState<Place>();
-  const [{ height, id, slot }, setView] = useState({ height: 0, id: "", slot: 12 });
+  const [{ height, id }, setView] = useState({ height: 0, id: "" });
   useEffect(() => {
     const content = scroll.current?.content();
     const box = content?.parentElement;
@@ -40,8 +40,7 @@ export function MessageRail({
       frame = 0;
       const height = box.clientHeight;
       const id = at(rows, box.getBoundingClientRect().top + height / 2)?.dataset.msg ?? "";
-      const slot = matchMedia("(pointer: coarse), (max-width:640px)").matches ? 24 : 12;
-      setView((old) => (old.height === height && old.id === id && old.slot === slot ? old : { height, id, slot }));
+      setView((old) => (old.height === height && old.id === id ? old : { height, id }));
     };
     const schedule = () => {
       frame ||= requestAnimationFrame(measure);
@@ -63,7 +62,7 @@ export function MessageRail({
     };
   }, [scroll]);
   const active = messages.findIndex((m) => m.id === id);
-  const { from, to } = railWindow(messages.length, active, height - 16, slot);
+  const { from, to } = railWindow(messages.length, active, height - 16);
   function jump(index: number) {
     const content = scroll.current?.content();
     const box = content?.parentElement;
@@ -109,7 +108,7 @@ export function MessageRail({
             <Tooltip key={m.id} content={<span className="msgmap__preview">{label}</span>} side="right" delay={80}>
               <Button
                 className={`msgmap__mark is-${mark.tone}`}
-                style={{ height: slot }}
+                style={{ height: RAIL_SLOT }}
                 size="sm"
                 variant="ghost"
                 aria-label={label}
