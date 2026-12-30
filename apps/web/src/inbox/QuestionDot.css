@@ -1,0 +1,74 @@
+[data-recent-chat] {
+  position: relative;
+}
+.question-dot.apx-btn {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  z-index: 2;
+}
+.threadrow-wrap > .question-dot.apx-btn {
+  right: 8px;
+  top: auto;
+  bottom: 3px;
+  transform: none;
+}
+.threadrow-wrap:has(.question-dot) .threadrow__line {
+  padding-right: 24px;
+}
+.question-dot .apx-btn__label {
+  background: var(--apx-warning);
+  filter: hue-rotate(14deg);
+  color: var(--apx-bg);
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 12px;
+  width: 12px;
+  height: 12px;
+  text-align: center;
+  font-weight: 700;
+}
+.question-pop.apx-popover {
+  max-width: min(calc(100vw - 20px), var(--available-width));
+  max-height: min(65dvh, var(--available-height));
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  font-size: var(--apx-text-sm);
+}
+.question-pop strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.question-pop .inputcard.is-pending {
+  margin: 8px 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.question-pop .inputcard__head {
+  display: none;
+}
+.question-pop section + section {
+  border-top: 1px solid var(--apx-border);
+  padding-top: 6px;
+  margin-top: 6px;
+}
+.question-pop__links,
+.question-pop__reply {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.question-pop__reply input {
+  min-width: 0;
+  flex: 1;
+}

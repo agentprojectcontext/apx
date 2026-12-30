@@ -553,7 +553,7 @@ export function createInputs(deps: {
       store.inputs
         .pending(thread)
         .filter((r) => taskInputIsCurrent(store, r))
-        .map(publicInput),
+        .map((r) => ({ ...publicInput(r), ...(r.message_id ? { message_id: r.message_id } : {}) })),
   };
 }
 

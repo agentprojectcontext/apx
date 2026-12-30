@@ -7,6 +7,8 @@ export const enChat = {
   "map.settled": "Closed choice",
   "map.later": "Later messages",
   "map.back": "Back to reading",
+  "map.go": "Go to question",
+  "map.retry": "Try dictating again",
   "chat.modelUnconfirmed": "Model unconfirmed",
   "chat.modelFallback": "Fallback",
   "chat.modelFallbackHint": "Its own model did not answer this time, so a fallback model did.",

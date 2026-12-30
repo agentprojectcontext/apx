@@ -1,0 +1,82 @@
+import "./QuestionDot.css";
+import type { PendingInput, Thread } from "@apx/protocol";
+import { Button, Popover } from "@apx/ui";
+import { Suspense, useState } from "react";
+import { useQuestions } from "../data/pendingQuestions.ts";
+import { canReply } from "../data/questionKinds.ts";
+import { useT } from "../i18n/index.ts";
+import { InputPart } from "../lazy.ts";
+import { go } from "../shell/nav.ts";
+
+export function QuestionDot({ thread }: { thread: Thread }) {
+  const items = useQuestions(thread.id);
+  return items.length ? <Questions thread={thread} items={items} /> : null;
+}
+function Questions({ thread, items }: { thread: Thread; items: PendingInput[] }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const label = `${t("map.waiting")} · ${thread.title}`;
+  return (
+    <Popover
+      label={label}
+      side="right"
+      align="start"
+      width={358}
+      className="question-pop"
+      openOnHover
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button
+          variant="ghost"
+          size="sm"
+          className="question-dot"
+          aria-label={label}
+          onFocus={(e) => {
+            if (e.currentTarget.matches(":focus-visible")) setOpen(true);
+          }}
+        >
+          <span aria-hidden>?</span>
+        </Button>
+      }
+    >
+      <strong>{thread.title}</strong>
+      {items.map((q) => (
+        <section key={q.id}>
+          {canReply(q) ? (
+            <Suspense fallback={q.prompt}>
+              <InputPart
+                quick
+                part={{
+                  type: "input",
+                  input_id: q.id,
+                  kind: q.kind,
+                  prompt: q.prompt,
+                  state: q.state,
+                  options: q.options,
+                  multi: q.multi,
+                }}
+                thread={q.thread_id}
+              />
+            </Suspense>
+          ) : (
+            <p>{q.prompt}</p>
+          )}
+          <div className="question-pop__links">
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setOpen(false);
+                if (q.message_id) go.message(thread.id, q.message_id, thread.engine);
+                else go.inboxThread(thread.id);
+              }}
+            >
+              {t("map.go")}
+            </Button>
+          </div>
+        </section>
+      ))}
+    </Popover>
+  );
+}

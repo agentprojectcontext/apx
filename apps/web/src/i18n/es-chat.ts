@@ -9,6 +9,8 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "map.settled": "Elección cerrada",
   "map.later": "Mensajes posteriores",
   "map.back": "Volver a donde leía",
+  "map.go": "Ir a la pregunta",
+  "map.retry": "Volvé a dictar",
   "chat.modelUnconfirmed": "Modelo sin confirmar",
   "chat.modelFallback": "Con respaldo",
   "chat.modelFallbackHint": "Esta vez su modelo no respondió y contestó uno de respaldo.",
