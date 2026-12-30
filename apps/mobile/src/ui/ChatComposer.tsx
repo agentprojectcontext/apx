@@ -7,7 +7,7 @@ import { Spinner } from "./kit";
 import { MOVE, reducedMotion } from "./motion";
 import { makeStyles, useTheme } from "./theme";
 
-function DictationIndicator({ label, recording }: { label: string; recording: boolean }) {
+function RecordingDot() {
   const s = useStyles();
   const pulse = useRef(new Animated.Value(0)).current;
   const still = reducedMotion();
@@ -19,25 +19,14 @@ function DictationIndicator({ label, recording }: { label: string; recording: bo
     loop.start();
     return () => loop.stop();
   }, [pulse, still]);
-  if (recording) {
-    const opacity = still ? 1 : pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.42, 1] });
-    return (
-      <Animated.View accessible accessibilityLabel={label} pointerEvents="none" style={[s.liveDot, { opacity }]} />
-    );
-  }
+  const opacity = still ? 1 : pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.42, 1] });
   return (
-    <View style={s.dots} accessible accessibilityLabel={label} pointerEvents="none">
-      {[0, 1, 2].map((index) => {
-        const peak = 0.3 + index * 0.2;
-        const opacity = still
-          ? 0.7
-          : pulse.interpolate({
-              inputRange: [0, peak - 0.25, peak, peak + 0.25, 1],
-              outputRange: [0.32, 0.32, 1, 0.32, 0.32],
-            });
-        return <Animated.View key={index} style={[s.dot, { opacity }]} />;
-      })}
-    </View>
+    <Animated.View
+      accessible
+      accessibilityLabel={t("dictationListening")}
+      pointerEvents="none"
+      style={[s.liveDot, { opacity }]}
+    />
   );
 }
 
@@ -103,6 +92,14 @@ export function ChatComposer({
   const recording = voice.state === "recording";
   const finalizing = voice.state === "transcribing";
   const talking = voice.state !== "idle";
+  const micBusy = talking && !recording;
+  const micLabel = finalizing
+    ? "transcribing"
+    : micBusy
+      ? "dictationStarting"
+      : recording
+        ? "stopRecording"
+        : "dictate";
   const settled = text.trimEnd();
   const live = voice.heard;
   const preview = settled || live;
@@ -122,10 +119,7 @@ export function ChatComposer({
         ) : null}
         {talking ? (
           <View style={s.recording}>
-            <DictationIndicator
-              recording={recording}
-              label={t(recording ? "dictationListening" : finalizing ? "transcribing" : "dictationStarting")}
-            />
+            {recording ? <RecordingDot /> : null}
             {preview ? (
               <ScrollView
                 ref={transcript}
@@ -193,17 +187,22 @@ export function ChatComposer({
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t(recording ? "stopRecording" : "dictate")}
-            disabled={talking && !recording}
+            accessibilityLabel={t(micLabel)}
+            accessibilityState={{ disabled: micBusy, busy: micBusy }}
+            disabled={micBusy}
             onPress={recording ? () => voice.stop() : voice.start}
             hitSlop={6}
             style={[s.round, s.filled, recording && { backgroundColor: theme.danger }]}
           >
-            <Icon
-              name={recording ? "Square" : "Mic"}
-              size={recording ? 14 : 18}
-              color={recording ? theme.accentFg : theme.fg}
-            />
+            {micBusy ? (
+              <Spinner size={16} />
+            ) : (
+              <Icon
+                name={recording ? "Square" : "Mic"}
+                size={recording ? 14 : 18}
+                color={recording ? theme.accentFg : theme.fg}
+              />
+            )}
           </Pressable>
           {busy && typed && !talking ? (
             <Pressable
@@ -220,7 +219,7 @@ export function ChatComposer({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(mainStops ? "stopAgent" : "send")}
-            accessibilityState={{ disabled, busy: stopping || finalizing }}
+            accessibilityState={{ disabled, busy: stopping && mainStops }}
             onPress={mainStops ? onStop : talking ? () => voice.stop(true) : onSend}
             disabled={disabled}
             hitSlop={6}
@@ -323,7 +322,7 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Both indicators fit inside the existing 8 dp text inset, even while finalizing.
+  // Keep the recording dot in the existing 8 dp inset.
   recording: { minHeight: 38 },
   liveDot: {
     position: "absolute",
@@ -334,8 +333,6 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 3,
     backgroundColor: theme.danger,
   },
-  dots: { position: "absolute", top: 6, end: 1, gap: 2 },
-  dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: theme.fgMuted },
   transcript: { maxHeight: 132 },
   wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {

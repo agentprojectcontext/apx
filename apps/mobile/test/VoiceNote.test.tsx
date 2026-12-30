@@ -148,9 +148,13 @@ test("Android previews from APX, corrects a pause and keeps all new words gray u
   expect(ui.getByTestId("dictation-live")).toHaveStyle({ color: themes.dark.fgMuted });
   await press(t("stopRecording"));
   expect(native.stop).toHaveBeenLastCalledWith(session);
-  await hear(session, "end", "D");
   expect(ui.queryByLabelText(t("dictationListening"))).toBeNull();
-  expect(ui.getByLabelText(t("transcribing"))).toBeVisible();
+  const loading = ui.getByRole("button", { name: t("transcribing"), busy: true });
+  expect(loading).toBeDisabled();
+  expect(ui.queryByRole("button", { name: t("dictate") })).toBeNull();
+  expect(ui.getByRole("button", { name: t("send") })).toBeEnabled();
+  await hear(session, "end", "D");
+  expect(loading).toBeVisible();
   expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^comprar pan y queso$/);
   await act(async () => last.resolve({ text: "y queso." }));
   expect(ui.getByDisplayValue("Nota: comprar pan y queso.")).toHaveStyle(editor);
