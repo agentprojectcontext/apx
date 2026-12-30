@@ -4,8 +4,8 @@ type Clock<T> = {
   cancel(id: T): void;
 };
 
-const STEP_MS = 20;
-const MAX_CATCH_UP_STEPS = 12;
+const STEP_MS = 36;
+const MAX_CATCH_UP_STEPS = 24;
 const segment = (text: string, graphemes: Intl.Segmenter) =>
   Array.from(graphemes.segment(text), (part) => part.segment);
 
@@ -30,8 +30,8 @@ export function dictationPreview<T>(paint: (text: string) => void, reduced: () =
     write(target);
   };
   return {
-    update(text: string) {
-      if (reduced() || !graphemes) {
+    update(text: string, corrected = false) {
+      if (corrected || reduced() || !graphemes) {
         target = text;
         flush();
         return;
@@ -52,12 +52,12 @@ export function dictationPreview<T>(paint: (text: string) => void, reduced: () =
       const prefix = after.slice(0, start).join("");
       const suffix = end ? after.slice(-end).join("") : "";
       const middle = after.slice(start, after.length - end);
-      const stride = Math.max(1, Math.ceil(middle.length / MAX_CATCH_UP_STEPS));
-      let at = 0;
+      const steps = Math.min(middle.length, MAX_CATCH_UP_STEPS);
+      let frame = 0;
       const step = () => {
         timer = undefined;
         if (reduced()) return flush();
-        at += stride;
+        const at = steps ? Math.ceil((++frame * middle.length) / steps) : 0;
         write(`${prefix}${middle.slice(0, at).join("")}${suffix}`);
         if (at < middle.length) timer = clock.schedule(step, STEP_MS);
       };
