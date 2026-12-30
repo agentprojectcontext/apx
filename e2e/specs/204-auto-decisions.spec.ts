@@ -81,6 +81,8 @@ auto("the step says what Auto decided and the settings list every decision", asy
       [390, "phone"],
     ] as const) {
       await page.setViewportSize({ width, height: 844 });
+      // Changing only the fragment retains the open disclosure from the previous viewport.
+      await page.goto("about:blank");
       await page.goto(`${env.core.url}/#thread=${chat.id}`);
       // Only what went ahead has a line: what waited for the owner is its card.
       await expect(lines).toHaveCount(3);
