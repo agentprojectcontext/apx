@@ -587,8 +587,12 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       templates: templateRoots,
       publications,
       variable: (name) =>
-        !systemSecretOwner(name, { providers: [], integrations: [] }) &&
-        secrets.list().some((s) => splitSecretName(s.name).name === name),
+        systemSecretOwner(name, { providers: [], integrations: [] })
+          ? []
+          : secrets
+              .list()
+              .filter((s) => splitSecretName(s.name).name === name)
+              .map((s) => s.name),
     },
     vm,
     signIn,

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { fakeTelegram } from "../channels/fake-telegram.test-support.ts";
+import { instagramAdapter } from "../channels/instagram.ts";
 import { telegramAdapter } from "../channels/telegram.ts";
 import { settingsCore } from "./settings.test-support.ts";
 
@@ -12,7 +13,9 @@ let h: Awaited<ReturnType<typeof settingsCore>>;
 let tg: Awaited<ReturnType<typeof fakeTelegram>>;
 before(async () => {
   tg = await fakeTelegram(TOKEN);
-  h = await settingsCore({ channelAdapters: { telegram: (c, t) => telegramAdapter(c, t, tg.url) } });
+  h = await settingsCore({
+    channelAdapters: { instagram: (_c, t) => instagramAdapter(t), telegram: (c, t) => telegramAdapter(c, t, tg.url) },
+  });
   await h.env.client.call("secrets.set", { name: "ACME_BOT", value: TOKEN });
 });
 after(async () => {
@@ -72,4 +75,27 @@ test("an app and its key are enough for the card: the name comes by itself", asy
 test("APX's own keys are not the owner's variables", async () => {
   const { answer } = await h.ask(add({ type: "telegram", token: "secret://channel-telegram" }));
   assert.match(answer, /no variable named channel-telegram/);
+});
+
+test("Instagram from Home binds the approved project key, never a same-named global or another project", async () => {
+  const { project } = await h.env.client.call("projects.create", { name: "Northwind social" });
+  const name = "SOCIAL_APP";
+  const key = "ac".repeat(16);
+  const verify = "verify-example-social";
+  await h.env.client.call("secrets.set", { name, value: key, project: project.id });
+  await h.env.client.call("secrets.set", { name: "SOCIAL_VERIFY", value: verify });
+  const connect = (ref: string) =>
+    add({ type: "instagram", token: `17855555555555555\nsecret://${ref}\nsecret://SOCIAL_VERIFY` });
+  const ref = `~${project.id}/${name}`;
+  assert.ok((await h.ask(connect(name))).answer.includes(`secret://${ref}`));
+  await h.env.client.call("secrets.set", { name, value: "bb".repeat(16) });
+  assert.match((await h.ask(connect(`~missing/${name}`))).answer, /no variable named/);
+  assert.match((await h.ask(connect(`~${project.id}/channel-telegram`))).answer, /no variable named/);
+  assert.match((await h.ask(connect(`~${project.id}/../${name}`))).answer, /invalid variable/);
+  const { detail, answer } = await h.ask(connect(ref), "approve");
+  assert.match(detail, /Northwind social/);
+  assert.match(detail, /SOCIAL_VERIFY/);
+  assert.match(answer, /connected: id instagram/);
+  assert.equal(h.env.core.secrets.resolve("secret://channel-instagram"), `17855555555555555\n${key}\n${verify}`);
+  for (const value of [key, verify]) assert.ok(!(detail + answer + seen()).includes(value));
 });
