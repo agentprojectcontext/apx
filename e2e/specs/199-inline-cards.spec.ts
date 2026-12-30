@@ -191,7 +191,10 @@ test("an agent's results and A2UI cards draw as APX cards, open their details an
     await page.keyboard.press("Escape");
     await expect(views.nth(2).getByText("Diez minutos de swings suaves.")).toBeVisible();
     await expect(page.getByText("No puedo comprar desde acá: te dejo el enlace en texto.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Comprar" })).toHaveCount(0);
+    // A timeline jump can quote the fallback; it must not become a purchase control.
+    const purchase = page.getByRole("button", { name: "Comprar" });
+    await expect(purchase.and(page.locator(":not(.timeline *)"))).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Comprar", exact: true })).toHaveCount(0);
     // Choosing writes to the chat as the owner, only once something is chosen.
     const pick = views.nth(3);
     const go = pick.getByRole("button", { name: "Seguir con esta" });
