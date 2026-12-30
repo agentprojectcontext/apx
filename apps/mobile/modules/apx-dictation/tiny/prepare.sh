@@ -19,6 +19,17 @@ curl -fsSL https://raw.githubusercontent.com/snakers4/silero-vad/446da2ad95fc90d
   "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20  $pack" \
   "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13  $vad" \
   '2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b  LICENSE-Silero.txt' | shasum -a 256 -c -)
+if [ "${1:-}" = web ]; then
+  git -C src checkout "$rev" -- web/tinyasr.wasm
+  echo 'feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7  src/web/tinyasr.wasm' | shasum -a 256 -c -
+  out="$here/../../../../web/node_modules/.cache/apx-tiny/c2e03f26"
+  mkdir -p "$out"
+  cp assets/tiny/LICENSE* "$out/"
+  gzip -dc "assets/tiny/$pack" > "$out/model.bin"
+  gzip -dc "assets/tiny/$vad" > "$out/vad.bin"
+  cp src/web/tinyasr.wasm "$out/decoder.wasm"
+  exit
+fi
 if [ "${1:-}" = host ]; then
   (cd src && cargo build --offline --release --lib --features c-api)
   gzip -dc "assets/tiny/$pack" > model

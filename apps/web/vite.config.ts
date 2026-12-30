@@ -56,9 +56,28 @@ function keepPreviousChunks(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, "VITE_");
+  // Opt-in local builds only. Model assets are never part of the initial page or a release.
+  const pack = "c2e03f26";
+  const local = path.join(import.meta.dirname, "node_modules/.cache/apx-tiny", pack);
+  const tiny = !process.env.APX_VERSION && !process.env.CI && fs.existsSync(path.join(local, "decoder.wasm"));
+  const speechAssets: Plugin = {
+    name: "local-dictation",
+    apply: "build",
+    generateBundle() {
+      if (!tiny) return;
+      for (const file of ["model.bin", "vad.bin", "decoder.wasm", "LICENSE-Apache.txt", "LICENSE-Silero.txt"]) {
+        this.emitFile({
+          type: "asset",
+          fileName: `speech/${pack}/${file}`,
+          source: fs.readFileSync(path.join(local, file)),
+        });
+      }
+    },
+  };
   return {
-    plugins: [react(), coverageProvenance, keepPreviousChunks()],
+    plugins: [react(), coverageProvenance, keepPreviousChunks(), speechAssets],
     define: {
+      "import.meta.env.VITE_LOCAL_SPEECH": JSON.stringify(tiny && mode === "production" ? `/speech/${pack}` : ""),
       // The build's own version when pnpm package names it (APX_VERSION), else the last tag and the commits past it.
       "import.meta.env.VITE_APX_VERSION": JSON.stringify(
         process.env.APX_VERSION ||

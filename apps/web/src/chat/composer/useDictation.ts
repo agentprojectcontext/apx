@@ -28,6 +28,7 @@ type Take = {
   queue: Promise<void>;
   preview: ReturnType<typeof dictationPreview>;
   stopped?: boolean;
+  local?: { flush(): void; stop(): void } | undefined;
   /** The lightweight words for each piece, replaced independently as final words arrive. */
   drafts: string[];
 };
@@ -79,7 +80,7 @@ export function useDictation(
   }, []);
 
   const show = (take: Take, corrected = false) => {
-    if (!alive.current || current.current !== take || take.stopped) return;
+    if (!alive.current || current.current !== take || take.handoff || (take.stopped && !take.local)) return;
     const words = take.words.map((word, i) => word ?? take.drafts[i]);
     take.preview.update(said([...words, take.drafts[take.words.length]]), corrected);
   };
@@ -142,13 +143,16 @@ export function useDictation(
   };
 
   const stopPreview = (take: Take) => {
+    if (take.stopped) return;
     take.stopped = true;
-    listening.current?.stop();
+    if (take.local && !take.handoff) take.local.flush();
+    else listening.current?.stop();
     take.preview.flush();
   };
 
   function handOff(take: Take) {
     if (!take.final || !take.handoff) return;
+    take.local?.stop();
     take.handoff(take.final.audio, take.final.words);
     current.current = undefined;
     rec.current = null;
@@ -184,6 +188,7 @@ export function useDictation(
       if (isCurrent()) {
         current.current = undefined;
         rec.current = null;
+        take.local?.stop();
         onWords(result, true);
         setState("idle");
       }
@@ -199,7 +204,7 @@ export function useDictation(
       // The level meter loads while the browser asks for the microphone.
       const meter = loadVoiceMeter();
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const { startVoiceMeter, startVoiceTap } = await meter;
+      const { startVoiceMeter, startVoiceTap, localWords } = await meter;
       if (!alive.current) {
         for (const tr of stream.getTracks()) tr.stop();
         return;
@@ -247,7 +252,27 @@ export function useDictation(
       r.start(1000);
       setMeter({ levels: [] as number[], seconds: 0 });
       stopMeter.current = startVoiceMeter(stream, setMeter);
-      listening.current = listenTo(take);
+      if (take.tap) {
+        try {
+          take.local = localWords(
+            take.tap,
+            () => take.words.length,
+            (index, text) => {
+              if (take.words[index] != null || current.current !== take || take.handoff) return;
+              take.drafts[index] = text;
+              show(take, take.stopped);
+            },
+            () => {
+              if (current.current !== take || take.stopped) return;
+              take.local = undefined;
+              listening.current = listenTo(take);
+            },
+          );
+        } catch {
+          take.local = undefined;
+        }
+      }
+      listening.current = take.local ?? listenTo(take);
       setState("recording");
     } catch (error) {
       for (const tr of stream?.getTracks() ?? []) tr.stop();
