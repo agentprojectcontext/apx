@@ -283,6 +283,23 @@ export const NEWS: readonly NewsEntry[] = [
   TASK_SESSIONS_NEWS,
   TASK_PROPOSALS_NEWS,
   WORK_OFFERS_NEWS,
+  {
+    id: "work-offer-hats",
+    since: "2.22.0",
+    title: { en: "Choose a hat before starting work", es: "Elegí un sombrero antes de empezar" },
+    about: {
+      en: "Click the project and agent on a proposal to change the hat for just that task or session.",
+      es: "Tocá el proyecto y el agente de una propuesta para cambiar el sombrero solo para esa tarea o sesión.",
+    },
+    applies: (facts) => (facts.projects ?? 0) > 0 && (facts.promptedAgents ?? 0) > 0,
+    text: "In the panel, expand a task or session proposal by clicking the summary row. If the agent has hats, the owner can keep, change or remove the suggested hat just for that work. Offer to list their project hats without starting anything.",
+    actions: [
+      {
+        label: { en: "Show my project hats", es: "Mostrame los sombreros de mis proyectos" },
+        prompt: "List the hats available to my project agents without changing or starting anything.",
+      },
+    ],
+  },
   SPLIT_WINDOWS_NEWS,
   SESSION_PROMOTE_NEWS,
   TASK_CARD_OPTIONS_NEWS,

@@ -66,6 +66,7 @@ export const esCards: Record<keyof typeof enCards, string> = {
   "taskCard.dueAt": "Vence: {when}",
   "taskCard.project": "Proyecto",
   "taskCard.agent": "Agente",
+  "taskCard.hat": "Sombrero",
   "taskCard.model": "Modelo",
   "taskCard.mode": "Modo",
   "taskCard.when": "Cuándo",

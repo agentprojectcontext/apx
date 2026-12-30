@@ -64,6 +64,7 @@ export const enCards = {
   "taskCard.dueAt": "Due: {when}",
   "taskCard.project": "Project",
   "taskCard.agent": "Agent",
+  "taskCard.hat": "Hat",
   "taskCard.model": "Model",
   "taskCard.mode": "Mode",
   "taskCard.when": "When",

@@ -1,8 +1,9 @@
 import "../../styles/chat-cards.css";
 import "./work-offer.css";
-import type { Autonomy, ModelChoice, Params, Task, WorkOffer } from "@apx/protocol";
+import type { Agent, Autonomy, ModelChoice, Params, Task, WorkOffer } from "@apx/protocol";
 import { AUTONOMY_MODES, DEFAULT_AUTONOMY, strictestMode } from "@apx/protocol/autonomy";
 import { secureRequestKey } from "@apx/protocol/client";
+import { hatName, hatsOf, offersHats } from "@apx/protocol/hat-place";
 import {
   AgentAvatar,
   Button,
@@ -18,13 +19,14 @@ import {
 } from "@apx/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { aheadLabel, dueLabel } from "../../common/format.ts";
+import { HatMark } from "../../common/Hats.tsx";
 import { AgentSelect } from "../../common/pickers/AgentSelect.tsx";
 import { availableAgents } from "../../common/pickers/agents.ts";
 import { ProjectSelect } from "../../common/pickers/ProjectSelect.tsx";
 import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
 import { client } from "../../data/client.ts";
 import { blobOf, DEFAULT_PID, projectEntries, projectInitial, projectTone } from "../../data/identity.ts";
-import { effectiveChoice, splitRef, useModels } from "../../data/models.ts";
+import { effectiveChoice, inCatalog, splitRef, useModels } from "../../data/models.ts";
 import { answerOffer, type OfferRefusal } from "../../data/offers.ts";
 import { useData } from "../../data/state.ts";
 
@@ -80,6 +82,93 @@ function useAnswer({ part, thread, message, task }: Props) {
   return { answer, busy, refusal, remember: preference === undefined ? saved : preference !== "ask", setPreference };
 }
 
+function ProposalSummary({
+  projectName,
+  who,
+  modelName,
+  capture,
+}: {
+  projectName: string;
+  who: Agent | undefined;
+  modelName: string;
+  capture: boolean;
+}) {
+  const t = useT();
+  return (
+    <>
+      <span className="apx-cap">{projectName}</span>
+      {!capture && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="taskoffer__agent">
+            {who && <AgentAvatar name={who.name} blob={blobOf(who)} size={16} animated={false} />}
+            <span className="apx-cap">{who?.name ?? t("workOffer.nobody")}</span>
+          </span>
+          {who && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="apx-cap">{modelName}</span>
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+const NO_HAT = "~none";
+function useOfferHat(
+  { task, part }: Pick<Props, "task" | "part">,
+  who: Agent | undefined,
+  project: string | undefined,
+  external: boolean,
+) {
+  const t = useT();
+  const former = useData((s) => s.former);
+  const projects = useData((s) => s.projects);
+  const catalog = useModels((s) => s.catalog);
+  const [picked, setPicked] = useState<string | null>();
+  const original = task?.hat ?? part.hat;
+  const offered =
+    who?.id === (task?.assignee ?? part.agent_id) && project === (task?.project_id ?? part.project_id)
+      ? original
+      : undefined;
+  const enabled =
+    who &&
+    !external &&
+    (!task || project) &&
+    offersHats(
+      { id: part.offer_id, kind: project ? "code" : "loose", agent_ids: [who.id], project_id: project },
+      projects,
+    );
+  const hats = enabled ? hatsOf(Object.values(former), project) : [];
+  const id = picked === undefined ? offered : picked;
+  const selected = hats.find((h) => h.id === id);
+  const inherited =
+    selected?.model_choice?.model && inCatalog(selected.model_choice.model, catalog)
+      ? selected.model_choice
+      : who?.model_choice;
+  const control = hats.length > 0 && (
+    <Row label={t("taskCard.hat")}>
+      <Select
+        size="sm"
+        label={t("taskCard.hat")}
+        value={selected?.id ?? NO_HAT}
+        onValueChange={(v) => setPicked(v === NO_HAT ? null : v)}
+        options={[
+          { value: NO_HAT, label: t("team.hats.chat.none"), icon: <Icons.UserRound /> },
+          ...hats.map((h) => ({
+            value: h.id,
+            label: hatName(h),
+            icon: h.look ? <HatMark look={h.look} size={16} /> : <Icons.UserRound />,
+          })),
+        ]}
+      />
+    </Row>
+  );
+  return { control, inherited, reset: () => setPicked(undefined), choice: !enabled && offered ? null : picked };
+}
+
 function useDestination({ task, part }: Props) {
   const t = useT();
   const agents = useData((s) => s.agents);
@@ -114,12 +203,14 @@ function useDestination({ task, part }: Props) {
     (!ownProject || ownProject.parent === DEFAULT_PID ? base.autonomy : undefined) ??
     DEFAULT_AUTONOMY;
   const modeName = (m: Autonomy) => t(`taskCard.mode.${m}`);
-  const effective = effectiveChoice(model, who?.model_choice, config);
+  const hat = useOfferHat({ task, part }, who, project, Boolean(part.engine && pickedModel === undefined));
+  const effective = effectiveChoice(model, hat.inherited, config);
   const modelName = effective.model ? (splitRef(effective.model).model ?? effective.model) : t("models.router");
   const looser = (task?.proposal_from || part.untrusted) && mode && strictestMode(mode, ownMode) !== mode;
   const capture = task?.proposal_intent === "capture";
   const changeAgent = (id: string | undefined, pid: string | undefined) => {
     if (!id || id === who?.id) return;
+    hat.reset();
     setAssignee(id);
     if (pid) setSelected(pid);
     setModel(null);
@@ -128,31 +219,17 @@ function useDestination({ task, part }: Props) {
   const fields: Partial<Answer> = {
     ...(project !== (task ? task.project_id : part.project_id) ? { project: project ?? null } : {}),
     ...(!capture
-      ? { assignee: task || assignee ? who?.id : undefined, model_choice: pickedModel, mode: pickedMode }
+      ? {
+          assignee: task || assignee ? who?.id : undefined,
+          hat: hat.choice,
+          model_choice: pickedModel,
+          mode: pickedMode,
+        }
       : {}),
     // Session starts must not silently ignore a different agent on a core that only accepts task assignees.
     ...(!task && assignee ? { project: project ?? null } : {}),
   };
-  const summary = (
-    <>
-      <span className="apx-cap">{projectName}</span>
-      {!capture && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span className="taskoffer__agent">
-            {who && <AgentAvatar name={who.name} blob={blobOf(who)} size={16} animated={false} />}
-            <span className="apx-cap">{who?.name ?? t("workOffer.nobody")}</span>
-          </span>
-          {who && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="apx-cap">{modelName}</span>
-            </>
-          )}
-        </>
-      )}
-    </>
-  );
+  const summary = <ProposalSummary projectName={projectName} who={who} modelName={modelName} capture={capture} />;
   const controls = (
     <>
       {!capture && (
@@ -180,12 +257,16 @@ function useDestination({ task, part }: Props) {
             size="sm"
             label={t("taskCard.project")}
             value={project}
-            onChange={(v) => setSelected(v ?? null)}
+            onChange={(v) => {
+              hat.reset();
+              setSelected(v ?? null);
+            }}
           />
         )}
       </Row>
       {!capture && (
         <>
+          {hat.control}
           <Row label={t("taskCard.model")}>
             <ModelChoicePicker
               slim
@@ -195,7 +276,7 @@ function useDestination({ task, part }: Props) {
               align="start"
               label={t("taskCard.model")}
               value={model}
-              {...(who?.model_choice ? { inherited: who.model_choice } : {})}
+              {...(hat.inherited ? { inherited: hat.inherited } : {})}
               none={{
                 title: t("composer.agentModel"),
                 desc: t(task ? "taskCard.agentModelDesc" : "composer.agentModelDesc", {
