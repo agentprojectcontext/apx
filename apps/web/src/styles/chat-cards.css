@@ -406,6 +406,15 @@
   gap: 8px;
   color: var(--apx-warning-soft-fg);
 }
+.inputcard__head .inputcard__skip {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 24px;
+  height: auto;
+  padding: 2px 9px;
+  font-size: var(--apx-text-xs);
+  color: var(--apx-fg-muted);
+}
 .inputcard__title {
   flex: 1;
   font-size: var(--apx-text-sm);

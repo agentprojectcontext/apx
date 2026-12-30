@@ -80,6 +80,8 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     const card = page.locator(`[data-question="${second.id}"]`);
     await expect(card).toBeInViewport();
     await expect(card).toContainText(second.prompt);
+    await expect(card.locator(".inputcard__head").getByRole("button", { name: "Omitir" })).toBeVisible();
+    await expect(card.locator(".inputcard__options + div .inputcard__input")).toBeVisible();
     await expect(notices).toHaveCount(0);
     await expect(page.locator(`[data-question="${first.id}"]`)).toContainText(first.prompt);
     await page.screenshot({ path: info.outputPath("phone-card.png") });
@@ -93,6 +95,7 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect(pop).toContainText(first.prompt);
     const choice = pop.locator("section").filter({ hasText: first.prompt }).getByRole("button", { name: "Martes" });
     await choice.hover();
+    await pop.screenshot({ path: info.outputPath("globo.png") });
     await page.screenshot({ path: info.outputPath("quick.png") });
     await choice.click();
     await expect.poll(() => store.inputs.get(first.id)?.answer).toBe("Martes");
@@ -106,10 +109,19 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect(dot).toBeVisible();
     await dot.focus();
     await expect(pop).toContainText(later.prompt);
-    await page.keyboard.press("Escape");
-    await env.client.call("runs.respond", { input: later.id, text: "El menú" });
+    await pop.locator(".inputcard__head").getByRole("button", { name: "Omitir" }).click();
+    await expect.poll(() => store.inputs.get(later.id)?.answer).toBe("(omitida)");
     await expect(dot).toHaveCount(0);
     await expect(draft).toHaveValue("Borrador de prueba");
+    const target = ask("¿A qué hora nos encontramos para revisar las propuestas del equipo?");
+    await dot.hover();
+    await expect(pop).toContainText(target.prompt);
+    await pop.getByRole("button", { name: "Ir a la pregunta" }).click();
+    const opened = page.locator(`[data-question="${target.id}"]`);
+    await expect(opened).toBeInViewport();
+    await expect(opened).toContainText(target.prompt);
+    await opened.getByRole("button", { name: "Omitir" }).click();
+    await expect.poll(() => store.inputs.get(target.id)?.answer).toBe("(omitida)");
   } finally {
     await page.goto("about:blank");
     await env.core.close();
