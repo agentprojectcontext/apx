@@ -12,6 +12,7 @@ export type OfferRefusal =
   | "agent_inactive"
   | "task_closed"
   | "proposal_changed"
+  | "incompatible"
   | "other";
 const KNOWN = new Set<OfferRefusal>([
   "needs_assignee",
@@ -38,6 +39,8 @@ export async function answerOffer(
     showOffer(a.thread, a.message, r.part);
     return { ok: true, part: r.part, ...(r.thread ? { thread: r.thread } : {}), ...(r.say ? { say: r.say } : {}) };
   } catch (e) {
+    if (e instanceof ApxError && e.code === "bad_request" && e.message === "invalid params")
+      return { ok: false, reason: "incompatible", final: true };
     const said = e instanceof ApxError ? (e.detail as { reason?: unknown } | undefined)?.reason : undefined;
     const reason = typeof said === "string" && KNOWN.has(said as OfferRefusal) ? (said as OfferRefusal) : "other";
     return { ok: false, reason, final: e instanceof ApxError };

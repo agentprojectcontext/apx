@@ -52,8 +52,8 @@ function useAnswer({ part, thread, message, task }: Props) {
       offer: part.offer_id,
       proposal_updated_at: task?.updated_at,
       choice,
-      deliver: true,
-      preference: preference === "start" && choice === "here" ? "here" : preference,
+      ...(choice === "here" ? { deliver: true } : {}),
+      ...(preference === "start" && choice !== "discard" ? { remember: true } : { preference }),
     };
     const intent = JSON.stringify(params);
     if (attempt.current?.intent !== intent) attempt.current = { intent, key: secureRequestKey() };
@@ -118,7 +118,11 @@ function useDestination({ task, part }: Props) {
   };
   const fields: Partial<Answer> = {
     ...(project !== (task ? task.project_id : part.project_id) ? { project: project ?? null } : {}),
-    ...(!capture ? { assignee: who?.id, model_choice: pickedModel, mode: pickedMode } : {}),
+    ...(!capture
+      ? { assignee: task || assignee ? who?.id : undefined, model_choice: pickedModel, mode: pickedMode }
+      : {}),
+    // Session starts must not silently ignore a different agent on a core that only accepts task assignees.
+    ...(!task && assignee ? { project: project ?? null } : {}),
   };
   const ceiling = place?.autonomy;
   const shownMode =

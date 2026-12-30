@@ -86,7 +86,14 @@ for (const width of [1280, 390]) {
       await expectAlignedProposal(trip);
       await trip.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-session-${width}.png`) });
+      const startRequest = page.waitForRequest("**/rpc/offers.answer");
       await trip.getByRole("button", { name: "Nueva sesión" }).click();
+      expect((await startRequest).postDataJSON()).toEqual({
+        thread: "home",
+        message: expect.any(String),
+        offer: expect.any(String),
+        choice: "start",
+      });
       const openSession = trip.getByRole("button", { name: "Abrir sesión" });
       await expect(openSession).toBeVisible();
       await expect(trip.getByText("Se inició en su propia sesión")).toBeVisible();

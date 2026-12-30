@@ -46,6 +46,7 @@ export const enCards = {
   "workOffer.error.agent_inactive": "The agent that would do this is no longer active.",
   "workOffer.error.task_closed": "This task was already closed.",
   "workOffer.error.proposal_changed": "This task changed since it was offered. Read it again before you start it.",
+  "workOffer.error.incompatible": "This version of APX couldn’t apply your choices. Update APX and reopen the card.",
   "workOffer.error.other": "That didn't work. Try again.",
   "workOffer.settings.title": "Work apart from Home",
   "workOffer.settings.lead":
