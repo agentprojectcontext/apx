@@ -66,6 +66,7 @@ export function isAgentEvent(thread: ChatThread, message: Message): boolean {
   if (message.author.kind !== "agent") return false;
   if (!message.parts.some((part) => part.type !== "subthread")) return false;
   return (
+    Boolean(message.author.from_home) ||
     message.parts.some((part) => part.type === "text" && part.response) ||
     (Boolean(thread.agent_ids[0]) && message.author.id !== thread.agent_ids[0])
   );

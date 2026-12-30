@@ -62,6 +62,7 @@ import { PHONE_DICTATION_NEWS } from "./phone-dictation.ts";
 import { PHONE_NODE_NEWS } from "./phone-node.ts";
 import { PHONE_PRIVACY_NEWS } from "./phone-privacy.ts";
 import { PORTABLE_VOICE_NEWS } from "./portable-voice.ts";
+import { PROJECT_FOLLOWUP_NEWS } from "./project-followup.ts";
 import { PROJECT_HATS_NEWS } from "./project-hats.ts";
 import { PUBLIC_ARTIFACTS_NEWS } from "./public-artifacts.ts";
 import { QUEUED_MESSAGES_NEWS } from "./queued-messages.ts";
@@ -335,6 +336,7 @@ export const NEWS: readonly NewsEntry[] = [
   MCP_CONTEXT_NEWS,
   EVENT_MUTE_NEWS,
   CHAT_CONTINUATIONS_NEWS,
+  PROJECT_FOLLOWUP_NEWS,
   SUBPROJECTS_NEWS,
   ROOM_HANDOFF_NEWS,
   HOME_CHANNEL_SWITCH_NEWS,

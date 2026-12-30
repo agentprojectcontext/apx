@@ -7,6 +7,7 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { strictApproval } from "../domain/approvals.ts";
 import { canReadChat } from "../domain/chat-access.ts";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
+import { canFollowUpFromHome, projectSession } from "../domain/project-followup.ts";
 import { type ProjectRecord, worksIn } from "../domain/projects.ts";
 import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
@@ -274,12 +275,31 @@ export function agentTools(store: Store): Tool[] {
     }),
     defineTool({
       name: "list_sessions",
-      description: "Sessions this thread opened with other agents: name, agent, state and what it last said.",
-      args: z.object({}),
+      description:
+        "List sessions opened here. From Home, give a project name or ID to find its eligible chats, including archived ones, before using continue_session.",
+      args: z.object({ project: z.string().min(1).max(500).optional().describe("project name or ID (Home only)") }),
       effect: "none",
       deadlineMs: 5_000,
       title: () => "Looked up sessions",
-      async run(_a, ctx) {
+      async run(a, ctx) {
+        if (a.project) {
+          if (!canFollowUpFromHome(ctx.agent, ctx.thread.id)) return "Project chat lookup is available only from Home.";
+          const project = projectOf(store, a.project, ctx.agent);
+          if (typeof project === "string") return project;
+          const rows = store.threads
+            .list({ project_id: project.id, include_archived: true, limit: null })
+            .filter((thread) => projectSession(store, thread) && canReadChat(store, ctx.agent, thread))
+            .slice(0, 40)
+            .map((thread) => ({
+              id: thread.id,
+              title: thread.title,
+              state: thread.state,
+              archived: !!thread.archived,
+            }));
+          return rows.length
+            ? fromTeam("project_sessions", {}, JSON.stringify(rows))
+            : "No eligible chats in this project.";
+        }
         const rows = store.threads.sessions(ctx.thread.id).map((t) => {
           const who = store.agents.get(t.agent_ids[0] ?? "")?.name ?? t.agent_ids[0];
           return `- ${t.session ?? t.id} · ${who} · ${t.state}${t.preview ? ` · ${t.preview.slice(0, 120)}` : ""}`;
@@ -348,11 +368,7 @@ function homeSession(store: Store, ctx: ToolContext, work: HomeWork, brief: stri
 }
 
 /** Working for the owner, a session of another of the owner's chats, by its id, when this agent may read it. */
-export function readableSession(
-  store: Store,
-  ctx: { agent: AgentRecord; thread: Thread },
-  id: string,
-): Thread | undefined {
+function readableSession(store: Store, ctx: { agent: AgentRecord; thread: Thread }, id: string): Thread | undefined {
   const sub = store.threads.get(id);
   if (!sub?.parent_id || sub.id === ctx.thread.id || !worksForOwner(store, ctx.thread)) return undefined;
   return canReadChat(store, ctx.agent, sub) ? sub : undefined;

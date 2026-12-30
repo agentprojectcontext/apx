@@ -1020,6 +1020,7 @@ export const es: Record<Key, string> = {
   agentProgress: "Avance de {name}",
   agentResponse: "Respuesta de {name}",
   agentMessage: "Mensaje de {name}",
+  agentFromHome: "{name} · Desde Home",
   runQueued: "En cola",
   runSubmitted: "Enviado",
   runWorking: "Trabajando",

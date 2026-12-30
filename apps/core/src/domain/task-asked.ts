@@ -76,7 +76,7 @@ function relayedFrom(store: Store, run: RunRecord): string[] {
   const parent = (id: string) => store.runs.get(id)?.parent_run_id ?? [];
   switch (o?.kind) {
     case "agent":
-      return outsideAgent(o.id) || o.task_assignment ? [] : [o.run_id];
+      return outsideAgent(o.id) || o.task_assignment || o.session_followup ? [] : [o.run_id];
     case "delegation_result":
       return [parent(o.run_id)].flat();
     case "delegation_results":

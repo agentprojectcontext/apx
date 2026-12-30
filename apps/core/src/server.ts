@@ -44,7 +44,7 @@ import { adoptAccountName, ownerIdentity } from "./domain/owner.ts";
 import { lineage } from "./domain/projects.ts";
 import { parseRef } from "./domain/refs.ts";
 import { TERMINAL } from "./domain/runs.ts";
-import { seed } from "./domain/seed.ts";
+import { HOME_THREAD_ID, seed } from "./domain/seed.ts";
 import { createStore } from "./domain/store.ts";
 import { announceRelease } from "./domain/whats-new.ts";
 import { createAlarms } from "./engine/alarms.ts";
@@ -606,9 +606,16 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       params,
       {
         actor: as.owner ? "human" : "agent",
+        sessionFollowup: as.sessionFollowup,
         agent: { id: as.run.agent_id, run_id: as.run.id, thread_id: as.run.thread_id, call_id: as.callId },
       },
-      `tool:${as.run.id}:${as.callId}:${randomUUID()}`,
+      as.sessionFollowup &&
+        as.run.thread_id === HOME_THREAD_ID &&
+        params &&
+        typeof params === "object" &&
+        "thread" in params
+        ? `continue-session:${String(params.thread)}`
+        : `tool:${as.run.id}:${as.callId}:${randomUUID()}`,
     );
   const mcp = createMcp({
     store,

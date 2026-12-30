@@ -24,7 +24,10 @@ export function AgentEventCard({
   const theme = useTheme();
   const s = useStyles();
   const response = responseOf(message);
-  const title = t(response ? responseTitle(response) : "agentMessage", { name });
+  const fromHome = message.author.kind === "agent" ? message.author.from_home : undefined;
+  const title = t(response ? responseTitle(response) : fromHome ? "agentFromHome" : "agentMessage", {
+    name: fromHome?.name ?? name,
+  });
   return (
     <CompactRow
       title={title}

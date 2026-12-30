@@ -8,6 +8,7 @@ import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { ownerAcceptsSession } from "../domain/owner-yes.ts";
 import { OWNER_ID } from "../domain/persons.ts";
+import { canFollowUpFromHome } from "../domain/project-followup.ts";
 import { engineOf } from "../domain/refs.ts";
 import { type Attachment, type Origin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
@@ -35,6 +36,7 @@ import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
 import { reactionHandlers } from "./owner-reactions.ts";
 import { attachedFiles, postWords } from "./post-words.ts";
+import { sendProjectFollowup } from "./project-followup.ts";
 import { fitsAnswer, questionOf } from "./question-answer.ts";
 
 /** Said to the owner who writes in a task's chat that no longer goes on (DECISIONS.md#d-355). */
@@ -495,6 +497,15 @@ export function threadHandlers(
         });
       const { agent, thread: target } = threadAgent(thread);
       if (isHatRecord(store, target)) throw conflict(HAT_RECORD);
+      if (ctx.sessionFollowup && ctx.agent) {
+        const sender = ownerAgentOf(store, ctx);
+        const legacy = target.kind === "code" && target.engine && target.parent_id === ctx.agent.thread_id;
+        if (sender && canFollowUpFromHome(sender, ctx.agent.thread_id) && !legacy)
+          return sendProjectFollowup(store, engine, ctx, target, agent, text);
+        if (!legacy) throw unauthorized("This chat is not a session opened from here");
+        if (target.archived || target.state === "canceled")
+          throw conflict("This chat was archived or stopped; the owner must continue it first");
+      }
       if (continue_run) {
         if (ctx.actor !== "human" || ctx.client || ctx.channel)
           throw unauthorized("only the owner can continue a stopped delegated session");

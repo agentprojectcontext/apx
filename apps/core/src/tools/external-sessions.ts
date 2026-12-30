@@ -1,6 +1,7 @@
 import { DEFAULT_AUTONOMY, ModelRef, type Thread, WritePolicy } from "@apx/protocol";
 import { z } from "zod";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
+import { canFollowUpFromHome, projectSession } from "../domain/project-followup.ts";
 import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
 import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
@@ -8,7 +9,6 @@ import type { Store } from "../domain/store.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
 import { movedSession, sessionOf } from "../engine/delegation.ts";
 import { workerNamed } from "../engine/hats.ts";
-import { readableSession } from "./agents.ts";
 import {
   acceptTaskCard,
   cardReplaced,
@@ -310,25 +310,33 @@ export function externalSessionTools(store: Store): Tool[] {
     defineTool({
       name: "continue_session",
       description:
-        "Send a message to an external-engine chat this chat opened (list_sessions), keeping its conversation and folder. Never start a new one to continue.",
+        "Continue a session in place. From Home, find the chat with list_sessions(project), then use its exact ID when the owner asked to continue it. Otherwise use a code session opened here (list_sessions).",
       args: z.object({
-        session: z.string().min(1).max(60).describe("its id or name (list_sessions)"),
+        session: z.string().min(1).max(60).describe("the chat ID, or a local session name (list_sessions)"),
         task: z.string().min(1).max(50_000),
       }),
       effect: "external",
-      // The same policy as starting one (DECISIONS.md#d-266); the chat keeps the folder and write it was given.
       confirm: "untrusted",
       deadlineMs: 15_000,
-      // Offered only once this chat opened an external chat: a tool every turn would carry for nothing.
-      when: (thread) => store.threads.sessions(thread.id).some((t) => t.kind === "code" && Boolean(t.engine)),
+      when: (thread) =>
+        thread.kind === "home" || store.threads.sessions(thread.id).some((t) => t.kind === "code" && Boolean(t.engine)),
       title: (a) => `Continued session ${String(a.session ?? "").slice(0, 60)}`,
       async run(a, ctx) {
-        const sub = sessionOf(store, ctx.thread.id, a.session) ?? readableSession(store, ctx, a.session);
-        if (!sub) return `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+        const local = sessionOf(store, ctx.thread.id, a.session);
+        const home = canFollowUpFromHome(ctx.agent, ctx.thread.id);
+        const sub = local ?? (home ? store.threads.get(a.session) : undefined);
+        if (!sub)
+          return home
+            ? `refused: no session "${a.session}". Use list_sessions with the project to find existing chats, including archived ones. If no chat can be recovered, use start_session once if the owner asked for a replacement.`
+            : `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+        if (!local && !projectSession(store, sub))
+          return "refused: this chat can't be continued from Home. Do not open a replacement to bypass that boundary.";
         const gone = movedSession(store, sub);
         if (gone) return gone;
-        if (sub.kind !== "code" || !sub.engine) return `refused: "${a.session}" is not an external-engine chat`;
+        if (local && (sub.kind !== "code" || !sub.engine))
+          return `refused: "${a.session}" is not an external-engine chat`;
         const sent = await ctx.call("threads.send", { thread: sub.id, text: a.task });
+        if (!local) return JSON.stringify({ thread: sub.id, run: sent.run.id, state: sent.run.state });
         ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === sub.id, {
           type: "subthread",
           thread_id: sub.id,

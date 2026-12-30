@@ -1014,6 +1014,7 @@ export const en = {
   agentProgress: "Progress from {name}",
   agentResponse: "Response from {name}",
   agentMessage: "Message from {name}",
+  agentFromHome: "{name} · From Home",
   runQueued: "Queued",
   runSubmitted: "Sent",
   runWorking: "Working",

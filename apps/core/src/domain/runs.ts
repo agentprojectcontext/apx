@@ -32,6 +32,7 @@ export type Origin =
       on_task?: string;
       /** The brief that opens a session of the owner's: their chat from now on, not a request to report on. */
       owner_session?: true;
+      session_followup?: true;
       /** That brief was written in a turn that read outside content: it reaches the session as untrusted. */
       outside?: true;
     }
@@ -167,6 +168,7 @@ export const runsOnComputer = (o: Origin): boolean => {
     case "channel":
       return o.role === "owner";
     case "agent":
+      if (o.session_followup) return false;
       return o.id !== "external" && !o.id.startsWith("client:");
     default:
       return false;
@@ -258,7 +260,7 @@ export function chromeReach(o: Origin | undefined, task: TaskOrigin, at: ReachLo
       case "input_answer":
         return up(at.inputRun(o.input_id));
       case "agent":
-        if (outsideAgent(o.id)) return undefined;
+        if (outsideAgent(o.id) || o.session_followup) return undefined;
         return o.task_assignment ? asTask(up(o.run_id)) : up(o.run_id);
       case "delegation_result":
         return up(at.run(o.run_id)?.parent_run_id);

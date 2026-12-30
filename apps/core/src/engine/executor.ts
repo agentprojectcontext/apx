@@ -438,7 +438,13 @@ export function createExecutor(o: ExecutorOptions): Executor {
       callId,
       upsertPart: display.upsert,
       call: async (method, params) => {
-        const result = await o.call(method, params, { run, callId });
+        const result = await o.call(method, params, {
+          run,
+          callId,
+          ...(name === "continue_session" && method === "threads.send"
+            ? { sessionFollowup: { outside: untrusted && !approved } }
+            : {}),
+        });
         task = taskTouched(store, thread, method, params, result) ?? task;
         passed = wordsPassed(method, result) ?? passed;
         return result;

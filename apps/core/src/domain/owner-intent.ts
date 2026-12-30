@@ -216,6 +216,13 @@ export function asksSeparateWork(words: string[], otherAgents: string[]): boolea
   return false;
 }
 
+// Explicit continuation of an existing chat, not a suggestion or a request to start separate work.
+const CONTINUE_CHAT =
+  /^(?:(?:when you can|cuando puedas)(?: (?:do|hacer) a2a)? )?(?:please )?(?:retoma|reanuda|continua|segui|desarchiva|manda|envia|avisa|continue|resume|unarchive|send)~?(?: \S+){0,6} (?:chats?|sesion(?:es)?|hilos?|sessions?|threads?)(?![\w-])/u;
+
+export const asksToContinueSession = (text: string): boolean =>
+  !/^\s*[>¿?]/u.test(text) && clausesOf(text.replace(QUOTED, " , ")).some((clause) => unnegated(clause, CONTINUE_CHAT));
+
 // --- Stopping a task and letting it go on ----------------------------------------------------------------------------
 
 export type HoldAsk = "go_on" | "stop";

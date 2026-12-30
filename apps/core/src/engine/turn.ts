@@ -192,7 +192,7 @@ export type ToolCall = <M extends MethodName>(
   method: M,
   params: Params<M>,
   /** `owner`: the call acts for the owner, who just approved this very tool call (see ToolContext.callAsOwner). */
-  as: { run: RunRecord; callId: string; owner?: boolean },
+  as: { run: RunRecord; callId: string; owner?: boolean; sessionFollowup?: { outside: boolean } },
 ) => Promise<Result<M>>;
 
 export type Turn = {

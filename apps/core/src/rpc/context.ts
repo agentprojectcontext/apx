@@ -19,6 +19,8 @@ export type CallContext = {
   device?: { id: string; name: string } | undefined;
   /** Set when an agent's tool calls a method in-process: which agent, in which run, thread and tool call. */
   agent?: { id: string; run_id: string; thread_id: string; call_id?: string | undefined } | undefined;
+  /** Core-only proof that continue_session made this call, with its observation boundary. */
+  sessionFollowup?: { outside: boolean } | undefined;
   /**
    * Internal Flow admission: the event (or, with `graph`, one step of its pinned revision) and its run commit
    * together. Never accepted from a transport.

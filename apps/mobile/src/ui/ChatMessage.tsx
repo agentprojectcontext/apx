@@ -146,6 +146,7 @@ export function ChatMessage({
   const mailContext = useMemo(() => ({ client, messageId: message.id }), [client, message.id]);
   const author = message.author;
   const mine = author.kind === "user";
+  const homeFollowup = author.kind === "agent" && author.from_home;
   const folded = chipFold(message.parts);
   const tools = message.parts.filter((part) => part.type === "tool").filter((part) => !folded.calls.has(part.call_id));
   const agent = author.kind === "agent" ? agents.find((one) => one.id === author.id) : undefined;
@@ -500,11 +501,16 @@ export function ChatMessage({
           <View style={[s.metaRow, { marginLeft: author.kind === "person" ? 40 : 6 }]}>
             {(thread?.engine === "claude" || thread?.engine === "codex") && message.run_id ? (
               <EngineIcon engine={thread.engine} size={16} />
-            ) : agent ? (
+            ) : agent && !homeFollowup ? (
               <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={16} />
             ) : null}
             <Text numberOfLines={1} style={[s.meta, { flexShrink: 1 }]}>
-              {[name, message.model, fellBack ? t("modelFallback") : undefined, clock(message.created_at)]
+              {[
+                homeFollowup ? undefined : name,
+                message.model,
+                fellBack ? t("modelFallback") : undefined,
+                clock(message.created_at),
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </Text>

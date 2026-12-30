@@ -191,6 +191,8 @@ export const Author = z.discriminatedUnion("kind", [
     schemaFields({
       kind: () => z.literal("agent"),
       id: () => Id,
+      /** An authenticated follow-up sent by the owner’s assistant from Home. */
+      from_home: () => z.object({ name: z.string() }).optional(),
     }),
   ),
   z.object(

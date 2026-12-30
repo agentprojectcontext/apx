@@ -180,6 +180,31 @@ test("an agent's turn shows its skills, the picture forming, the page and the ch
   expect(ui.getByLabelText(t("deliveryRead"))).toBeTruthy();
 });
 
+test("a project follow-up shows its original Home sender even when not on this device's agent list", async () => {
+  const ui = await render(
+    <ChatMessage
+      message={{
+        id: "relay",
+        thread_id: "project",
+        seq: 1,
+        created_at: "2026-01-01T00:00:00Z",
+        author: { kind: "agent", id: "superagent", from_home: { name: "Office helper" } },
+        parts: [{ type: "text", text: "Check the project notes." }],
+      }}
+      agents={[]}
+      thread={{ kind: "code", agent_ids: ["superagent"] }}
+      respond={async () => {}}
+    />,
+  );
+  const caption = t("agentFromHome", { name: "Office helper" });
+  const toggle = () => ui.getByRole("button", { name: caption });
+  expect(ui.getByText("Check the project notes.")).toBeTruthy();
+  await fireEvent.press(toggle());
+  expect(ui.queryByText("Check the project notes.")).toBeNull();
+  await fireEvent.press(toggle());
+  expect(ui.getByText("Check the project notes.")).toBeTruthy();
+});
+
 test("computer use reads as one thing while the agent works on it", async () => {
   const message = {
     ...turn,

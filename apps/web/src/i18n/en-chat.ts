@@ -16,6 +16,7 @@ export const enChat = {
   "chat.modelRequested": "Requested:",
   "chat.modelEngineDefault": "{engine} default",
   "chat.agentMessage": "Message from {name}",
+  "chat.agentFromHome": "{name} · From Home",
   "chat.answeredAbove": "{name} answered above",
   "chat.seeAnswer": "See the answer",
   "chat.plan": "Plan",
