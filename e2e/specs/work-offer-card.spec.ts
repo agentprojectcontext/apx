@@ -5,6 +5,7 @@ import path from "node:path";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { tempDir } from "../../apps/core/src/testkit/platform.ts";
 import { expect, openSettings, test } from "./kit.ts";
+import { expectAlignedProposal } from "./proposal-alignment.ts";
 
 /** What the super-agent reaches for on each thing the owner says in Home. */
 const reaches: Record<string, [string, Record<string, unknown>]> = {
@@ -82,6 +83,7 @@ for (const width of [1280, 390]) {
       await trip.getByRole("button", { name: "Cambiar opciones" }).click();
       await expect(trip.getByRole("combobox", { name: "Proyecto", exact: true })).toBeVisible();
       await trip.screenshot({ path: info.outputPath(`session-panel-${width}.png`) });
+      await expectAlignedProposal(trip);
       await trip.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-session-${width}.png`) });
       await trip.getByRole("button", { name: "Nueva sesión" }).click();

@@ -622,3 +622,49 @@
 .apx-agentgrid__more:hover {
   color: var(--apx-fg);
 }
+
+/* Compact definition lists: a common text axis for select, date and read-only values. */
+.apx-field-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--apx-space-1) var(--apx-space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--apx-text-sm);
+}
+.apx-field-list > dt {
+  color: var(--apx-fg-muted);
+}
+.apx-field-list > dd {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+}
+.apx-field-list .apx-datewrap {
+  width: 100%;
+}
+.apx-field-list .apx-field {
+  gap: var(--apx-space-1);
+  padding-inline-start: var(--apx-space-1);
+  height: auto;
+}
+.apx-field-list .apx-field-list__fixed {
+  cursor: default;
+  background: transparent;
+  border-color: transparent;
+}
+.apx-field-list .apx-field .apx-select__icon,
+.apx-field-list .apx-select__icon > svg,
+.apx-field-list .apx-datefield__icon {
+  width: var(--apx-icon-md);
+  height: var(--apx-icon-md);
+}
+.apx-field-list .apx-select__icon > svg {
+  color: var(--apx-fg-subtle);
+}
+.apx-field-list :is(.apx-select__value, .apx-datefield__text) {
+  padding-block: var(--apx-space-1);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-wrap: balance;
+}

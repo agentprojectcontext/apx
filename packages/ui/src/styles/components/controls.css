@@ -1,5 +1,6 @@
 /* Words centred by their capitals: a font's own space above and below differs in each system. */
-.apx-cap {
+.apx-cap,
+.apx-field-list :is(.apx-select__value, .apx-datefield__text) {
   display: block;
   text-box: trim-both cap alphabetic;
 }
