@@ -20,6 +20,8 @@ type Take = {
   state: Exclude<State, "idle">;
   send: boolean;
   drafts: string[];
+  tiny: boolean;
+  localOnly: boolean;
   index: number;
   listening: boolean;
   live: boolean;
@@ -50,6 +52,14 @@ export function useDictation(
   const [heard, setHeard] = useState("");
   const [pendingWindow, setPendingWindow] = useState<number | null>(null);
   const current = useRef<Take | undefined>(undefined);
+  const connected = useRef(online);
+  connected.current = online;
+  useEffect(() => {
+    const take = current.current;
+    if (online || !take?.tiny) return;
+    take.localOnly = true;
+    take.cancelFinal.abort();
+  }, [online]);
   const deliver = useRef(onWords);
   deliver.current = onWords;
 
@@ -98,9 +108,10 @@ export function useDictation(
     setHeard("");
     setState("idle");
     const finish = (take: Take) => {
-      if (take.failed) return problem(take, "error");
+      if (take.failed && !take.tiny) return problem(take, "error");
       const final = words(take);
-      if (reset(take) && final) deliver.current(final, take.send);
+      const draftOnly = take.tiny && (take.failed || take.localOnly || !connected.current);
+      if (reset(take) && final) deliver.current(final, take.send && !draftOnly);
     };
     const listener = nativeDictation?.addListener("words", (event: DictationWords) => {
       const take = current.current;
@@ -115,6 +126,12 @@ export function useDictation(
         return;
       }
       const index = take.index;
+      if (event.state === "local") {
+        if (!take.tiny) return;
+        take.drafts[index] = event.text.trim();
+        take.preview.update(words(take));
+        return;
+      }
       if (event.state === "speech") {
         setPendingWindow(index);
         return;
@@ -147,6 +164,11 @@ export function useDictation(
       }
       // Reserve a separate slot now: a correction cannot overwrite the next live sentence.
       take.index++;
+      if (take.tiny) {
+        if (event.text?.trim()) take.drafts[index] = event.text.trim();
+        else if (take.drafts[index]) take.failed = true;
+        take.preview.update(words(take));
+      }
       if (event.state === "end") {
         clearTimeout(take.timer);
         take.ended = true;
@@ -154,10 +176,17 @@ export function useDictation(
         take.cancelLive.abort();
         take.preview.flush();
         setState("transcribing");
+        if (take.tiny) {
+          // No late result can revise the editor once the local draft has been handed back.
+          take.timer = setTimeout(() => {
+            take.failed = true;
+            finish(take);
+          }, STOP_TIMEOUT);
+        }
       }
       take.queue = take.queue.then(async () => {
         if (current.current !== take) return;
-        if (data) {
+        if (data && !take.localOnly && (!take.tiny || connected.current)) {
           try {
             const result = await take.client
               .withSignal(take.cancelFinal.signal)
@@ -206,9 +235,10 @@ export function useDictation(
     void nativeDictation?.stop(take.session).catch(() => problem(take, "error"));
   };
 
-  const start = async () => {
+  const tiny = Platform.OS === "android" && !!nativeDictation?.hasTiny;
+  const start = async (localOnly: boolean) => {
     if (current.current) return;
-    if (Platform.OS === "android" && !online) return Alert.alert(t("dictate"), t("dictationOffline"));
+    if (Platform.OS === "android" && !online && !tiny) return Alert.alert(t("dictate"), t("dictationOffline"));
     if (!nativeDictation) return Alert.alert(t("dictate"), t("dictationUnavailable"));
     const take: Take = {
       session: ++nextSession,
@@ -218,9 +248,11 @@ export function useDictation(
       state: "starting",
       send: false,
       drafts: [],
+      tiny,
+      localOnly: tiny && (localOnly || !online),
       index: 0,
       listening: false,
-      live: true,
+      live: !tiny,
       ended: false,
       failed: false,
       queue: Promise.resolve(),
@@ -264,5 +296,12 @@ export function useDictation(
       problem(take, "error");
     }
   };
-  return { state, heard, waiting: pendingWindow !== null, start, stop };
+  return {
+    state,
+    heard,
+    waiting: pendingWindow !== null,
+    start: () => start(false),
+    startLocal: tiny ? () => start(true) : undefined,
+    stop,
+  };
 }

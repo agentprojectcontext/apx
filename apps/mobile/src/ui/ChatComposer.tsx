@@ -81,6 +81,7 @@ export function ChatComposer({
     heard: string;
     waiting?: boolean;
     start: () => void;
+    startLocal?: (() => void) | undefined;
     /** Stops and waits for final words. If asked to send, sends text only. */
     stop: (send?: boolean) => void;
   };
@@ -210,6 +211,8 @@ export function ChatComposer({
             accessibilityLabel={t(micLabel)}
             accessibilityState={{ disabled: micBusy, busy: micBusy }}
             disabled={micBusy}
+            accessibilityHint={!talking && voice.startLocal ? t("dictateLocal") : undefined}
+            onLongPress={voice.startLocal}
             onPress={recording ? () => voice.stop() : voice.start}
             hitSlop={6}
             style={[s.round, s.filled, recording && { backgroundColor: theme.danger }]}
