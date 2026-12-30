@@ -16,6 +16,7 @@ import { keptMode } from "./engine/hats.ts";
 import { badRequest, conflict, errorMessage, notFound } from "./errors.ts";
 import { flowEngineOf } from "./flow-ai-step.ts";
 import { ADDS_ONLY, createFlowGraphExecutor } from "./flow-graph-executor.ts";
+import { nativeHook, signedBody } from "./flow-inbound.ts";
 import { type FlowOutside, flowOutwardIssues } from "./flow-outward.ts";
 import type { FlowHttpDeps, FlowNotifier } from "./flow-outward-steps.ts";
 import { createFlowTests, flowEventOf, shownHeaders } from "./flow-tests.ts";
@@ -220,6 +221,7 @@ export function createFlows(deps: {
       throw new FlowBindingChanged("Flow graph binding changed");
   };
   const tests = createFlowTests({
+    http: deps.http,
     store,
     timers,
     now: () => api.now(),
@@ -478,14 +480,18 @@ export function createFlows(deps: {
       // A schedule Flow has no address: a POST to it is as unknown as one to no Flow.
       if (!found?.enabled || store.flowGraphs.trigger(found.id) === "schedule") return;
       const id = found.id;
-      const published = store.flowGraphs.get(id).published;
+      const { published, publishedRevision } = store.flowGraphs.get(id);
+      const native = nativeHook(published);
       return {
         id: `flow:${id}`,
+        queryKey: native?.queryKey,
+        signedBody: signedBody(native, found.projectId, deps.http),
         methods: published ? hookMethods(published) : ["POST"],
         authorize: () => true,
         async handle(request, signal) {
           if (signal.aborted) return { status: 503 };
-          const event = flowEventOf(request);
+          if (store.flowGraphs.get(id).publishedRevision !== publishedRevision) return { status: 409 };
+          const event = flowEventOf(request, native);
           if ("status" in event) return event;
           if (signal.aborted) return { status: 503 };
           try {

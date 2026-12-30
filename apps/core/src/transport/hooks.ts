@@ -21,7 +21,9 @@ export type PublicRoute = {
   /** A bounded, non-secret identifier used for rate limiting, never a URL or token. */
   id: string;
   methods: readonly string[];
-  authorize(headers: Record<string, string>): boolean;
+  queryKey?: string | undefined;
+  signedBody?: ((req: HookRequest) => boolean) | undefined;
+  authorize(headers: Record<string, string>, method?: string, query?: string): boolean;
   handle(request: HookRequest, signal: AbortSignal): Promise<HookResponse>;
 };
 export type PublicRoutes = (path: string) => PublicRoute | undefined;
@@ -161,7 +163,7 @@ function handler(o: PublicListenerOptions) {
     const headers = Object.fromEntries(
       Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : (v ?? "")]),
     );
-    if (!route.authorize(headers)) return answer(res, { status: 401 });
+    if (!route.authorize(headers, req.method, publicQuery(req.url ?? ""))) return answer(res, { status: 401 });
     active++;
     activeByRoute.set(route.id, (activeByRoute.get(route.id) ?? 0) + 1);
     const controller = new AbortController();

@@ -137,6 +137,8 @@ export function flowOutwardIssues(
         node.id,
         node.mode === "read" ? "There is no such database in the project" : "Its folder is not in the project",
       );
+    if (node.kind === "webhook" && node.native?.signature && !outside?.secret(node.native.signature.secret, project))
+      add("secret_missing", node.id, "Choose a signing key from Variables");
     if (node.kind === "notify" && !notifyDestination(store, node))
       add("destination_unavailable", node.id, "Pick a channel and someone on it, or one of its rooms");
     if (node.kind === "cmd")

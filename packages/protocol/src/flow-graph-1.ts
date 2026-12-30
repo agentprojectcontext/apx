@@ -156,6 +156,23 @@ export function webhookStep(context: StepContext) {
       schemaFields({
         ...Base,
         kind: () => z.literal("webhook"),
+        native: () =>
+          z
+            .object({
+              queryKey: z
+                .string()
+                .regex(/^[a-zA-Z0-9_.-]{1,80}$/)
+                .optional(),
+              signature: z
+                .object({
+                  header: z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),
+                  secret: z.string().regex(/^secret:\/\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/),
+                })
+                .strict()
+                .optional(),
+            })
+            .strict()
+            .optional(),
         methods: () =>
           z
             .array(FlowHookMethod)
