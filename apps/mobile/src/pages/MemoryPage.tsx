@@ -3,6 +3,7 @@ import { Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } f
 import { listWhen } from "../format";
 import type { Memory, MemoryQuery, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import { confirmation } from "../ui/ConfirmSheet";
 import { Icon } from "../ui/Icon";
 import {
   BottomSheet,
@@ -70,7 +71,7 @@ export function MemoryPage({ data, actions }: { data: Workspace; actions: Memory
       : (data.agents.find((a) => a.id === memory.author_agent)?.name ?? t("agent"));
   const remove = useCallback(
     (memory: Memory) =>
-      Alert.alert(t("memDelete"), t("memDeleteAsk"), [
+      confirmation.ask(t("memDelete"), t("memDeleteAsk"), [
         { text: t("cancel"), style: "cancel" },
         {
           text: t("delete"),

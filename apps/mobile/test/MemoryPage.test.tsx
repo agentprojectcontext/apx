@@ -4,6 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { emptyWorkspace, type Memory, type Workspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { type MemoryActions, MemoryPage } from "../src/pages/MemoryPage";
+import { confirmation } from "../src/ui/ConfirmSheet";
 import { deferred } from "./transport.test-support";
 
 const note: Memory = {
@@ -114,9 +115,9 @@ test("saving failure keeps the draft open, reports the error and lets the owner 
   await ui.unmount();
 });
 
-test("deleting a note waits for native confirmation and updates the list only after the action succeeds", async () => {
+test("deleting a note waits for APX confirmation and updates the list only after the action succeeds", async () => {
   const api = actions();
-  const alert = jest.spyOn(Alert, "alert");
+  const alert = jest.spyOn(confirmation, "ask");
   const ui = await mount(api);
   await act(() => jest.advanceTimersByTimeAsync(0));
   await fireEvent.press(ui.getByLabelText(t("memDelete")));

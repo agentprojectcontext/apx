@@ -4,6 +4,7 @@ import type { TakeResult } from "../hooks/taskChat";
 import type { TaskDetail } from "../hooks/useTaskDetail";
 import type { Task, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
+import { confirmation } from "../ui/ConfirmSheet";
 import { Icon, type IconName } from "../ui/Icon";
 import { BottomSheet, ListRow, Toggle } from "../ui/kit";
 import { useTheme } from "../ui/theme";
@@ -45,7 +46,7 @@ export function closeChoices(task: Task): CloseChoice[] {
 /** Closing asks first (it leaves the board); reopening does not. */
 export function confirmClose(task: Task, choice: CloseChoice, go: () => void) {
   if (choice.state === "open") return go();
-  Alert.alert(t(choice.label), t("tkCloseAsk", { title: task.title }), [
+  confirmation.ask(t(choice.label), t("tkCloseAsk", { title: task.title }), [
     { text: t("cancel"), style: "cancel" },
     { text: t(choice.label), style: choice.state === "done" ? "default" : "destructive", onPress: go },
   ]);
@@ -58,7 +59,7 @@ export const stopWaiting = async (actions: TaskActions, task: Task): Promise<voi
 };
 
 export function confirmDelete(task: Task, go: () => void) {
-  Alert.alert(t("tkDelete"), t("tkDeleteAsk", { title: task.title }), [
+  confirmation.ask(t("tkDelete"), t("tkDeleteAsk", { title: task.title }), [
     { text: t("cancel"), style: "cancel" },
     { text: t("delete"), style: "destructive", onPress: go },
   ]);

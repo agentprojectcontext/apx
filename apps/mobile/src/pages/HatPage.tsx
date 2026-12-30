@@ -3,6 +3,7 @@ import { Alert, Text, View } from "react-native";
 import { type Call, type HatForm, readHat, setHatIn } from "../hats/hats";
 import type { HatsRead } from "../hats/useHats";
 import { type Key, t } from "../i18n";
+import { confirmation } from "../ui/ConfirmSheet";
 import {
   Button,
   Card,
@@ -82,7 +83,7 @@ export function HatPage({
     );
   const remove = () => {
     const used = USED.flatMap(([kind, key]) => (hat.now[kind] ? [t(key, { n: hat.now[kind] })] : [])).join(", ");
-    Alert.alert(
+    confirmation.ask(
       t("hatsDeleteAsk", { name: hat.name }),
       used ? t("hatsDeleteUsed", { what: used }) : t("hatsDeleteFree"),
       [

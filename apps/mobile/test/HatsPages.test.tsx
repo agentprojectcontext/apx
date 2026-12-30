@@ -1,5 +1,4 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { OwnerHat } from "../src/hats/hats";
 import { useHats } from "../src/hats/useHats";
@@ -8,6 +7,7 @@ import { HatEditPage } from "../src/pages/HatEditPage";
 import { HatPage } from "../src/pages/HatPage";
 import { HatsImportPage } from "../src/pages/HatsImportPage";
 import { HatsPage } from "../src/pages/HatsPage";
+import { confirmation } from "../src/ui/ConfirmSheet";
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const mount = (children: React.ReactNode) =>
@@ -145,7 +145,7 @@ test("a new hat is saved with its drawing once it has a name and how to work", a
 
 test("what they wrote is not replaced by the AI's draft without asking", async () => {
   const call = core();
-  const asked = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const asked = jest.spyOn(confirmation, "ask").mockImplementation(() => undefined);
   const from = { name: "Laser", description: "Cutting", instructions: "Mine.", skills: [], shape: "beret" };
   const ui = await mount(<HatEditPage from={from} call={call} back={jest.fn()} saved={jest.fn()} />);
   await press(ui.getByText(t("hatsWrite")));
