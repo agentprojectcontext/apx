@@ -442,7 +442,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
           run,
           callId,
           ...(name === "continue_session" && method === "threads.send"
-            ? { sessionFollowup: { outside: untrusted && !approved } }
+            ? { sessionFollowup: { outside: untrusted && !approved, reply: args?.reply === true } }
             : {}),
         });
         task = taskTouched(store, thread, method, params, result) ?? task;

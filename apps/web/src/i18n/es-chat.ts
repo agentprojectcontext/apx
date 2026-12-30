@@ -19,6 +19,7 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "chat.modelEngineDefault": "Predeterminado de {engine}",
   "chat.agentMessage": "Mensaje de {name}",
   "chat.agentFromHome": "{name} · Desde Home",
+  "chat.agentFromProject": "{name} · Desde {project}",
   "chat.answeredAbove": "{name} respondió más arriba",
   "chat.seeAnswer": "Ver respuesta",
   "chat.plan": "Plan",

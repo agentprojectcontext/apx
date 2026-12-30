@@ -4,7 +4,7 @@ import type { HarnessId, Run, RunEndReason, RunState, RunTrigger } from "@apx/pr
 import { sql as raw, type Selectable } from "kysely";
 import type { Bus } from "../bus.ts";
 import type { RunsTable } from "../db/schema.ts";
-import { failureOf } from "./run-failure.ts";
+import { failureOf, INTERRUPTED } from "./run-failure.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 import type { ThreadContext } from "./threads.ts";
 
@@ -33,6 +33,8 @@ export type Origin =
       /** The brief that opens a session of the owner's: their chat from now on, not a request to report on. */
       owner_session?: true;
       session_followup?: true;
+      session_reply_requested?: true;
+      session_reply?: true;
       /** That brief was written in a turn that read outside content: it reaches the session as untrusted. */
       outside?: true;
     }
@@ -168,7 +170,7 @@ export const runsOnComputer = (o: Origin): boolean => {
     case "channel":
       return o.role === "owner";
     case "agent":
-      if (o.session_followup) return false;
+      if (o.session_followup || o.session_reply) return false;
       return o.id !== "external" && !o.id.startsWith("client:");
     default:
       return false;
@@ -260,7 +262,7 @@ export function chromeReach(o: Origin | undefined, task: TaskOrigin, at: ReachLo
       case "input_answer":
         return up(at.inputRun(o.input_id));
       case "agent":
-        if (outsideAgent(o.id) || o.session_followup) return undefined;
+        if (outsideAgent(o.id) || o.session_followup || o.session_reply) return undefined;
         return o.task_assignment ? asTask(up(o.run_id)) : up(o.run_id);
       case "delegation_result":
         return up(at.run(o.run_id)?.parent_run_id);
@@ -306,6 +308,8 @@ export const answersChecked = (o: Origin | undefined): boolean =>
 /** A file or image the owner attached to the message that started the run. */
 export type Attachment = { media_id: string; kind: "image" | "audio" | "file"; mime: string; name: string };
 export type RunInput = {
+  /** The requested one-shot reply has been settled. */
+  session_replied?: true;
   origin: Origin;
   text: string;
   /** Delegation explicitly handles a different goal from task assignments in its caller's turn. */
@@ -407,6 +411,26 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
     get(id: string): RunRecord | undefined {
       const r = one(qb.selectFrom("runs").selectAll().where("id", "=", id));
       return r ? toRun(r) : undefined;
+    },
+    pendingSessionReplies(): RunRecord[] {
+      return all(
+        qb
+          .selectFrom("runs")
+          .selectAll()
+          .where("trigger", "=", "a2a")
+          .where("state", "in", ["completed", "failed"])
+          .where(raw<boolean>`json_extract(input, '$.origin.session_reply_requested') = 1`)
+          .where(raw<boolean>`json_extract(input, '$.session_replied') is null`)
+          .where(raw<boolean>`(error is null or error != ${INTERRUPTED.error})`),
+      ).map(toRun);
+    },
+    markSessionReplied(id: string): void {
+      run(
+        qb
+          .updateTable("runs")
+          .set({ input: raw<string>`json_set(input, '$.session_replied', json('true'))` })
+          .where("id", "=", id),
+      );
     },
     list(threadId: string, limit = 20): RunRecord[] {
       return all(

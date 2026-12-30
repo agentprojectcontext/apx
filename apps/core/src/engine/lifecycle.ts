@@ -81,6 +81,7 @@ export type Boot = {
   ended: (run: RunRecord) => void;
   kick: (threadId: string) => void;
   requeueWaiting: () => void;
+  replyToSession: (run: RunRecord) => void;
 };
 
 /** Boot: close what a restart interrupted, then pick the durable queue back up. */
@@ -128,6 +129,9 @@ export function bootEngine(b: Boot): void {
   }
   // Only once the resumed ones hold their slots: a slot a cut delegation frees must not let a queued one in too.
   for (const run of cut) phase(`settling run ${run.id}`, () => ended(run));
+  phase("recovering direct session replies", () => {
+    for (const run of store.runs.pendingSessionReplies()) b.replyToSession(run);
+  });
   phase("requeueing waiting messages", requeueWaiting);
   // A chat left marked at work with nothing at work in it gets its composer back.
   phase("freeing stuck chats", () => {

@@ -1,4 +1,4 @@
-// Finding and asking other agents. `delegate` is the only way an agent talks to another one.
+// Finding existing sessions and handing work to another agent.
 import path from "node:path";
 import { type Thread, WritePolicy } from "@apx/protocol";
 import { planSteps } from "@apx/protocol/task-plan";
@@ -276,19 +276,25 @@ export function agentTools(store: Store): Tool[] {
     defineTool({
       name: "list_sessions",
       description:
-        "List sessions opened here. From Home, give a project name or ID to find its eligible chats, including archived ones, before using continue_session.",
-      args: z.object({ project: z.string().min(1).max(500).optional().describe("project name or ID (Home only)") }),
+        "List sessions opened here. Give a project name or ID to find existing chats for continue_session (from Home or inside that project). Home can also find archived chats.",
+      args: z.object({ project: z.string().min(1).max(500).optional().describe("project name or ID") }),
       effect: "none",
       deadlineMs: 5_000,
       title: () => "Looked up sessions",
       async run(a, ctx) {
         if (a.project) {
-          if (!canFollowUpFromHome(ctx.agent, ctx.thread.id)) return "Project chat lookup is available only from Home.";
+          const fromHome = canFollowUpFromHome(ctx.agent, ctx.thread.id);
+          if (!fromHome && !projectSession(store, ctx.thread)) return "Project chat lookup is not available here.";
           const project = projectOf(store, a.project, ctx.agent);
           if (typeof project === "string") return project;
+          if (!fromHome && project.id !== ctx.thread.project_id)
+            return "Only chats in this project are available here.";
           const rows = store.threads
-            .list({ project_id: project.id, include_archived: true, limit: null })
-            .filter((thread) => projectSession(store, thread) && canReadChat(store, ctx.agent, thread))
+            .list({ project_id: project.id, include_archived: fromHome, limit: null })
+            .filter(
+              (thread) =>
+                thread.id !== ctx.thread.id && projectSession(store, thread) && canReadChat(store, ctx.agent, thread),
+            )
             .slice(0, 40)
             .map((thread) => ({
               id: thread.id,

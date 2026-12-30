@@ -222,7 +222,9 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
     (t) =>
       (!step?.bot || BOT_KEEPS.has(t.name)) &&
       !out?.has(t.name) &&
-      ((callers.length < MAX_DEPTH && !turn.worker && !(o.kind === "agent" && o.session_followup)) ||
+      ((callers.length < MAX_DEPTH &&
+        !turn.worker &&
+        !(o.kind === "agent" && (o.session_followup || o.session_reply))) ||
         !SESSION_TOOLS.has(t.name)) &&
       (!only || only.has(t.name) || (t.name === TOOL_SEARCH && only.has(TOOL_RUN))),
   );

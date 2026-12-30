@@ -8,7 +8,6 @@ import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { ownerAcceptsSession } from "../domain/owner-yes.ts";
 import { OWNER_ID } from "../domain/persons.ts";
-import { canFollowUpFromHome } from "../domain/project-followup.ts";
 import { engineOf } from "../domain/refs.ts";
 import { type Attachment, type Origin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
@@ -498,11 +497,8 @@ export function threadHandlers(
       const { agent, thread: target } = threadAgent(thread);
       if (isHatRecord(store, target)) throw conflict(HAT_RECORD);
       if (ctx.sessionFollowup && ctx.agent) {
-        const sender = ownerAgentOf(store, ctx);
         const legacy = target.kind === "code" && target.engine && target.parent_id === ctx.agent.thread_id;
-        if (sender && canFollowUpFromHome(sender, ctx.agent.thread_id) && !legacy)
-          return sendProjectFollowup(store, engine, ctx, target, agent, text);
-        if (!legacy) throw unauthorized("This chat is not a session opened from here");
+        if (!legacy) return sendProjectFollowup(store, engine, ctx, target, agent, text);
         if (target.archived || target.state === "canceled")
           throw conflict("This chat was archived or stopped; the owner must continue it first");
       }

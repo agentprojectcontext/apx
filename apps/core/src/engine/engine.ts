@@ -39,6 +39,7 @@ import type { Permissions } from "./permissions.ts";
 import type { ProfileRoot } from "./profiles.ts";
 import { roomHandoff } from "./room-handoff.ts";
 import { droppedResult } from "./run-outcome.ts";
+import { deliverSessionReply } from "./session-reply.ts";
 import { reportSession } from "./session-report.ts";
 import type { SkillPicker } from "./skill-pick.ts";
 import { ownerTaskAssignment } from "./task-assignment.ts";
@@ -757,11 +758,20 @@ export function createEngine(deps: {
     });
   }
 
+  function replyToSession(run: RunRecord): void {
+    try {
+      deliverSessionReply(store, admit, run);
+    } catch (err) {
+      log.error({ run: run.id, err: String(err) }, "session reply delivery failed");
+    }
+  }
+
   function ended(run: RunRecord): void {
     for (const w of waiters.get(run.id) ?? []) w(run);
     waiters.delete(run.id);
     delegations.childEnded(run);
     reportSession(store, run, deps.notifyOwner);
+    replyToSession(run);
     // An owner's session the opener's tool started has no live card: one that ended first settles it now.
     if (TERMINAL.has(run.state))
       for (const child of store.runs.children(run.id))
@@ -876,7 +886,20 @@ export function createEngine(deps: {
     },
     /** Boot: close what a restart interrupted, then pick the durable queue back up. */
     start(): void {
-      bootEngine({ store, log, fanout, inputs, jobs, workflows, delegations, admit, ended, kick, requeueWaiting });
+      bootEngine({
+        store,
+        log,
+        fanout,
+        inputs,
+        jobs,
+        workflows,
+        delegations,
+        admit,
+        ended,
+        kick,
+        requeueWaiting,
+        replyToSession,
+      });
       for (const id of heldTasks(store)) thawTask(id, false);
     },
     /** Shutdown: stops every running turn (left open, so the next boot resumes it) and waits for them to finish writing. */

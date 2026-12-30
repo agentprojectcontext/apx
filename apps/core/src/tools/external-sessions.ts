@@ -1,7 +1,7 @@
 import { DEFAULT_AUTONOMY, ModelRef, type Thread, WritePolicy } from "@apx/protocol";
 import { z } from "zod";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
-import { canFollowUpFromHome, projectSession } from "../domain/project-followup.ts";
+import { canFollowUpFromHome, projectSession, sessionPeer } from "../domain/project-followup.ts";
 import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
 import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
@@ -310,27 +310,34 @@ export function externalSessionTools(store: Store): Tool[] {
     defineTool({
       name: "continue_session",
       description:
-        "Continue a session in place. From Home, find the chat with list_sessions(project), then use its exact ID when the owner asked to continue it. Otherwise use a code session opened here (list_sessions).",
+        "Message an existing session by exact ID. Use reply:true to get one answer back in this chat; otherwise just send. From Home the owner must ask; from a project use Home (home) or a chat in the same project. Also continues an external session opened here.",
       args: z.object({
         session: z.string().min(1).max(60).describe("the chat ID, or a local session name (list_sessions)"),
         task: z.string().min(1).max(50_000),
+        reply: z.boolean().optional().describe("bring one answer back here; do not poll"),
       }),
       effect: "external",
       confirm: "untrusted",
       deadlineMs: 15_000,
       when: (thread) =>
-        thread.kind === "home" || store.threads.sessions(thread.id).some((t) => t.kind === "code" && Boolean(t.engine)),
+        thread.kind === "home" ||
+        projectSession(store, thread) ||
+        store.threads.sessions(thread.id).some((t) => t.kind === "code" && Boolean(t.engine)),
       title: (a) => `Continued session ${String(a.session ?? "").slice(0, 60)}`,
       async run(a, ctx) {
         const local = sessionOf(store, ctx.thread.id, a.session);
         const home = canFollowUpFromHome(ctx.agent, ctx.thread.id);
-        const sub = local ?? (home ? store.threads.get(a.session) : undefined);
+        const sub = local ?? store.threads.get(a.session);
         if (!sub)
           return home
             ? `refused: no session "${a.session}". Use list_sessions with the project to find existing chats, including archived ones. If no chat can be recovered, use start_session once if the owner asked for a replacement.`
             : `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
-        if (!local && !projectSession(store, sub))
-          return "refused: this chat can't be continued from Home. Do not open a replacement to bypass that boundary.";
+        if (!local && !sessionPeer(store, ctx.thread, sub))
+          return home
+            ? "refused: this chat can't be continued from Home. Do not open a replacement to bypass that boundary."
+            : `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+        if (local && a.reply)
+          return "refused: use reply only for a direct session message; this local session already reports to its opener.";
         const gone = movedSession(store, sub);
         if (gone) return gone;
         if (local && (sub.kind !== "code" || !sub.engine))

@@ -30,7 +30,8 @@ export function AgentEvent({
   const t = useT();
   const response = responseOf(message);
   const fromHome = message.author.kind === "agent" ? message.author.from_home : undefined;
-  const name = fromHome?.name ?? agent?.name ?? t("chat.theAgent");
+  const fromSession = message.author.kind === "agent" ? message.author.from_session : undefined;
+  const name = fromHome?.name ?? fromSession?.name ?? agent?.name ?? t("chat.theAgent");
   if (response && card)
     return card.next ? null : (
       <div className="transcript__answered">
@@ -48,9 +49,9 @@ export function AgentEvent({
         <Icons.ChevronRight size={14} />
         <Icons.Bot size={14} />
         <span>
-          {t(fromHome ? "chat.agentFromHome" : "chat.agentMessage", {
-            name,
-          })}
+          {fromSession
+            ? t("chat.agentFromProject", { name, project: fromSession.project })
+            : t(fromHome ? "chat.agentFromHome" : "chat.agentMessage", { name })}
         </span>
       </summary>
       <div className="transcript__event-body">{children}</div>

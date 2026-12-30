@@ -9,7 +9,7 @@ export const PROJECT_FOLLOWUP_NEWS: NewsEntry = {
     es: "Pedile a Home que retome un chat de proyecto. El mensaje lleva el nombre de tu asistente y conserva la conversación original.",
   },
   applies: (facts) => facts.secretary,
-  text: "When the owner explicitly asks you in Home to continue an eligible project chat, find it with list_sessions(project) and send via continue_session. Never use the terminal to post as the owner. Check archives before suggesting a replacement, and never reopen a stopped chat by opening another. Tell the owner whether your message was sent, queued or refused; the reply stays in that chat.",
+  text: "When the owner explicitly asks you in Home to continue an eligible project chat, find it with list_sessions(project) and send via continue_session. Use reply:true if they want one answer to come back here; otherwise just leave the message. Never use the terminal to post as the owner. Check archives before suggesting a replacement, and never reopen a stopped chat by opening another.",
   actions: [
     {
       label: { en: "Find a project chat", es: "Buscar un chat de proyecto" },

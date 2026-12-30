@@ -205,6 +205,28 @@ test("a project follow-up shows its original Home sender even when not on this d
   expect(ui.getByText("Check the project notes.")).toBeTruthy();
 });
 
+test("a direct reply shows its actual project and sender in Home even with no matching agent cached", async () => {
+  const ui = await render(
+    <ChatMessage
+      message={{
+        id: "session-reply",
+        thread_id: "home",
+        seq: 1,
+        created_at: "2026-01-01T00:00:00Z",
+        author: { kind: "agent", id: "project-helper", from_session: { name: "Project helper", project: "Northwind" } },
+        parts: [{ type: "text", text: "The review is ready." }],
+      }}
+      agents={[]}
+      thread={{ kind: "home", agent_ids: ["superagent"] }}
+      respond={async () => {}}
+    />,
+  );
+  expect(
+    ui.getByRole("button", { name: t("agentFromProject", { name: "Project helper", project: "Northwind" }) }),
+  ).toBeTruthy();
+  expect(ui.getByText("The review is ready.")).toBeTruthy();
+});
+
 test("computer use reads as one thing while the agent works on it", async () => {
   const message = {
     ...turn,

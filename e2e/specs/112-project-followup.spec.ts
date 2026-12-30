@@ -12,7 +12,8 @@ for (const width of [1280, 390]) {
       port: 0,
       llm: scriptedLlm((_req, { said, afterTool }) => {
         if (said.startsWith("Retomá") && !afterTool)
-          return callTool("follow", "continue_session", { session: target, task: brief });
+          return callTool("follow", "continue_session", { session: target, task: brief, reply: true });
+        if (said.includes("<session_reply")) return say("Home has the result.");
         return say(said.includes(brief) ? "I received the team note." : "Ready.");
       }),
     });
@@ -49,6 +50,16 @@ for (const width of [1280, 390]) {
       await page.screenshot({ path: info.outputPath(`from-home-${width}.png`) });
       await page.reload();
       await expect(label).toHaveCount(1);
+      await page.goto(`${env.core.url}/#thread=home`);
+      const returned = transcript.locator(".transcript__agent-event > summary", {
+        hasText: `Project helper · Desde ${project.project.name}`,
+      });
+      await expect(returned).toHaveCount(1);
+      await expect(transcript.getByText("I received the team note.", { exact: true })).toBeVisible();
+      await expect(transcript).toContainText("Home has the result.");
+      await page.screenshot({ path: info.outputPath(`reply-to-home-${width}.png`) });
+      await page.reload();
+      await expect(returned).toHaveCount(1);
     } finally {
       await env.core.close();
       await env.cleanup();
