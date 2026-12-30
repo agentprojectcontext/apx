@@ -194,7 +194,8 @@ export const isBotKind = (k: string): k is BotKind => Object.hasOwn(BOTS, k);
 export const botSpec = (kind: BotKind) => BOTS[kind];
 
 /** The token fields of a kind, as one value ("xoxb-… xapp-…" for Slack) once every field holds a valid token. */
-const refName = (s: string) => /^secret:\/\/([a-zA-Z0-9][a-zA-Z0-9_.-]{0,63})$/.exec(s)?.[1];
+const refName = (s: string) =>
+  /^secret:\/\/((?:~[a-zA-Z0-9_.-]{1,128}\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63})$/.exec(s)?.[1];
 export function useTokens(kind: BotKind, connecting = false) {
   const specs = BOTS[kind].tokens;
   const [values, setValues] = useState<string[]>(() => specs.map(() => ""));
@@ -251,7 +252,7 @@ export function BotConnect({ kind, create }: { kind: BotKind; create: Create }) 
             )}
             {!spec.plain && (
               <div>
-                <VariablePicker rowLabel={t(spec.label)} onPick={(name) => tokens.set(i, `secret://${name}`)} />
+                <VariablePicker channel rowLabel={t(spec.label)} onPick={(name) => tokens.set(i, `secret://${name}`)} />
               </div>
             )}
             {i === tokens.specs.length - 1 && <span className="pform__hint">{t("tg.tokenHint")}</span>}

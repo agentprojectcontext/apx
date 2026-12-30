@@ -1,5 +1,6 @@
 import { Button, Icons, Popover, SearchField, Spinner } from "@apx/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { useVariableNames } from "./useVariableNames.ts";
 import { VariableDialog } from "./VariableDialog.tsx";
@@ -8,18 +9,35 @@ export function VariablePicker({
   project,
   rowLabel,
   request = 0,
+  channel = false,
   onPick,
 }: {
   project?: string | undefined;
   rowLabel: string;
   request?: number;
+  channel?: boolean;
   onPick(name: string): void;
 }) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const { names, failed, retry } = useVariableNames(open, project);
+  const { names, failed, retry } = useVariableNames(open, project, channel);
+  const projects = useData((s) => s.projects);
+  const labels = useMemo(
+    () =>
+      new Map(
+        (names ?? []).map((key) => {
+          if (!channel) return [key, key] as const;
+          const scoped = /^~([^/]+)\/(.+)$/.exec(key);
+          const label = scoped
+            ? `${scoped[2]} · ${projects.find((p) => p.id === scoped[1])?.name ?? scoped[1]}`
+            : `${key} · ${t("res.scope.global")}`;
+          return [key, label] as const;
+        }),
+      ),
+    [channel, names, projects, t],
+  );
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -36,8 +54,8 @@ export function VariablePicker({
     }
   }, [open]);
   const shown = useMemo(
-    () => (names ?? []).filter((name) => name.toLowerCase().includes(q.trim().toLowerCase())),
-    [names, q],
+    () => (names ?? []).filter((name) => (labels.get(name) ?? name).toLowerCase().includes(q.trim().toLowerCase())),
+    [labels, names, q],
   );
   const pick = (name: string) => {
     setOpen(false);
@@ -108,7 +126,7 @@ export function VariablePicker({
                 className="varpick__item"
                 onClick={() => pick(name)}
               >
-                {name}
+                {labels.get(name)}
               </Button>
             ))}
           </div>

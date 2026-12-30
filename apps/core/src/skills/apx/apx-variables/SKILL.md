@@ -23,7 +23,7 @@ Letters, digits, `_`, `.` and `-`, starting with a letter or digit, at most 64. 
 - A login form, in APX's browser or the owner's own Chrome: `browser_sign_in` with `secret: NAME` and the field; then you
   send the form.
 - A new channel (a mailbox, a bot): `apx_settings`, method `channels.add`, with `token: secret://NAME`; then
-  `channels.finish`. The owner approves both on a card.
+  `channels.finish`. The owner approves both on a card. For a project variable in a new channel use `secret://~PROJECT_ID/NAME` on its own line. The project appears on the card. Never move a key to global to connect a channel.
 - Instagram in Channels: `channels.add` takes `type: instagram` and three lines in `token`: the numeric Instagram account ID, `secret://APP_SECRET`, `secret://VERIFY_TOKEN` (a distinct 16–128 character token: letters, digits, `_`, `-`, `.`). Use Instagram Login → Webhooks with the channel's public `/hooks/<id>` URL. Finish with a serving agent for drafts or nobody for read-only. Comments share one room, lives have their own and private messages leave only a notice. No public replies. Saved credentials are copied at connection time; reconnect after rotating a variable.
 - An MCP server or an engine: `secret://NAME` in its env or header.
 

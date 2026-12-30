@@ -2,10 +2,10 @@
 // and whoever asked for the account never has them. See DECISIONS.md#d-360
 import { badRequest } from "../errors.ts";
 import { systemSecretOwner } from "../secret-names.ts";
-import { parseLogin, type Secrets } from "../secrets.ts";
+import { parseLogin, type Secrets, splitSecretName } from "../secrets.ts";
 import type { SignIn } from "../sign-in.ts";
 
-const REF = /^secret:\/\/([a-zA-Z0-9][a-zA-Z0-9_.-]{0,63})$/;
+const REF = /^secret:\/\/((?:~[a-zA-Z0-9_.-]{1,128}\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63})$/;
 
 /** The variables a sign-in names, one a line at most (an app with several parts takes one on each line). */
 export const namedKeys = (token: string): string[] =>
@@ -21,9 +21,11 @@ export function storedSignIn(
   const lines = token.split("\n").map((line) => {
     const name = REF.exec(line.trim())?.[1];
     if (!name) return line;
-    const key = d.signIn.keyFor(projects, name);
+    // An explicit project on a human-approved channel must never fall back to another project's or a global key.
+    const scoped = splitSecretName(name);
+    const key = d.signIn.keyFor(scoped.project_id ? [] : projects, name);
     // APX's own keys (a provider's, another account's) are not the owner's variables.
-    if (!key || systemSecretOwner(key, { providers: [], integrations: [] }))
+    if (!key || systemSecretOwner(scoped.name, { providers: [], integrations: [] }))
       throw badRequest(`there is no variable named ${name}: the owner saves it in Resources › Variables`);
     const value = d.secrets.resolve(`secret://${key}`);
     if (!value) throw badRequest(`the variable ${name} has no value`);

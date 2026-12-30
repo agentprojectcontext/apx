@@ -19,7 +19,9 @@ test("Instagram shows a draft-only social channel and needs distinct webhook fie
 test("use saved variables in a social channel without showing their values", async ({ page }) => {
   await rpc("setup.finish", {});
   const secret = "cd".repeat(16);
-  await rpc("secrets.set", { name: "TEST_IG_SECRET", value: secret });
+  const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Northwind channel" });
+  await rpc("secrets.set", { name: "TEST_IG_SECRET", project: project.id, value: secret });
+  await rpc("secrets.set", { name: "TEST_IG_SECRET", value: "invalid-global-value" });
   await rpc("secrets.set", { name: "TEST_IG_VERIFY", value: "verify-token-for-e2e" });
   try {
     await open(page);
@@ -32,13 +34,18 @@ test("use saved variables in a social channel without showing their values", asy
       ["Token de verificación", "TEST_IG_VERIFY"],
     ]) {
       await dialog.getByRole("button", { name: `Usar una variable ${label}` }).click();
-      await page.getByRole("option", { name: new RegExp(`${name}`) }).click();
-      await expect(dialog.getByText(`secret://${name}`, { exact: true })).toBeVisible();
+      const scoped = name === "TEST_IG_SECRET";
+      if (scoped) await expect(page.getByRole("option", { name: `${name} · Global` })).toBeVisible();
+      await page.getByRole("option", { name: `${name} · ${scoped ? "Northwind channel" : "Global"}` }).click();
+      await expect(
+        dialog.getByText(`secret://${scoped ? `~${project.id}/` : ""}${name}`, { exact: true }),
+      ).toBeVisible();
     }
     await expect(dialog).not.toContainText(secret);
     await dialog.getByRole("button", { name: "Conectar", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "¿Quién atiende?" })).toBeVisible();
   } finally {
+    await rpc("secrets.set", { name: "TEST_IG_SECRET", project: project.id, value: null });
     await rpc("secrets.set", { name: "TEST_IG_SECRET", value: null });
     await rpc("secrets.set", { name: "TEST_IG_VERIFY", value: null });
   }
