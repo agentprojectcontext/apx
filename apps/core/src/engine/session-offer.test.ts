@@ -186,6 +186,31 @@ test("a session selection belongs only to that session and cannot cross projects
   assert.equal(store.threads.context(HOME_THREAD_ID).session_mode, undefined);
 });
 
+test("setting dates on a session proposal creates one scheduled task and no immediate session", async () => {
+  await ask("mirá lo del viaje");
+  const card = latest();
+  assert.ok(card);
+  const base = { thread: HOME_THREAD_ID, message: card.message, offer: card.part.offer_id, choice: "start" as const };
+  const start_at = "2099-03-12T14:00:00.000Z",
+    due_at = "2099-03-13T14:00:00.000Z";
+  await assert.rejects(
+    env.client.call("offers.answer", { ...base, start_at: due_at, due_at: start_at }),
+    /before start/,
+  );
+  assert.equal(latest()?.part.state, "offered");
+  const r = await env.client.call("offers.answer", { ...base, start_at, due_at, mode: "plan" });
+  assert.equal(r.part.kind, "task");
+  assert.ok(r.part.task_id);
+  const { task } = await env.client.call("tasks.get", { task: r.part.task_id });
+  assert.equal(task.start_at, start_at);
+  assert.equal(task.due_at, due_at);
+  assert.equal(task.mode, "plan");
+  assert.equal(task.description, card.part.brief);
+  assert.equal(env.core.store.threads.byTask(task.id).length, 0);
+  assert.equal((await env.client.call("offers.answer", base)).part.task_id, task.id);
+  assert.equal(titled("Trip plan").length, 1);
+});
+
 test("discard is final and here is delivered exactly once even on retry", async () => {
   await ask("mirá lo del viaje");
   const card = latest();

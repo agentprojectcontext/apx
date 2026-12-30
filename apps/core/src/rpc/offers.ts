@@ -3,8 +3,9 @@
 import { DEFAULT_AUTONOMY, type Params, type WorkOffer } from "@apx/protocol";
 import { ownerIdentity } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
-import { checkAssignee } from "../domain/tasks.ts";
-import { previewOf, strictestWrite, writeOfMode } from "../domain/threads.ts";
+import { modeInProject } from "../domain/task-session.ts";
+import { checkAssignee, columnsOf, dueOf } from "../domain/tasks.ts";
+import { modeWithin, previewOf, strictestWrite, writeOfMode } from "../domain/threads.ts";
 import {
   doItHere,
   type OfferAt,
@@ -16,6 +17,7 @@ import {
 } from "../domain/work-offers.ts";
 import type { AdmitFn } from "../engine/engine.ts";
 import { hatsFor, wearNamed, workedBy } from "../engine/hats.ts";
+import { startTaskWork } from "../engine/task-work.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
 import type { InternalCall } from "./internal.ts";
@@ -69,6 +71,63 @@ export function offerHandlers(
     const ceiling = project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
     const write = ceiling && p.write ? strictestWrite(p.write, ceiling) : ceiling;
     const brief = p.brief?.trim() || p.title;
+    // Work with a date belongs on the board. Accept and settle the single card in the same transaction.
+    if (a.start_at || a.due_at) {
+      const start = dueOf(a.start_at),
+        due = dueOf(a.due_at);
+      if (start && due && due < start) throw badRequest("due date before start", { reason: "date_order" });
+      if (
+        hat &&
+        (!hatsFor(store, agent).some((h) => h.id === hat) || workedBy(store, hat, project_id).assignee !== agent.id)
+      )
+        throw badRequest("choose a hat available to this agent");
+      const model =
+        a.model_choice === undefined && !changed && p.engine
+          ? { model: p.model ?? p.engine, router: false }
+          : a.model_choice;
+      if (model?.model) {
+        const problem = checkModel(model.model);
+        if (problem) throw badRequest(problem);
+      }
+      const mode = p.write
+        ? modeWithin(a.mode ?? agent.autonomy ?? project?.autonomy ?? DEFAULT_AUTONOMY, p.write)
+        : a.mode;
+      return store.tx(() => {
+        const thread = store.threads.create({ kind: "task", title: p.title, agent_ids: [agent.id], project_id });
+        const created = store.tasks.create({
+          title: p.title,
+          description: brief,
+          project_id,
+          assignee: agent.id,
+          hat,
+          status: columnsOf(store)[0]?.id ?? "todo",
+          start_at: start ?? undefined,
+          due_at: due ?? undefined,
+          thread_id: thread.id,
+          by: from.id,
+          proposed: true,
+          proposal_from: p.untrusted ? "app" : undefined,
+          ...(offer.message.run_id ? { from: { thread: offer.message.thread_id, run: offer.message.run_id } } : {}),
+        });
+        const task = store.tasks.change(
+          created.id,
+          {
+            proposed: false,
+            ...(model ? { model_choice: model } : {}),
+            ...(mode ? { mode: modeInProject(store, mode, project_id) } : {}),
+          },
+          "owner",
+        );
+        if (!task) throw notFound(`task ${created.id}`);
+        startTaskWork(store, admit, task, agent.id, { kind: "owner" }, { transfer: true });
+        return setOffer(store, offer, {
+          ...taskOffered(store.tasks.get(task.id) ?? task),
+          state: "started",
+          thread_id: thread.id,
+          hat,
+        });
+      });
+    }
     return store.tx(() => {
       const thread = ownersThread(store, {
         kind: project ? "code" : "loose",

@@ -7951,7 +7951,9 @@ because the owner wanted their memory, model and face; all three are kept below,
   date when it has a start (it waits for it), or **Discard**, with a line saying what will happen. Expand the summary
   to edit the prefilled project, agent, hat (when available), model, mode and dates. On both kinds of card, a hat is
   an id separate from the brief. Only a hat available to the selected agent can start the work, from its first turn.
-  Omitting it keeps the proposed hat for that destination; an explicit null removes it. A task can carry the owner's model and mode (`tasks.update`
+  Omitting it keeps the proposed hat for that destination; an explicit null removes it. A start or due date on a
+  session proposal makes the accepted work a task instead. The one card settles with the task it created; a future
+  start waits for the task clock and never opens an immediate session. A task can carry the owner's model and mode (`tasks.update`
   `model_choice`, `mode`, the owner only, never an agent's tool): its turns run on that model over the agent's, and in
   that mode, looser than the agent's own only because the owner chose it, and capped by what its project allows for
   writes when set and on every turn ([D-126](#d-126)). A looser mode holds only while the task is open and as accepted:
