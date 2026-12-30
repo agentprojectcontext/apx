@@ -133,6 +133,19 @@ describe("local Android dictation", () => {
     await ui.unmount();
   });
 
+  test("an incomplete local guess never takes visible words away", async () => {
+    const { ui, start, press } = await mount({ online: false });
+    const id = await start();
+    await emit(id, "local", "uno dos");
+    await waitFor(() => expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^uno dos$/));
+    await emit(id, "local", "uno");
+    expect(ui.getByTestId("dictation-live")).toHaveTextContent(/^uno dos$/);
+    await press(t("stopRecording"));
+    await emit(id, "end", "Uno.");
+    expect(ui.getByDisplayValue("Uno.")).toBeVisible();
+    await ui.unmount();
+  });
+
   test("one correction per WAV, a later failure retains both segments as a draft", async () => {
     const { ui, call, start, press, audioCalls, sent } = await mount();
     const id = await start();
