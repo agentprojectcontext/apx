@@ -38,6 +38,61 @@
   min-width: 0;
 }
 
+/* The title belongs to the window bar; give its identity and actions one row of their own. */
+.chat__header--pane {
+  container: chat-pane-header / inline-size;
+  gap: 8px;
+  height: 40px;
+  padding-inline: 10px;
+}
+.chat__header--pane .chat__identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.chat__header--pane .chat__title {
+  flex: none;
+  max-width: 48%;
+  gap: 4px;
+}
+.chat__header--pane .chat__title:empty,
+.chat__header--pane .chat__crumb:empty {
+  display: none;
+}
+.chat__header--pane .projbadge {
+  max-width: none;
+}
+.chat__header--pane .chat__crumb {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.chat__header--pane .chat__agentbtn {
+  max-width: 24cqi;
+}
+.chat__header--pane .chat__code {
+  margin-inline-start: 0;
+}
+.chat__header--pane .chat__code > svg,
+.chat__header--pane .chat__code > .apx-tag,
+.chat__header--pane .chat__tools {
+  flex: none;
+}
+.chat__header--pane .chat__cwd {
+  min-width: 0;
+}
+@container chat-pane-header (max-width: 620px) {
+  .chat__agentrole,
+  .chat__code > .apx-tag {
+    display: none;
+  }
+}
+@container chat-pane-header (max-width: 410px) {
+  .chat__crumb .chat__agentbtn {
+    display: none;
+  }
+}
+
 /* One 1px line, shared by the windows on both sides. Its handle is wider and lies over them, with nothing to see. */
 .chatpanes__divider {
   z-index: 4;

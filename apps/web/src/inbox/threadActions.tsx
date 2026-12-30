@@ -1,6 +1,7 @@
 // What can be done to a chat from its right-click menu (any Inbox view) or the chat header's "…" menu.
 import type { Thread, WritePolicy } from "@apx/protocol";
 import { Icons, type MenuEntry } from "@apx/ui";
+import { chatHat } from "../chat/hatEntries.tsx";
 import { compactThread, markRead } from "../data/actions.ts";
 import { makeMySession } from "../data/promote.ts";
 import { openDeleteDialog, openRenameDialog, updateThread } from "../data/threadAdmin.ts";
@@ -70,8 +71,12 @@ function headerActions(thread: Thread, t: T, header: NonNullable<ThreadMenuOptio
 export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
   const { t, agent } = o;
   const locked = lockedBy(thread, t);
+  const hat = o.header?.hatAgents && chatHat(thread, o.header.hatAgents, agent?.name ?? "", t);
   return [
     ...splitMenuItems(thread.id, t),
+    ...(hat
+      ? [{ type: "submenu" as const, label: t("team.hats.chat.label", { hat: hat.name }), items: hat.items }]
+      : []),
     thread.pinned
       ? {
           label: t("thread.menu.unpin"),

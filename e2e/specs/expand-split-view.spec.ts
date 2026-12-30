@@ -91,6 +91,17 @@ test("hover reveals the control without moving the title; the count is singular 
   const restore = pane.getByRole("button", { name: "Mostrar 1 vista oculta" });
   await expect(restore).toBeVisible();
   await expect(chatPane(page, b)).toBeHidden();
+  await expect(close).toHaveCount(0);
+  const more = pane.getByRole("button", { name: "Más", exact: true });
+  await more.click();
+  await expect(page.getByRole("menuitem", { name: "Renombrar" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Sacar de la vista dividida" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const row = page.locator(`[data-chat-drag="${a}"] .apx-convrow`);
+  await row.click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Renombrar" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Sacar de la vista dividida" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // If the window shrinks while expanded, there is still a way to leave the mode.
   await page.setViewportSize({ width: 390, height: 844 });

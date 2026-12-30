@@ -5,6 +5,7 @@ import { prefs } from "../data/prefs.ts";
 import { useRoutines } from "../data/routines.ts";
 import { data, useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
+import { chatHeaderTitle } from "../inbox/chatTitle.ts";
 import { SidePanel } from "../lazy.ts";
 import { coverNativeViews } from "../panel/nativeCover.ts";
 import { ChatPaneView } from "./ChatPaneView.tsx";
@@ -169,7 +170,8 @@ function focusChat(id: string) {
 
 /** Closes a window and what it had open at its side. */
 export function closeSplitChat(id: string) {
-  const { tree, sides } = splitChats.get();
+  const { tree, sides, expanded } = splitChats.get();
+  if (expanded) return;
   const { [id]: _gone, ...rest } = sides;
   const next = remove(tree, id);
   const ids = leaves(next);
@@ -378,6 +380,7 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
                   id={id}
                   wideHeader={wideHeader && !split}
                   compact={compact}
+                  paneTitled={showBar && titled}
                   onNew={(next) => replaceSplitChat(id, next)}
                 />
               </PaneScope.Provider>
@@ -419,9 +422,13 @@ function renderChatPanes({ active, wideHeader, compact, room }: ChatLayoutProps)
 }
 
 function usePaneTitle(id: string) {
+  const t = useT();
   const routineId = paneRoutine(id);
   const name = useRoutines((s) => s.routines.find((r) => r.id === routineId)?.name);
-  const title = useData((s) => s.threads[id]?.title);
+  const title = useData((s) => {
+    const thread = s.threads[id];
+    return thread && chatHeaderTitle(thread, s.agents, t);
+  });
   return routineId ? name : title;
 }
 
@@ -502,12 +509,14 @@ function PaneBar({ threadId, titled, hiddenCount }: { threadId: string; titled: 
           </Button>
         </Tooltip>
       </div>
-      <IconButton
-        size="sm"
-        label={t("chat.split.close", { name: title })}
-        icon={<Icons.X size={14} />}
-        onClick={() => closeSplitChat(threadId)}
-      />
+      {!restore && (
+        <IconButton
+          size="sm"
+          label={t("chat.split.close", { name: title })}
+          icon={<Icons.X size={14} />}
+          onClick={() => closeSplitChat(threadId)}
+        />
+      )}
     </div>
   );
 }

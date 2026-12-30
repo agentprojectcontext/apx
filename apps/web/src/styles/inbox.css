@@ -333,6 +333,11 @@ button.chatprocesses {
 .projbadge.has-channel > svg {
   flex: none;
 }
+.projbadge__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .projbadge.is-brand {
   background: var(--apx-brand-soft);
   color: var(--apx-brand-soft-fg);

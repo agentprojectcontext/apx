@@ -26,6 +26,9 @@
   display: flex;
   flex-direction: column;
 }
+.chat__identity {
+  display: contents;
+}
 .chat__title {
   display: flex;
   align-items: center;

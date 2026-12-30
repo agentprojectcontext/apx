@@ -48,7 +48,8 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
   const pane = routinePane(routineId);
   const beside = useBeside(pane);
   // Read when the row renders: these change what the menu offers.
-  useSlice(splitChats, (s) => s.panes.join("\n"));
+  useSlice(splitChats, (s) => s.panes);
+  useSlice(splitChats, (s) => s.expanded);
   useNav(activeChatPane);
   const splitItems = splitMenuItems(pane, t);
   return (

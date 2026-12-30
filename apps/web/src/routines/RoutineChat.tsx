@@ -65,10 +65,12 @@ export function RoutineChat({
   routineId,
   wideHeader,
   compact = false,
+  paneTitled = false,
 }: {
   routineId: string;
   wideHeader: boolean;
   compact?: boolean;
+  paneTitled?: boolean;
 }) {
   const t = useT();
   const ready = useRoutines((s) => s.ready);
@@ -100,7 +102,16 @@ export function RoutineChat({
       </section>
     );
   }
-  return <RoutineRuns key={routine.id} routine={routine} runs={runs} wide={wideHeader} compact={compact} />;
+  return (
+    <RoutineRuns
+      key={routine.id}
+      routine={routine}
+      runs={runs}
+      wide={wideHeader}
+      compact={compact}
+      paneTitled={paneTitled}
+    />
+  );
 }
 
 function RoutineRuns({
@@ -108,11 +119,13 @@ function RoutineRuns({
   runs,
   wide,
   compact,
+  paneTitled,
 }: {
   routine: Routine;
   runs: RoutineRun[];
   wide: boolean;
   compact: boolean;
+  paneTitled: boolean;
 }) {
   const t = useT();
   const agent = useData((s) => s.agents[routine.agent_id] ?? s.former[routine.agent_id]);
@@ -215,7 +228,7 @@ function RoutineRuns({
   if (!opened) return <RoutineChatSkeleton />;
   return (
     <section className="chat rtchat" aria-label={routine.name}>
-      <RoutineHeader routine={routine} agent={agent} sub={sub} wide={wide} compact={compact} />
+      <RoutineHeader routine={routine} agent={agent} sub={sub} wide={wide} compact={compact} paneTitled={paneTitled} />
       <div className="rtchat__body">
         <StickyScroll
           ref={scroll}
@@ -271,26 +284,30 @@ function RoutineHeader({
   sub,
   wide,
   compact,
+  paneTitled,
 }: {
   routine: Routine;
   agent: Agent | undefined;
   sub: string;
   wide: boolean;
   compact: boolean;
+  paneTitled: boolean;
 }) {
   const t = useT();
   const tools = useNav((s) => s.tools);
   const [editing, setEditing] = useState(false);
   const [shown, setShown] = useState(false);
   return (
-    <header className={compact ? "chat__header chat__header--compact" : "chat__header"}>
+    <header
+      className={`chat__header${compact ? " chat__header--compact" : ""}${paneTitled ? " chat__header--pane" : ""}`}
+    >
       {compact && (
         <IconButton size="sm" label={t("chat.toList")} icon={<Icons.ArrowLeft size={14} />} onClick={go.showList} />
       )}
       <AgentAvatar name={agent?.name ?? routine.name} blob={blobOf(agent)} size={32} />
       <div className="chat__titles">
         <div className="chat__title">
-          <span className="chat__name">{routine.name}</span>
+          {!paneTitled && <span className="chat__name">{routine.name}</span>}
           {!routine.enabled && <Tag>{t("routineChat.paused")}</Tag>}
         </div>
         <div className="chat__crumb">

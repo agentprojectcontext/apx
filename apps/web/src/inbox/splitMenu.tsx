@@ -11,10 +11,10 @@ import { besideSpot } from "../shell/splitLayout.ts";
 export function splitMenuItems(pane: string, t: T): MenuEntry[] {
   const active = showsChat(nav.get()) ? activeChatPane(nav.get()) : undefined;
   if (!active || window.innerWidth < BREAKPOINTS.compact) return [];
-  const { tree, panes, room } = splitChats.get();
+  const { tree, panes, room, expanded } = splitChats.get();
   const open = pane === active || panes.includes(pane);
   if (open)
-    return panes.length > 1 && panes.includes(pane)
+    return !expanded && panes.length > 1 && panes.includes(pane)
       ? [{ label: t("chat.split.remove"), icon: <Icons.X />, onSelect: () => closeChatBeside(pane) }]
       : [];
   const el = document.querySelector<HTMLElement>(".chatpanes");

@@ -12,7 +12,7 @@ export type ThreadMenuOptions = {
   t: T;
   agent: Agent | undefined;
   extra?: MenuEntry[];
-  header?: { folder: boolean; tools: boolean };
+  header?: { folder: boolean; tools: boolean; hatAgents?: Record<string, Agent> | undefined };
 };
 type Builder = (thread: Thread, options: ThreadMenuOptions) => MenuEntry[];
 
@@ -20,7 +20,8 @@ type Builder = (thread: Thread, options: ThreadMenuOptions) => MenuEntry[];
 export function useThreadMenu(thread: Thread, options: Parameters<Builder>[1]) {
   const [build, setBuild] = useState<Builder>();
   // Once the menu was opened, what it offers about split view follows the windows open.
-  useSlice(splitChats, (s) => (build ? s.panes.join("\n") : ""));
+  useSlice(splitChats, (s) => (build ? s.panes : undefined));
+  useSlice(splitChats, (s) => (build ? s.expanded : undefined));
   useNav((s) => (build ? activeChatPane(s) : undefined));
   return {
     items: build ? build(thread, options) : [{ label: options.t("composer.loading"), disabled: true }],

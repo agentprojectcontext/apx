@@ -35,15 +35,17 @@ const COMPUTER = Boolean(window.apxDesktop?.onComputerActivity);
 export function ChatView({
   wideHeader,
   compact = false,
+  paneTitled = false,
   via,
   threadId: shownThread,
   onNew,
 }: {
   /** The chat to show, where the nav's is not the one (a side chat beside another view). */
   threadId?: string;
-  onNew?: (id: string) => void;
+  onNew?: ((id: string) => void) | undefined;
   wideHeader: boolean;
   compact?: boolean;
+  paneTitled?: boolean;
   via?: { channel: string; label: string };
 }) {
   const t = useT();
@@ -148,7 +150,9 @@ export function ChatView({
   ) : (
     <Transcript thread={thread} {...(via ? { via: via.channel } : {})} />
   );
-  const header = <ChatHeader thread={thread} agent={shown} wide={wideHeader && !docked} compact={compact} />;
+  const header = (
+    <ChatHeader thread={thread} agent={shown} wide={wideHeader && !docked} compact={compact} paneTitled={paneTitled} />
+  );
   const computer = computerStage && computerStage !== "failed" && (
     <Suspense fallback={null}>
       <ComputerProgress stage={computerStage} thread={thread.id} />
