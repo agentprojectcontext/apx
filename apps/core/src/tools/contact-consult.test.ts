@@ -380,62 +380,64 @@ test("a consult's answer coming later is dropped once the reading is withdrawn, 
   }
 });
 
-test("the consult reads its project and the contact chat's temp folder, never the system's temp folders or another chat's", async () => {
-  // Synthetic files a Home chat left behind: one in the system's temp folder, one in its own temp folder.
-  const leftovers: string[] = [];
-  const tries = (h: Fixture) => {
-    const home = h.store.threads.create({ kind: "loose", title: "Home errands", agent_ids: ["superagent"] });
-    const contact = h.store.threads.list().find((t) => t.channel?.id === "whatsapp");
-    assert.ok(contact);
-    const shared = path.join(tempAreas(h.env.home)[0] ?? os.tmpdir(), `apx-consult-${process.pid}.md`);
-    const theirs = path.join(scratchDir(h.store, h.env.home, home), "notes.md");
-    const own = path.join(scratchDir(h.store, h.env.home, contact), "pallets.md");
-    for (const [file, text] of [
-      [shared, `bank ${SECRET}`],
-      [theirs, `bank ${SECRET}`],
-      [own, "Pallets counted: 40"],
-    ] as const) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, text);
-      leftovers.push(file);
-    }
-    return [shared, theirs, "plans/delivery.md", own];
-  };
-  let steps: string[] | undefined;
-  const results: string[] = [];
-  const { h } = await consultJourney(1, async (req, fx) => {
-    steps ??= tries(fx);
-    const done = toolResults(req);
-    const next = steps[done.length];
-    if (next) return callTool(`read${done.length}`, "file_read", { path: next });
-    results.push(...done);
-    return say("The pallets leave from the north dock.");
-  });
-  try {
-    const [shared, theirs, project, own] = results;
-    assert.doesNotMatch(String(shared), new RegExp(SECRET));
-    assert.doesNotMatch(String(theirs), new RegExp(SECRET));
-    assert.match(String(project), /north dock/);
-    assert.match(String(own), /Pallets counted: 40/);
-    // The same file stays readable to the super-agent's own turns, which use the system's temp folders as scratch.
-    const sub = h.store.threads.list({ include_subthreads: true }).find((t) => t.session === CONTACT_CONSULT);
-    const plain = h.store.threads.create({
-      kind: "loose",
-      title: "Plain",
-      agent_ids: ["superagent"],
-      project_id: h.project.id,
+for (const source of ["system", "other chat"] as const) {
+  test(`the consult refuses ${source} temp files but can read its ${source === "system" ? "project" : "own files"}`, async () => {
+    // Synthetic files a Home chat left behind: one in the system's temp folder, one in its own temp folder.
+    const leftovers: string[] = [];
+    const tries = (h: Fixture) => {
+      const home = h.store.threads.create({ kind: "loose", title: "Home errands", agent_ids: ["superagent"] });
+      const contact = h.store.threads.list().find((t) => t.channel?.id === "whatsapp");
+      assert.ok(contact);
+      const shared = path.join(tempAreas(h.env.home)[0] ?? os.tmpdir(), `apx-consult-${process.pid}.md`);
+      const theirs = path.join(scratchDir(h.store, h.env.home, home), "notes.md");
+      const own = path.join(scratchDir(h.store, h.env.home, contact), "pallets.md");
+      for (const [file, text] of [
+        [shared, `bank ${SECRET}`],
+        [theirs, `bank ${SECRET}`],
+        [own, "Pallets counted: 40"],
+      ] as const) {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, text);
+        leftovers.push(file);
+      }
+      return source === "system" ? [shared, "plans/delivery.md"] : [theirs, own];
+    };
+    let steps: string[] | undefined;
+    const results: string[] = [];
+    const { h } = await consultJourney(1, async (req, fx) => {
+      steps ??= tries(fx);
+      const done = toolResults(req);
+      const next = steps[done.length];
+      if (next) return callTool(`read${done.length}`, "file_read", { path: next });
+      results.push(...done);
+      return say("The pallets leave from the north dock.");
     });
-    const secretary = h.store.agents.get("superagent");
-    assert.ok(sub && secretary && leftovers[0]);
-    const permissions = createPermissions({ store: h.store, home: h.env.home });
-    const read = (t: typeof plain) => permissions.path(permissions.scope(secretary, t), leftovers[0] as string);
-    assert.ok("refused" in read(sub));
-    if (tempAreas(h.env.home).length) assert.ok(!("refused" in read(plain)));
-  } finally {
-    for (const file of leftovers) fs.rmSync(file, { force: true });
-    await h.close();
-  }
-});
+    try {
+      assert.equal(results.length, 2);
+      const [denied, allowed] = results;
+      assert.doesNotMatch(String(denied), new RegExp(SECRET));
+      assert.match(String(allowed), source === "system" ? /north dock/ : /Pallets counted: 40/);
+      if (source !== "system") return;
+      // The same file stays readable to the super-agent's own turns, which use the system's temp folders as scratch.
+      const sub = h.store.threads.list({ include_subthreads: true }).find((t) => t.session === CONTACT_CONSULT);
+      const plain = h.store.threads.create({
+        kind: "loose",
+        title: "Plain",
+        agent_ids: ["superagent"],
+        project_id: h.project.id,
+      });
+      const secretary = h.store.agents.get("superagent");
+      assert.ok(sub && secretary && leftovers[0]);
+      const permissions = createPermissions({ store: h.store, home: h.env.home });
+      const read = (t: typeof plain) => permissions.path(permissions.scope(secretary, t), leftovers[0] as string);
+      assert.ok("refused" in read(sub));
+      if (tempAreas(h.env.home).length) assert.ok(!("refused" in read(plain)));
+    } finally {
+      for (const file of leftovers) fs.rmSync(file, { force: true });
+      await h.close();
+    }
+  });
+}
 
 test("the consult's prompt holds none of the super-agent's profile or the owner's biography; its own chats keep them", async () => {
   const CANARY = "canary-ostrich-7731";
