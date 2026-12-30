@@ -5,7 +5,7 @@ import java.nio.ByteOrder
 import kotlin.math.sqrt
 
 /** Short snapshots of the open thought, never a stop/restart of the microphone. */
-internal class VoiceWindow(private val emit: (String, ByteArray) -> Unit) {
+internal class VoiceWindow(private val streaming: Boolean = false, private val emit: (String, ByteArray) -> Unit) {
   companion object {
     const val RATE = 16000
     const val FRAME = RATE / 50 // 20 ms
@@ -34,6 +34,9 @@ internal class VoiceWindow(private val emit: (String, ByteArray) -> Unit) {
     } else quiet++
     // As on desktop, cut at a pause or at the quietest recent frame before Whisper's window fills.
     when {
+      // The live decoder has already consumed these samples. Never replay the end into another sentence.
+      streaming && (size == samples.size || (speech >= 150 && quiet >= 33) || (n >= 400 && quiet >= 18)) -> cut(n)
+      streaming -> return
       (speech >= 150 && quiet >= 33) || (n >= 400 && quiet >= 18) -> cut(n - quiet / 2)
       size == samples.size -> cut((n - 75 until n).minBy { levels[it] } + 1)
       n >= next && speech >= 10 -> {

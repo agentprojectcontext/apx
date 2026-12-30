@@ -5,7 +5,15 @@ plugins {
 
 android {
   namespace 'dev.apx.dictation'
+  def tiny = System.getenv('APX_TINY_DIR')
+  buildFeatures { buildConfig true }
+  if (tiny) {
+    if (!file("$tiny/jni/arm64-v8a/libapxtiny.so").exists()) throw new GradleException('Run tiny/prepare.sh first')
+    sourceSets.main.assets.srcDir "$tiny/assets"
+    sourceSets.main.jniLibs.srcDir "$tiny/jni"
+  }
   defaultConfig {
+    buildConfigField 'boolean', 'HAS_TINY', tiny ? 'true' : 'false'
     versionCode 1
     versionName '1.0.0'
   }

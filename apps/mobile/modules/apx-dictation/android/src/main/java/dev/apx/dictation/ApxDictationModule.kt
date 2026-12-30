@@ -19,6 +19,7 @@ class ApxDictationModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ApxDictation")
     Events("words")
+    Constant("hasTiny") { BuildConfig.HAS_TINY }
     AsyncFunction("start") { session: Int -> start(session) }.runOnQueue(Queues.MAIN)
     AsyncFunction("stop") { session: Int -> active?.takeIf { it.session == session }?.stop = true }.runOnQueue(Queues.MAIN)
     AsyncFunction("cancel") { session: Int -> active?.takeIf { it.session == session }?.cancelled = true }.runOnQueue(Queues.MAIN)
@@ -51,11 +52,36 @@ class ApxDictationModule : Module() {
   }
 
   private fun record(take: Take, mic: AudioRecord) {
-    fun emit(state: String, data: ByteArray = byteArrayOf()) {
+    fun emit(state: String, data: ByteArray = byteArrayOf(), text: String = "") {
       if (!take.cancelled) sendEvent("words", mapOf("session" to take.session, "state" to state,
-        "data" to Base64.encodeToString(data, Base64.NO_WRAP)))
+        "text" to text, "data" to Base64.encodeToString(data, Base64.NO_WRAP)))
     }
-    val window = VoiceWindow(::emit)
+    val window = VoiceWindow { state, data -> emit(state, data) }
+    val pending = if (BuildConfig.HAS_TINY) java.util.concurrent.ArrayBlockingQueue<ShortArray>(501) else null
+    val decoder = pending?.let { queue ->
+      Thread(null, Runnable {
+        try {
+          Tiny(checkNotNull(appContext.reactContext)).use { tiny ->
+            val live = VoiceWindow(streaming = true) { state, data ->
+              emit(state, data, if (state == "speech") "" else tiny.finish())
+            }
+            while (!take.cancelled) {
+              val frame = queue.take()
+              if (frame.isEmpty()) break
+              tiny.push(frame)?.let { emit("local", text = it) }
+              live.push(frame)
+            }
+            if (!take.cancelled) live.finish()
+          }
+        } catch (_: Exception) {
+          emit("error")
+          take.stop = true
+        } catch (_: LinkageError) {
+          emit("unavailable")
+          take.stop = true
+        }
+      }, "APX local words", 4L * 1024 * 1024).apply { start() }
+    }
     var failed = false
     try {
       val frame = ShortArray(VoiceWindow.FRAME)
@@ -66,7 +92,10 @@ class ApxDictationModule : Module() {
         check(n > 0)
         offset += n
         if (offset == frame.size) {
-          window.push(frame)
+          if (pending == null) window.push(frame) else {
+            check(pending.remainingCapacity() > 1)
+            pending.add(frame.copyOf())
+          }
           frames++
           offset = 0
         }
@@ -76,8 +105,14 @@ class ApxDictationModule : Module() {
     } finally {
       runCatching { mic.stop() }
       mic.release()
+      if (failed) {
+        emit("error")
+        take.cancelled = true
+      }
+      pending?.add(ShortArray(0))
+      decoder?.join()
       active = null
     }
-    if (failed) emit("error") else if (!take.cancelled) window.finish()
+    if (decoder == null && !take.cancelled) window.finish()
   }
 }
