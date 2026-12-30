@@ -41,4 +41,5 @@ export function startVoiceMeter(
   };
 }
 
+export { localWords } from "./localWords.ts";
 export { createCutter, startVoiceTap, type VoiceTap, wav } from "./voiceCuts.ts";
