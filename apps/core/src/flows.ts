@@ -19,6 +19,7 @@ import { ADDS_ONLY, createFlowGraphExecutor } from "./flow-graph-executor.ts";
 import { nativeHook, signedBody } from "./flow-inbound.ts";
 import { type FlowOutside, flowOutwardIssues } from "./flow-outward.ts";
 import type { FlowHttpDeps, FlowNotifier } from "./flow-outward-steps.ts";
+import { flowReplies } from "./flow-reply.ts";
 import { createFlowTests, flowEventOf, shownHeaders } from "./flow-tests.ts";
 import type { Log } from "./log.ts";
 import type { Llm } from "./providers/llm.ts";
@@ -177,9 +178,11 @@ export function createFlows(deps: {
   const { store } = deps;
   const tell = deps.tell ?? (() => {});
   /** Who waits for a run to end (`ask`). */
+  const replies = flowReplies((f, e) => store.flowGraphRuns.load(f, e));
   const asked = new Map<string, () => void>();
   /** A run moved: ids and states only, the screen reads the rest. */
   const moved = (flow: string, event: string) => {
+    replies.moved(flow, event);
     const run = store.flowGraphRuns.load(flow, event);
     if (run && run.state !== "pending") asked.get(event)?.();
     if (run)
@@ -221,6 +224,7 @@ export function createFlows(deps: {
       throw new FlowBindingChanged("Flow graph binding changed");
   };
   const tests = createFlowTests({
+    replies,
     http: deps.http,
     store,
     timers,
@@ -464,6 +468,7 @@ export function createFlows(deps: {
     },
     async close() {
       closed = true;
+      replies.close();
       tests.close();
       await Promise.all([running, graphs?.close()]);
     },
@@ -501,7 +506,7 @@ export function createFlows(deps: {
             const headers = shownHeaders(request.headers);
             const state = store.flows.receive(id, event.id, event.data, authorize(flow), at, undefined, headers);
             if (state === "pending") api.kick();
-            return { status: 202, body: { state } };
+            return replies.answer(id, event.id, native, state, signal);
           } catch (error) {
             return {
               status: error instanceof FlowCapacityError ? 429 : 400,

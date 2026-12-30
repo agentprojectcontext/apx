@@ -13,6 +13,7 @@ import type { RunTimers } from "./engine/engine.ts";
 import { conflict } from "./errors.ts";
 import { nativeEvent, nativeHook, queryKey, signedBody } from "./flow-inbound.ts";
 import type { FlowHttpDeps } from "./flow-outward-steps.ts";
+import type { flowReplies } from "./flow-reply.ts";
 import type { PublicRoutes } from "./transport/hooks.ts";
 
 /** How long a test waits for its event. */
@@ -79,6 +80,7 @@ export function shownHeaders(headers: Record<string, string>): Record<string, st
 export type FlowKeys = { has(path: string): boolean; verify(path: string, headers: Record<string, string>): boolean };
 
 export function createFlowTests(deps: {
+  replies: ReturnType<typeof flowReplies>;
   http?: FlowHttpDeps | undefined;
   store: Store;
   timers: RunTimers;
@@ -203,7 +205,7 @@ export function createFlowTests(deps: {
               // Heard before its first step moves, so the editor knows which run to follow.
               said(waiting.id, "received", { event: r.event });
               if (r.state === "pending") deps.kick();
-              return { status: 202, body: { state: r.state } };
+              return deps.replies.answer(waiting.id, r.event, native, r.state, signal);
             } catch (error) {
               said(waiting.id, "refused");
               return error instanceof FlowCapacityError

@@ -21,9 +21,15 @@ function outwardLines(store: Store, flow: string): string[] {
   const en = english(store);
   const keys = (names: string[]) =>
     !names.length ? "" : en ? ` with ${names.join(", ")}` : ` con ${names.join(", ")}`;
+  const replies = draft.nodes.flatMap((n) =>
+    n.kind === "webhook" && n.native?.reply?.after
+      ? [draft.nodes.find((step) => step.id === n.native?.reply?.after)?.label ?? "?"]
+      : [],
+  );
   const agents = draft.nodes.filter((n) => n.kind === "agent");
   return en
     ? [
+        ...replies.map((label) => `• Returns the output of ${quoted(label, 60)} to the webhook caller`),
         ...sends.map((s) => `• Sends ${s.owner ? "you" : s.to} a message on ${s.channel}`),
         ...calls.map((c) => `• Calls ${c.host} (${c.method})${keys(c.secrets)}`),
         ...commands.map((c) => `• Runs \`${c.command}\` on this computer${keys(c.secrets)}`),
@@ -31,6 +37,7 @@ function outwardLines(store: Store, flow: string): string[] {
         ...agents.map((n) => `• An agent acts in the step ${quoted(n.label, 60)}`),
       ]
     : [
+        ...replies.map((label) => `• Devuelve el resultado de ${quoted(label, 60)} a quien llamó al webhook`),
         ...sends.map((s) => `• ${s.owner ? "Te manda" : `Le manda a ${s.to}`} un mensaje por ${s.channel}`),
         ...calls.map((c) => `• Llama a ${c.host} (${c.method})${keys(c.secrets)}`),
         ...commands.map((c) => `• Corre \`${c.command}\` en esta computadora${keys(c.secrets)}`),

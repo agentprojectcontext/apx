@@ -44,6 +44,7 @@ async function open(env: Env, graph: FlowGraph) {
     flow: id,
     expectedDraftVersion: m.document.draftVersion ?? 0,
     expectedPublishedRevision: null,
+    outward: (await env.client.call("flows.outward", { flow: id, graph })).keys,
   });
   await env.client.call("flows.set", { ...m.flow, enabled: true });
   const { token } = await env.client.call("flows.token_rotate", { flow: id });
@@ -92,6 +93,76 @@ test("native webhook authenticates query or exact wire bytes before admission, n
     assert.deepEqual(row(), { method: "POST", query: {}, body: [], encoding: "json", contentType: "application/json" });
     assert.deepEqual(await (await post("[ ]")).json(), { state: "duplicate" });
     assert.equal(env.core.store.flows.events(id, 10).length, 2);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+const verification = { field: "hub.challenge", guard: { name: "hub.mode", value: "subscribe" } };
+test("one address answers a challenge without a run, then waits for the selected step on signed POST", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("Unused")) });
+  try {
+    const { id, get, post } = await open(env, {
+      schemaVersion: 2,
+      nodes: [
+        {
+          ...trigger,
+          native: {
+            ...trigger.native,
+            challenge: verification,
+            reply: { status: 201, format: "json", after: "compute" },
+          },
+        },
+        {
+          id: "compute",
+          kind: "js",
+          label: "Compute",
+          input: { kind: "event", path: ["body"] },
+          code: "return {received: input[0].id};",
+          timeoutMs: 2000,
+        },
+      ],
+      edges: [{ source: "hook", target: "compute" }],
+      layout: [],
+    });
+    assert.equal((await get("&hub.mode=invalid")).status, 403);
+    const verify = await get();
+    assert.equal(verify.status, 200);
+    assert.match(verify.headers.get("content-type") ?? "", /^text\/plain/);
+    assert.equal(await verify.text(), "001234");
+    assert.equal(env.core.store.flows.events(id, 10).length, 0);
+    const send = () => post('[{"id":42}]');
+    for (const res of await Promise.all([send(), send()])) {
+      assert.equal(res.status, 201);
+      assert.deepEqual(await res.json(), { received: 42 });
+    }
+    assert.equal(env.core.store.flows.events(id, 10).length, 1);
+  } finally {
+    await env.cleanup();
+  }
+});
+test("immediate reply accepts native POST without awaiting later work", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("Unused")) });
+  try {
+    const { post } = await open(env, {
+      schemaVersion: 2,
+      nodes: [
+        {
+          ...trigger,
+          native: {
+            ...trigger.native,
+            challenge: verification,
+            reply: { status: 200, format: "text", text: "EVENT_RECEIVED" },
+          },
+        },
+        { id: "save", kind: "table_write", label: "Save", key: "last", value: { kind: "event", path: [] } },
+      ],
+      edges: [{ source: "hook", target: "save" }],
+      layout: [],
+    });
+    const res = await post('{"object":"instagram","entry":[]}');
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), "EVENT_RECEIVED");
   } finally {
     await env.cleanup();
   }

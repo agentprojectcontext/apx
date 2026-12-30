@@ -37,6 +37,7 @@ function fields(input: string | undefined, omit?: string) {
 }
 export function nativeEvent(request: HookRequest, native: Native): HookResponse | { id: string; data: unknown } {
   const { method, body: raw, headers } = request;
+  if (method === "GET" && native.challenge) return challenge(request.query, native.challenge);
   if (raw.length > 65536) return { status: 413 };
   const type = headers["content-type"]?.split(";")[0]?.trim().toLowerCase() ?? "";
   let body: unknown = null;
@@ -67,4 +68,18 @@ export function nativeEvent(request: HookRequest, native: Native): HookResponse 
   } catch {
     return { status: 400 };
   }
+}
+
+/** A challenge checks ownership, not an event: no history, queue, model, or side effects. */
+export function challenge(query: string | undefined, config: NonNullable<Native["challenge"]>): HookResponse {
+  const fields = new URLSearchParams(query);
+  const values = fields.getAll(config.field);
+  if (
+    values.length !== 1 ||
+    !values[0] ||
+    (config.guard &&
+      (fields.getAll(config.guard.name).length !== 1 || fields.get(config.guard.name) !== config.guard.value))
+  )
+    return { status: 403 };
+  return { status: 200, body: values[0] };
 }

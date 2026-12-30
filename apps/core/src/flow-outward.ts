@@ -99,6 +99,9 @@ export function flowOutward(store: Store, graph: FlowGraph, folder = "", place =
   }
   const keys = [
     ...graph.nodes.flatMap((n) =>
+      n.kind === "webhook" && n.native?.reply?.after ? [`reply:${digest([n.native, graph.nodes, graph.edges])}`] : [],
+    ),
+    ...graph.nodes.flatMap((n) =>
       n.kind === "notify"
         ? [`send:${n.channel}:${n.to.kind === "room" ? `room:${n.to.room}` : `contact:${n.to.person}`}`]
         : n.kind === "http"
@@ -137,6 +140,13 @@ export function flowOutwardIssues(
         node.id,
         node.mode === "read" ? "There is no such database in the project" : "Its folder is not in the project",
       );
+    if (node.kind === "webhook" && node.native) {
+      const { queryKey, challenge, reply } = node.native;
+      if (queryKey && (challenge?.field === queryKey || challenge?.guard?.name === queryKey))
+        add("credential_literal", node.id, "The challenge and the key must have different names");
+      if (reply?.after && !graph.nodes.some((n) => n.id === reply.after))
+        add("missing_node", node.id, "Choose a step to answer from");
+    }
     if (node.kind === "webhook" && node.native?.signature && !outside?.secret(node.native.signature.secret, project))
       add("secret_missing", node.id, "Choose a signing key from Variables");
     if (node.kind === "notify" && !notifyDestination(store, node))
