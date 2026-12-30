@@ -1,4 +1,6 @@
-// Whether a model reads images, by name, like windows.ts. Unknown models get no answer: callers pick the safe side.
+import { type EndpointLookup, officialApiModel } from "./api-models.ts";
+
+// Unknown models get no answer: callers pick the safe side.
 const TEXT_ONLY: readonly RegExp[] = [
   /deepseek(?!.*vl)/,
   /gpt-oss/,
@@ -27,7 +29,9 @@ export function imageLimit(model: string): number | undefined {
 }
 
 /** True when a model ref ("provider/model") is known to read images, false when known not to, else undefined. */
-export function readsImages(model: string): boolean | undefined {
+export function readsImages(model: string, endpoint?: EndpointLookup): boolean | undefined {
+  const official = officialApiModel(model, endpoint)?.readsImages;
+  if (official !== undefined) return official;
   if (/^cerebras\/inkling-2-small(?:#|$)/i.test(model)) return true;
   if (/^groq\/allam-2-7b(?:#|$)/i.test(model)) return false;
   const name = (model.split("/").at(-1) ?? model).toLowerCase();

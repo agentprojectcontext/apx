@@ -199,6 +199,17 @@ reports a different window; regional endpoints, gateways, other providers and ot
 fallback. Provider-reported usage windows still take precedence in accounting. This does not add audio or file
 input, change image handling, eligibility or saved choices, or establish inference access.
 
+Amazon Ergo 1.0 is text-only on the exact native Chat Completions refs `zen/amazon-ergo-1.0` and
+`openrouter/amazon/ergo-1.0` (including an effort suffix), with the same official base URLs as above. The
+[Zen model list](https://opencode.ai/zen/v1/models) reports a 1,048,576-token total window and a separate
+131,072-token output limit. The [OpenRouter model list](https://openrouter.ai/api/v1/models) advertises
+1,048,576 globally, but its `top_provider` and the Bedrock routes in the
+[global endpoints list](https://openrouter.ai/api/v1/models/amazon/ergo-1.0/endpoints) report 1,048,568.
+APX uses that lower published window as a conservative fallback, not a guarantee for every route. Output limits
+are separate and vary by route; APX does not set a new output limit or infer a separate prompt ceiling here.
+Regional or custom endpoints, other model IDs and external harnesses do not inherit either rule. These metadata
+neither offer a model nor change saved selections, and they do not establish account access.
+
 The exact `groq/allam-2-7b` ref (including an effort suffix) has a 4,096-token context fallback and is text-only,
 per the [Groq model card](https://console.groq.com/docs/model/allam-2-7b). Neighboring IDs and other providers do
 not inherit these fallbacks. JSON Object Mode is not evidence of tool calling: these metadata do not change

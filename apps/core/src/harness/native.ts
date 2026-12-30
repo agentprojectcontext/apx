@@ -210,7 +210,7 @@ export function nativeHarness(
         const looked: Array<{ media_id: string; mime: string }> = [];
         const lookedFrom = new Set<string>();
         // The model that asked for these tools takes the next step too, unless it fails over.
-        const sees = readsImages(c.model);
+        const sees = (llm.readsImages ?? readsImages)(c.model);
         onScreen = calls.every((call) => call.function.name.startsWith("screen_"));
         for (const call of calls) {
           // Every call needs its result: the ones after a cut are not run.
