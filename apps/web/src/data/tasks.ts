@@ -53,7 +53,11 @@ export function loadTasks(): Promise<void> {
   return loading;
 }
 
+let changedDuringLoad: Set<string> | undefined;
+
 async function readTasks(): Promise<void> {
+  const changed = new Set<string>();
+  changedDuringLoad = changed;
   try {
     const [open, done, dropped] = await Promise.all([
       client.call("tasks.list", { state: "open" }),
@@ -61,20 +65,23 @@ async function readTasks(): Promise<void> {
       client.call("tasks.list", { state: "dropped", limit: ended.dropped }),
     ]);
     const listed = [...open.tasks, ...done.tasks, ...dropped.tasks];
-    store.set((s) => ({
+    store.set((s) => {
       // An older ended one a chat names is in none of the lists: it stays, or its chip would go.
-      tasks: Object.fromEntries(
-        [...Object.values(s.tasks).filter((x) => asked.has(x.id) && x.state !== "open"), ...listed].map((x) => [
-          x.id,
-          x,
-        ]),
-      ),
-      columns: open.columns,
-      ready: true,
-    }));
+      const kept = Object.values(s.tasks).filter((x) => asked.has(x.id) && x.state !== "open");
+      const tasks = Object.fromEntries([...kept, ...listed].map((x) => [x.id, x]));
+      // A live change can arrive while the other two lists are still on their way.
+      for (const id of changed) {
+        const live = s.tasks[id];
+        if (!live) delete tasks[id];
+        else if (!tasks[id] || live.updated_at >= tasks[id].updated_at) tasks[id] = live;
+      }
+      return { tasks, columns: open.columns, ready: true };
+    });
   } catch (e) {
     store.set({ ready: true });
     fail(e);
+  } finally {
+    changedDuringLoad = undefined;
   }
 }
 
@@ -113,11 +120,13 @@ export function taskChanged(task: Task): void {
   // A mutation reply may arrive after a newer live update from the same task.
   const current = store.get().tasks[task.id];
   if (current && task.updated_at < current.updated_at) return;
+  changedDuringLoad?.add(task.id);
   store.set((s) => ({ tasks: { ...s.tasks, [task.id]: task } }));
 }
 
 /** A task.deleted event. */
 export function taskDeleted(id: string): void {
+  changedDuringLoad?.add(id);
   store.set((s) => {
     const { [id]: _gone, ...tasks } = s.tasks;
     return { tasks };
