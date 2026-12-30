@@ -9,7 +9,6 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "map.settled": "Elección cerrada",
   "map.earlier": "{n} mensajes anteriores",
   "map.later": "{n} mensajes posteriores",
-  "map.back": "Volver",
   "map.go": "Ir a la pregunta",
   "map.retry": "Volvé a dictar",
   "map.dismiss": "Borrar este aviso",

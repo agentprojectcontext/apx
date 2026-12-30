@@ -90,9 +90,10 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect.poll(widths).toEqual(rest);
     await marks.nth(12).click();
     await expect.poll(top).toBeLessThan(start);
-    await expect(page.locator(".msgmap__back")).toHaveText("Volver");
-    await page.locator(".msgmap__back").click();
-    await expect.poll(top).toBeCloseTo(start, 0);
+    await expect(page.locator(".msgmap").getByRole("button", { name: "Volver", exact: true })).toHaveCount(0);
+    await expect(page.locator("[data-msg]:focus")).toBeInViewport();
+    await page.mouse.move(1, 1);
+    await page.screenshot({ path: info.outputPath("jump.png") });
     await notices.first().getByRole("button", { name: "Borrar este aviso" }).click();
     expect(store.inputs.get(first.id)?.state).toBe("pending");
     expect(store.inputs.get(second.id)?.state).toBe("pending");
