@@ -10,7 +10,7 @@ export const enChat = {
   "map.back": "Back",
   "map.go": "Go to question",
   "map.retry": "Try dictating again",
-  "map.dismiss": "Dismiss notice",
+  "map.dismiss": "Dismiss this notice",
   "chat.modelUnconfirmed": "Model unconfirmed",
   "chat.modelFallback": "Fallback",
   "chat.modelFallbackHint": "Its own model did not answer this time, so a fallback model did.",

@@ -2,7 +2,7 @@ import "../../styles/chat-cards.css";
 import "../../styles/panel-parts.css";
 import "../../styles/screens.css";
 import type { ApprovalScope, DeletionCard, FileChange, Part } from "@apx/protocol";
-import { ActionGroup, Button, IconButton, Icons, MarkdownView, Tooltip } from "@apx/ui";
+import { ActionGroup, Button, Icons, MarkdownView, Tooltip } from "@apx/ui";
 import { Fragment, Suspense, useId, useState } from "react";
 import { ApprovalText } from "../../common/ApprovalText.tsx";
 import { useMarkdownLabels } from "../../common/useMarkdownLabels.ts";
@@ -37,7 +37,7 @@ const DONE_ICON = {
 } as const;
 
 /** An agent waiting for the owner: approve or decline an action, or answer a question. Once settled, one line. */
-type CardProps = { part: InputPartData; quick?: () => void; thread?: string };
+type CardProps = { part: InputPartData; quick?: boolean; thread?: string };
 export function InputPart({ part, ...props }: CardProps) {
   return (
     <ApprovalText preserve>
@@ -233,7 +233,6 @@ function PendingInput({ part, quick, thread }: CardProps) {
             {t("input.skip")}
           </Button>
         )}
-        {quick && <IconButton label={t("map.go")} size="sm" icon={<Icons.ArrowRight size={14} />} onClick={quick} />}
       </div>
       {!quick && <Prompt part={part} />}
       <Detail part={part} />

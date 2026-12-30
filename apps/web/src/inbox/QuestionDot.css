@@ -79,7 +79,9 @@
 }
 .question-pop__links {
   flex-wrap: wrap;
-  justify-content: space-between;
+}
+.question-pop__links .apx-btn:last-child {
+  margin-inline-start: auto;
 }
 .question-pop__links .apx-btn {
   min-height: 24px;
