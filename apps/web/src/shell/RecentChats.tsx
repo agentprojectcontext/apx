@@ -8,6 +8,7 @@ import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { chatTitle } from "../inbox/chatTitle.ts";
 import { ofTask } from "../inbox/groupThreads.ts";
+import { QuestionDot } from "../inbox/QuestionDot.tsx";
 import { ThreadAvatar } from "../inbox/ThreadAvatar.tsx";
 import { usePrefetch } from "../inbox/usePrefetch.ts";
 import { useThreadMenu } from "../inbox/useThreadMenu.ts";
@@ -63,9 +64,7 @@ function RecentChat({ chat, agent, active }: { chat: Thread; agent: Agent | unde
               <QuickMark kind="chat" id={chat.id} />
               {isWorking(chat.state) ? (
                 <Spinner size={12} />
-              ) : waiting ? (
-                <span className="sidebar__waiting" role="img" aria-label={t("thread.waiting")} />
-              ) : (
+              ) : waiting ? null : (
                 chat.unread > 0 && <span className="sidebar__unread" role="img" aria-label={t("inbox.unread")} />
               )}
             </>
@@ -74,6 +73,7 @@ function RecentChat({ chat, agent, active }: { chat: Thread; agent: Agent | unde
           onClick={() => go.inboxThread(chat.id)}
         />
       </ContextMenu>
+      <QuestionDot thread={chat} />
     </div>
   );
 }

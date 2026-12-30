@@ -88,6 +88,7 @@ export type InputState = z.infer<typeof InputState>;
 /** Something an agent waits on from the owner. Durable: it outlives a restart of the core. */
 export const PendingInput = z.object(
   schemaFields({
+    message_id: () => Id.optional(),
     id: () => Id,
     run_id: () => Id,
     thread_id: () => Id,

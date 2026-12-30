@@ -214,6 +214,10 @@ export const PassedWords = lazy(() => import("./chat/AnswerTasks.tsx").then((m) 
 export const WorkflowPart = lazy(() =>
   import("./chat/parts/WorkflowPart.tsx").then((m) => ({ default: m.WorkflowPart })),
 );
+export const MessageRail = lazy(() => import("./chat/MessageRail.tsx").then((m) => ({ default: m.MessageRail })));
+export const QuestionBanner = lazy(() =>
+  import("./chat/QuestionBanner.tsx").then((m) => ({ default: m.QuestionBanner })),
+);
 export const OlderMessages = lazy(() => import("./chat/OlderMessages.tsx").then((m) => ({ default: m.OlderMessages })));
 export const AgentEvent = lazy(() => import("./chat/AgentEvent.tsx").then((m) => ({ default: m.AgentEvent })));
 export const TaskDescription = lazy(() =>

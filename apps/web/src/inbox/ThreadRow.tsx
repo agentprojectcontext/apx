@@ -19,6 +19,7 @@ import { chatDrag } from "./chatDrag.ts";
 import { canPick, togglePick, usePicked, usePicking } from "./chatPicks.ts";
 import { chatTitle } from "./chatTitle.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
+import { QuestionDot } from "./QuestionDot.tsx";
 import { useRowFold } from "./RowFold.tsx";
 import { ROW_FACE } from "./rowFace.ts";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
@@ -166,6 +167,7 @@ export function ThreadRow({ thread, agent, selected, bundled = false, onOpen }: 
           }
         />
       </ContextMenu>
+      {!picking && <QuestionDot thread={thread} />}
       {fold.button}
       {/* Pointed at, "···" takes the time's place: the row's whole menu, the fold beside the title left free. */}
       <span className="threadrow__more">

@@ -525,13 +525,20 @@ export async function copySurface(id: string, projectId: string | undefined, pin
   }
 }
 
+const answering = new Set<string>();
 /** The owner's answer to something an agent is waiting on (a confirmation or a question). */
 export async function respond(
   input: string,
   a: { decision?: "approve" | "deny"; text?: string; scope?: ApprovalScope },
 ): Promise<void> {
   try {
-    await client.call("runs.respond", { input, ...a });
+    if (answering.has(input)) return;
+    answering.add(input);
+    try {
+      await client.call("runs.respond", { input, ...a });
+    } finally {
+      answering.delete(input);
+    }
   } catch (e) {
     if (
       e instanceof ApxError &&

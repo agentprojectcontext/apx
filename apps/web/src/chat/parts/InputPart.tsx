@@ -7,9 +7,11 @@ import { Fragment, Suspense, useId, useState } from "react";
 import { ApprovalText } from "../../common/ApprovalText.tsx";
 import { useMarkdownLabels } from "../../common/useMarkdownLabels.ts";
 import { respond } from "../../data/actions.ts";
+import { refreshQuestions } from "../../data/pendingQuestions.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
 import { EnterTabCard, PublicCopyInput, SignInCard } from "../../lazy.ts";
 import { DiffView } from "../../panel/DiffView.tsx";
+import { useDictation } from "../composer/useDictation.ts";
 import { BrowserHelp, BrowserReview } from "./BrowserReview.tsx";
 import { cardLine, SAYS_ITSELF, siteHost } from "./input-words.ts";
 
@@ -35,15 +37,16 @@ const DONE_ICON = {
 } as const;
 
 /** An agent waiting for the owner: approve or decline an action, or answer a question. Once settled, one line. */
-export function InputPart({ part }: { part: InputPartData }) {
+type CardProps = { part: InputPartData; quick?: boolean; thread?: string };
+export function InputPart({ part, ...props }: CardProps) {
   return (
     <ApprovalText preserve>
-      <InputBody part={part} />
+      <InputBody part={part} {...props} />
     </ApprovalText>
   );
 }
 
-function InputBody({ part }: { part: InputPartData }) {
+function InputBody({ part, ...props }: CardProps) {
   const { state } = part;
   if (state !== "pending") return <SettledInput part={part} state={state} />;
   if (part.login)
@@ -63,7 +66,7 @@ function InputBody({ part }: { part: InputPartData }) {
       <PublicCopyInput part={part} />
     </Suspense>
   ) : (
-    <PendingInput part={part} />
+    <PendingInput part={part} {...props} />
   );
 }
 
@@ -190,7 +193,7 @@ function ProposedChange({ change }: { change: FileChange }) {
   );
 }
 
-function PendingInput({ part }: { part: InputPartData }) {
+function PendingInput({ part, quick, thread }: CardProps) {
   const t = useT();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -200,8 +203,10 @@ function PendingInput({ part }: { part: InputPartData }) {
   const browserHelp = part.tool === "browser_evaluate" ? helpId : undefined;
   const tick = (o: string) => setPicked((p) => (p.includes(o) ? p.filter((x) => x !== o) : [...p, o]));
   const send = async (a: { decision?: "approve" | "deny"; text?: string; scope?: ApprovalScope }) => {
+    if (busy) return;
     setBusy(true);
     await respond(part.input_id, a);
+    if (quick) await refreshQuestions();
     setBusy(false);
   };
   return (
@@ -364,17 +369,58 @@ function PendingInput({ part }: { part: InputPartData }) {
             )}
           </div>
           {part.tool !== "browser_sign_in" && (
-            <input
-              className="inputcard__input"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={t("input.answerPlaceholder")}
-              aria-label={t("input.answerPlaceholder")}
-              disabled={busy}
-            />
+            <div className={quick ? "question-pop__reply" : undefined}>
+              <input
+                className="inputcard__input"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={t("input.answerPlaceholder")}
+                aria-label={t("input.answerPlaceholder")}
+                disabled={busy}
+              />
+              {quick && (
+                <>
+                  <ReplyVoice
+                    thread={thread}
+                    append={(value) => setText((old) => [old, value].filter(Boolean).join(" "))}
+                  />
+                  <Button type="submit" size="sm" disabled={!text.trim() || busy} aria-label={t("input.send")}>
+                    <Icons.ArrowUp size={14} />
+                  </Button>
+                </>
+              )}
+            </div>
           )}
         </form>
       )}
     </div>
+  );
+}
+
+function ReplyVoice({ thread, append }: { thread: string | undefined; append: (value: string) => void }) {
+  const t = useT();
+  const [missing, setMissing] = useState(false);
+  const { state, toggle } = useDictation(
+    thread,
+    (value, final = true) => {
+      if (final) append(value);
+    },
+    () => setMissing(true),
+  );
+  if (state === "unsupported") return null;
+  const recording = state === "recording";
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={state !== "idle" && !recording}
+        aria-label={t(recording ? "composer.dictateStop" : "composer.dictate")}
+        onClick={toggle}
+      >
+        {recording ? <Icons.Square size={14} /> : <Icons.Mic size={14} />}
+      </Button>
+      {missing && <span role="alert">{t("map.retry")}</span>}
+    </>
   );
 }

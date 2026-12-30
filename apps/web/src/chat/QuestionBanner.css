@@ -1,0 +1,35 @@
+.question-notices {
+  flex: none;
+  max-height: min(104px, 18vh);
+  overflow: auto;
+  background: var(--apx-warning-soft);
+}
+.question-notice {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 8px;
+}
+.question-notice .apx-btn {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+}
+.question-notice .apx-btn__label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.question-notice svg {
+  color: var(--apx-warning-soft-fg);
+  flex: none;
+}
+[data-question].is-flash {
+  animation: msg-flash 2.4s ease-out;
+  outline: 2px solid var(--apx-warning);
+  outline-offset: 2px;
+}
+[data-question]:focus:not(:focus-visible) {
+  outline: none;
+}

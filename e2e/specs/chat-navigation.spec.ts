@@ -1,0 +1,118 @@
+import { inputPartOf } from "../../apps/core/src/engine/inputs.ts";
+import { say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
+import { expect, test } from "./kit.ts";
+
+test("chat timeline, offscreen choices and a quick answer in another thread", async ({ page }, info) => {
+  const env = await startCore({ port: 0, llm: scriptedLlm(() => say("Gracias.")) });
+  try {
+    await env.client.call("setup.finish", {});
+    const { store } = env.core;
+    const agent = "superagent";
+    const chat = store.threads.create({ kind: "loose", agent_ids: [agent], title: "Encuentro de diseño" });
+    const thread_id = chat.id;
+    const ask = (prompt: string) => {
+      const run = store.runs.create({
+        thread_id,
+        agent_id: agent,
+        trigger: "user",
+        input: { origin: { kind: "user" }, text: "Agenda" },
+        deadline_at: new Date(Date.now() + 600000).toISOString(),
+      });
+      const msg = store.messages.add({ thread_id, author: { kind: "agent", id: agent }, run_id: run.id, parts: [] });
+      const q = store.inputs.create({
+        thread_id,
+        agent_id: agent,
+        run_id: run.id,
+        call_id: "date",
+        message_id: msg.id,
+        prompt,
+        kind: "question",
+        options: ["Martes", "Jueves"],
+        waitMs: 600000,
+        nonblocking: true,
+      });
+      store.messages.update({ ...msg, parts: [inputPartOf(q)] });
+      store.runs.setState(run, "completed");
+      return q;
+    };
+    const first = ask("¿Qué día hacemos la revisión?");
+    const second = ask("¿Cuándo presentamos el diseño?");
+    for (let i = 1; i <= 55; i++)
+      store.messages.add({
+        thread_id,
+        author: i % 2 ? { kind: "user" } : { kind: "agent", id: agent },
+        parts: [
+          {
+            type: "text",
+            text: `Propuesta ${i} · ${i % 2 ? "¿Cómo quedó el diseño?" : "Revisamos la navegación en pantalla chica y dejamos el menú siempre a mano."}`,
+          },
+        ],
+        quiet: true,
+      });
+    await page.setViewportSize({ width: 1380, height: 860 });
+    await page.goto(`${env.core.url}/#thread=${thread_id}`);
+    const notices = page.locator(".question-notice");
+    await expect(notices).toHaveCount(2);
+    const scroll = page.locator(".chat__scroll").first();
+    const marks = page.locator(".msgmap__mark");
+    await expect(marks.first()).toBeVisible();
+    const top = () => scroll.evaluate((el) => el.scrollTop);
+    const start = await top();
+
+    await marks.nth(12).hover();
+    await expect(page.locator(".apx-tooltip")).toContainText("Propuesta");
+    expect(await top()).toBe(start);
+    await page.screenshot({ path: info.outputPath("timeline.png") });
+    await marks.nth(12).click();
+    await expect.poll(top).toBeLessThan(start);
+    await page.locator(".msgmap__back").click();
+    await expect.poll(top).toBeCloseTo(start, 0);
+    await notices.first().getByRole("button", { name: "Descartar aviso" }).click();
+    expect(store.inputs.get(first.id)?.state).toBe("pending");
+    expect(store.inputs.get(second.id)?.state).toBe("pending");
+    await page.reload();
+    await expect(notices).toHaveCount(1);
+    await expect(notices).toContainText(second.prompt);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(marks.first()).toBeVisible();
+    await page.screenshot({ path: info.outputPath("phone.png") });
+    await notices.getByRole("button", { name: /Ir a la pregunta/ }).click();
+    const card = page.locator(`[data-question="${second.id}"]`);
+    await expect(card).toBeInViewport();
+    await expect(card).toContainText(second.prompt);
+    await expect(notices).toHaveCount(0);
+    await expect(page.locator(`[data-question="${first.id}"]`)).toContainText(first.prompt);
+    await page.screenshot({ path: info.outputPath("phone-card.png") });
+    await page.setViewportSize({ width: 1380, height: 860 });
+    await page.goto(`${env.core.url}/#thread=home`);
+    const draft = page.getByRole("textbox", { name: /Escribile/ }).first();
+    await draft.fill("Borrador de prueba");
+    const dot = page.locator(".question-dot:visible").first();
+    await dot.hover();
+    const pop = page.locator(".question-pop");
+    await expect(pop).toContainText(first.prompt);
+    const choice = pop.locator("section").filter({ hasText: first.prompt }).getByRole("button", { name: "Martes" });
+    await choice.hover();
+    await page.screenshot({ path: info.outputPath("quick.png") });
+    await choice.click();
+    await expect.poll(() => store.inputs.get(first.id)?.answer).toBe("Martes");
+    await expect(draft).toHaveValue("Borrador de prueba");
+    // A new turn retires earlier cards from this same agent (D-282), without answering them.
+    await expect.poll(() => store.inputs.get(second.id)?.state).toBe("withdrawn");
+    expect(store.inputs.get(second.id)?.answer).toBeUndefined();
+    await expect(dot).toHaveCount(0);
+    await expect(pop).toHaveCount(0);
+    const later = ask("¿Qué falta revisar?");
+    await expect(dot).toBeVisible();
+    await dot.focus();
+    await expect(pop).toContainText(later.prompt);
+    await page.keyboard.press("Escape");
+    await env.client.call("runs.respond", { input: later.id, text: "El menú" });
+    await expect(dot).toHaveCount(0);
+    await expect(draft).toHaveValue("Borrador de prueba");
+  } finally {
+    await page.goto("about:blank");
+    await env.core.close();
+    await env.cleanup();
+  }
+});

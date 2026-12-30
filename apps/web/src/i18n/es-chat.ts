@@ -2,6 +2,16 @@
 import type { MessageKey } from "./en.ts";
 
 export const esChat: Partial<Record<MessageKey, string>> = {
+  "map.chat": "Línea de tiempo del chat",
+  "map.owner": "Vos",
+  "map.reply": "Respuesta",
+  "map.waiting": "Espera tu respuesta",
+  "map.settled": "Elección cerrada",
+  "map.later": "Mensajes posteriores",
+  "map.back": "Volver a donde leía",
+  "map.go": "Ir a la pregunta",
+  "map.retry": "Volvé a dictar",
+  "map.dismiss": "Descartar aviso",
   "chat.modelUnconfirmed": "Modelo sin confirmar",
   "chat.modelFallback": "Con respaldo",
   "chat.modelFallbackHint": "Esta vez su modelo no respondió y contestó uno de respaldo.",
