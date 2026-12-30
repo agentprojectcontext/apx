@@ -3,7 +3,6 @@ package dev.apx.dictation
 import android.content.Context
 import java.io.File
 import java.util.Locale
-import java.util.zip.GZIPInputStream
 import org.json.JSONArray
 
 /** Owned by one decoder thread, for one microphone take. Never load the library at app startup. */
@@ -24,9 +23,8 @@ internal class Tiny(context: Context) : AutoCloseable {
     val pack = File(context.cacheDir, "tiny.tzf")
     val vad = File(context.cacheDir, "tiny.onnx")
     fun extract(asset: String, file: File) {
-      context.assets.open("tiny/$asset.gz").use { input ->
-        GZIPInputStream(input).use { stream -> file.outputStream().use { stream.copyTo(it) } }
-      }
+      // AAPT stores .gz assets under their original names. AssetManager already inflates them.
+      context.assets.open("tiny/$asset").use { input -> file.outputStream().use { input.copyTo(it) } }
     }
     try {
       extract("en-es-it-pt.tzf", pack)
