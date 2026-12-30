@@ -1,5 +1,5 @@
 // A task an agent proposed in a chat is created, scheduled or discarded from its card, with the project, model and
-// mode under Options (DECISIONS.md#d-322).
+// mode under Change options (DECISIONS.md#d-322).
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { expect, test } from "./kit.ts";
 
@@ -64,16 +64,23 @@ for (const width of [1280, 390]) {
       await ask("proponé la lectura");
       const outline = page.locator(".taskoffer").filter({ hasText: "Read the revised outline" });
       await expect(outline.getByText("Tarea propuesta")).toBeVisible();
-      await expect(outline.getByText("Empieza apenas la creás.")).toBeVisible();
+      await expect(outline.locator(".taskoffer__summary")).toContainText("Scout");
+      await expect(outline.locator(".taskoffer__panel")).toHaveCount(0);
       const create = outline.getByRole("button", { name: "Crear tarea", exact: true });
       await expect(create).toBeVisible();
       await expect(outline.getByRole("button", { name: "Descartar", exact: true })).toBeVisible();
       await outline.scrollIntoViewIfNeeded();
       await noSideScroll();
+      await outline.screenshot({ path: info.outputPath(`compact-${width}.png`) });
       await page.screenshot({ path: info.outputPath(`t13-card-${width}.png`) });
 
+      await outline.getByRole("button", { name: "Ver todo" }).click();
+      await expect(outline.getByText("Empieza apenas la creás.")).toBeVisible();
+      await expect(outline.getByText("List any missing sections.")).toBeVisible();
+      await expect(outline.locator(".taskoffer__panel")).toHaveCount(0);
+      await outline.getByRole("button", { name: "Ver menos" }).click();
       // Options: the model changes; nothing else has to be touched.
-      await outline.getByRole("button", { name: /^Opciones/ }).click();
+      await outline.getByRole("button", { name: "Cambiar opciones" }).click();
       await expect(outline.getByRole("combobox", { name: "Proyecto", exact: true })).toBeVisible();
       await expect(outline.getByRole("combobox", { name: "Modo", exact: true })).toContainText("Como el agente");
       await outline.getByRole("button", { name: "Modelo", exact: true }).click();
@@ -82,7 +89,8 @@ for (const width of [1280, 390]) {
         .getByRole("option", { name: /acme-2/ })
         .click();
       await page.keyboard.press("Escape");
-      await expect(outline.getByRole("button", { name: /^Opciones/ })).toContainText("acme-2");
+      await expect(outline.locator(".taskoffer__summary")).toContainText("acme-2");
+      await outline.screenshot({ path: info.outputPath(`panel-${width}.png`) });
       // From something read outside: the card says so, and a mode that asks less is warned about, still allowed.
       const outlineId = (await taskOf("Read the revised outline")).id;
       env.core.store.tasks.change(outlineId, { proposal_from: "web" }, "owner");
@@ -117,7 +125,7 @@ for (const width of [1280, 390]) {
       await page.screenshot({ path: info.outputPath(`t13-scheduled-${width}.png`) });
       // A mode the owner set before goes back to the agent's own when they pick it on the card.
       await env.client.call("tasks.update", { task: (await taskOf("Rotate the staging keys")).id, mode: "plan" });
-      await keys.getByRole("button", { name: /^Opciones/ }).click();
+      await keys.getByRole("button", { name: "Cambiar opciones" }).click();
       const keysMode = keys.getByRole("combobox", { name: "Modo", exact: true });
       await expect(keysMode).toContainText("Plan");
       await keysMode.click();
@@ -134,8 +142,13 @@ for (const width of [1280, 390]) {
       await ask("proponé el borrador");
       const draft = page.locator(".taskoffer").filter({ hasText: "Draft the newsletter" });
       await draft.getByRole("button", { name: "Descartar", exact: true }).click();
+      expect((await taskOf("Draft the newsletter")).state).toBe("open");
+      await draft.getByRole("button", { name: "Sí, descartar" }).click();
       await expect.poll(async () => (await taskOf("Draft the newsletter")).state).toBe("dropped");
-      await expect(page.locator(".taskcard").filter({ hasText: "Draft the newsletter" })).toBeVisible();
+      await page.reload();
+      await expect(page.locator(".workoffer--done").filter({ hasText: "Draft the newsletter" })).toContainText(
+        "Descartada",
+      );
     } finally {
       await page.goto("about:blank");
       await env.core.close();

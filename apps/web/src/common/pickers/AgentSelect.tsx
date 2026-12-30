@@ -25,6 +25,7 @@ export function AgentSelect({
   className,
   footer,
   keep,
+  exclude,
   emptyLabel,
   extra = [],
 }: {
@@ -40,6 +41,7 @@ export function AgentSelect({
   size?: "sm" | "md";
   className?: string;
   /** Those that stay in the list though not picked now (default: the one picked). */
+  exclude?: string | undefined;
   keep?: string | readonly string[] | undefined;
   /** What a search that finds nobody says, when the words tell why. */
   emptyLabel?: (query: string) => string | undefined;
@@ -62,7 +64,11 @@ export function AgentSelect({
       {...(footer ? { footer } : {})}
       value={value ?? (none ? NONE : null)}
       placeholder={kept ?? none ?? t("pickers.agent")}
-      options={[...(none ? [{ value: NONE, label: none }] : []), ...options, ...extra]}
+      options={[
+        ...(none ? [{ value: NONE, label: none }] : []),
+        ...options.filter((o) => o.value !== exclude),
+        ...extra,
+      ]}
       onValueChange={(v) => {
         const id = v && v !== NONE ? v : undefined;
         onChange(id, id ? agents[id]?.project_id : undefined);
