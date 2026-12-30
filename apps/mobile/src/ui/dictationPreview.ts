@@ -30,36 +30,25 @@ export function dictationPreview<T>(paint: (text: string) => void, reduced: () =
     write(target);
   };
   return {
-    update(text: string, corrected = false) {
-      if (corrected || reduced() || !graphemes) {
-        target = text;
-        flush();
-        return;
-      }
-      if (text === target) return;
-      target = text;
+    update(text: string, source: "snapshot" | "local" | "confirmed" = "snapshot") {
+      const corrected = source === "confirmed";
+      if (!corrected && text === target) return;
       cancel();
-      const before = segment(shown, graphemes);
-      const after = segment(target, graphemes);
-      let start = 0;
-      while (start < before.length && start < after.length && before[start] === after[start]) start++;
-      let end = 0;
-      while (
-        end < Math.min(before.length, after.length) - start &&
-        before[before.length - end - 1] === after[after.length - end - 1]
-      )
-        end++;
-      const prefix = after.slice(0, start).join("");
-      const suffix = end ? after.slice(-end).join("") : "";
-      const middle = after.slice(start, after.length - end);
-      const steps = Math.min(middle.length, MAX_CATCH_UP_STEPS);
+      // Streaming local guesses may omit the entire open tail. Full snapshots can legitimately be shorter.
+      target = source === "local" && text.length < shown.length ? shown : text;
+      if (target === shown) return;
+      // Only animate appends. Retyping a revision would first erase everything after the first changed letter.
+      if (corrected || reduced() || !graphemes || !target.startsWith(shown)) return flush();
+      const prefix = shown;
+      const tail = segment(target.slice(prefix.length), graphemes);
+      const steps = Math.min(tail.length, MAX_CATCH_UP_STEPS);
       let frame = 0;
       const step = () => {
         timer = undefined;
         if (reduced()) return flush();
-        const at = steps ? Math.ceil((++frame * middle.length) / steps) : 0;
-        write(`${prefix}${middle.slice(0, at).join("")}${suffix}`);
-        if (at < middle.length) timer = clock.schedule(step, STEP_MS);
+        const at = Math.ceil((++frame * tail.length) / steps);
+        write(prefix + tail.slice(0, at).join(""));
+        if (at < tail.length) timer = clock.schedule(step, STEP_MS);
       };
       step();
     },

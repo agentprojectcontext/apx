@@ -129,7 +129,7 @@ export function useDictation(
       if (event.state === "local") {
         if (!take.tiny) return;
         take.drafts[index] = event.text.trim();
-        take.preview.update(words(take));
+        take.preview.update(words(take), "local");
         return;
       }
       if (event.state === "speech") {
