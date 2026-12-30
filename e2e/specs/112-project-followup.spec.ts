@@ -2,7 +2,8 @@ import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engin
 import { tempDir } from "../../apps/core/src/testkit/platform.ts";
 import { expect, test } from "./kit.ts";
 
-const brief = "Please check the current project notes.";
+const ask = "Genial, ¿podés hablar con las otras sesiones para saber si terminaron?";
+const brief = "Are you done with your work?";
 
 for (const width of [1280, 390]) {
   test(`a project follow-up from Home shows its sender at ${width}px and survives reload`, async ({ page }, info) => {
@@ -11,7 +12,7 @@ for (const width of [1280, 390]) {
     const env = await startCore({
       port: 0,
       llm: scriptedLlm((_req, { said, afterTool }) => {
-        if (said.startsWith("Retomá") && !afterTool)
+        if (said === ask && !afterTool)
           return callTool("follow", "continue_session", { session: target, task: brief, reply: true });
         if (said.includes("<session_reply")) return say("Home has the result.");
         return say(said.includes(brief) ? "I received the team note." : "Ready.");
@@ -37,7 +38,7 @@ for (const width of [1280, 390]) {
       await page.goto(`${env.core.url}/#thread=${target}`);
       const transcript = page.locator(".transcript");
       await expect(transcript).toBeVisible();
-      await env.client.call("threads.send", { thread: "home", text: "Retomá el chat del proyecto." });
+      await env.client.call("threads.send", { thread: "home", text: ask });
       const label = transcript.locator(".transcript__agent-event > summary", { hasText: "Office helper · Desde Home" });
       await expect(label).toHaveCount(1);
       const message = transcript.getByText(brief, { exact: true });

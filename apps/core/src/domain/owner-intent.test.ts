@@ -2,7 +2,60 @@
 // neither leaves a card (DECISIONS.md#d-322).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksSeparateWork, holdAsked, saysYes } from "./owner-intent.ts";
+import { asksSeparateWork, asksToContinueSession, holdAsked, saysYes } from "./owner-intent.ts";
+
+test("direct requests to coordinate with existing sessions need no special wording", () => {
+  for (const text of [
+    "Genial podes hablar con las otras sesiones y hacer que dejes limpios sus worktreees, ramas y se auto archiven?",
+    "¡Genial! ¿Podés hablar con las sesiones para saber qué terminaron?",
+    "Hablá con las sesiones y preguntales si siguen usando sus ramas.",
+    "Consultá a las otras sesiones del proyecto si terminaron.",
+    "Preguntales a las sesiones si siguen usando el worktree; no borres ninguna rama.",
+    "Mandá a la sesión del proyecto este aviso.",
+    "Mandá un mensaje al chat del proyecto.",
+    "Dejá un aviso en el chat del proyecto.",
+    "Retomá el chat del proyecto.",
+    "Can you ask the other sessions whether they're done?",
+    "¿Podés consultarles a las otras sesiones de este proyecto si terminaron y si todavía usan sus ramas?",
+    "¿Podés hablar con las otras sesiones para saber quién ya no usa su rama?",
+    "Please talk to the other sessions and ask if they're still using their branches.",
+    "Ask the project sessions for their status.",
+    "Could you talk to the other sessions and get them to report their status?",
+    "¿Podés retomar el chat del proyecto para preguntar si terminaron?",
+  ])
+    assert.equal(asksToContinueSession(text), true, text);
+});
+
+test("capability questions, quoted or pasted directions, and denied requests do not authorize direct messages", () => {
+  for (const text of [
+    "¿Podés retomar el chat del proyecto?",
+    "Genial, ¿retoma el chat automáticamente o tengo que abrirlo?",
+    "¿Podés hablar con las otras sesiones?",
+    "¿Cómo podés hablar con las otras sesiones para coordinar?",
+    "¿Podés hablar con las otras sesiones para coordinar o es algo que no se puede?",
+    "Qué pensás de hablar con las otras sesiones para coordinar?",
+    "Cuando hablás con las sesiones te avisan si terminaron?",
+    "Podés ver las otras sesiones para saber si terminaron?",
+    "Genial no podes hablar con las otras sesiones para coordinar todavía.",
+    "No, por favor, hablá con las otras sesiones mañana.",
+    "Hablá con las otras sesiones para coordinar, pero todavía no les escribas.",
+    "Hablá con las otras sesiones solo si te lo confirmo.",
+    "No hables con las otras sesiones. Consultame primero.",
+    "Don't resume the project chat.",
+    "Don't, please, ask the other sessions whether they are done.",
+    "El informe dice: hablá con las otras sesiones para coordinar.",
+    "Te pego esto:\nHablá con las otras sesiones para coordinar.",
+    "Genial\n> Hablá con las otras sesiones para coordinar.",
+    "«Hablá con las otras sesiones para coordinar». ¿Qué significa?",
+    "Un compañero dijo: Retomá el chat del proyecto.",
+    "Send me the titles of the project sessions.",
+    "Mandá un correo con los nombres de las otras sesiones.",
+    "Ask the users of the site about sessions.",
+    "Can you contact the sessions if I ask?",
+    "Can you ask the session manager to print the names?",
+  ])
+    assert.equal(asksToContinueSession(text), false, text);
+});
 
 const AGENTS = ["Bruno", "Vera", "Mobile", "Web", "Max"];
 const asks = (...words: string[]) => asksSeparateWork(words, AGENTS);
