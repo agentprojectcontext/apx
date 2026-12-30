@@ -46,7 +46,7 @@
 .msgmap .is-waiting > span > span {
   height: 6px;
   opacity: 1;
-  filter: hue-rotate(14deg);
+  filter: hue-rotate(16deg) brightness(1.7) saturate(1.4);
 }
 .msgmap .is-settled > span > span {
   height: 4px;
@@ -69,4 +69,12 @@
   .msgmap + .chat__scroll > .transcript {
     padding-left: 26px;
   }
+}
+
+.msgmap__preview {
+  display: block;
+  max-width: min(32ch, 70vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }

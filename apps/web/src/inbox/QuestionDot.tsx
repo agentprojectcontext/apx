@@ -1,7 +1,7 @@
 import "./QuestionDot.css";
 import type { PendingInput, Thread } from "@apx/protocol";
 import { Button, Popover } from "@apx/ui";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useQuestions } from "../data/pendingQuestions.ts";
 import { canReply } from "../data/questionKinds.ts";
 import { dismiss, pointToQuestion, useDismissed } from "../data/questionNotice.ts";
@@ -15,6 +15,7 @@ export function QuestionDot({ thread }: { thread: Thread }) {
 }
 function Questions({ thread, items }: { thread: Thread; items: PendingInput[] }) {
   const t = useT();
+  const pointer = useRef(false);
   const [open, setOpen] = useState(false);
   const label = `${t("map.waiting")} · ${thread.title}`;
   return (
@@ -33,8 +34,17 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
           size="sm"
           className="question-dot"
           aria-label={label}
-          onFocus={(e) => {
-            if (e.currentTarget.matches(":focus-visible")) setOpen(true);
+          onPointerDown={() => {
+            pointer.current = true;
+          }}
+          onPointerUp={() => {
+            pointer.current = false;
+          }}
+          onPointerCancel={() => {
+            pointer.current = false;
+          }}
+          onFocus={() => {
+            if (!pointer.current) setOpen(true);
           }}
         >
           <span aria-hidden>?</span>

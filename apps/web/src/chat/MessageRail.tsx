@@ -106,7 +106,7 @@ export function MessageRail({
           const mark = messageMark(m, i === messages.length - 1, tasks);
           const label = `${t(`map.${mark.tone}`)} · ${i + 1} ${mark.excerpt}`;
           return (
-            <Tooltip key={m.id} content={label} side="right" delay={80}>
+            <Tooltip key={m.id} content={<span className="msgmap__preview">{label}</span>} side="right" delay={80}>
               <Button
                 className={`msgmap__mark is-${mark.tone}`}
                 style={{ height: slot }}
