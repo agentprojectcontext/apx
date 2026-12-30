@@ -3,7 +3,7 @@ import "./work-offer.css";
 import type { Autonomy, ModelChoice, Params, Task, WorkOffer } from "@apx/protocol";
 import { AUTONOMY_MODES, DEFAULT_AUTONOMY, strictestMode } from "@apx/protocol/autonomy";
 import { secureRequestKey } from "@apx/protocol/client";
-import { AgentAvatar, Button, Field, Icons, Menu, Select, Textarea } from "@apx/ui";
+import { AgentAvatar, Button, Card, Field, IconButton, Icons, Menu, ProjectTile, Select, Textarea } from "@apx/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { aheadLabel, dueLabel } from "../../common/format.ts";
 import { AgentSelect } from "../../common/pickers/AgentSelect.tsx";
@@ -11,7 +11,7 @@ import { availableAgents } from "../../common/pickers/agents.ts";
 import { ProjectSelect } from "../../common/pickers/ProjectSelect.tsx";
 import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
 import { client } from "../../data/client.ts";
-import { blobOf, DEFAULT_PID, projectEntries } from "../../data/identity.ts";
+import { blobOf, DEFAULT_PID, projectEntries, projectInitial, projectTone } from "../../data/identity.ts";
 import { choiceLabel, effectiveChoice, splitRef, useModels } from "../../data/models.ts";
 import { answerOffer, type OfferRefusal } from "../../data/offers.ts";
 import { useData } from "../../data/state.ts";
@@ -125,22 +125,15 @@ function useDestination({ task, part }: Props) {
     mode && (ceiling === "plan" || ceiling === "manual") ? strictestMode(mode, ceiling) : (mode ?? ownMode);
   const summary = (
     <div className="taskoffer__summary">
-      <span>{projectName}</span>
+      <span className="apx-cap">{projectName}</span>
       {!capture && (
         <>
-          {" "}
-          ·{" "}
-          <span>
-            {who ? (
-              <>
-                <AgentAvatar name={who.name} blob={blobOf(who)} size={16} animated={false} />
-                {who.name}
-              </>
-            ) : (
-              t("workOffer.nobody")
-            )}
-          </span>{" "}
-          · <span>{modelName}</span> · <span>{modeName(shownMode)}</span>
+          <span className="taskoffer__agent">
+            {who && <AgentAvatar name={who.name} blob={blobOf(who)} size={16} animated={false} />}
+            <span className="apx-cap">{who?.name ?? t("workOffer.nobody")}</span>
+          </span>
+          <span className="apx-cap">{modelName}</span>
+          <span className="apx-cap">{modeName(shownMode)}</span>
         </>
       )}
     </div>
@@ -161,7 +154,12 @@ function useDestination({ task, part }: Props) {
       )}
       <Row label={t("taskCard.project")}>
         {who?.project_id && !capture ? (
-          projectName
+          <span className="apx-field apx-field--sm apx-field-list__fixed">
+            <span className="apx-select__icon">
+              <ProjectTile tone={projectTone(who.project_id)} initial={projectInitial(projectName)} size={16} />
+            </span>
+            <span className="apx-select__value">{projectName}</span>
+          </span>
         ) : (
           <ProjectSelect
             size="sm"
@@ -173,10 +171,12 @@ function useDestination({ task, part }: Props) {
       </Row>
       {!capture && (
         <>
-          {" "}
           <Row label={t("taskCard.model")}>
             <ModelChoicePicker
               slim
+              field
+              text={modelName}
+              icon={<Icons.Cpu />}
               align="start"
               label={t("taskCard.model")}
               value={model}
@@ -198,8 +198,12 @@ function useDestination({ task, part }: Props) {
               value={mode ?? AGENT_MODE}
               onValueChange={(v) => setMode(v && v !== AGENT_MODE ? (v as Autonomy) : null)}
               options={[
-                { value: AGENT_MODE, label: t("taskCard.modeAgent", { mode: modeName(ownMode) }) },
-                ...AUTONOMY_MODES.map((m) => ({ value: m, label: modeName(m) })),
+                {
+                  value: AGENT_MODE,
+                  icon: <Icons.Gauge />,
+                  label: t("taskCard.modeAgent", { mode: modeName(ownMode) }),
+                },
+                ...AUTONOMY_MODES.map((m) => ({ value: m, icon: <Icons.Gauge />, label: modeName(m) })),
               ]}
             />
           </Row>
@@ -246,16 +250,14 @@ export function ProposalCard(props: Props) {
   return (
     <div className={`inputcard workoffer${task ? " taskoffer" : ""}`}>
       <div className="workoffer__head">
-        <span>{heading}</span>
-        <Button
-          variant="ghost"
+        <span className="apx-cap">{heading}</span>
+        <IconButton
           size="sm"
-          aria-label={t("tasks.drop")}
+          label={t("tasks.drop")}
+          icon={<Icons.X />}
           disabled={!!busy}
           onClick={() => setConfirm(!confirm)}
-        >
-          <Icons.X size={14} />
-        </Button>
+        />
       </div>
       <div className="workoffer__body">
         <p className="workoffer__title">{task?.title ?? part.title}</p>
@@ -283,7 +285,7 @@ export function ProposalCard(props: Props) {
             variant="ghost"
             size="sm"
             aria-expanded={options}
-            trailingIcon={options ? <Icons.ChevronUp size={14} /> : <Icons.ChevronDown size={14} />}
+            trailingIcon={options ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
             onClick={() => setOptions(!options)}
           >
             {t("workOffer.options")}
@@ -291,19 +293,21 @@ export function ProposalCard(props: Props) {
         </div>
         {open && <p className="inputcard__description workoffer__brief">{detail}</p>}
         {options && (
-          <dl className="taskoffer__panel">
-            {dest.controls}
-            {task && !capture && (
-              <Row label={t("taskCard.when")}>
-                <DueField size="sm" label={t("taskCard.now")} value={start} onChange={setStart} />
-              </Row>
-            )}
-            {task && (
-              <Row label={t("taskCard.due")}>
-                <DueField size="sm" label={t("taskCard.due")} value={due} onChange={setDue} />
-              </Row>
-            )}
-          </dl>
+          <Card variant="soft" padding="sm">
+            <dl className="apx-field-list taskoffer__panel">
+              {dest.controls}
+              {task && !capture && (
+                <Row label={t("taskCard.when")}>
+                  <DueField size="sm" label={t("taskCard.now")} value={start} onChange={setStart} />
+                </Row>
+              )}
+              {task && (
+                <Row label={t("taskCard.due")}>
+                  <DueField size="sm" label={t("taskCard.due")} value={due} onChange={setDue} />
+                </Row>
+              )}
+            </dl>
+          </Card>
         )}
         {needsBrief && options && (
           <Field label={t("tasks.proposal.brief")}>
@@ -341,12 +345,7 @@ export function ProposalCard(props: Props) {
                 <Menu
                   align="start"
                   trigger={
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="workoffer__pref"
-                      trailingIcon={<Icons.ChevronDown size={12} />}
-                    >
+                    <Button variant="ghost" size="sm" className="workoffer__pref" trailingIcon={<Icons.ChevronDown />}>
                       {remember ? dont : ask}
                     </Button>
                   }
@@ -396,7 +395,7 @@ export function ProposalCard(props: Props) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="workoffer__label">{label}</dt>
+      <dt className="apx-cap">{label}</dt>
       <dd>{children}</dd>
     </>
   );

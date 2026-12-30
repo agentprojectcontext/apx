@@ -15,18 +15,32 @@ export function trigger(o: {
   warnText: string;
   warn?: boolean;
   className?: string;
+  /** Use the shared small select layout in a form. */
+  field?: boolean;
   icon?: ReactNode;
   disabled?: boolean;
   /** After the text, quieter (the effort, in the composer). */
   extra?: ReactNode;
 }) {
+  const icon = o.warn ? <Icons.TriangleAlert size={12} className="selectbtn__warn" /> : o.icon;
   return (
     <Tooltip content={o.warn ? o.warnText : o.text}>
-      <button type="button" disabled={o.disabled} className={o.className ?? "selectbtn"} aria-label={o.label}>
-        {o.warn ? <Icons.TriangleAlert size={12} className="selectbtn__warn" /> : o.icon}
-        <span className="selectbtn__text">{o.text}</span>
+      <button
+        type="button"
+        disabled={o.disabled}
+        className={o.field ? "apx-field apx-field--sm apx-select" : (o.className ?? "selectbtn")}
+        aria-label={o.label}
+      >
+        {o.field && icon ? <span className="apx-select__icon">{icon}</span> : icon}
+        <span className={o.field ? "apx-select__value" : "selectbtn__text"}>{o.text}</span>
         {o.extra}
-        <Icons.ChevronDown size={12} className="selectbtn__chevron" />
+        {o.field ? (
+          <span className="apx-select__chevron">
+            <Icons.ChevronDown size={14} />
+          </span>
+        ) : (
+          <Icons.ChevronDown size={12} className="selectbtn__chevron" />
+        )}
       </button>
     </Tooltip>
   );
@@ -41,6 +55,8 @@ export type ModelChoiceProps = {
   text?: string;
   /** Trigger class: a select button by default, a chip on team cards. */
   className?: string;
+  /** Use the shared small select layout in a form. */
+  field?: boolean;
   /** Before the trigger text (the engine's mark in the composer). */
   icon?: ReactNode;
   /** Null inherits this choice, or the install default. */
@@ -87,6 +103,7 @@ export function ModelChoicePicker(props: ModelChoiceProps) {
         warn,
         warnText: t("models.notInCatalog"),
         className: props.className,
+        field: props.field,
         icon: props.icon,
         extra: props.extra,
       })}

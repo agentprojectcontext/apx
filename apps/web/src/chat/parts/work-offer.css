@@ -1,162 +1,84 @@
-/* Shared session and task proposal. */
+/* Both offers keep the chat's input card and the standard control sizes. */
 .inputcard.workoffer {
   width: 100%;
-  max-width: 440px;
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
+  padding: var(--apx-space-3);
+  gap: var(--apx-space-2);
+  font-size: var(--apx-text-sm);
+  overflow-wrap: anywhere;
 }
-.workoffer__head {
+.workoffer__head,
+.workoffer__options,
+.workoffer__actions,
+.workoffer__buttons,
+.inputcard.workoffer--done {
   display: flex;
   align-items: center;
+  gap: var(--apx-space-1);
+}
+.workoffer__head,
+.workoffer__options {
   justify-content: space-between;
-  gap: 6px;
-  padding: 4px 6px 4px 14px;
-  border-bottom: 1px solid var(--apx-border);
-  background: var(--apx-fill);
-  font-size: var(--apx-text-sm);
-  color: var(--apx-fg);
+}
+.workoffer__head {
+  font-weight: var(--apx-weight-semibold);
 }
 .workoffer__body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: var(--apx-space-2);
 }
-.workoffer__title {
-  justify-content: flex-start;
-  align-self: flex-start;
-  height: auto;
-  margin: 0;
-  padding: 0;
-  font-size: var(--apx-text-sm);
-  line-height: 1.45;
-  color: var(--apx-fg);
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
+.workoffer__title,
 .workoffer__brief {
   margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 240px;
+}
+.workoffer__brief {
+  max-block-size: 12lh;
   overflow: auto;
   color: var(--apx-fg-muted);
 }
-.workoffer__options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  font-size: var(--apx-text-sm);
-}
-.workoffer__label {
-  color: var(--apx-fg-muted);
-}
-.workoffer__actions {
-  display: flex;
-  flex-wrap: wrap;
+.workoffer__actions,
+.workoffer__buttons {
   justify-content: flex-end;
-  align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+}
+.workoffer__options {
+  flex-wrap: wrap;
 }
 .workoffer__pref {
-  margin-right: auto;
-}
-.workoffer__buttons {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  margin-inline-end: auto;
 }
 .inputcard.workoffer--done {
+  flex-flow: row wrap;
   color: var(--apx-fg-muted);
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 8px 14px;
 }
 .workoffer__line {
-  display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  gap: 2px 8px;
   min-width: 0;
-  font-size: var(--apx-text-sm);
 }
 .workoffer__name {
   font-weight: var(--apx-weight-medium);
-  overflow-wrap: anywhere;
 }
-.workoffer__state {
-  color: var(--apx-fg-muted);
-}
-
-/* A proposed task: what will happen, its options in a panel, and the date the primary button schedules it for. */
-.inputcard.taskoffer {
-  min-width: min(100%, 360px);
-}
-.taskoffer__what {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  margin: 0;
-  font-size: var(--apx-text-sm);
-  color: var(--apx-fg-muted);
-}
+.workoffer__line,
+.taskoffer__what,
 .taskoffer__summary {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px 5px;
+  gap: var(--apx-space-2) var(--apx-space-3);
   color: var(--apx-fg-muted);
-  font-size: var(--apx-text-sm);
-  overflow-wrap: anywhere;
+  margin: 0;
 }
-.taskoffer__summary span {
+.taskoffer__agent {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  max-width: 100%;
-}
-.workoffer__options {
-  justify-content: space-between;
-}
-.workoffer__actions .apx-btn {
-  padding-inline: 7px;
-}
-.workoffer__actions .workoffer__pref {
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-muted);
-  padding-inline: 0;
-}
-.taskoffer__panel {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: 8px 12px;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-fill);
-  font-size: var(--apx-text-sm);
-}
-.taskoffer__panel dd {
+  gap: var(--apx-space-1);
   min-width: 0;
-  margin: 0;
-}
-.taskoffer__panel dd > * {
-  max-width: 100%;
 }
 .taskoffer__date {
   font-weight: var(--apx-weight-regular);
-  opacity: 0.85;
 }
 .taskoffer__warn {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--apx-warning-soft-fg);
   font-size: var(--apx-text-xs);
 }
