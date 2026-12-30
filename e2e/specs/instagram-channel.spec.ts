@@ -15,3 +15,31 @@ test("Instagram shows a draft-only social channel and needs distinct webhook fie
   await dialog.getByLabel("Token de verificación", { exact: true }).fill("example-verify-token");
   await expect(connect).toBeEnabled();
 });
+
+test("use saved variables in a social channel without showing their values", async ({ page }) => {
+  await rpc("setup.finish", {});
+  const secret = "cd".repeat(16);
+  await rpc("secrets.set", { name: "TEST_IG_SECRET", value: secret });
+  await rpc("secrets.set", { name: "TEST_IG_VERIFY", value: "verify-token-for-e2e" });
+  try {
+    await open(page);
+    await newChannel(page);
+    await pickApp(page, "Instagram");
+    const dialog = page.getByRole("dialog", { name: "Conectar Instagram" });
+    await dialog.getByLabel("ID de la cuenta de Instagram", { exact: true }).fill("17855555555555555");
+    for (const [label, name] of [
+      ["Clave secreta de la app de Instagram", "TEST_IG_SECRET"],
+      ["Token de verificación", "TEST_IG_VERIFY"],
+    ]) {
+      await dialog.getByRole("button", { name: `Usar una variable ${label}` }).click();
+      await page.getByRole("option", { name: new RegExp(`${name}`) }).click();
+      await expect(dialog.getByText(`secret://${name}`, { exact: true })).toBeVisible();
+    }
+    await expect(dialog).not.toContainText(secret);
+    await dialog.getByRole("button", { name: "Conectar", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "¿Quién atiende?" })).toBeVisible();
+  } finally {
+    await rpc("secrets.set", { name: "TEST_IG_SECRET", value: null });
+    await rpc("secrets.set", { name: "TEST_IG_VERIFY", value: null });
+  }
+});

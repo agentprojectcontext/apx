@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PublicAddress } from "../../config/PublicAddress.tsx";
 import { notify } from "../../data/notices.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
+import { VariablePicker } from "../../resources/VariablePicker.tsx";
 import { ConnectionCard, OwnerLink } from "./parts.tsx";
 import type { Create, PaneProps } from "./types.ts";
 
@@ -193,10 +194,16 @@ export const isBotKind = (k: string): k is BotKind => Object.hasOwn(BOTS, k);
 export const botSpec = (kind: BotKind) => BOTS[kind];
 
 /** The token fields of a kind, as one value ("xoxb-… xapp-…" for Slack) once every field holds a valid token. */
-export function useTokens(kind: BotKind) {
+const refName = (s: string) => /^secret:\/\/([a-zA-Z0-9][a-zA-Z0-9_.-]{0,63})$/.exec(s)?.[1];
+export function useTokens(kind: BotKind, connecting = false) {
   const specs = BOTS[kind].tokens;
   const [values, setValues] = useState<string[]>(() => specs.map(() => ""));
-  const ok = specs.every((s, i) => s.pattern.test((values[i] ?? "").trim()));
+  const ok =
+    specs.every((s, i) => {
+      const v = (values[i] ?? "").trim();
+      return v.startsWith("secret://") ? connecting && !s.plain && !!refName(v) : s.pattern.test(v);
+    }) &&
+    (kind !== "instagram" || values[1]?.trim() !== values[2]?.trim());
   return {
     specs,
     values,
@@ -207,14 +214,14 @@ export function useTokens(kind: BotKind) {
     joined: values
       .map((v) => v.trim())
       .filter(Boolean)
-      .join(" "),
+      .join(connecting && values.some((v) => refName(v.trim())) ? "\n" : " "),
   };
 }
 
 /** A new bot account: how to make the bot, its token(s), and Connect, which makes the account with them. */
 export function BotConnect({ kind, create }: { kind: BotKind; create: Create }) {
   const t = useT();
-  const tokens = useTokens(kind);
+  const tokens = useTokens(kind, true);
   const [busy, setBusy] = useState(false);
   const connect = async () => {
     setBusy(true);
@@ -232,7 +239,21 @@ export function BotConnect({ kind, create }: { kind: BotKind; create: Create }) 
         {tokens.specs.map((spec, i) => (
           <div className="pform__field" key={spec.label}>
             <span className="pform__label">{t(spec.label)}</span>
-            <TokenInput spec={spec} value={tokens.values[i] ?? ""} onChange={(v) => tokens.set(i, v)} />
+            {refName(tokens.values[i] ?? "") ? (
+              <div>
+                <code>{tokens.values[i]}</code>{" "}
+                <Button size="sm" variant="ghost" onClick={() => tokens.set(i, "")}>
+                  {t("common.cancel")}
+                </Button>
+              </div>
+            ) : (
+              <TokenInput spec={spec} value={tokens.values[i] ?? ""} onChange={(v) => tokens.set(i, v)} />
+            )}
+            {!spec.plain && (
+              <div>
+                <VariablePicker rowLabel={t(spec.label)} onPick={(name) => tokens.set(i, `secret://${name}`)} />
+              </div>
+            )}
             {i === tokens.specs.length - 1 && <span className="pform__hint">{t("tg.tokenHint")}</span>}
           </div>
         ))}
