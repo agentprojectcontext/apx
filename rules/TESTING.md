@@ -178,15 +178,16 @@ Every Playwright run (coverage or not) picks free loopback ports and a run id in
 (`e2e/sandbox.ts`) and verifies it is talking to its own control API and core. The emulated WhatsApp phone binds
 an OS-assigned loopback port directly and publishes it through the control API before Playwright starts. For
 manual debugging, `E2E_PORT`, `E2E_CONTROL_PORT` and `E2E_WA_PORT` can override the respective ports.
-Local browser coverage runs the same eight Playwright shards as CI sequentially, replaying setup for each shard
-and merging their counters into the same report. An explicit `--part=web --shard=i/8` still runs only that part.
-`node scripts/coverage-parallel.ts` runs CI's ten parts (unit, panel in eight, desktop) side by side on one machine
+Local browser coverage runs twelve Playwright shards sequentially, replaying setup for each shard and merging their
+counters into the same report. Playwright groups by test count, so smaller shards leave room for clusters of slow
+specs on a shared machine. An explicit `--part=web --shard=i/n` still runs only that part (CI uses eight shards).
+`node scripts/coverage-parallel.ts` runs fourteen parts (unit, panel in twelve, desktop) side by side on one machine
 instead, four at a time (`APX_COVERAGE_JOBS`; starting every panel core and browser at once can
 make their setup miss its budget). It makes the coverage builds once (panel, Worker, desktop), starts
 each part with `--together` (no part rebuilds a
 `dist/` another is reading, and each keeps Playwright's results in `coverage/all/parts/<part>/test-results`), writes
 each part's output to `coverage/all/logs/<part>.log`, shows a failing part's last lines, and merges them as CI's
-coverage report does (`--merge --expect-parts=10`). The unit part gets `TEST_TIME_SCALE=2`, as in CI, and runs at most
+coverage report does (`--merge --expect-parts=14` locally). The unit part gets `TEST_TIME_SCALE=2`, as in CI, and runs at most
 12 test files at once so the panel parts beside it keep their CPU. Each lane starts a minute after the one before, so
 the panel parts' replayed setups never begin together; a part still
 running after 45 minutes is stopped and fails the run. The remote runner's `verify` uses it.
@@ -301,7 +302,7 @@ pnpm verify:mac                    # on the Mac: native pointer, Mach app-shim c
 Each branch has one run at a time; several branches run side by side, each capped at `APX_REMOTE_CPUS` (24) and
 `APX_REMOTE_MEMORY` (40g). In the box the unit tests run in `APX_REMOTE_SHARDS` (8) parts at once
 (`APX_TEST_SHARDS`, `node scripts/test-shard.ts all/8`), since the core's own run goes one file at a time, and
-verify runs coverage's ten parts four at a time (`node scripts/coverage-parallel.ts`) instead of one after another. Its cores are slower than CI's, so `pnpm perf` there stretches the time budgets (`*_ms`) by
+verify runs coverage's fourteen parts four at a time (`node scripts/coverage-parallel.ts`) instead of one after another. Its cores are slower than CI's, so `pnpm perf` there stretches the time budgets (`*_ms`) by
 `APX_REMOTE_PERF_SCALE` (1.5, passed as `APX_PERF_TIME_SCALE`); sizes, memory and CPU share keep their budget. CI never
 sets it: a time regression is caught there. The screen is a desktop on `:99` inside the box: Electron and anything headed shows there;
 its VNC port only listens on the machine's loopback, reached through the tunnel. `APX_SECRETS=file`, `APX_TELEMETRY=off` and `DO_NOT_TRACK=1` are set in the box, so no core started there counts as an

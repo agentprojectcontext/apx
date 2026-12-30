@@ -41,14 +41,14 @@ test("local coverage runs every web shard sequentially and desktop with shared c
     assert.equal(failed, false);
     assert.deepEqual(calls, [
       ["pnpm", "build:web"],
-      ...["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"].map((shard) => [
+      ...Array.from({ length: 12 }, (_, i) => [
         "pnpm",
         "exec",
         "playwright",
         "test",
         "--project",
         "chromium",
-        `--shard=${shard}`,
+        `--shard=${i + 1}/12`,
       ]),
       ["pnpm", "--filter", "@apx/desktop", "build"],
       ["pnpm", "exec", "playwright", "test", "--project", "desktop"],
@@ -124,14 +124,14 @@ test("a failing local shard cannot be hidden by later passing shards", async () 
       run: async (_command, args) => {
         const shard = args.find((arg) => arg.startsWith("--shard="));
         if (shard) shards.push(shard);
-        return shard !== "--shard=1/8";
+        return shard !== "--shard=11/12";
       },
     },
   );
   assert.equal(failed, true);
   assert.deepEqual(
     shards,
-    [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `--shard=${i}/8`),
+    Array.from({ length: 12 }, (_, i) => `--shard=${i + 1}/12`),
   );
 });
 

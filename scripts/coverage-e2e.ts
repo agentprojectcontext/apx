@@ -74,11 +74,11 @@ type SuiteOptions = {
   results?: string;
 };
 
-// Smaller shards leave room for startup, test retries and teardown within the same command deadline.
-const WEB_SHARD_COUNT = 8;
+// Playwright groups by test count, not duration. Leave room for clusters of slow specs on a shared runner.
+const WEB_SHARD_COUNT = 12;
 export const WEB_SHARDS = Array.from({ length: WEB_SHARD_COUNT }, (_, i) => `${i + 1}/${WEB_SHARD_COUNT}`);
 
-/** Local coverage uses the same complete Playwright shards as CI. */
+/** Run all local shards unless the caller supplies a specific Playwright shard. */
 export async function runE2ESuites(which: Suites, options: SuiteOptions): Promise<boolean> {
   const platform = options.platform ?? process.platform;
   const env = options.env ?? process.env;
