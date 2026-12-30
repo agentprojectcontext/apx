@@ -78,8 +78,8 @@ async function ownersSession(
     title,
     agent_id: agentId,
     project_id: project?.id,
-    // What its card starts is read from here: the agent puts the hat on by this name.
-    brief: hat ? `hat:${hat.slug ?? hat.id}\n\n${asked.task}` : asked.task,
+    ...(hat ? { hat: hat.id } : {}),
+    brief: asked.task,
     ...(asked.engine ? { engine: asked.engine } : {}),
     ...(asked.model ? { model: asked.model } : {}),
     ...(project && asked.cwd !== undefined ? { cwd: asked.cwd } : {}),
@@ -95,7 +95,7 @@ async function ownersSession(
   try {
     thread = await ctx.call("threads.create", {
       kind: project ? "code" : "loose",
-      agent_id: hat?.id ?? agentId,
+      agent_id: home?.yes ? (home.open?.part.hat ?? agentId) : (hat?.id ?? agentId),
       ...(project ? { project_id: project.id, write } : {}),
       ...(a.engine ? { engine: a.engine } : {}),
       title,

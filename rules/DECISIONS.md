@@ -7892,8 +7892,7 @@ because the owner wanted their memory, model and face; all three are kept below,
   `updated_at` when it was offered (`task_updated_at` on `work_offer`), and `tasks.update` from the owner's apps
   accepts only with `proposal_updated_at`. A task changed since answers `proposal_changed`: the card is refreshed and
   the next answer starts it as it is. An agent's accept fills in only what the proposal lacks. Any agent's edit of a
-  proposal keeps the strongest mark of what outside content its writers had read (`proposal_from`), and the card says
-  it. Rejected: refusing agents' edits of a proposal (they complete it as the owner talks). It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
+  proposal keeps the strongest mark of what outside content its writers had read (`proposal_from`). The panel warns about a looser mode, not the origin itself. Rejected: refusing agents' edits of a proposal (they complete it as the owner talks). It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
   ([D-310](#d-310)) and starts it.
 
 **Work apart, outside Home**
@@ -7950,9 +7949,10 @@ because the owner wanted their memory, model and face; all three are kept below,
   the brief, and the brief reaches the session as content that is not the owner's words. So does one started with no card, when
   asked for in that turn or on a yes in words (`opened_outside` on the new chat, added 2026-12-22).
 - **A proposed task's card answers like the others** ([D-315](#d-315)): **Create task**, **Schedule task** with its
-  date when it has a start (it waits for it), or **Discard**, with a line saying what will happen. Its **Options**,
-  all prefilled so nothing has to be touched, are the project, the agent (only when more than one could do it), the
-  model, the mode, when it starts and when it is due. A task can carry the owner's model and mode (`tasks.update`
+  date when it has a start (it waits for it), or **Discard**, with a line saying what will happen. Expand the summary
+  to edit the prefilled project, agent, hat (when available), model, mode and dates. On both kinds of card, a hat is
+  an id separate from the brief. Only a hat available to the selected agent can start the work, from its first turn.
+  Omitting it keeps the proposed hat for that destination; an explicit null removes it. A task can carry the owner's model and mode (`tasks.update`
   `model_choice`, `mode`, the owner only, never an agent's tool): its turns run on that model over the agent's, and in
   that mode, looser than the agent's own only because the owner chose it, and capped by what its project allows for
   writes when set and on every turn ([D-126](#d-126)). A looser mode holds only while the task is open and as accepted:

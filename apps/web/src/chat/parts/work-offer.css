@@ -59,14 +59,28 @@
   font-weight: var(--apx-weight-medium);
 }
 .workoffer__line,
-.taskoffer__what,
-.taskoffer__summary {
+.taskoffer__what {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--apx-space-2) var(--apx-space-3);
   color: var(--apx-fg-muted);
   margin: 0;
+}
+.taskoffer__summary {
+  justify-content: space-between;
+  min-width: 0;
+}
+.taskoffer__summary .apx-btn__label {
+  gap: var(--apx-space-1);
+  font-size: var(--apx-text-sm);
+}
+.taskoffer__summary .apx-cap {
+  /* Keep accents and descenders inside the ellipsis clip. */
+  padding-block: var(--apx-space-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .taskoffer__agent {
   display: inline-flex;

@@ -80,13 +80,29 @@ for (const width of [1280, 390]) {
       await expect(trip.getByText("Flights and hotel.")).toBeVisible();
       await expect(trip.locator(".taskoffer__panel")).toHaveCount(0);
       await trip.getByRole("button", { name: "Ver menos" }).click();
-      await trip.getByRole("button", { name: "Cambiar opciones" }).click();
+      const summary = trip.getByRole("button", { name: /Default.*Roby/ });
+      await expect(summary).toHaveAttribute("aria-expanded", "false");
+      await expect(trip.getByText(/Cambiar opciones|Primero:|Esto salió de algo/)).toHaveCount(0);
+      await summary.hover();
+      await expect(page.locator(".apx-tooltip[data-open]")).toHaveText("Hacé clic para cambiar las opciones");
+      await summary.press("Enter");
+      await expect(summary).toHaveAttribute("aria-expanded", "true");
+      await summary.press("Space");
+      await expect(trip.locator(".taskoffer__panel")).toHaveCount(0);
+      await summary.click();
       await expect(trip.getByRole("combobox", { name: "Proyecto", exact: true })).toBeVisible();
       await trip.screenshot({ path: info.outputPath(`session-panel-${width}.png`) });
       await expectAlignedProposal(trip);
       await trip.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-session-${width}.png`) });
+      const startRequest = page.waitForRequest("**/rpc/offers.answer");
       await trip.getByRole("button", { name: "Nueva sesión" }).click();
+      expect((await startRequest).postDataJSON()).toEqual({
+        thread: "home",
+        message: expect.any(String),
+        offer: expect.any(String),
+        choice: "start",
+      });
       const openSession = trip.getByRole("button", { name: "Abrir sesión" });
       await expect(openSession).toBeVisible();
       await expect(trip.getByText("Se inició en su propia sesión")).toBeVisible();
@@ -97,7 +113,7 @@ for (const width of [1280, 390]) {
       // A project's work: its own session in that project.
       await ask("revisá los reportes del CRM");
       const reports = cards.filter({ hasText: "Fix the CRM reports" });
-      await expect(reports.getByText("¿Iniciar esto en su propia sesión en Northwind CRM?")).toBeVisible();
+      await expect(reports.getByText("¿Iniciar esto en su propia sesión?")).toBeVisible();
       await reports.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-project-session-${width}.png`) });
 
@@ -117,12 +133,12 @@ for (const width of [1280, 390]) {
       // A task nobody is on yet: New task asks who does it first.
       await ask("anotá lo de los filtros");
       const filters = cards.filter({ hasText: "Check the CRM filters" });
-      await expect(filters.getByText("¿Iniciar esto como tarea de Northwind CRM?")).toBeVisible();
+      await expect(filters.getByText("Tarea propuesta")).toBeVisible();
       await filters.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-task-${width}.png`) });
       await expect(filters.getByText("Sin agente")).toBeVisible();
       await expect(filters.locator(".taskoffer__panel")).toHaveCount(0);
-      await filters.getByRole("button", { name: "Cambiar opciones" }).click();
+      await filters.locator(".taskoffer__summary").click();
       await filters.getByRole("combobox", { name: "Agente", exact: true }).click();
       await page.getByRole("option", { name: /^Bruno\b/ }).click();
       await expect(filters.locator(".taskoffer__summary")).toContainText("Bruno");

@@ -110,6 +110,8 @@ export const WorkOffer = z.object(
     state: () => z.enum(["offered", "started", "here", "closed"]),
     /** The chat the work runs in, once started: the session, or the task's chat. */
     thread_id: () => Id.optional(),
+    /** Session: the offered hat, separate from the brief. A task keeps its own hat. */
+    hat: () => Id.optional(),
     /** Session: the brief the agent wrote, shown when the owner opens the card and sent to the session as is. */
     brief: () => z.string().max(50_000).optional(),
     /** Session: the turn that offered it read outside content; the brief reaches the session marked so. */

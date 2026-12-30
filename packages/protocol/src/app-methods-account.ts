@@ -539,6 +539,8 @@ export const appAccountMethods = {
           /** The panel asks the core to deliver Here once, even across transport retries. */
           deliver: z.literal(true).optional(),
           preference: WorkOfferChoice.optional(),
+          /** Omitted keeps the offered hat; null takes it off. */
+          hat: Id.nullable().optional(),
           project: Id.nullable().optional(),
           model_choice: ModelChoice.nullable().optional(),
           mode: Autonomy.nullable().optional(),
