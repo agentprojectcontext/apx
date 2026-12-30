@@ -4,6 +4,7 @@ import { PublicEndpointPath as Path } from "@apx/protocol";
 import { z } from "zod";
 import type { Store } from "./domain/store.ts";
 import { badRequest } from "./errors.ts";
+import { queryKey } from "./flow-inbound.ts";
 import { PUBLIC_TOKEN_PREFIX } from "./secret-names.ts";
 import type { Secrets } from "./secrets.ts";
 import type { PublicRoute, PublicRoutes } from "./transport/hooks.ts";
@@ -177,11 +178,30 @@ export function createPublicCredentials(deps: { store: Store; secrets: Secrets; 
         if (!known(pathname)) return;
         const route = resolve(pathname);
         if (!route) return;
+        const ref = read().find((s) => s.path === pathname)?.secret_ref;
+        const authorized = (headers: Record<string, string>, method?: string, query?: string) => {
+          if (method === "POST" && route.signedBody)
+            return Boolean(
+              ref &&
+                known(pathname) &&
+                read().some((s) => s.path === pathname && s.secret_ref === ref) &&
+                deps.secrets.has(ref),
+            );
+          return api.authorize(
+            pathname,
+            method === "GET" && route.queryKey ? queryKey(query, route.queryKey) : headers,
+          );
+        };
         return {
           ...route,
-          authorize: (headers) => api.authorize(pathname, headers) && route.authorize(deliveryHeaders(headers)),
+          authorize: (headers, method, query) =>
+            authorized(headers, method, query) && route.authorize(deliveryHeaders(headers)),
           handle: (request, signal) => {
-            if (!api.authorize(pathname, request.headers)) return Promise.resolve({ status: 401 });
+            if (
+              !authorized(request.headers, request.method, request.query) ||
+              (request.method === "POST" && route.signedBody && !route.signedBody(request))
+            )
+              return Promise.resolve({ status: 401 });
             return route.handle({ ...request, headers: deliveryHeaders(request.headers) }, signal);
           },
         } satisfies PublicRoute;

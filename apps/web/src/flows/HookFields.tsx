@@ -53,7 +53,7 @@ export function HookFields({ address, n, update }: { address: Address; n: Hook; 
             { value: "both", label: t("flow.hook.both") },
           ]}
         />
-        <p className="fe-note">{t(`flow.hook.methodsHint.${which}`)}</p>
+        {!n.native && <p className="fe-note">{t(`flow.hook.methodsHint.${which}`)}</p>}
       </div>
       <HookKey flowId={address.saved ? address.flowId : undefined} />
     </>

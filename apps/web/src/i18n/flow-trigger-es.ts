@@ -1,6 +1,34 @@
 import type { enFlowTrigger } from "./flow-trigger-en.ts";
 
 export const esFlowTrigger: Record<keyof typeof enFlowTrigger, string> = {
+  "flow.native.payload": "Cuerpo de la solicitud",
+  "flow.native.original": "Formato original",
+  "flow.native.hint":
+    "Leé los datos originales en $trigger.body y la solicitud en $trigger.method y $trigger.query. JSON, formularios, texto o bytes (base64). Hasta 32 KiB con los campos incluidos.",
+  "flow.native.get": "Cuando llega un GET",
+  "flow.native.run": "Ejecutar el flujo",
+  "flow.native.challenge": "Devolver un challenge",
+  "flow.native.key": "Parámetro de la URL para la clave",
+  "flow.native.echo": "Parámetro a devolver",
+  "flow.native.guard": "Parámetro a verificar (opcional)",
+  "flow.native.expect": "Valor requerido",
+  "flow.native.verify":
+    "Usá la clave del webhook como token de verificación. Acá van los nombres de los parámetros, nunca la clave. Dejá vacío el primero para usar Bearer. Un challenge válido devuelve texto sin iniciar el flujo.",
+  "flow.native.post": "Verificar POST con",
+  "flow.native.header": "Encabezado de la firma",
+  "flow.native.sign":
+    "Para HMAC-SHA256, guardá la clave de firma del servicio en Variables y elegila acá. Creá una clave de webhook para habilitar la dirección.",
+  "flow.native.reply": "Respuesta",
+  "flow.native.accept": "Confirmar recepción (202)",
+  "flow.native.fixed": "Enviar texto al recibir",
+  "flow.native.step": "Esperar a: {name}",
+  "flow.native.status": "Código HTTP",
+  "flow.native.format": "Formato de respuesta",
+  "flow.native.plain": "Texto",
+  "flow.native.body": "Texto de respuesta",
+  "flow.native.wait":
+    "Quien llama recibe todo el resultado del paso. Hay 15 segundos en total, incluida la carga. Para tareas largas, confirmá la recepción al instante.",
+  "flow.native.approve": "Devolver el resultado de «{name}» a quien llama al webhook.",
   "flow.trig.startsWith": "Arranca con",
   "flow.trig.webhook": "Webhook",
   "flow.trig.schedule": "Horario",

@@ -106,6 +106,14 @@ The editor's top bar has the flow's name at the left and **Exit** at the right, 
 **Save draft** and **Save** (on a phone, **Draft** and an exit icon). Leaving with unsaved changes asks first, and
 offers **Save draft** to keep them.
 
+### Receive the original request and answer it
+
+In **Incoming webhook**, select **Original payload** when the service cannot send APX’s `id` and `data` wrapper. Use `$trigger.body` for JSON, forms, text or base64 bytes, `$trigger.method` for the method and `$trigger.query` for URL parameters. The event including those fields must fit in 32 KiB.
+
+To verify one address and receive events there, choose **Both**, then **Return a challenge**. Set the parameter names your service uses. Create the webhook key and use it as the service’s verification token. The GET check echoes the challenge without running the flow. For signed POST requests, choose the signing key from Variables and set the header name (HMAC-SHA256). Otherwise send the webhook key as Bearer. Avoid logging URLs with keys.
+
+Confirm receipt immediately for long tasks, or wait for a step to return its entire result as JSON or text. Only choose a step whose output the caller is allowed to see. The connection stays open for up to 15 seconds including upload; accepted work continues after a timeout.
+
 ### Testing a flow with a real event
 
 A flow's address is `https://<your public address>/flows/<name>`, where the end comes from the flow's name

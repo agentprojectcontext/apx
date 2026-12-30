@@ -156,6 +156,47 @@ export function webhookStep(context: StepContext) {
       schemaFields({
         ...Base,
         kind: () => z.literal("webhook"),
+        native: () =>
+          z
+            .object({
+              challenge: z
+                .object({
+                  field: Segment,
+                  guard: z
+                    .object({ name: Segment, value: z.string().min(1).max(160) })
+                    .strict()
+                    .optional(),
+                })
+                .strict()
+                .optional(),
+              reply: z
+                .object({
+                  after: FlowNodeId.optional(),
+                  status: z
+                    .number()
+                    .int()
+                    .min(200)
+                    .max(599)
+                    .refine((v) => v < 300 || v >= 400),
+                  format: z.enum(["text", "json"]),
+                  text: z.string().max(4096).optional(),
+                })
+                .strict()
+                .optional(),
+              queryKey: z
+                .string()
+                .regex(/^[a-zA-Z0-9_.-]{1,80}$/)
+                .optional(),
+              signature: z
+                .object({
+                  header: z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),
+                  secret: z.string().regex(/^secret:\/\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/),
+                })
+                .strict()
+                .optional(),
+            })
+            .strict()
+            .optional(),
         methods: () =>
           z
             .array(FlowHookMethod)
