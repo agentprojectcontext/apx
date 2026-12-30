@@ -60,7 +60,8 @@ test("a session card asks, opens its brief, and New session starts it", async ()
   const call = jest.fn(async () => ({ part: offer({ state: "started", thread_id: "th_new" }), thread: "th_new" }));
   const openThread = jest.fn();
   const ui = await show(offer(), call, { openThread });
-  expect(ui.getByText(t("workOfferHeading"))).toBeTruthy();
+  expect(ui.getByText(t("workOfferSessionHeading"))).toBeTruthy();
+  expect(ui.queryByText(t("workOfferHeading"))).toBeNull();
   expect(ui.getByText(t("workOfferAskNext"))).toBeTruthy();
   expect(ui.queryByText("Pick the trunk by the number's country.")).toBeNull();
   await press(ui.getByText(t("offerMore")));
@@ -92,6 +93,22 @@ test("Don't ask again goes with the answer, and Do it here sends the owner's wor
   expect(ui.getByText(t("workOfferDoneHere"))).toBeTruthy();
 });
 
+test("setting and clearing a due date changes the heading and action together", async () => {
+  const call = jest.fn();
+  const ui = await show(offer(), call);
+  await press(ui.getByText(t("defaultProject")));
+  await press(ui.getByText(t("tkDue")));
+  await press(ui.getByText(t("tomorrow")));
+  await press(ui.getByText(t("save")));
+  expect(ui.getByText(t("workOfferHeading"))).toBeTruthy();
+  expect(ui.getByText(t("workOfferNewTask"))).toBeTruthy();
+  await press(ui.getByText(t("tkDue")));
+  await press(ui.getByText(t("dtClear")));
+  expect(ui.getByText(t("workOfferSessionHeading"))).toBeTruthy();
+  expect(ui.getByText(t("workOfferNewSession"))).toBeTruthy();
+  expect(call).not.toHaveBeenCalled();
+});
+
 test("a task card shows its project and description, and asks who does it when nobody is on it", async () => {
   const call = jest.fn(async (method: string) =>
     method === "tasks.get"
@@ -99,6 +116,7 @@ test("a task card shows its project and description, and asks who does it when n
       : { part: offer({ kind: "task", state: "started", thread_id: "th_task" }) },
   );
   const ui = await show(offer({ kind: "task", agent_id: undefined, project_id: "prj_1", task_id: "tsk_1" }), call);
+  expect(ui.getByText(t("workOfferHeading"))).toBeTruthy();
   expect(ui.getByText("Northwind")).toBeTruthy();
   await press(ui.getByText(t("offerMore")));
   expect(ui.getByText("Write the routing table.")).toBeTruthy();

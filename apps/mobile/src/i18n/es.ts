@@ -1178,6 +1178,7 @@ export const es: Record<Key, string> = {
   chPlanPublic: "De cualquiera",
   chPlanLook: "Esto lo decidís desde la computadora.",
   chPlanChange: "O decime acá qué cambiar.",
+  workOfferSessionHeading: "Sesión propuesta",
   workOfferHeading: "Tarea propuesta",
   offerMore: "Ver todo",
   offerLess: "Ver menos",
