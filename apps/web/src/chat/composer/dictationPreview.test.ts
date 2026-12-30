@@ -37,7 +37,7 @@ function fixture() {
   };
 }
 
-test("writes whole graphemes and retypes only the corrected middle", () => {
+test("writes whole graphemes and replaces revised words in one frame", () => {
   const f = fixture();
   f.preview.update("Si\u0301, Escoja el rojo.");
   f.drain();
@@ -47,12 +47,21 @@ test("writes whole graphemes and retypes only the corrected middle", () => {
   f.frames.length = 0;
   f.preview.update("Si\u0301, Escoja el azul.");
   f.drain();
-  assert.deepEqual(f.frames, [
-    "Si\u0301, Escoja el a.",
-    "Si\u0301, Escoja el az.",
-    "Si\u0301, Escoja el azu.",
-    "Si\u0301, Escoja el azul.",
-  ]);
+  assert.deepEqual(f.frames, ["Si\u0301, Escoja el azul."]);
+});
+
+test("shorter partials never erase visible words, but a confirmed correction can shorten them", () => {
+  const f = fixture();
+  f.preview.update("mañana revisamos el proyecto", "confirmed");
+  f.preview.update("Mañana revisamos", "local");
+  f.drain();
+  f.preview.update("Mañana revisamos el proyecto nuevo", "local");
+  f.drain();
+  f.reduce();
+  f.preview.update("Mañana", "local");
+  assert.deepEqual(f.frames, ["mañana revisamos el proyecto", "Mañana revisamos el proyecto nuevo"]);
+  f.preview.update("Mañana", "confirmed");
+  assert.equal(f.frames.at(-1), "Mañana");
 });
 
 test("a newer hypothesis replaces pending frames; a long hypothesis catches up", () => {
