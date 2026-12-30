@@ -77,6 +77,19 @@
   gap: 6px;
   align-items: center;
 }
+.question-pop__links {
+  flex-wrap: wrap;
+}
+.question-pop__links .apx-btn {
+  min-height: 24px;
+  height: auto;
+  padding: 2px 9px;
+  font-size: var(--apx-text-xs);
+  gap: 4px;
+}
+.question-pop__go {
+  margin-inline-start: auto;
+}
 .question-pop__reply input {
   min-width: 0;
   flex: 1;

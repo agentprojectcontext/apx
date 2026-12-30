@@ -1,6 +1,6 @@
 import "./QuestionDot.css";
 import type { PendingInput, Thread } from "@apx/protocol";
-import { Button, Popover } from "@apx/ui";
+import { Button, Icons, Popover } from "@apx/ui";
 import { Suspense, useRef, useState } from "react";
 import { useQuestions } from "../data/pendingQuestions.ts";
 import { canReply } from "../data/questionKinds.ts";
@@ -74,8 +74,11 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
             <p>{q.prompt}</p>
           )}
           <div className="question-pop__links">
+            <Dismiss q={q} close={() => setOpen(false)} />
             <Button
-              variant="link"
+              className="question-pop__go"
+              variant="outline"
+              trailingIcon={<Icons.ArrowRight size={13} />}
               size="sm"
               onClick={() => {
                 setOpen(false);
@@ -86,7 +89,6 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
             >
               {t("map.go")}
             </Button>
-            <Dismiss q={q} close={() => setOpen(false)} />
           </div>
         </section>
       ))}
