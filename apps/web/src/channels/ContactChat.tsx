@@ -39,6 +39,14 @@ function ContactPane({
 }) {
   // The card sits beside the chat on wide screens; on narrow ones it covers it, so it starts closed there.
   const [showCard, setCard] = useState(() => window.innerWidth >= 1280);
+  useEffect(() => {
+    const overlay = window.matchMedia("(max-width: 1279px)");
+    const closeOnNarrowing = () => {
+      if (overlay.matches) setCard(false);
+    };
+    overlay.addEventListener("change", closeOnNarrowing);
+    return () => overlay.removeEventListener("change", closeOnNarrowing);
+  }, []);
   const consulting = useNav((s) => Boolean(thread && s.panel === "agents" && s.panelParent === thread.id));
   useEffect(() => {
     if (consulting) setCard(false);

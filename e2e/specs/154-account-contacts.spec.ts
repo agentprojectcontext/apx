@@ -47,6 +47,7 @@ test("an account's list keeps its contacts with no chat, and one is written to f
 
   // On a phone the chat covers the list; its arrow leads back to it.
   await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.locator(".chan__card")).toBeHidden();
   await page.locator(".chan").getByRole("button", { name: "Volver a los contactos", exact: true }).click();
   await expect(list.locator(".threadrow", { hasText: "Iris" })).toBeVisible();
   await page.screenshot({ path: "test-results/inbox-account-contacts-phone.png" });
