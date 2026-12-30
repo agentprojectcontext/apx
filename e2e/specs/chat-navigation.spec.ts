@@ -80,6 +80,8 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     const card = page.locator(`[data-question="${second.id}"]`);
     await expect(card).toBeInViewport();
     await expect(card).toContainText(second.prompt);
+    await expect(card.locator(".inputcard__head").getByRole("button", { name: "Omitir" })).toBeVisible();
+    await expect(card.locator(".inputcard__options + div .inputcard__input")).toBeVisible();
     await expect(notices).toHaveCount(0);
     await expect(page.locator(`[data-question="${first.id}"]`)).toContainText(first.prompt);
     await page.screenshot({ path: info.outputPath("phone-card.png") });
@@ -106,8 +108,8 @@ test("chat timeline, offscreen choices and a quick answer in another thread", as
     await expect(dot).toBeVisible();
     await dot.focus();
     await expect(pop).toContainText(later.prompt);
-    await page.keyboard.press("Escape");
-    await env.client.call("runs.respond", { input: later.id, text: "El menú" });
+    await pop.locator(".inputcard__head").getByRole("button", { name: "Omitir" }).click();
+    await expect.poll(() => store.inputs.get(later.id)?.answer).toBe("(omitida)");
     await expect(dot).toHaveCount(0);
     await expect(draft).toHaveValue("Borrador de prueba");
   } finally {

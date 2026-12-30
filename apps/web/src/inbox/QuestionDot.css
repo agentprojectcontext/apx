@@ -58,7 +58,13 @@
   box-shadow: none;
 }
 .question-pop .inputcard__head {
-  display: none;
+  color: inherit;
+  align-items: flex-start;
+}
+.question-pop .inputcard__prompt {
+  min-width: 0;
+  flex: 1;
+  padding-top: 2px;
 }
 .question-pop section + section {
   border-top: 1px solid var(--apx-border);

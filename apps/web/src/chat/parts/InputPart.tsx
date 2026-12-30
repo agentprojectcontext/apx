@@ -212,12 +212,29 @@ function PendingInput({ part, quick, thread }: CardProps) {
   return (
     <div className={`inputcard is-pending${part.change ? " has-change" : ""}`} role="alert">
       <div className="inputcard__head">
-        {part.kind === "confirm" ? <Icons.Hand size={16} /> : <Icons.MessageCircle size={16} />}
-        <span className="inputcard__title">
-          {t(action ? "input.actionTitle" : part.kind === "confirm" ? "input.confirmTitle" : "input.questionTitle")}
-        </span>
+        {quick ? (
+          <Prompt part={part} />
+        ) : (
+          <>
+            {part.kind === "confirm" ? <Icons.Hand size={16} /> : <Icons.MessageCircle size={16} />}
+            <span className="inputcard__title">
+              {t(action ? "input.actionTitle" : part.kind === "confirm" ? "input.confirmTitle" : "input.questionTitle")}
+            </span>
+          </>
+        )}
+        {part.kind === "question" && part.tool !== "browser_sign_in" && (
+          <Button
+            className="inputcard__skip"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => send({ text: t("input.skipped") })}
+          >
+            {t("input.skip")}
+          </Button>
+        )}
       </div>
-      <Prompt part={part} />
+      {!quick && <Prompt part={part} />}
       <Detail part={part} />
       {part.approval_scopes &&
         !part.folders &&
@@ -351,8 +368,8 @@ function PendingInput({ part, quick, thread }: CardProps) {
               )}
             </div>
           ) : null}
-          <div className="inputcard__actions">
-            {part.multi && part.options?.length ? (
+          {part.multi && part.options?.length ? (
+            <div className="inputcard__actions">
               <Button
                 size="sm"
                 loading={busy}
@@ -361,13 +378,8 @@ function PendingInput({ part, quick, thread }: CardProps) {
               >
                 {t("input.send")}
               </Button>
-            ) : null}
-            {part.tool !== "browser_sign_in" && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => send({ text: t("input.skipped") })}>
-                {t("input.skip")}
-              </Button>
-            )}
-          </div>
+            </div>
+          ) : null}
           {part.tool !== "browser_sign_in" && (
             <div className={quick ? "question-pop__reply" : undefined}>
               <input
