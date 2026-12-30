@@ -7493,6 +7493,11 @@ in one turn, most of APX's a copy of what the engine already does.
   `recall`). Claude Code also gets `make_image`; Codex has its own image tool. Each still only when the turn offers it
   (memory on, a channel set up, a device connected). Nothing else, and no `tool_search`: a tool not offered is refused
   by name. A one-shot CLI keeps the turn's tools as before.
+- **Talking to existing APX chats** is an exception for Claude Code in an eligible project chat, only on the owner's
+  explicit request. `list_sessions` and `continue_session` use the same policy and router as Home. The core takes
+  the displayed name from the source session's engine, not the words it sent or the agent carrying its permissions.
+  A peer message or its one requested reply is not an owner instruction, cannot send another peer message, and does
+  not by itself authorize strong actions. This does not attach CLI sessions running outside APX.
 - **Its own checklist and subagents**: Claude Code keeps `Agent` and its task list (`TaskCreate`, `TaskGet`,
   `TaskUpdate`, `TaskList`), asking nothing for them; its subagents' own tools still go through APX's policy. Its
   tasks show as its own steps, not mirrored ([D-199](#d-199) found their ids stateful). `AskUserQuestion` and plan mode

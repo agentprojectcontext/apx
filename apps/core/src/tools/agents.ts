@@ -15,6 +15,7 @@ import { ownerWordsOf } from "../domain/task-asked.ts";
 import { budgetLeft } from "../engine/breaker.ts";
 import { sessionOf } from "../engine/delegation.ts";
 import { hatsFor } from "../engine/hats.ts";
+import { engineLabel } from "../harness/labels.ts";
 import { isInside } from "../paths.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
 import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
@@ -299,6 +300,7 @@ export function agentTools(store: Store): Tool[] {
             .map((thread) => ({
               id: thread.id,
               title: thread.title,
+              ...(thread.engine ? { engine: engineLabel(store, thread.engine) } : {}),
               state: thread.state,
               archived: !!thread.archived,
             }));

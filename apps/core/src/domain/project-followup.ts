@@ -1,5 +1,7 @@
 import type { Thread } from "@apx/protocol";
+import { engineLabel } from "../harness/labels.ts";
 import type { AgentRecord } from "./agents.ts";
+import { asksToContinueSession } from "./owner-intent.ts";
 import { HOME_THREAD_ID } from "./seed.ts";
 import type { Store } from "./store.ts";
 
@@ -35,13 +37,28 @@ export function sessionPeer(store: Store, source: Thread, target: Thread): boole
   );
 }
 
-export function sessionAuthor(store: Store, source: Thread, agent: AgentRecord) {
-  if (source.id === HOME_THREAD_ID) return { kind: "agent" as const, id: agent.id, from_home: { name: agent.name } };
+export function sessionSender(store: Store, source: Thread, agent: AgentRecord) {
+  const name = source.engine ? engineLabel(store, source.engine) : agent.name;
   return {
-    kind: "agent" as const,
-    id: agent.id,
-    from_session: { name: agent.name, project: store.projects.get(source.project_id ?? "")?.name ?? source.title },
+    name,
+    author: {
+      kind: "agent" as const,
+      id: agent.id,
+      ...(source.id === HOME_THREAD_ID
+        ? { from_home: { name } }
+        : { from_session: { name, project: store.projects.get(source.project_id ?? "")?.name ?? source.title } }),
+    },
   };
+}
+
+/** The words for a named recipient don't authorize sending to another kind of session. */
+export function asksSessionPeer(store: Store, text: string, target?: Thread): boolean {
+  if (!target || target.id === HOME_THREAD_ID) {
+    const home = target ?? store.threads.get(HOME_THREAD_ID);
+    const homeName = store.agents.get(home?.agent_ids[0] ?? "")?.name;
+    return asksToContinueSession(text, { homeName });
+  }
+  return asksToContinueSession(text, target.engine === "claude" ? { claude: true } : undefined);
 }
 
 export function sessionStopped(store: Store, thread: Thread): boolean {

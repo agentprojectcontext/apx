@@ -1,5 +1,5 @@
 import { canReadChat } from "../domain/chat-access.ts";
-import { sessionAuthor, sessionPeer, sessionStopped } from "../domain/project-followup.ts";
+import { sessionPeer, sessionSender, sessionStopped } from "../domain/project-followup.ts";
 import { INTERRUPTED } from "../domain/run-failure.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
@@ -43,9 +43,10 @@ export function deliverSessionReply(store: Store, admit: AdmitFn, finished: RunR
     const outcome =
       run.end_reason === "step_limit" || run.end_reason === "deadline" ? "stopped before finishing" : run.state;
     const text = answerOf(store, run)?.trim().slice(0, 12_000) || `(${outcome}; no answer)`;
+    const identity = sessionSender(store, source, sender);
     store.messages.add({
       thread_id: destination.id,
-      author: sessionAuthor(store, source, sender),
+      author: identity.author,
       parts: [{ type: "text", text }],
     });
     store.threads.patch(destination.id, { preview: previewOf(text), preview_by_owner: false });
@@ -60,7 +61,7 @@ export function deliverSessionReply(store: Store, admit: AdmitFn, finished: RunR
       store.modelLog.append(destination.id, undefined, [
         {
           role: "user",
-          content: fromTeam("session_reply", { from: sender.name, session: source.id }, text),
+          content: fromTeam("session_reply", { from: identity.name, session: source.id }, text),
         },
       ]);
       return;
@@ -72,7 +73,7 @@ export function deliverSessionReply(store: Store, admit: AdmitFn, finished: RunR
       origin: {
         kind: "agent",
         id: sender.id,
-        name: sender.name,
+        name: identity.name,
         thread_id: source.id,
         run_id: run.id,
         session_reply: true,

@@ -19,6 +19,8 @@ Measured on a fresh install: the secretary, a new chat, default settings, no ski
 | Browser tools (10, lent by the desktop app) | — | 8,253 chars on 2026-11-23, about 1,960 tokens; `browser_do` is 1,532 of them, its steps one flat object ([D-265](DECISIONS.md#d-265)) |
 | An engine session (Claude Code, Codex, ACP), on top of the engine's own | 600 chars of prompt, 4,000 of tools | 466 and 3,863 (5 tools) on 2026-12-13, measured with an owner name and a project; before, 151 (Claude Code: plus a 161-char plan line) and 15,449 (25 tools) ([D-313](DECISIONS.md#d-313), `engine/direct-session.test.ts`) |
 
+Only when the owner explicitly asks an eligible Claude Code session to contact a peer, that turn can carry two extra APX tools (`list_sessions` and `continue_session`), up to 5,200 chars total on the same fresh-install fixture (`engine/claude-session-peer.test.ts`). Other turns keep the 4,000-char budget and the system prompt is unchanged.
+
 Home's own turn carries one section more than a chat: `## Home`, the line that says what is done there and how work
 apart leaves it, as the owner's session (in its project) asked on a card when the owner did not ask, and a task only
 when asked or to track a date ([D-322](DECISIONS.md#d-322), 256 chars, 243 when it sent a project's work to a task). A

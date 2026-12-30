@@ -57,6 +57,8 @@ export type Executor = {
   readonly toolsRan: number;
   /** Whether outside content is in the turn so far. */
   readonly untrusted: boolean;
+  /** Whether a tool brought in outside content during this turn. */
+  readonly readOutside: boolean;
   /** Text from someone other than the owner reached the running turn (a command's end, another agent's result). */
   othersSpoke(): void;
 };
@@ -791,6 +793,9 @@ export function createExecutor(o: ExecutorOptions): Executor {
     },
     get untrusted() {
       return untrusted;
+    },
+    get readOutside() {
+      return readOutside;
     },
     othersSpoke: () => {
       onlyOwner = false;

@@ -205,7 +205,10 @@ test("a project follow-up shows its original Home sender even when not on this d
   expect(ui.getByText("Check the project notes.")).toBeTruthy();
 });
 
-test("a direct reply shows its actual project and sender in Home even with no matching agent cached", async () => {
+test.each([
+  { id: "project-helper", sender: "Project helper", agents: [] },
+  { id: "superagent", sender: "Claude Code", agents: [{ id: "superagent", name: "Office helper" }] },
+])("a direct reply from $sender shows only the real author in Home", async ({ id, sender, agents }) => {
   const ui = await render(
     <ChatMessage
       message={{
@@ -213,18 +216,17 @@ test("a direct reply shows its actual project and sender in Home even with no ma
         thread_id: "home",
         seq: 1,
         created_at: "2026-01-01T00:00:00Z",
-        author: { kind: "agent", id: "project-helper", from_session: { name: "Project helper", project: "Northwind" } },
+        author: { kind: "agent", id, from_session: { name: sender, project: "Northwind" } },
         parts: [{ type: "text", text: "The review is ready." }],
       }}
-      agents={[]}
+      agents={agents}
       thread={{ kind: "home", agent_ids: ["superagent"] }}
       respond={async () => {}}
     />,
   );
-  expect(
-    ui.getByRole("button", { name: t("agentFromProject", { name: "Project helper", project: "Northwind" }) }),
-  ).toBeTruthy();
+  expect(ui.getByRole("button", { name: t("agentFromProject", { name: sender, project: "Northwind" }) })).toBeTruthy();
   expect(ui.getByText("The review is ready.")).toBeTruthy();
+  expect(ui.queryByText(/Office helper/)).toBeNull();
 });
 
 test("computer use reads as one thing while the agent works on it", async () => {

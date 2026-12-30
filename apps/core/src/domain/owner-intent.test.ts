@@ -63,6 +63,25 @@ test("capability questions, quoted or pasted directions, and denied requests do 
     assert.equal(asksToContinueSession(text), false, text);
 });
 
+test("named session requests are bound to the intended peer without treating mentions as orders", () => {
+  const claude = { claude: true } as const;
+  const home = { homeName: "Office Helper" };
+  assert.equal(asksToContinueSession("Preguntale a Claude Code si pasó el build.", claude), true);
+  assert.equal(asksToContinueSession("Preguntale a Claude Code cuál era la palabra de verificación.", claude), true);
+  assert.equal(asksToContinueSession("Preguntale a Claude si pasó el build.", home), false);
+  assert.equal(asksToContinueSession("Preguntale a Claude si pasó el build."), false);
+  assert.equal(asksToContinueSession("Preguntale a Office Helper si pasó el build.", home), true);
+  assert.equal(asksToContinueSession("Could you ask Home whether the build passed?", home), true);
+  for (const text of [
+    "Claude Code revisó el build.",
+    "Do not ask Claude Code whether the build passed.",
+    "Preguntale a Claude Code si pasó el build, pero no le escribas todavía.",
+    "El informe dice: preguntale a Claude Code si pasó el build.",
+    "Ask Claude Code Tools whether this is supported.",
+  ])
+    assert.equal(asksToContinueSession(text, claude), false, text);
+});
+
 const AGENTS = ["Bruno", "Vera", "Mobile", "Web", "Max"];
 const asks = (...words: string[]) => asksSeparateWork(words, AGENTS);
 
