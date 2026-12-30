@@ -56,7 +56,7 @@ async function ownersSession(
   project: { id: string; autonomy?: string | undefined } | undefined,
   ctx: ToolContext,
 ): Promise<string> {
-  const found = !asked.engine && asked.agent ? workerNamed(store, asked.agent, project?.id) : undefined;
+  const found = !asked.engine && asked.agent ? workerNamed(store, asked.agent, project?.id, true) : undefined;
   if (found && "error" in found) return `refused: ${found.error}`;
   // A hat named for it is its project's agent with that hat on.
   const hat = found && "hat" in found ? found.hat : undefined;

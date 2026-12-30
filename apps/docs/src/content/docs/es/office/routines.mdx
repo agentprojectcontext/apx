@@ -57,6 +57,11 @@ Cada rutina hace una de cuatro cosas:
 | **Shell** | Solo corre un comando en la carpeta del proyecto. Sin modelo ni aviso. |
 | **Vigía** | Recorre tu trabajo buscando lo que vale una palabra (tareas atrasadas, compromisos por vencer, proyectos quietos, tareas armadas de forma que no pueden avanzar) y llama al modelo solo cuando hay algo nuevo. |
 
+En una rutina sin proyecto, el selector de agente también ofrece tus [sombreros](/es/concepts/hats/) prendidos.
+Tu superagente se pone el que elijas desde el comienzo de cada corrida. Para cambiar solo quién corre una rutina que
+ya existe, editala o usá `apx routines edit <id-de-rutina> --agent <id-de-sombrero>`. No cambia su horario, sus
+comandos ni su configuración.
+
 **Novedades del equipo** es una [capacidad de secretaría](/es/office/secretary/), que activás o desactivás en la ficha del super-agente, en **Cómo te avisa**, no una acción de rutina. Lo que una integración hace sola, como la revisión de mails nuevos de Gmail o los recordatorios de eventos de Google Calendar, tampoco es una rutina: se prende y se ajusta en la configuración de esa integración.
 
 ## Horarios

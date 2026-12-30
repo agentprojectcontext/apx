@@ -120,6 +120,26 @@ test("a session the owner asks for starts with the hat on", async () => {
   assert.deepEqual([thread.agent_ids[0], thread.hat], [h.lead, (await named("Impresoras 3D"))?.id]);
 });
 
+test("a session the owner explicitly asks for in Home starts with their own hat by id", async () => {
+  const home = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
+  const { hat } = await h.call("hats.save", { name: "Inventory", instructions: "Check stock." });
+  h.llm.next = {
+    name: "tool_run",
+    args: { tool: "start_session", args: { owner: true, agent: hat.id, task: "Check stock" } },
+  };
+  await h.send(home, "Abrí una sesión nueva en Home con el sombrero Inventory para revisar el inventario");
+  const part = h.store.messages
+    .list(home)
+    .flatMap((m) => m.parts)
+    .find((p) => p.type === "subthread");
+  assert.ok(part);
+  await h.env.settle(part.thread_id);
+  const { thread } = await h.call("threads.get", { thread: part.thread_id });
+  assert.deepEqual(thread.agent_ids, [SUPER_AGENT_ID]);
+  assert.equal(thread.project_id, undefined);
+  assert.equal(thread.hat, hat.id);
+});
+
 test("one they asked for that waited on its card goes on once they save it, with nothing else to say", async () => {
   chat = (await h.call("threads.create", { kind: "loose", agent_id: SUPER_AGENT_ID })).id;
   await write("Haceme un sombrero de soldadura y abrí una sesión", { name: "Soldar", instructions: "Heat the pad." });

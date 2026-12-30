@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SUPER_AGENT_ID } from "./constants.ts";
 import { hatsOf, offersHats } from "./hat-place.ts";
 
 const chat = { id: "t", kind: "agent", agent_ids: ["nilo"], project_id: "acme" };
 const projects = [{ id: "acme", hats: "nilo" }, { id: "northwind" }];
 
-test("hats are offered only in the owner's own chats with the one agent of a project", () => {
+test("hats are offered in the owner's chats with a project wearer or the super-agent in Home", () => {
   assert.equal(offersHats(chat, projects), true);
+  const home = { ...chat, agent_ids: [SUPER_AGENT_ID], project_id: undefined };
+  assert.equal(offersHats(home, projects), true);
+  assert.equal(offersHats({ ...home, kind: "routine" }, projects), true);
+  assert.equal(offersHats({ ...home, agent_ids: [SUPER_AGENT_ID, "nilo"] }, projects), false);
+  assert.equal(offersHats({ ...home, channel: { id: "c" } }, projects), false);
+  assert.equal(offersHats({ ...home, no_hats: true }, projects), false);
+  assert.equal(offersHats({ ...home, project_id: "acme" }, projects), false);
   for (const other of [
     { ...chat, project_id: "northwind" },
     { ...chat, project_id: undefined },
@@ -27,10 +35,15 @@ test("a project's hats leave out its archived agents and other projects' hats", 
     { id: "a", project_id: "acme", look, is_hat: true },
     { id: "b", project_id: "acme", look },
     { id: "c", project_id: "northwind", look, is_hat: true },
+    { id: "global", look, is_hat: true },
+    { id: "off", look },
   ];
   assert.deepEqual(
     hatsOf(former, "acme").map((h) => h.id),
     ["a"],
   );
-  assert.deepEqual(hatsOf(former, undefined), []);
+  assert.deepEqual(
+    hatsOf(former, undefined).map((h) => h.id),
+    ["global"],
+  );
 });

@@ -95,7 +95,7 @@ export function hatWriteTool(store: Store): Tool {
   return defineTool({
     name: "hat_write",
     description:
-      "Hats (sombreros): ways of working the owner puts on a project's agent. Load apx-hats before writing one. No args: every hat, the ready ones and the projects that use them. name + instructions: a new one; with hat, a change to it. asked: saved now, else a card asks the owner. ready, off, on, remove: several at once.",
+      "Hats (sombreros): ways of working the owner puts on an agent in Home or a project. Load apx-hats before writing one. No args: every hat, the ready ones and the projects that use them. name + instructions: a new one; with hat, a change to it. asked: saved now, else a card asks the owner. ready, off, on, remove: several at once.",
     args,
     when: (thread) => {
       const agent = store.agents.get(thread.agent_ids[0] ?? "");
@@ -280,7 +280,7 @@ export function hatWriteTool(store: Store): Tool {
       if (!now)
         return `on a card in this chat, not saved: the owner reads it and saves it there. Say so in one line, with what you decided for them${wanted ? "; once they save it you get a turn to go on with the rest, so do not ask them to tell you" : ""}. To correct it, send it again whole with the same name.`;
       const slug = store.agents.get(shown.hat ?? "")?.slug;
-      return `saved: hat ${shown.hat} (hat:${slug})${projects.length ? `, used by ${projects.map((p) => p.name).join(", ")}` : ""}. Its card is in this chat, with a button to start a session with it on. If they also asked for work with it, go on now: start_session with owner:true, that project and agent:"${slug}".`;
+      return `saved: hat ${shown.hat} (hat:${slug})${projects.length ? `, used by ${projects.map((p) => p.name).join(", ")}` : ""}. Its card is in this chat, with a button to start a session with it on. If they also asked for work with it, go on now: start_session with owner:true, the requested project (omit it for Home) and agent:"${shown.hat}".`;
     },
   });
 }

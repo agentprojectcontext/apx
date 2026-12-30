@@ -104,8 +104,8 @@ function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
     setBusy(false);
     if (why) setProblem(why);
   };
-  const here = thread?.project_id && offersHats(thread, projects) ? thread.project_id : undefined;
-  const worn = Boolean(here) && thread?.hat === hat;
+  const here = thread && offersHats(thread, projects) && (!part.project || !!thread.project_id) ? thread : undefined;
+  const worn = here?.hat === hat;
   const items: MenuEntry[] = [
     { label: t("hatPlan.open"), icon: <Icons.Eye size={14} />, onSelect: () => go.hats(hat) },
     ...(here && !worn
@@ -113,7 +113,16 @@ function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
           {
             label: t("hatPlan.wear", { agent: nameOf(thread?.agent_ids[0]) }),
             icon: <Icons.Check size={14} />,
-            onSelect: () => void run(() => wearHere(threadId, here, hat)),
+            onSelect: () => void run(() => wearHere(threadId, here.project_id, hat)),
+          },
+        ]
+      : []),
+    ...(here && !here.project_id
+      ? [
+          {
+            label: t("hatPlan.session", { agent: nameOf(here.agent_ids[0]) }),
+            icon: <Icons.MessageCircle size={14} />,
+            onSelect: () => void run(() => sessionWith(undefined, hat, secureRequestKey(), go.inboxThread)),
           },
         ]
       : []),

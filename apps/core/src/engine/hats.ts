@@ -1,8 +1,8 @@
 // Hats (DECISIONS.md#d-322): what a project's other agents became once it works with one. A hat is instructions, skills
 // and a preferred model that the project's agent puts on and takes off in a chat, as it does a group of skills. It says
 // how to work and nothing else: who may do what stays with the agent, its project and the owner's rules.
-import type { Part, Thread } from "@apx/protocol";
-import { hatName } from "@apx/protocol/hat-place";
+import { type Part, SUPER_AGENT_ID, type Thread } from "@apx/protocol";
+import { hatName, isHomeHatChat } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { hatOptions } from "../domain/hat-options.ts";
@@ -29,24 +29,28 @@ const oneAgent = (store: Store, agent: AgentRecord): boolean =>
 export const ownWords = (store: Store, agent: AgentRecord): string =>
   oneAgent(store, agent) ? store.hatWords.text(agent.id, agent.prompt) : agent.prompt;
 
-/** Every hat of an agent's project, the ones turned off too: what a chat has on stays on. */
-const everyHatFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
-  agent.project_id && oneAgent(store, agent)
-    ? [...store.agents.hats([agent.project_id]), ...store.myHats.usedIn(agent.project_id)]
-    : [];
+/** Every hat of the agent's place, the ones turned off too: what a chat has on stays on. */
+const everyHatFor = (store: Store, agent: AgentRecord, home: boolean): AgentRecord[] =>
+  home
+    ? store.agents.mine()
+    : agent.project_id && oneAgent(store, agent)
+      ? [...store.agents.hats([agent.project_id]), ...store.myHats.usedIn(agent.project_id)]
+      : [];
 
 /**
  * The hats an agent may put on, when it is the one agent of its project: the project's, then the owner's own that they
  * let it use; no other agent has any, and none is one the owner turned off.
  */
-export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
-  agent.project_id && oneAgent(store, agent)
-    ? hatOptions(store, store.agents.hats([agent.project_id]), store.myHats.usedIn(agent.project_id))
-    : [];
+export const hatsFor = (store: Store, agent: AgentRecord, thread?: Thread): AgentRecord[] =>
+  agent.id === SUPER_AGENT_ID && thread && isHomeHatChat(thread)
+    ? store.agents.mine().filter((h) => !store.myHats.isOff(h.id))
+    : agent.project_id && oneAgent(store, agent)
+      ? hatOptions(store, store.agents.hats([agent.project_id]), store.myHats.usedIn(agent.project_id))
+      : [];
 
 // A saved reference still works even when two identical definitions share one menu entry.
-const addressable = (store: Store, agent: AgentRecord) =>
-  everyHatFor(store, agent).filter((h) => !store.myHats.isOff(h.id));
+const addressable = (store: Store, agent: AgentRecord, thread: Thread) =>
+  everyHatFor(store, agent, isHomeHatChat(thread)).filter((h) => !store.myHats.isOff(h.id));
 
 /** The hat a word names among these: its id, short name or name, or the one its agent had. */
 const called = (hats: readonly AgentRecord[], ref: string): AgentRecord | undefined => {
@@ -74,7 +78,7 @@ function noPlace(store: Store, thread: Thread): string | undefined {
 /** Why no hat is worn in a chat, or undefined where its agent may put one on. */
 export function noHatsHere(store: Store, thread: Thread): string | undefined {
   const agent = agentOf(store, thread);
-  return agent && hatsFor(store, agent).length ? noPlace(store, thread) : "this chat's agent has no hats";
+  return agent && hatsFor(store, agent, thread).length ? noPlace(store, thread) : "this chat's agent has no hats";
 }
 
 /**
@@ -83,10 +87,11 @@ export function noHatsHere(store: Store, thread: Thread): string | undefined {
  */
 export function hatOn(store: Store, thread: Thread, agent = agentOf(store, thread)): AgentRecord | undefined {
   const { hat: id } = store.threads.context(thread.id);
-  if (!id || !agent || agent.id !== thread.agent_ids[0] || !oneAgent(store, agent) || noPlace(store, thread))
-    return undefined;
-  const known = everyHatFor(store, agent).find((h) => h.id === id);
-  if (known) return known;
+  if (!id || !agent || agent.id !== thread.agent_ids[0] || noPlace(store, thread)) return undefined;
+  const home = isHomeHatChat(thread);
+  if (!home && !oneAgent(store, agent)) return undefined;
+  const known = everyHatFor(store, agent, home).find((h) => h.id === id);
+  if (known || home) return known;
   const hat = store.agents.get(id);
   return hat?.project_id !== agent.project_id || store.agents.purged(id) ? undefined : hat;
 }
@@ -102,7 +107,7 @@ export function hatInWords(store: Store, thread: Thread, text: string): string |
   if (!text.includes("@") || noHatsHere(store, thread)) return undefined;
   const on = store.threads.context(thread.id).hat;
   const agent = agentOf(store, thread);
-  const hats = agent ? addressable(store, agent) : [];
+  const hats = agent ? addressable(store, agent, thread) : [];
   for (const [, word = ""] of text.replaceAll(QUOTED, "").matchAll(MENTIONS)) {
     const hat = called(hats, word);
     if (hat) return hat.id === on ? undefined : hat.id;
@@ -203,7 +208,7 @@ export function wearNamed(
   const why = noHatsHere(store, thread);
   if (why) throw badRequest(why);
   const agent = agentOf(store, thread);
-  const hats = agent ? addressable(store, agent) : [];
+  const hats = agent ? addressable(store, agent, thread) : [];
   const hat = called(hats, ref);
   if (!hat) throw notFound(`hat ${ref} (here: ${hats.map((h) => h.slug ?? h.id).join(", ")})`);
   if (by && hatOn(store, thread)?.id !== hat.id && !askedFor(store, by.run, hat)) throw badRequest(NOT_ASKED);
@@ -232,8 +237,9 @@ export function hatLine(
   const { hat_said: said } = store.threads.context(chat.id);
   const thread = store.threads.get(chat.id);
   const id = thread && hatOn(store, thread, agent)?.id;
-  if (id === said || !oneAgent(store, agent)) return undefined;
-  const hat = id ? everyHatFor(store, agent).find((h) => h.id === id) : undefined;
+  const home = isHomeHatChat(chat);
+  if (id === said || (!home && !oneAgent(store, agent))) return undefined;
+  const hat = id ? everyHatFor(store, agent, home).find((h) => h.id === id) : undefined;
   // Its file is gone: it still works with it, and there is nothing to draw or name anew.
   if (id && !hat) return undefined;
   store.threads.mergeContext(chat.id, { hat_said: id });
@@ -246,25 +252,31 @@ export function hatLine(
   };
 }
 
-/**
- * Who does an agent's work: of one that became a hat, its project's agent with that hat on; of one of the owner's own
- * hats, the one agent of `project`, or nobody where there is none.
- */
-export function workerFor(store: Store, id: string, project?: string): { agent: string; hat?: string } {
-  const agent = store.agents.isMine(id) ? wearerIn(store, project) : store.agents.wearerOf(id);
+/** A hat always runs as a real agent. Only owner chat and routine entry points opt in to hats in Home. */
+export function workerFor(
+  store: Store,
+  id: string,
+  project?: string,
+  homeHats = false,
+): { agent: string; hat?: string } {
+  const agent = store.agents.isMine(id) ? wearerIn(store, project, homeHats) : store.agents.wearerOf(id);
   return agent ? { agent, hat: id } : { agent: id };
 }
 
-/** The one agent that works in a project, or in the nearest one above it. */
-const wearerIn = (store: Store, project: string | undefined): string | undefined =>
-  lineage(store.projects, project)
-    .map((p) => store.projects.get(p)?.hats)
-    .find(Boolean);
+/** The one agent of this project or its nearest ancestor; in Home, only the super-agent. */
+const wearerIn = (store: Store, project: string | undefined, homeHats = false): string | undefined =>
+  !project && homeHats && store.agents.active(SUPER_AGENT_ID)
+    ? SUPER_AGENT_ID
+    : lineage(store.projects, project)
+        .map((p) => store.projects.get(p)?.hats)
+        .find(Boolean);
 
-/** One of the owner's own hats with no project to work in: it is nobody, so nothing runs as it. */
-export function checkWorker(store: Store, worker: { agent: string }): void {
+/** A hat cannot run as itself or start new work in Home while turned off. */
+export function checkWorker(store: Store, worker: { agent: string; hat?: string }): void {
   if (store.agents.isMine(worker.agent))
-    throw badRequest("a hat works in a project with one agent: pick the project it is for");
+    throw badRequest("a hat cannot work on its own; use it in Home or in a project with one agent");
+  if (worker.agent === SUPER_AGENT_ID && worker.hat && store.myHats.isOff(worker.hat))
+    throw badRequest("this hat is turned off; turn it on or pick another");
 }
 
 /**
@@ -284,8 +296,17 @@ export function workerNamed(
   store: Store,
   ref: string,
   project: string | undefined,
+  homeHats = false,
 ): { agent: AgentRecord; hat?: AgentRecord } | { error: string } {
-  const at = store.agents.get(wearerIn(store, project) ?? "");
+  const at = store.agents.get(wearerIn(store, project, homeHats) ?? "");
+  if (!project && at?.id === SUPER_AGENT_ID) {
+    const named = store.agents.resolve(ref, project);
+    if ("agent" in named) return named;
+    const hat = called(store.agents.mine(), ref);
+    if (!hat) return named;
+    if (store.myHats.isOff(hat.id)) return { error: "this hat is turned off; turn it on or pick another" };
+    return { agent: at, hat };
+  }
   const hat = store.agents.wearerOf(ref)
     ? store.agents.get(ref)
     : (called(

@@ -7764,6 +7764,10 @@ Docs impact: updated `concepts/autonomy.mdx`, `office/routines.mdx` and `office/
 <a id="d-322"></a>
 ## D-322 — 2026-12-18 — One agent does the work, in projects; roles become hats; from Home, work apart is asked on a card
 
+*Amended 2026-12-29: the super-agent can wear the owner's enabled hats in Home chats and global routines. Project
+hats stay in their projects. No hat is a worker or grants permissions; the routine keeps the hat id and starts as the
+super-agent. Turning the hat off prevents new Home runs with it; chats already wearing it keep it.*
+
 *Merges [D-237](#d-237), [D-238](#d-238), [D-309](#d-309), [D-320](#d-320) and the first half of [D-312](#d-312): this
 entry is the whole rule on who does the work, and their text as decided is in [HISTORY](HISTORY.md#merged-decisions).
 Amends [D-076](#d-076), [D-208](#d-208), [D-266](#d-266), [D-271](#d-271), [D-282](#d-282), [D-311](#d-311) and
@@ -7796,9 +7800,9 @@ because the owner wanted their memory, model and face; all three are kept below,
   personality), its skills, and a preferred model within the ones the owner pinned. The agent puts one on when the
   work calls for it or the owner asks ("@name", "put on the X hat"), in the same chat, and takes it off at will, like
   a group of skills. Two sessions may wear different hats at once. A hat never calls another hat and changes nothing
-  the agent may do (2026-12-23; before, it could only add limits). The super-agent wears none: its personality is
-  fixed, and a project's hats are for the project's agent. It never changes the core rules: when to finish, whom to ask, what is a wall. It is not loaded until worn, and a
-  project's hats are found like its skills.
+  the agent may do (2026-12-23; before, it could only add limits). The super-agent's personality is fixed; in Home it
+  can wear the owner's own hats, while a project's hats are for its agent. A hat never changes the core rules: when to
+  finish, whom to ask, what is a wall. It is not loaded until worn, and hats are found like skills.
 - **Where the rest of an agent goes:**
   - its notes in a project → the project's memory, marked with the hat they came from. A global agent's notes stay
     apart until the owner reviews them, never poured into the owner's global memory;

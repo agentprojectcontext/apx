@@ -36,7 +36,9 @@ export function RoutineDetailPage({
   const theme = useTheme();
   const s = useStyles();
   const runs = useRoutineRuns(routine, actions.runs, 20);
-  const agent = data.agents.find((item) => item.id === routine.agent_id);
+  const agent =
+    data.agents.find((item) => item.id === routine.agent_id) ??
+    data.former.find((item) => item.id === routine.agent_id);
   const project = data.projects.find((item) => item.id === routine.project_id)?.name ?? t("defaultProject");
   const status = routineStatus(routine, runs);
   return (

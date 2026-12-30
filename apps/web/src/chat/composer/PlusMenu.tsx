@@ -96,26 +96,9 @@ export function PlusMenu(o: {
   const hatRow = (items: MenuEntry[]): MenuEntry[] => [
     { type: "submenu", label: t("team.hats.plus"), icon: <HatIcon size={14} />, items },
   ];
-  /** The hats of this chat; with the super-agent, which wears none, the agents that do. */
+  /** The hats of this chat and shortcuts to the projects that work with one agent. */
   const hats = (): MenuEntry[] => {
-    if (chatAgent?.kind === "secretary" && !o.thread.channel && !o.direct) {
-      const others = projects.flatMap((p) => {
-        const agent = agents[p.hats ?? ""];
-        return agent ? [{ p, agent }] : [];
-      });
-      if (!others.length) return [];
-      return hatRow([
-        { type: "label", label: t("team.hats.plusSuper", { agent: chatAgent.name }) },
-        ...others.map(({ p, agent }) => ({
-          label: agent.name,
-          description: p.name,
-          icon: <AgentAvatar name={agent.name} blob={blobOf(agent)} size={22} animated={false} />,
-          onSelect: () => startChat(agent, p.id),
-        })),
-      ]);
-    }
     const own = offersHats(o.thread, projects) ? hatsOf(Object.values(former), o.thread.project_id) : [];
-    if (!own.length) return [];
     const { made } = o;
     const agent = chatAgent?.name ?? "";
     const onPick = (hat: Agent | null) => {
@@ -125,7 +108,26 @@ export function PlusMenu(o: {
           .catch(() => notify(t("team.hats.chat.error", { agent })));
       else if (hat) o.onHat(atName(hat));
     };
-    return hatRow(hatEntries(t, { agent, hats: own, on: o.thread.hat, onPick }));
+    const choices = own.length ? hatEntries(t, { agent, hats: own, on: o.thread.hat, onPick }) : [];
+    if (chatAgent?.kind === "secretary" && !o.thread.channel && !o.direct) {
+      const others = projects.flatMap((p) => {
+        const agent = agents[p.hats ?? ""];
+        return agent ? [{ p, agent }] : [];
+      });
+      if (!others.length) return choices.length ? hatRow(choices) : [];
+      return hatRow([
+        ...choices,
+        ...(choices.length ? [{ type: "separator" } as const] : []),
+        { type: "label", label: t("team.hats.plusSuper") },
+        ...others.map(({ p, agent }) => ({
+          label: agent.name,
+          description: p.name,
+          icon: <AgentAvatar name={agent.name} blob={blobOf(agent)} size={22} animated={false} />,
+          onSelect: () => startChat(agent, p.id),
+        })),
+      ]);
+    }
+    return choices.length ? hatRow(choices) : [];
   };
 
   const items: MenuEntry[] = [

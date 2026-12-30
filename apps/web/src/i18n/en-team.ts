@@ -127,7 +127,7 @@ export const enTeam = {
   "team.one.backUntil": "Brings the project's agents back. You can until {date}",
   "team.words.open": "See how {name} works",
   "team.hats.plus": "Hat",
-  "team.hats.plusSuper": "{agent} wears no hats. Start a chat with one that does:",
+  "team.hats.plusSuper": "Start a chat in a project",
   "team.hats.review": "See what would change",
   "team.hats.undo": "Bring the agents back",
   "team.hats.undoTitle": "Bring back the agents of {name}?",

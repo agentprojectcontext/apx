@@ -1,12 +1,14 @@
 import type { CallModel, RoutineAction, RoutineAutonomy } from "@apx/protocol";
 import { TURN_STEPS } from "@apx/protocol/client";
+import { hatName, hatsOf } from "@apx/protocol/hat-place";
 import { Button, Dialog, Field, Icons, Input, SegmentedControl, Select, SuggestTextarea, Switch } from "@apx/ui";
 import { type ReactNode, useState } from "react";
+import { HatMark } from "../common/Hats.tsx";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { ProjectSelect } from "../common/pickers/ProjectSelect.tsx";
 import { secretary } from "../data/identity.ts";
 import { type RoutineDraft, saveRoutine } from "../data/routines.ts";
-import { useShownAgents } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { ScheduleEditor } from "./Schedule.tsx";
 import { scheduleText } from "./scheduleText.ts";
@@ -40,13 +42,18 @@ const CONDITIONS: Array<{ value: CallModel; key: MessageKey }> = [
 export function RoutineEditor({ draft, onClose }: { draft: RoutineDraft; onClose: () => void }) {
   const t = useT();
   const agents = useShownAgents();
+  const former = useData((s) => s.former);
   const [d, setD] = useState(draft);
+  const keptHat = d.agent ? former[d.agent] : undefined;
+  const hats = hatsOf(Object.values(former), undefined);
+  if (keptHat && !keptHat.project_id && !hats.some((h) => h.id === keptHat.id)) hats.push(keptHat);
   const [saving, setSaving] = useState(false);
   const set = (p: Partial<RoutineDraft>) => setD((cur) => ({ ...cur, ...p }));
   // Where it runs: its project's tools, files and secrets. An agent of another project cannot run it there.
   const pickProject = (project: string | undefined) => {
     const home = d.agent ? agents[d.agent]?.project_id : undefined;
-    set(home && home !== project ? { project, agent: "" } : { project });
+    const homeHat = d.agent && former[d.agent] && !former[d.agent]?.project_id;
+    set((home && home !== project) || (project && homeHat) ? { project, agent: "" } : { project });
   };
   const shell = d.action === "shell";
   // A watcher and a relay call their agent only when there is something new, with what it is as data.
@@ -134,6 +141,17 @@ export function RoutineEditor({ draft, onClose }: { draft: RoutineDraft; onClose
                 value={agent || undefined}
                 projectId={d.project}
                 all={!d.project}
+                extra={
+                  d.project
+                    ? []
+                    : hats.map((h) => ({
+                        value: h.id,
+                        label: hatName(h),
+                        group: t("nav.hats"),
+                        disabled: !h.is_hat,
+                        icon: h.look && <HatMark look={h.look} size={20} />,
+                      }))
+                }
                 onChange={(id, home) => id && set(home ? { agent: id, project: home } : { agent: id })}
               />
             </Field>

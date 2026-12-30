@@ -10,6 +10,7 @@ import { PlanLine, usePlanStyles } from "./PlanLine";
 
 /** The pick that puts it on this chat, among the projects a session can start in. */
 const WEAR = "here";
+const HOME = "home-session";
 
 type HatPlan = Extract<Message["parts"][number], { type: "hat_plan" }>;
 
@@ -115,8 +116,8 @@ function SavedHat({
   const nameOf = (id?: string) => agents.find((a) => a.id === id)?.name ?? "";
   const only = plan.projects ?? (plan.project && [plan.project]);
   const places = projects.filter((p) => nameOf(p.hats) && (!only || only.some((x) => x.id === p.id)));
-  const here = thread?.project_id && offersHats(thread, projects) ? thread.project_id : undefined;
-  const worn = Boolean(here) && thread?.hat === hat;
+  const here = thread && offersHats(thread, projects) && (!plan.project || !!thread.project_id) ? thread : undefined;
+  const worn = here?.hat === hat;
   const wearer = nameOf(thread?.agent_ids[0]);
   const pick = async (place: string) => {
     if (busy || !client || !chat) return;
@@ -124,11 +125,12 @@ function SavedHat({
     setProblem("");
     try {
       if (place === WEAR && here) {
-        await letUseHat(client, here, hat);
+        if (here.project_id) await letUseHat(client, here.project_id, hat);
         await client.call("threads.hat", { thread: chat.thread.id, hat });
       } else {
-        await letUseHat(client, place, hat);
-        const made = await client.call("threads.create", { kind: "loose", agent_id: hat, project_id: place });
+        const project = place === HOME ? undefined : place;
+        if (project) await letUseHat(client, project, hat);
+        const made = await client.call("threads.create", { kind: "loose", agent_id: hat, project_id: project });
         chat.openThread(made.id);
       }
     } catch (error) {
@@ -138,6 +140,7 @@ function SavedHat({
   };
   const options = [
     ...(here && !worn ? [{ value: WEAR, label: t("hatPlanWear", { agent: wearer }) }] : []),
+    ...(here && !here.project_id ? [{ value: HOME, label: t("hatPlanSession", { agent: wearer }) }] : []),
     ...places.map((p) => ({ value: p.id, label: t("hatPlanSession", { agent: nameOf(p.hats) }), sub: p.name })),
   ];
   return (

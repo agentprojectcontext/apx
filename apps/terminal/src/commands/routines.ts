@@ -9,7 +9,7 @@ apx routines add <name> <prompt…> --agent a [--project p] (--cron "30 8 * * 1-
                  [--max-steps 5-200] [--autonomy manual|auto|total|plan]
                                                 The pre-command's output reaches the prompt at {{pre_output}}
 apx routines show <routine>                    Its schedule, commands and full prompt
-apx routines edit <routine> [<prompt…> | --prompt-file f] [--name n] [--cron …|--every …|--at …]
+apx routines edit <routine> [<prompt…> | --prompt-file f] [--name n] [--agent a] [--cron …|--every …|--at …]
                  [--pre "<command>"] [--call …] [--post "<command>"] [--max-steps n|default]
                  [--autonomy manual|auto|total|plan|default]
                                                 Change only what is given; --autonomy is how its runs act,
@@ -18,7 +18,8 @@ apx routines run <routine>                     Run now
 apx routines on|off <routine>
 apx routines rm <routine>
 apx routines log <routine>                     Recent runs
-<routine> is its id (rtn_…) or its name; --project narrows a name to one project's routines`;
+<routine> is its id (rtn_…) or its name; --project narrows a name to one project's routines.
+In Home, --agent also takes one of your enabled hat IDs (hat_…).`;
 
 type Opts = {
   project?: string | undefined;

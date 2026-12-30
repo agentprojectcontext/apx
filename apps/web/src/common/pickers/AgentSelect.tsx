@@ -1,3 +1,4 @@
+import type { SelectOption } from "@apx/ui";
 import type { ReactNode } from "react";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
@@ -25,6 +26,7 @@ export function AgentSelect({
   footer,
   keep,
   emptyLabel,
+  extra = [],
 }: {
   value: string | undefined;
   onChange: (id: string | undefined, projectId: string | undefined) => void;
@@ -41,6 +43,7 @@ export function AgentSelect({
   keep?: string | readonly string[] | undefined;
   /** What a search that finds nobody says, when the words tell why. */
   emptyLabel?: (query: string) => string | undefined;
+  extra?: readonly SelectOption[];
   /** Under the list: an action beside picking; `close` shuts it. */
   footer?: (close: () => void) => ReactNode;
 }) {
@@ -59,7 +62,7 @@ export function AgentSelect({
       {...(footer ? { footer } : {})}
       value={value ?? (none ? NONE : null)}
       placeholder={kept ?? none ?? t("pickers.agent")}
-      options={none ? [{ value: NONE, label: none }, ...options] : options}
+      options={[...(none ? [{ value: NONE, label: none }] : []), ...options, ...extra]}
       onValueChange={(v) => {
         const id = v && v !== NONE ? v : undefined;
         onChange(id, id ? agents[id]?.project_id : undefined);

@@ -4,6 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { emptyWorkspace, type Routine } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { RoutineDetailPage } from "../src/pages/RoutineDetailPage";
+import { RoutineEditPage } from "../src/pages/RoutineEditPage";
 import { RoutinesPage, RoutineToggle, RunNow, useRoutineRuns } from "../src/pages/RoutinesPage";
 import type { RoutineRun } from "../src/protocol";
 import { deferred } from "./transport.test-support";
@@ -91,6 +92,30 @@ test("the routine list sorts enabled routines first and opens the selected routi
   expect(ui.getByText(t("rtSummary", { on: 1, all: 2 }))).toBeVisible();
   await fireEvent.press(ui.getByText("Review"));
   expect(open).toHaveBeenCalledWith(routine);
+  await ui.unmount();
+});
+
+test("the phone can reassign a Home routine to one of the owner's enabled hats", async () => {
+  const save = jest.fn(async () => {});
+  const data = {
+    ...emptyWorkspace,
+    agents: [{ id: routine.agent_id, name: "Helper" }],
+    former: [
+      { id: "hat_ledger", name: "Ledger", is_hat: true },
+      { id: "hat_off", name: "Dormant" },
+      { id: "hat_project", name: "Project copy", is_hat: true, project_id: "acme" },
+    ],
+  };
+  const ui = await mount(<RoutineEditPage routine={routine} data={data} back={jest.fn()} save={save} />);
+  await fireEvent.press(ui.getByText(t("agent")));
+  expect(ui.queryByText("Dormant")).toBeNull();
+  expect(ui.queryByText("Project copy")).toBeNull();
+  await fireEvent.press(ui.getByText("Ledger"));
+  await fireEvent.press(ui.getByRole("button", { name: t("save") }));
+  expect(save).toHaveBeenCalledWith(
+    routine,
+    expect.objectContaining({ agent_id: "hat_ledger", schedule: routine.schedule }),
+  );
   await ui.unmount();
 });
 

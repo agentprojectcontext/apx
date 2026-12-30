@@ -1,3 +1,5 @@
+import { SUPER_AGENT_ID } from "./constants.ts";
+
 type Chat = {
   id: string;
   kind: string;
@@ -10,19 +12,24 @@ type Chat = {
   no_hats?: boolean | undefined;
 };
 
-/**
- * Whether an app offers hats in a chat: it is the owner's own with the one agent of a project (DECISIONS.md#d-322).
- * The core has the last word (threads.hat).
- */
+/** Home hats belong to the super-agent's chats and runs outside projects and channels. */
+export const isHomeHatChat = (chat: Chat): boolean =>
+  !chat.project_id &&
+  !chat.channel &&
+  chat.agent_ids.length === 1 &&
+  chat.agent_ids[0] === SUPER_AGENT_ID &&
+  (chat.kind === "agent" || chat.kind === "loose" || chat.kind === "routine");
+
+/** Whether an app offers hats in an owner's chat. The core has the last word (threads.hat). */
 export const offersHats = (chat: Chat, projects: readonly { id: string; hats?: string | undefined }[]): boolean =>
-  Boolean(chat.project_id) &&
   chat.kind !== "group" &&
   !chat.engine &&
   !chat.worker &&
   !chat.channel &&
   chat.owner_writes !== false &&
   !chat.no_hats &&
-  projects.some((p) => p.id === chat.project_id && p.hats !== undefined && p.hats === chat.agent_ids[0]);
+  (isHomeHatChat(chat) ||
+    projects.some((p) => p.id === chat.project_id && p.hats !== undefined && p.hats === chat.agent_ids[0]));
 
 /** What a hat is called: what it is for, or its agent's name where nothing says that. */
 export const hatName = (a: { name: string; hat_name?: string | undefined }): string => a.hat_name ?? a.name;
@@ -37,10 +44,10 @@ type HatAgent = {
   hat_duplicate?: boolean | undefined;
   hat_in?: readonly string[] | undefined;
 };
-/** The hats that can be put on in a project, among the agents on no team: its own, then the owner's it uses. */
+/** Selectable hats in Home, or a project's own hats followed by the owner's hats it uses. */
 export const hatsOf = <A extends HatAgent>(former: readonly A[], project: string | undefined): A[] => {
-  if (!project) return [];
   const hats = former.filter((a) => a.is_hat && !a.hat_duplicate);
+  if (!project) return hats.filter((a) => !a.project_id);
   return [
     ...hats.filter((a) => a.project_id === project),
     ...hats.filter((a) => !a.project_id && a.hat_in?.includes(project)),

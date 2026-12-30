@@ -4,7 +4,7 @@ import { WEEK } from "../common/week";
 import { dueWhen, sentenceCase } from "../format";
 import type { Routine, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
-import type { Schedule } from "../protocol";
+import { hatName, hatsOf, type Schedule } from "../protocol";
 import { weeklyCron, weeklyOf } from "../routines/cron";
 import { EVERY_UNITS, type EveryUnit, everyMinutes, everyParts, scheduleOfKind, scheduleValid } from "../routines/edit";
 import { clockValue } from "../tasks/calendar";
@@ -55,6 +55,8 @@ export function RoutineEditPage({
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const agent = data.agents.find((item) => item.id === agentId);
+  const hat = data.former.find((item) => item.id === agentId);
+  const hats = routine.project_id ? [] : hatsOf(data.former, undefined);
   const usesAgent = routine.action !== "message" && routine.action !== "shell";
   const commands = routine.action === "shell" || Boolean(routine.pre_command || routine.post_command);
   const ready = Boolean(name.trim() && prompt.trim() && scheduleValid(schedule));
@@ -94,7 +96,7 @@ export function RoutineEditPage({
             <ListRow
               label={t("agent")}
               leading={agent ? <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={28} /> : undefined}
-              detail={agent?.name ?? agentId}
+              detail={agent?.name ?? (hat ? hatName(hat) : agentId)}
               onPress={() => setPicking(true)}
             />
           </ListGroup>
@@ -131,12 +133,15 @@ export function RoutineEditPage({
         <OptionSheet
           title={t("agent")}
           value={agentId}
-          options={assignableAgents(data.agents, routine.project_id).map((item) => ({
-            value: item.id,
-            label: item.name,
-            sub: item.kind === "secretary" ? t("superAgent") : sentenceCase(item.role),
-            leading: <AgentAvatar name={item.name} blob={item.blob} id={item.id} size={28} />,
-          }))}
+          options={[
+            ...assignableAgents(data.agents, routine.project_id).map((item) => ({
+              value: item.id,
+              label: item.name,
+              sub: item.kind === "secretary" ? t("superAgent") : sentenceCase(item.role),
+              leading: <AgentAvatar name={item.name} blob={item.blob} id={item.id} size={28} />,
+            })),
+            ...hats.map((h) => ({ value: h.id, label: hatName(h), sub: t("hats") })),
+          ]}
           onPick={setAgentId}
           onClose={() => setPicking(false)}
         />

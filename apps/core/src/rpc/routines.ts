@@ -5,6 +5,7 @@ import type { FlowStepKey } from "../domain/flow-graph-runs.ts";
 import { worksIn } from "../domain/projects.ts";
 import { checkSchedule } from "../domain/schedule.ts";
 import type { Store } from "../domain/store.ts";
+import { checkWorker, workerFor } from "../engine/hats.ts";
 import {
   activeProfile,
   applyProfile,
@@ -112,9 +113,11 @@ export function routineHandlers(store: Store, scheduler: Scheduler, profileRoots
       const where = project ?? a.project_id;
       if (!worksIn(store.projects, a.project_id, where))
         throw badRequest(`${a.name} belongs to another project; pick one of this project's agents or a global one`);
+      const was = id ? store.routines.get(id) : undefined;
+      if (!where && store.agents.isMine(agent) && (enabled || was?.agent_id !== agent))
+        checkWorker(store, workerFor(store, agent, where, true));
       const next = enabled ? scheduler.nextFor(schedule) : undefined;
       if (enabled && schedule.kind === "once" && !next) throw badRequest("that moment has passed");
-      const was = id ? store.routines.get(id) : undefined;
       const act = action ?? was?.action ?? "agent";
       if (act === "shell" && !(pre_command ?? was?.pre_command)) throw badRequest("a shell routine needs its command");
       const draft = {
