@@ -74,6 +74,7 @@ export function ChatMessage({
   runStates,
   thread,
   projects,
+  former,
   last = false,
   client,
   send,
@@ -103,7 +104,8 @@ export function ChatMessage({
   runState?: string;
   runStates?: Readonly<Record<string, string>>;
   thread?: ChatOf;
-  projects?: ReadonlyArray<{ id: string; name: string }>;
+  projects?: ReadonlyArray<{ id: string; name: string; hats?: string }>;
+  former?: Agent[];
   /** The chat's newest message: offers (choices) wait only there. */
   last?: boolean;
   client?: ApxClient;
@@ -213,6 +215,11 @@ export function ChatMessage({
           )
           .at(-1)
       : undefined;
+  const proposed = new Set(
+    message.parts.flatMap((p) =>
+      p.type === "task" && tasks?.some((task) => task.id === p.task_id && task.proposed) ? [p.task_id] : [],
+    ),
+  );
   const body: ReactNode[] = rows.map((row) => {
     const key = row.key;
     if (row.kind === "images")
@@ -368,6 +375,39 @@ export function ChatMessage({
         return <HatPlanCard key={key} part={part} messageId={message.id} client={client} chat={hatChat} />;
       case "hat_list":
         return <HatListCard key={key} part={part} />;
+      case "task": {
+        const task = tasks?.find((one) => one.id === part.task_id);
+        if (
+          !task?.proposed ||
+          author.kind !== "agent" ||
+          message.parts.some((p) => p.type === "work_offer" && p.task_id === task.id)
+        )
+          return null;
+        return (
+          <WorkOfferCard
+            key={key}
+            part={{
+              type: "work_offer",
+              kind: "task",
+              state: "offered",
+              offer_id: task.id,
+              task_id: task.id,
+              agent_id: task.assignee,
+              project_id: task.project_id,
+              task_updated_at: task.updated_at,
+              title: task.title,
+            }}
+            threadId={message.thread_id}
+            messageId={message.id}
+            client={client}
+            agents={agents}
+            former={former}
+            projects={projects}
+            send={send}
+            openThread={openThread}
+          />
+        );
+      }
       case "work_offer":
         return (
           <WorkOfferCard
@@ -378,6 +418,7 @@ export function ChatMessage({
             client={client}
             agents={agents}
             projects={projects}
+            former={former}
             send={send}
             openThread={openThread}
           />
@@ -387,12 +428,12 @@ export function ChatMessage({
     }
   });
   // What its steps touched shows above the words; a task only named in them, under.
-  const touched = stepTasks(message.parts);
+  const touched = stepTasks(message.parts).filter((id) => !proposed.has(id));
   const named = mine
     ? []
     : message.parts
         .flatMap((part) => (part.type === "text" ? linkedTasks(part.text) : []))
-        .filter((id) => !touched.includes(id));
+        .filter((id) => !touched.includes(id) && !proposed.has(id));
   const content = (
     <>
       {skills?.type === "skills" ? <SkillsRow part={skills} client={client} projectId={thread?.project_id} /> : null}

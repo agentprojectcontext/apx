@@ -1,5 +1,5 @@
 // The owner's answer on the card that asks before starting work apart from Home (DECISIONS.md#d-322).
-import { type ApxClient, ApxError, type Message } from "../protocol";
+import { type ApxClient, ApxError, type Message, type Params } from "../protocol";
 
 export type WorkOffer = Extract<Message["parts"][number], { type: "work_offer" }>;
 /** Why the core refused an answer, when it said; any other failure is `other`. */
@@ -18,14 +18,7 @@ const KNOWN = new Set<string>([
   "proposal_changed",
 ]);
 
-export type OfferAnswer = {
-  thread: string;
-  message: string;
-  offer: string;
-  choice: "start" | "here";
-  remember?: true;
-  assignee?: string;
-};
+export type OfferAnswer = Params<"offers.answer">;
 export type OfferResult =
   | { ok: true; part: WorkOffer; thread?: string; say?: string }
   | { ok: false; reason: OfferRefusal; final: boolean };
@@ -36,18 +29,7 @@ export type OfferResult =
  */
 export async function answerWorkOffer(client: ApxClient, a: OfferAnswer, idem: string): Promise<OfferResult> {
   try {
-    const r = await client.call(
-      "offers.answer",
-      {
-        thread: a.thread,
-        message: a.message,
-        offer: a.offer,
-        choice: a.choice,
-        ...(a.remember ? { remember: a.remember } : {}),
-        ...(a.assignee ? { assignee: a.assignee } : {}),
-      },
-      idem,
-    );
+    const r = await client.call("offers.answer", a, idem);
     return { ok: true, part: r.part, ...(r.thread ? { thread: r.thread } : {}), ...(r.say ? { say: r.say } : {}) };
   } catch (error) {
     const said = error instanceof ApxError ? (error.detail as { reason?: unknown } | undefined)?.reason : undefined;

@@ -33,7 +33,9 @@ export {
   hatName,
   hatsOf,
   letUseHat,
+  offeredHat,
   offersHats,
+  offerText,
   runBlob,
 } from "../../../packages/protocol/src/hat-place.ts";
 export { type HatsState, hatsStep } from "../../../packages/protocol/src/hats-step.ts";

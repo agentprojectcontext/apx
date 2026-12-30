@@ -45,7 +45,17 @@ for (const width of [1280, 390]) {
         await expect(summary).toContainText("Rosa");
         await expect(card.getByText(/Primero:|Cambiar opciones|Esto salió de algo/)).toHaveCount(0);
         await card.screenshot({ path: info.outputPath(`${kind}-closed-${width}.png`) });
-        await summary.click();
+        await expect(card.getByText("Tarea propuesta")).toBeVisible();
+        await card.locator(".taskoffer__agent").click();
+        await expect(card.locator("dt")).toHaveText([
+          "Agente",
+          "Proyecto",
+          "Sombrero",
+          "Modelo",
+          "Modo",
+          "Cuándo",
+          "Vence",
+        ]);
         const picker = card.getByRole("combobox", { name: "Sombrero", exact: true });
         await expect(picker).toContainText(/Writer|Writes/);
         await picker.click();
@@ -71,6 +81,26 @@ for (const width of [1280, 390]) {
           .toBe(true);
         expect(h.store.threads.context(thread).hat).toBeUndefined();
       }
+      h.llm.next = {
+        name: "start_session",
+        args: {
+          title: "Discard this proposal",
+          agent: "writer",
+          project: h.project,
+          owner: true,
+          task: "Check one paragraph.",
+        },
+      };
+      await h.send("home", "Review another paragraph");
+      await page.goto(`${h.env.core.url}/#thread=home`);
+      const discard = page.locator(".workoffer").filter({ hasText: "Discard this proposal" });
+      await discard.getByRole("button", { name: "Descartar", exact: true }).click();
+      await discard.getByRole("button", { name: "Sí, descartar" }).click();
+      await expect(discard).toContainText("Descartada");
+      await page.reload();
+      await expect(discard).toContainText("Descartada");
+      await expect(discard.getByRole("button")).toHaveCount(0);
+      await discard.screenshot({ path: info.outputPath(`closed-${width}.png`) });
     } finally {
       await h.close();
     }

@@ -3,7 +3,7 @@ import "./work-offer.css";
 import type { Agent, Autonomy, ModelChoice, Params, Task, WorkOffer } from "@apx/protocol";
 import { AUTONOMY_MODES, DEFAULT_AUTONOMY, strictestMode } from "@apx/protocol/autonomy";
 import { secureRequestKey } from "@apx/protocol/client";
-import { hatName, hatsOf, offersHats } from "@apx/protocol/hat-place";
+import { hatName, hatsOf, offeredHat, offersHats, offerText } from "@apx/protocol/hat-place";
 import {
   AgentAvatar,
   Button,
@@ -142,17 +142,20 @@ function useOfferHat(
       projects,
     );
   const hats = enabled ? hatsOf(Object.values(former), project) : [];
-  const id = picked === undefined ? offered : picked;
+  const legacy =
+    !original && who?.id === part.agent_id && project === part.project_id ? offeredHat(hats, part.brief) : undefined;
+  const id = picked === undefined ? (offered ?? legacy) : picked;
   const selected = hats.find((h) => h.id === id);
   const inherited =
     selected?.model_choice?.model && inCatalog(selected.model_choice.model, catalog)
       ? selected.model_choice
       : who?.model_choice;
-  const control = hats.length > 0 && (
+  const control = (
     <Row label={t("taskCard.hat")}>
       <Select
         size="sm"
         label={t("taskCard.hat")}
+        disabled={!hats.length}
         value={selected?.id ?? NO_HAT}
         onValueChange={(v) => setPicked(v === NO_HAT ? null : v)}
         options={[
@@ -166,7 +169,13 @@ function useOfferHat(
       />
     </Row>
   );
-  return { control, inherited, reset: () => setPicked(undefined), choice: !enabled && offered ? null : picked };
+  return {
+    control,
+    inherited,
+    reset: () => setPicked(undefined),
+    legacy,
+    choice: picked === undefined ? legacy : picked,
+  };
 }
 
 function useDestination({ task, part }: Props) {
@@ -307,7 +316,7 @@ function useDestination({ task, part }: Props) {
       )}
     </>
   );
-  return { controls, summary, fields, looser, ready: (!project || !!place) && (capture || !!who) };
+  return { controls, summary, fields, looser, legacy: hat.legacy, ready: (!project || !!place) && (capture || !!who) };
 }
 
 export function ProposalCard(props: Props) {
@@ -325,8 +334,10 @@ export function ProposalCard(props: Props) {
   const capture = task?.proposal_intent === "capture";
   const needsBrief = task && !capture && !task.description.trim();
   const later = start && momentOf(start) > new Date() ? start : undefined;
-  const detail = task?.description || part.brief || task?.goal || part.title;
-  const heading = t(task ? "tasks.card.proposed" : "workOffer.askSession");
+  const detail = task?.description || offerText(part.brief, dest.legacy) || task?.goal || part.title;
+  const heading = t("tasks.card.proposed");
+  const dated = Boolean(start || due);
+  const invalidDates = Boolean(start && due && momentOf(start) > momentOf(due));
   const send = async (choice: Answer["choice"]) => {
     const changed = await answer(choice, {
       ...dest.fields,
@@ -352,6 +363,12 @@ export function ProposalCard(props: Props) {
       </div>
       <div className="workoffer__body">
         <p className="workoffer__title">{task?.title ?? part.title}</p>
+        <div className="workoffer__options">
+          <Button variant="link" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t(open ? "workOffer.less" : "workOffer.all")}
+          </Button>
+        </div>
+        {open && <p className="inputcard__description workoffer__brief">{detail}</p>}
         <Tooltip content={t("workOffer.optionsHint")}>
           <Button
             variant="secondary"
@@ -367,7 +384,7 @@ export function ProposalCard(props: Props) {
           </Button>
         </Tooltip>
         {dest.looser && <p className="taskoffer__warn">{t("taskCard.looser")}</p>}
-        {task && (capture || later || due || open) && (
+        {(capture || later || due || (open && task)) && (
           <p className="taskoffer__what">
             <span>
               {capture
@@ -379,27 +396,24 @@ export function ProposalCard(props: Props) {
             {due && <span>{t("taskCard.dueAt", { when: dueLabel(momentOf(due).toISOString()).text })}</span>}
           </p>
         )}
-        <div className="workoffer__options">
-          <Button variant="link" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {t(open ? "workOffer.less" : "workOffer.all")}
-          </Button>
-        </div>
-        {open && <p className="inputcard__description workoffer__brief">{detail}</p>}
         {options && (
           <Card variant="soft" padding="sm">
             <dl id={panelId} className="apx-field-list taskoffer__panel">
               {dest.controls}
-              {task && !capture && (
+              {!capture && (
                 <Row label={t("taskCard.when")}>
                   <DueField size="sm" label={t("taskCard.now")} value={start} onChange={setStart} />
                 </Row>
               )}
-              {task && (
-                <Row label={t("taskCard.due")}>
-                  <DueField size="sm" label={t("taskCard.due")} value={due} onChange={setDue} />
-                </Row>
-              )}
+              <Row label={t("taskCard.due")}>
+                <DueField size="sm" label={t("taskCard.due")} value={due} onChange={setDue} />
+              </Row>
             </dl>
+            {invalidDates && (
+              <p role="alert" className="taskoffer__warn">
+                {t("taskCard.dateOrder")}
+              </p>
+            )}
           </Card>
         )}
         {needsBrief && options && (
@@ -462,11 +476,11 @@ export function ProposalCard(props: Props) {
                 )}
                 <Button
                   size="sm"
-                  disabled={!!busy || !dest.ready || !!(needsBrief && !brief.trim())}
+                  disabled={!!busy || invalidDates || !dest.ready || !!(needsBrief && !brief.trim())}
                   loading={busy === "start"}
                   onClick={() => void send("start")}
                 >
-                  {!task ? (
+                  {!task && !dated ? (
                     t("workOffer.newSession")
                   ) : later ? (
                     <>

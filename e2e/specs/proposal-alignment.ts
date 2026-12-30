@@ -46,11 +46,12 @@ export async function expectAlignedProposal(card: Locator) {
       values: spread(left),
       arrows: spread(arrows),
       count: arrows.length,
+      selectable: rows.filter((row) => row.querySelector(".apx-select__chevron")).length,
       overflow: root.scrollWidth - root.clientWidth,
     };
   });
   expect(geometry.clipped).toBe(false);
-  expect(geometry.count).toBe(4);
+  expect(geometry.count).toBe(5);
   expect(geometry.overflow).toBeLessThanOrEqual(1);
   expect(Math.max(...geometry.offsets, geometry.values, geometry.arrows), JSON.stringify(geometry)).toBeLessThanOrEqual(
     1,

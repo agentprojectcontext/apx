@@ -1,16 +1,15 @@
 import { randomUUID } from "expo-crypto";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { sentenceCase } from "../../format";
+import { useRef, useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { answerWorkOffer, type OfferRefusal, type WorkOffer } from "../../hooks/answerWorkOffer";
 import type { Agent } from "../../hooks/useWorkspace";
 import { type Key, t } from "../../i18n";
 import type { ApxClient } from "../../protocol";
-import { assignableAgents } from "../../tasks/fields";
 import { Icon } from "../Icon";
-import { AgentAvatar, Button } from "../kit";
+import { Button } from "../kit";
 import { OptionSheet } from "../OptionSheet";
 import { makeStyles, useTheme } from "../theme";
+import { type Destination, useProposal } from "./ProposalFields";
 
 const REFUSAL: Record<Exclude<OfferRefusal, "needs_assignee">, Key> = {
   project_moving: "workOfferProjectMoving",
@@ -32,6 +31,7 @@ export function WorkOfferCard({
   client,
   agents,
   projects,
+  former,
   send,
   openThread,
 }: {
@@ -40,7 +40,8 @@ export function WorkOfferCard({
   messageId: string;
   client?: ApxClient | undefined;
   agents: Agent[];
-  projects?: ReadonlyArray<{ id: string; name: string }> | undefined;
+  projects?: Destination["projects"] | undefined;
+  former?: Agent[] | undefined;
   send?: ((text: string) => Promise<unknown>) | undefined;
   openThread?: ((id: string) => void) | undefined;
 }) {
@@ -50,60 +51,57 @@ export function WorkOfferCard({
   const [answered, setAnswered] = useState<WorkOffer>();
   const shown = part.state === "offered" && answered ? answered : part;
   const session = shown.kind === "session";
-  const project = projects?.find((one) => one.id === shown.project_id)?.name ?? "";
+  const project = projects?.find((one) => one.id === shown.project_id)?.name ?? t("defaultProject");
   const [open, setOpen] = useState(false);
-  const [remember, setRemember] = useState(false);
-  const [sheet, setSheet] = useState<"options" | "who">();
-  const [busy, setBusy] = useState<"start" | "here">();
+  const [remember, setRemember] = useState<boolean>();
+  const [options, setOptions] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState<"start" | "here" | "discard">();
   const [refusal, setRefusal] = useState<Exclude<OfferRefusal, "needs_assignee">>();
-  const [description, setDescription] = useState<{ version?: string | undefined; text: string }>();
-  // One key per attempt: a retry after a lost answer reuses it, so the core never starts the work twice.
+  const [brief, setBrief] = useState("");
+  const d = useProposal({ part: shown, agents, former: former ?? [], projects: projects ?? [], client });
   const attempt = useRef<{ intent: string; key: string } | undefined>(undefined);
-  const taskId = !session && shown.state === "offered" ? shown.task_id : undefined;
-  const version = shown.task_updated_at;
-  useEffect(() => {
-    if (!taskId || !client) return;
-    let live = true;
-    client
-      .call("tasks.get", { task: taskId })
-      .then((r) => live && setDescription({ version, text: r.task.description }))
-      .catch(() => {});
-    return () => {
-      live = false;
+  const answer = async (choice: "start" | "here" | "discard") => {
+    if (!client || busy) return;
+    if (choice === "start" && !d.ready) return d.chooseAgent();
+    const fields = {
+      thread: threadId,
+      message: messageId,
+      offer: shown.offer_id,
+      choice,
+      ...(d.version ? { proposal_updated_at: d.version } : {}),
+      ...(choice !== "discard"
+        ? {
+            ...d.fields,
+            ...(remember === true
+              ? { remember: true as const }
+              : remember === false
+                ? { preference: "ask" as const }
+                : {}),
+          }
+        : {}),
+      ...(choice === "here" ? { deliver: true as const } : {}),
+      ...(choice === "start" && d.needsBrief ? { description: brief.trim() } : {}),
     };
-  }, [taskId, client, version]);
-
-  const answer = async (choice: "start" | "here", assignee?: string) => {
-    if (busy || !client) return;
-    // A task nobody is on yet: who does it is asked first (the core would refuse it with needs_assignee).
-    if (choice === "start" && !assignee && !session && !shown.agent_id) return setSheet("who");
-    const intent = `${choice}:${remember}:${assignee ?? ""}`;
+    const intent = JSON.stringify(fields);
     if (attempt.current?.intent !== intent) attempt.current = { intent, key: randomUUID() };
     setBusy(choice);
     setRefusal(undefined);
-    const r = await answerWorkOffer(
-      client,
-      {
-        thread: threadId,
-        message: messageId,
-        offer: shown.offer_id,
-        choice,
-        ...(remember ? { remember: true as const } : {}),
-        ...(assignee ? { assignee } : {}),
-      },
-      attempt.current.key,
-    );
+    const r = await answerWorkOffer(client, fields, attempt.current.key);
     if (r.ok || r.final) attempt.current = undefined;
     setBusy(undefined);
     if (r.ok) {
       setAnswered(r.part);
       if (r.say) await send?.(r.say)?.catch(() => {});
-    } else if (r.reason === "needs_assignee") setSheet("who");
-    else setRefusal(r.reason);
-    // The card now shows the task as it is: open it on what changed, to be read before it starts.
-    if (!r.ok && r.reason === "proposal_changed") setOpen(true);
+    } else if (r.reason === "needs_assignee") d.chooseAgent();
+    else {
+      setRefusal(r.reason);
+      if (r.reason === "proposal_changed") {
+        setOpen(true);
+        d.refresh();
+      }
+    }
   };
-
   if (shown.state !== "offered") {
     const line =
       shown.state === "started"
@@ -129,74 +127,101 @@ export function WorkOfferCard({
     );
   }
 
-  const brief = (session ? shown.brief : description?.version === version ? description?.text : undefined)?.trim();
-  const choiceLabel = t(remember ? "workOfferDontAsk" : "workOfferAskNext");
   return (
     <View style={s.card}>
       <View style={s.head}>
-        <Text style={s.question}>
-          {session
-            ? project
-              ? t("workOfferAskSessionIn", { project })
-              : t("workOfferAskSession")
-            : t("workOfferAskTask", { project })}
-        </Text>
+        <Text style={s.question}>{t("workOfferHeading")}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("tkDrop")}
+          disabled={!!busy}
+          onPress={() => setConfirm(!confirm)}
+          style={s.dismiss}
+        >
+          <Icon name="X" size={16} color={theme.fgMuted} />
+        </Pressable>
       </View>
       <View style={s.body}>
-        {brief ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen((value) => !value)}
-            style={s.titleRow}
-          >
-            <Text style={s.title}>{shown.title}</Text>
-            <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={theme.fgMuted} />
-          </Pressable>
-        ) : (
-          <Text style={s.title}>{shown.title}</Text>
-        )}
-        {open && brief ? (
+        <Text style={s.title}>{d.title}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          style={s.more}
+        >
+          <Text style={s.linkText}>{t(open ? "offerLess" : "offerMore")}</Text>
+        </Pressable>
+        {open ? (
           <Text selectable style={s.brief}>
-            {brief}
+            {d.detail}
           </Text>
         ) : null}
-        <View style={s.options}>
-          <Text style={s.label}>{t("workOfferOptions")}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${t("workOfferOptions")}: ${choiceLabel}`}
-            onPress={() => setSheet("options")}
-            style={s.choice}
-          >
-            <Text style={s.choiceText}>{choiceLabel}</Text>
-            <Icon name="ChevronDown" size={14} color={theme.fgMuted} />
-          </Pressable>
-        </View>
+        {d.view}
+        {d.needsBrief ? (
+          <TextInput
+            accessibilityLabel={t("offerBrief")}
+            placeholder={t("offerBrief")}
+            placeholderTextColor={theme.fgMuted}
+            style={s.title}
+            value={brief}
+            onChangeText={setBrief}
+            multiline
+          />
+        ) : null}
         {refusal ? (
           <Text accessibilityRole="alert" style={s.refusal}>
             {t(REFUSAL[refusal])}
           </Text>
         ) : null}
-        <View style={s.actions}>
-          <Button
-            size="sm"
-            variant="ghost"
-            label={t("workOfferHere")}
-            busy={busy === "here"}
-            disabled={Boolean(busy) || !client}
-            onPress={() => void answer("here")}
-          />
-          <Button
-            size="sm"
-            label={t(session ? "workOfferNewSession" : "workOfferNewTask")}
-            busy={busy === "start"}
-            disabled={Boolean(busy) || !client}
-            onPress={() => void answer("start")}
-          />
-        </View>
+        {confirm ? (
+          <View style={s.actions}>
+            <Text style={s.label}>{t("offerConfirm")}</Text>
+            <Button size="sm" variant="ghost" label={t("cancel")} disabled={!!busy} onPress={() => setConfirm(false)} />
+            <Button
+              size="sm"
+              label={t("offerDiscard")}
+              disabled={!client || !!busy}
+              busy={busy === "discard"}
+              onPress={() => void answer("discard")}
+            />
+          </View>
+        ) : (
+          <View style={s.actions}>
+            {!d.capture ? (
+              <Pressable accessibilityRole="button" style={s.choice} onPress={() => setOptions(true)}>
+                <Text style={s.choiceText}>{t(remember ? "workOfferDontAsk" : "workOfferAskNext")}</Text>
+                <Icon name="ChevronDown" size={14} color={theme.fgMuted} />
+              </Pressable>
+            ) : null}
+            {!d.capture ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                label={t("workOfferHere")}
+                busy={busy === "here"}
+                disabled={!!busy || !client}
+                onPress={() => void answer("here")}
+              />
+            ) : null}
+            <Button
+              size="sm"
+              label={t(
+                d.capture
+                  ? "offerSave"
+                  : d.later
+                    ? "tkSchedule"
+                    : session && !d.dated
+                      ? "workOfferNewSession"
+                      : "workOfferNewTask",
+              )}
+              busy={busy === "start"}
+              disabled={!!busy || !client || d.invalid || (d.needsBrief && !brief.trim())}
+              onPress={() => void answer("start")}
+            />
+          </View>
+        )}
       </View>
-      {sheet === "options" ? (
+      {options ? (
         <OptionSheet
           title={t("workOfferOptions")}
           value={remember ? "dont" : "ask"}
@@ -205,20 +230,7 @@ export function WorkOfferCard({
             { value: "dont", label: t("workOfferDontAsk") },
           ]}
           onPick={(value) => setRemember(value === "dont")}
-          onClose={() => setSheet(undefined)}
-        />
-      ) : null}
-      {sheet === "who" ? (
-        <OptionSheet
-          title={t("tkAssignee")}
-          options={assignableAgents(agents, shown.project_id).map((agent) => ({
-            value: agent.id,
-            label: agent.name,
-            sub: agent.kind === "secretary" ? t("superAgent") : sentenceCase(agent.role),
-            leading: <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={28} />,
-          }))}
-          onPick={(id) => void answer("start", id)}
-          onClose={() => setSheet(undefined)}
+          onClose={() => setOptions(false)}
         />
       ) : null}
     </View>
@@ -236,14 +248,17 @@ const useStyles = makeStyles((theme) => ({
   },
   head: {
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     borderBottomWidth: 1,
     borderBottomColor: theme.border,
     backgroundColor: theme.fill,
   },
   question: { color: theme.fg, fontSize: 14, lineHeight: 20 },
-  body: { gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, minHeight: 24 },
+  body: { gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
+  dismiss: { minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center" },
+  more: { alignSelf: "flex-start", justifyContent: "center", minHeight: 32 },
   title: { flexShrink: 1, color: theme.fg, fontSize: 14, lineHeight: 20 },
   brief: { color: theme.fgMuted, fontSize: 13, lineHeight: 18 },
   options: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },

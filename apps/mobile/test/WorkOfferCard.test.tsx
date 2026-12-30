@@ -60,10 +60,10 @@ test("a session card asks, opens its brief, and New session starts it", async ()
   const call = jest.fn(async () => ({ part: offer({ state: "started", thread_id: "th_new" }), thread: "th_new" }));
   const openThread = jest.fn();
   const ui = await show(offer(), call, { openThread });
-  expect(ui.getByText(t("workOfferAskSession"))).toBeTruthy();
+  expect(ui.getByText(t("workOfferHeading"))).toBeTruthy();
   expect(ui.getByText(t("workOfferAskNext"))).toBeTruthy();
   expect(ui.queryByText("Pick the trunk by the number's country.")).toBeNull();
-  await press(ui.getByText("Route calls by country"));
+  await press(ui.getByText(t("offerMore")));
   expect(ui.getByText("Pick the trunk by the number's country.")).toBeTruthy();
   await press(ui.getByText(t("workOfferNewSession")));
   expect(call).toHaveBeenCalledWith(
@@ -85,7 +85,7 @@ test("Don't ask again goes with the answer, and Do it here sends the owner's wor
   await press(ui.getByText(t("workOfferHere")));
   expect(call).toHaveBeenCalledWith(
     "offers.answer",
-    { thread: "th_home", message: "msg_1", offer: "off_1", choice: "here", remember: true },
+    { thread: "th_home", message: "msg_1", offer: "off_1", choice: "here", deliver: true, remember: true },
     expect.any(String),
   );
   expect(send).toHaveBeenCalledWith("Do it here.");
@@ -99,15 +99,25 @@ test("a task card shows its project and description, and asks who does it when n
       : { part: offer({ kind: "task", state: "started", thread_id: "th_task" }) },
   );
   const ui = await show(offer({ kind: "task", agent_id: undefined, project_id: "prj_1", task_id: "tsk_1" }), call);
-  expect(ui.getByText(t("workOfferAskTask", { project: "Northwind" }))).toBeTruthy();
-  await press(ui.getByText("Route calls by country"));
+  expect(ui.getByText("Northwind")).toBeTruthy();
+  await press(ui.getByText(t("offerMore")));
   expect(ui.getByText("Write the routing table.")).toBeTruthy();
   await press(ui.getByText(t("workOfferNewTask")));
   expect(call).not.toHaveBeenCalledWith("offers.answer", expect.anything(), expect.anything());
   await press(ui.getByText("Cody"));
+  expect(call).not.toHaveBeenCalledWith("offers.answer", expect.anything(), expect.anything());
+  await press(ui.getByText(t("workOfferNewTask")));
   expect(call).toHaveBeenCalledWith(
     "offers.answer",
-    { thread: "th_home", message: "msg_1", offer: "off_1", choice: "start", assignee: "cody" },
+    {
+      thread: "th_home",
+      message: "msg_1",
+      offer: "off_1",
+      choice: "start",
+      assignee: "cody",
+      project: "prj_1",
+      hat: null,
+    },
     expect.any(String),
   );
 });
@@ -166,4 +176,22 @@ test("answered cards are one line each", async () => {
   await act(async () => here.unmount());
   const closed = await show(offer({ kind: "task", state: "closed" }));
   expect(closed.getByText(t("workOfferClosed"))).toBeTruthy();
+});
+
+test("the same summary expands all fields and asks before discarding without starting", async () => {
+  const call = jest.fn(async () => ({ part: offer({ state: "closed" }) }));
+  const ui = await show(offer(), call);
+  expect(ui.queryByText(t("offerWhen"))).toBeNull();
+  await press(ui.getByText(t("defaultProject")));
+  for (const field of ["offerAgent", "tkProject", "hatRow", "offerModel", "offerMode", "offerWhen", "tkDue"] as const)
+    expect(ui.getByText(t(field))).toBeTruthy();
+  await press(ui.getByLabelText(t("tkDrop")));
+  expect(call).not.toHaveBeenCalled();
+  await press(ui.getByText(t("offerDiscard")));
+  expect(call).toHaveBeenCalledWith(
+    "offers.answer",
+    { thread: "th_home", message: "msg_1", offer: "off_1", choice: "discard" },
+    expect.any(String),
+  );
+  expect(ui.getByText(t("workOfferClosed"))).toBeTruthy();
 });
