@@ -50,9 +50,23 @@ test("the super-agent wears the owner's hat in Home, never in other agents' or p
   assert.match(lastInput(), /Always check Ledger/, "existing chats keep the hat they were wearing");
 });
 
-test("an approved in-place routine edit keeps its settings and its scheduled run wears the global hat", async () => {
-  const old = await h.call("agents.create", { name: "Reporter", slug: "reporter" });
-  const hat = await save("Digest");
+test("an approved in-place routine edit keeps its settings and its scheduled run wears the global hat", () =>
+  scheduledHat(SUPER_AGENT_ID));
+
+test("a global routine also runs with an installation's original super-agent id", async () => {
+  const secretary = h.store.agents.get(SUPER_AGENT_ID);
+  assert.ok(secretary);
+  const wearer = "original-secretary";
+  h.store.agents.upsert({ ...secretary, id: wearer });
+  h.store.threads.handOver("home", secretary.id, wearer);
+  h.store.agents.archive(secretary.id);
+  await scheduledHat(wearer);
+});
+
+async function scheduledHat(wearer: string) {
+  clock = new Date(2026, 10, 4, 8, 0);
+  const old = await h.call("agents.create", { name: "Reporter", slug: `reporter-${wearer}` });
+  const hat = await save(wearer === SUPER_AGENT_ID ? "Digest" : "Digest Plus");
   const r = await h.call("routines.set", {
     name: "Inbox digest",
     agent: old.id,
@@ -67,7 +81,7 @@ test("an approved in-place routine edit keeps its settings and its scheduled run
     autonomy: "manual",
     enabled: true,
   });
-  const home = await chat();
+  const home = await chat(wearer);
   await h.call("threads.send", { thread: home.id, text: asCall("routine_set", { routine: r.id, agent: hat.id }) });
   const [card] = await inputsOrEnd(h.env.client, home.id);
   assert.equal(card?.tool, "routine_set");
@@ -86,7 +100,7 @@ test("an approved in-place routine edit keeps its settings and its scheduled run
   const [run] = await runs();
   assert.equal(run?.state, "completed");
   const { thread } = await h.call("threads.get", { thread: run?.thread_id ?? "" });
-  assert.deepEqual(thread.agent_ids, [SUPER_AGENT_ID]);
+  assert.deepEqual(thread.agent_ids, [wearer]);
   assert.equal(thread.project_id, undefined);
   assert.equal(thread.hat, hat.id);
   assert.equal(thread.routine_id, r.id);
@@ -96,4 +110,4 @@ test("an approved in-place routine edit keeps its settings and its scheduled run
   await h.call("hats.off", { hats: [hat.id], off: true });
   await assert.rejects(h.call("routines.run", { routine: r.id }), /turned off/);
   assert.equal((await runs()).length, 1);
-});
+}
