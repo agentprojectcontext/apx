@@ -20,7 +20,7 @@ export const esCards: Record<keyof typeof enCards, string> = {
   "cards.askCompare": "Vamos con {option}.",
   "cards.askBooking": "Reservá en {what}: {day} a las {time}, {people}. Confirmame antes de pagar.",
   // The card that asks before starting work apart from Home, and its row in the agents' settings.
-  "workOffer.askSession": "¿Iniciar esto en su propia sesión?",
+  "taskCard.dateOrder": "Elegí un vencimiento posterior al inicio.",
   "workOffer.optionsHint": "Hacé clic para cambiar las opciones",
   "workOffer.all": "Ver todo",
   "workOffer.less": "Ver menos",

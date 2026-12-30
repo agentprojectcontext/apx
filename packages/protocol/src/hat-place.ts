@@ -54,6 +54,19 @@ export const hatsOf = <A extends HatAgent>(former: readonly A[], project: string
   ];
 };
 
+/** Earlier cards put the hat slug on a separate first line. Only match a selectable hat. */
+export function offeredHat(
+  hats: readonly { id: string; slug?: string | undefined }[],
+  brief?: string,
+): string | undefined {
+  const slug = /^hat:([\w.-]+)\n\n/.exec(brief ?? "")?.[1];
+  return slug ? hats.find((h) => h.slug === slug || h.id === slug)?.id : undefined;
+}
+
+export function offerText(brief: string | undefined, hat: string | undefined) {
+  return hat ? brief?.replace(/^hat:[\w.-]+\n\n/, "") : brief;
+}
+
 type HatCalls = {
   call(
     method: "hats.list",

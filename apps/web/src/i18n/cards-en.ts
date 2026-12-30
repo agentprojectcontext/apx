@@ -20,7 +20,7 @@ export const enCards = {
   "cards.askCompare": "Let's go with {option}.",
   "cards.askBooking": "Book {what} on {day} at {time} for {people}. Confirm with me before paying.",
   // The card that asks before starting work apart from Home, and its row in the agents' settings.
-  "workOffer.askSession": "Start this in its own session?",
+  "taskCard.dateOrder": "Choose a due date after the start.",
   "workOffer.optionsHint": "Click to change options",
   "workOffer.all": "Show all",
   "workOffer.less": "Show less",
