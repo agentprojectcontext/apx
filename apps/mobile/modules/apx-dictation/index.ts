@@ -4,7 +4,7 @@ type Problem = "unavailable" | "denied" | "busy" | "cancelled";
 export type DictationWords =
   | { session: number; state: "partial" | "final"; text: string }
   | { session: number; state: "error" | Problem }
-  | { session: number; state: "preview" | "piece" | "end"; data: string };
+  | { session: number; state: "speech" | "preview" | "piece" | "end"; data: string };
 
 type Native = {
   start(session: number): Promise<"started" | Problem>;

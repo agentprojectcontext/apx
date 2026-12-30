@@ -28,6 +28,8 @@ internal class VoiceWindow(private val emit: (String, ByteArray) -> Unit) {
     floor = if (level < floor) level else floor + (level - floor) * 0.0005
     if (level >= (floor * 3).coerceIn(0.008, 0.04)) {
       speech++
+      // Let the editor show pending words before the first preview is ready.
+      if (speech == 10) emit("speech", byteArrayOf())
       quiet = 0
     } else quiet++
     // As on desktop, cut at a pause or at the quietest recent frame before Whisper's window fills.
