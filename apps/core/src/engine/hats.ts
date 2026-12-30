@@ -1,7 +1,7 @@
 // Hats (DECISIONS.md#d-322): what a project's other agents became once it works with one. A hat is instructions, skills
 // and a preferred model that the project's agent puts on and takes off in a chat, as it does a group of skills. It says
 // how to work and nothing else: who may do what stays with the agent, its project and the owner's rules.
-import { type Part, SUPER_AGENT_ID, type Thread } from "@apx/protocol";
+import type { Part, Thread } from "@apx/protocol";
 import { hatName, isHomeHatChat } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
@@ -29,6 +29,10 @@ const oneAgent = (store: Store, agent: AgentRecord): boolean =>
 export const ownWords = (store: Store, agent: AgentRecord): string =>
   oneAgent(store, agent) ? store.hatWords.text(agent.id, agent.prompt) : agent.prompt;
 
+/** An installation keeps its original super-agent id, which need not be the one seeded today. */
+const homeChat = (agent: AgentRecord, thread: Thread): boolean =>
+  agent.kind === "secretary" && !agent.project_id && isHomeHatChat(thread, agent.id);
+
 /** Every hat of the agent's place, the ones turned off too: what a chat has on stays on. */
 const everyHatFor = (store: Store, agent: AgentRecord, home: boolean): AgentRecord[] =>
   home
@@ -42,7 +46,7 @@ const everyHatFor = (store: Store, agent: AgentRecord, home: boolean): AgentReco
  * let it use; no other agent has any, and none is one the owner turned off.
  */
 export const hatsFor = (store: Store, agent: AgentRecord, thread?: Thread): AgentRecord[] =>
-  agent.id === SUPER_AGENT_ID && thread && isHomeHatChat(thread)
+  thread && homeChat(agent, thread)
     ? store.agents.mine().filter((h) => !store.myHats.isOff(h.id))
     : agent.project_id && oneAgent(store, agent)
       ? hatOptions(store, store.agents.hats([agent.project_id]), store.myHats.usedIn(agent.project_id))
@@ -50,7 +54,7 @@ export const hatsFor = (store: Store, agent: AgentRecord, thread?: Thread): Agen
 
 // A saved reference still works even when two identical definitions share one menu entry.
 const addressable = (store: Store, agent: AgentRecord, thread: Thread) =>
-  everyHatFor(store, agent, isHomeHatChat(thread)).filter((h) => !store.myHats.isOff(h.id));
+  everyHatFor(store, agent, homeChat(agent, thread)).filter((h) => !store.myHats.isOff(h.id));
 
 /** The hat a word names among these: its id, short name or name, or the one its agent had. */
 const called = (hats: readonly AgentRecord[], ref: string): AgentRecord | undefined => {
@@ -88,7 +92,7 @@ export function noHatsHere(store: Store, thread: Thread): string | undefined {
 export function hatOn(store: Store, thread: Thread, agent = agentOf(store, thread)): AgentRecord | undefined {
   const { hat: id } = store.threads.context(thread.id);
   if (!id || !agent || agent.id !== thread.agent_ids[0] || noPlace(store, thread)) return undefined;
-  const home = isHomeHatChat(thread);
+  const home = homeChat(agent, thread);
   if (!home && !oneAgent(store, agent)) return undefined;
   const known = everyHatFor(store, agent, home).find((h) => h.id === id);
   if (known || home) return known;
@@ -237,7 +241,7 @@ export function hatLine(
   const { hat_said: said } = store.threads.context(chat.id);
   const thread = store.threads.get(chat.id);
   const id = thread && hatOn(store, thread, agent)?.id;
-  const home = isHomeHatChat(chat);
+  const home = homeChat(agent, chat);
   if (id === said || (!home && !oneAgent(store, agent))) return undefined;
   const hat = id ? everyHatFor(store, agent, home).find((h) => h.id === id) : undefined;
   // Its file is gone: it still works with it, and there is nothing to draw or name anew.
@@ -265,8 +269,8 @@ export function workerFor(
 
 /** The one agent of this project or its nearest ancestor; in Home, only the super-agent. */
 const wearerIn = (store: Store, project: string | undefined, homeHats = false): string | undefined =>
-  !project && homeHats && store.agents.active(SUPER_AGENT_ID)
-    ? SUPER_AGENT_ID
+  !project && homeHats
+    ? store.agents.list().find((a) => a.kind === "secretary" && !a.project_id)?.id
     : lineage(store.projects, project)
         .map((p) => store.projects.get(p)?.hats)
         .find(Boolean);
@@ -275,7 +279,7 @@ const wearerIn = (store: Store, project: string | undefined, homeHats = false): 
 export function checkWorker(store: Store, worker: { agent: string; hat?: string }): void {
   if (store.agents.isMine(worker.agent))
     throw badRequest("a hat cannot work on its own; use it in Home or in a project with one agent");
-  if (worker.agent === SUPER_AGENT_ID && worker.hat && store.myHats.isOff(worker.hat))
+  if (worker.hat && store.agents.get(worker.agent)?.kind === "secretary" && store.myHats.isOff(worker.hat))
     throw badRequest("this hat is turned off; turn it on or pick another");
 }
 
@@ -299,7 +303,7 @@ export function workerNamed(
   homeHats = false,
 ): { agent: AgentRecord; hat?: AgentRecord } | { error: string } {
   const at = store.agents.get(wearerIn(store, project, homeHats) ?? "");
-  if (!project && at?.id === SUPER_AGENT_ID) {
+  if (!project && at?.kind === "secretary") {
     const named = store.agents.resolve(ref, project);
     if ("agent" in named) return named;
     const hat = called(store.agents.mine(), ref);

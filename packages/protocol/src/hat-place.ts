@@ -13,11 +13,11 @@ type Chat = {
 };
 
 /** Home hats belong to the super-agent's chats and runs outside projects and channels. */
-export const isHomeHatChat = (chat: Chat): boolean =>
+export const isHomeHatChat = (chat: Chat, superAgentId = SUPER_AGENT_ID): boolean =>
   !chat.project_id &&
   !chat.channel &&
   chat.agent_ids.length === 1 &&
-  chat.agent_ids[0] === SUPER_AGENT_ID &&
+  chat.agent_ids[0] === superAgentId &&
   (chat.kind === "agent" || chat.kind === "loose" || chat.kind === "routine");
 
 /** Whether an app offers hats in an owner's chat. The core has the last word (threads.hat). */
