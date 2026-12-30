@@ -2,6 +2,12 @@
 # Validate the actual AssetManager paths and bytes, not the input directory.
 set -eu
 apk=${1:?pass the built APK}
+# An interrupted incremental DEX merge can lose the launcher even with a valid APK signature.
+dexdump="${ANDROID_HOME:?}/build-tools/36.0.0/dexdump"
+classes=$("$dexdump" "$apk" | grep 'Class descriptor' | grep -E 'Ldev/apx/(mobile/tiny/Main|dictation/Tiny)')
+for class in mobile/tiny/MainActivity mobile/tiny/MainApplication dictation/Tiny; do
+  echo "$classes" | grep -F "Ldev/apx/$class;" || { echo "Missing $class" >&2; exit 1; }
+done
 for name in en-es-it-pt.tzf silero_vad.onnx; do
   source=$(gzip -dc "${APX_TINY_DIR:?}/assets/tiny/$name.gz" | shasum -a 256)
   packed=$(unzip -p "$apk" "assets/tiny/$name" | shasum -a 256)
