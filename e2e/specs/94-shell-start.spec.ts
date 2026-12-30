@@ -26,6 +26,8 @@ for (const language of ["es-AR", "en-US"]) {
       const label = language === "es-AR" ? "No se pudo iniciar" : "Could not start";
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
+        // The previous viewport left the detail open. Start each layout at the list.
+        await page.goto("about:blank");
         await open(page, `#thread=${thread.id}&panel=processes`);
         const row = page.locator(".procs__row");
         await expect(row).toContainText(label);
