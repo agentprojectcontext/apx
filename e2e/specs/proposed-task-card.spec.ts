@@ -2,6 +2,7 @@
 // mode under Change options (DECISIONS.md#d-322).
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { expect, test } from "./kit.ts";
+import { expectAlignedProposal } from "./proposal-alignment.ts";
 
 /** Tomorrow at 10:00 here: the card says "Mañana · 10:00". */
 const tomorrowAtTen = () => {
@@ -91,6 +92,7 @@ for (const width of [1280, 390]) {
       await page.keyboard.press("Escape");
       await expect(outline.locator(".taskoffer__summary")).toContainText("acme-2");
       await outline.screenshot({ path: info.outputPath(`panel-${width}.png`) });
+      await expectAlignedProposal(outline);
       // From something read outside: the card says so, and a mode that asks less is warned about, still allowed.
       const outlineId = (await taskOf("Read the revised outline")).id;
       env.core.store.tasks.change(outlineId, { proposal_from: "web" }, "owner");
