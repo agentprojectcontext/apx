@@ -1,4 +1,18 @@
 import { SUPER_AGENT_ID } from "./constants.ts";
+import type { Message } from "./domain-messages.ts";
+
+/** Hat notices carry the worker's name even when its routine has a separate display identity. */
+export function displayHatNotice(message: Message, speaker?: { name: string; blob?: string | undefined }): Message {
+  if (speaker?.blob !== "base-robot" || !message.parts.some((p) => p.type === "notice" && p.code.startsWith("hat.")))
+    return message;
+  const parts = message.parts.map((p) => {
+    if (p.type !== "notice" || !p.code.startsWith("hat.") || typeof p.vars?.agent !== "string") return p;
+    const prefix = `${p.vars.agent} `;
+    const text = p.text.startsWith(prefix) ? `${speaker.name} ${p.text.slice(prefix.length)}` : p.text;
+    return { ...p, text, vars: { ...p.vars, agent: speaker.name } };
+  });
+  return { ...message, parts };
+}
 
 type Chat = {
   id: string;

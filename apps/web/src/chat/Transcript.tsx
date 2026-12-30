@@ -1,5 +1,6 @@
 import type { Agent, Message as Msg, Thread } from "@apx/protocol";
 import { receivedMail } from "@apx/protocol/email-block";
+import { displayHatNotice } from "@apx/protocol/hat-place";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { supersededRestarts } from "@apx/protocol/restart-notice";
 import {
@@ -193,7 +194,7 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
           <TranscriptRow
             key={key}
             thread={thread}
-            msg={msg}
+            msg={displayHatNotice(msg, agent)}
             day={day}
             first={i === 0 && !older}
             comments={comments}
