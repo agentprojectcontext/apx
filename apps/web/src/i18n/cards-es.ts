@@ -32,6 +32,7 @@ export const esCards: Record<keyof typeof enCards, string> = {
   "workOffer.askNext": "Preguntar siempre",
   "workOffer.dontAsk": "No volver a preguntar",
   "workOffer.here": "Hacelo acá",
+  "workOffer.proposedSession": "Sesión propuesta",
   "workOffer.newSession": "Nueva sesión",
   "workOffer.newTask": "Nueva tarea",
   "workOffer.openSession": "Abrir sesión",

@@ -71,7 +71,7 @@ for (const width of [1280, 390]) {
       // A session: the question, the title that opens the brief, Options, and the two answers.
       await ask("mirá lo del viaje");
       const trip = cards.filter({ hasText: "Trip plan" });
-      await expect(trip.getByText("Tarea propuesta")).toBeVisible();
+      await expect(trip.getByText("Sesión propuesta")).toBeVisible();
       await expect(trip.getByText("Opciones", { exact: true })).toHaveCount(0);
       await expect(trip.locator(".taskoffer__panel")).toHaveCount(0);
       await trip.screenshot({ path: info.outputPath(`session-${width}.png`) });
@@ -127,7 +127,7 @@ for (const width of [1280, 390]) {
       // A project's work: its own session in that project.
       await ask("revisá los reportes del CRM");
       const reports = cards.filter({ hasText: "Fix the CRM reports" });
-      await expect(reports.getByText("Tarea propuesta")).toBeVisible();
+      await expect(reports.getByText("Sesión propuesta")).toBeVisible();
       await reports.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`t7-offered-project-session-${width}.png`) });
 

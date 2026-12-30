@@ -82,6 +82,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.workoffer__kind,
 .taskoffer__agent {
   display: inline-flex;
   align-items: center;

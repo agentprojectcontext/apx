@@ -32,6 +32,7 @@ export const enCards = {
   "workOffer.askNext": "Always ask",
   "workOffer.dontAsk": "Don't ask again",
   "workOffer.here": "Do it here",
+  "workOffer.proposedSession": "Proposed session",
   "workOffer.newSession": "New session",
   "workOffer.newTask": "New task",
   "workOffer.openSession": "Open session",
