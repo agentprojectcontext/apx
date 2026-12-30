@@ -45,7 +45,9 @@ for (const width of [1280, 390]) {
         await expect(summary).toContainText("Rosa");
         await expect(card.getByText(/Primero:|Cambiar opciones|Esto salió de algo/)).toHaveCount(0);
         await card.screenshot({ path: info.outputPath(`${kind}-closed-${width}.png`) });
-        await expect(card.getByText("Tarea propuesta")).toBeVisible();
+        const heading = card.locator(".workoffer__kind");
+        await expect(heading).toHaveText(kind === "session" ? "Sesión propuesta" : "Tarea propuesta");
+        await expect(heading.locator('svg[aria-hidden="true"]')).toBeVisible();
         await card.locator(".taskoffer__agent").click();
         await expect(card.locator("dt")).toHaveText([
           "Agente",
@@ -56,6 +58,15 @@ for (const width of [1280, 390]) {
           "Cuándo",
           "Vence",
         ]);
+        if (kind === "session") {
+          const due = card.getByRole("button", { name: /^Vence/ });
+          await due.click();
+          await page.getByRole("button", { name: "Mañana", exact: true }).click();
+          await expect(heading).toHaveText("Tarea propuesta");
+          await expect(card.getByRole("button", { name: "Crear tarea" })).toBeVisible();
+          await card.getByRole("button", { name: "Quitar fecha" }).click();
+          await expect(heading).toHaveText("Sesión propuesta");
+        }
         const picker = card.getByRole("combobox", { name: "Sombrero", exact: true });
         await expect(picker).toContainText(/Writer|Writes/);
         await picker.click();

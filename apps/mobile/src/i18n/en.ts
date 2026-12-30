@@ -1191,6 +1191,7 @@ export const en = {
   chPlanPublic: "Anyone's",
   chPlanLook: "You decide this one from the computer.",
   chPlanChange: "Or tell me here what to change.",
+  workOfferSessionHeading: "Proposed session",
   workOfferHeading: "Proposed task",
   offerMore: "Show all",
   offerLess: "Show less",

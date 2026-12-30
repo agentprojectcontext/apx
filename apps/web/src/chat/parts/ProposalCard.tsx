@@ -335,8 +335,8 @@ export function ProposalCard(props: Props) {
   const needsBrief = task && !capture && !task.description.trim();
   const later = start && momentOf(start) > new Date() ? start : undefined;
   const detail = task?.description || offerText(part.brief, dest.legacy) || task?.goal || part.title;
-  const heading = t("tasks.card.proposed");
-  const dated = Boolean(start || due);
+  const session = part.kind === "session" && !start && !due;
+  const Mark = session ? Icons.MessageCircle : Icons.ListChecks;
   const invalidDates = Boolean(start && due && momentOf(start) > momentOf(due));
   const send = async (choice: Answer["choice"]) => {
     const changed = await answer(choice, {
@@ -352,7 +352,10 @@ export function ProposalCard(props: Props) {
   return (
     <div className={`inputcard workoffer${task ? " taskoffer" : ""}`}>
       <div className="workoffer__head">
-        <span className="apx-cap">{heading}</span>
+        <span className="workoffer__kind">
+          <Mark aria-hidden="true" size="var(--apx-icon-md)" />
+          <span className="apx-cap">{t(session ? "workOffer.proposedSession" : "tasks.card.proposed")}</span>
+        </span>
         <IconButton
           size="sm"
           label={t("tasks.drop")}
@@ -480,7 +483,7 @@ export function ProposalCard(props: Props) {
                   loading={busy === "start"}
                   onClick={() => void send("start")}
                 >
-                  {!task && !dated ? (
+                  {session ? (
                     t("workOffer.newSession")
                   ) : later ? (
                     <>

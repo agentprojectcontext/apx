@@ -60,6 +60,7 @@ export function WorkOfferCard({
   const [refusal, setRefusal] = useState<Exclude<OfferRefusal, "needs_assignee">>();
   const [brief, setBrief] = useState("");
   const d = useProposal({ part: shown, agents, former: former ?? [], projects: projects ?? [], client });
+  const startsSession = session && !d.dated;
   const attempt = useRef<{ intent: string; key: string } | undefined>(undefined);
   const answer = async (choice: "start" | "here" | "discard") => {
     if (!client || busy) return;
@@ -130,7 +131,10 @@ export function WorkOfferCard({
   return (
     <View style={s.card}>
       <View style={s.head}>
-        <Text style={s.question}>{t("workOfferHeading")}</Text>
+        <View style={s.kind}>
+          <Icon name={startsSession ? "MessageCircle" : "ListChecks"} color={theme.fg} size={16} />
+          <Text style={s.question}>{t(startsSession ? "workOfferSessionHeading" : "workOfferHeading")}</Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("tkDrop")}
@@ -210,7 +214,7 @@ export function WorkOfferCard({
                   ? "offerSave"
                   : d.later
                     ? "tkSchedule"
-                    : session && !d.dated
+                    : startsSession
                       ? "workOfferNewSession"
                       : "workOfferNewTask",
               )}
@@ -255,7 +259,8 @@ const useStyles = makeStyles((theme) => ({
     borderBottomColor: theme.border,
     backgroundColor: theme.fill,
   },
-  question: { color: theme.fg, fontSize: 14, lineHeight: 20 },
+  kind: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: theme.space1 },
+  question: { flexShrink: 1, color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   body: { gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
   dismiss: { minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center" },
   more: { alignSelf: "flex-start", justifyContent: "center", minHeight: 32 },
