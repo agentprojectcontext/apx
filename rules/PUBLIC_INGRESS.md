@@ -23,7 +23,7 @@ Forwarded headers do not grant access and are not trusted as client identity. No
 
 | Resource | Methods | Authentication |
 | --- | --- | --- |
-| `/hooks/<configured-channel-id>` | POST | Only LINE and Teams; the adapter verifies the native signature/JWT before delivering any event |
+| `/hooks/<configured-channel-id>` | POST | LINE, Teams and Instagram verify the native signature/JWT before delivery. Instagram also accepts GET with an independent verification token and returns only the challenge. |
 | `/flows/<flow-path>` | POST, GET (as its webhook step says) | A separate APX bearer token for that exact endpoint; the registered destination owns payload validation and execution |
 | `/flows/test/<flow-path>` | POST, GET (as the drawing tested says) | Only while the owner listens for one test event on that Flow (five minutes, one event); the address's bearer token when it has one |
 | `/a/<published-share-link>` | GET, HEAD | Explicit publication; a read-only page, never artifact state, stores, secrets or actions |
@@ -37,7 +37,9 @@ normalization. Only a Flow's GET reads the query, decoded with `URLSearchParams`
 ([D-182](DECISIONS.md#d-182)); every other route ignores it. Reverse proxies must preserve the request target and enforce equally
 strict normalization; a proxy that rewrites an ambiguous request into a different canonical route changes this boundary.
 
-LINE and Teams are deliberate exceptions to APX bearer authentication, not unauthenticated generic webhooks. LINE
+Instagram uses its own app secret for HMAC-SHA256 on raw bytes and a separate verification token for GET. The stored account ID scopes every entry. Comments go to one draft-only room; live events and private notices are read-only. Private message contents are not stored.
+
+Instagram, LINE and Teams are deliberate exceptions to APX bearer authentication, not unauthenticated generic webhooks. LINE
 requires its HMAC over the original request bytes. Teams requires the Bot Framework JWT with its existing issuer,
 audience and endorsement checks. These platforms cannot be assumed to attach a custom APX bearer. Rotating their
 provider credentials uses the existing channel configuration, not a shared APX global webhook token.

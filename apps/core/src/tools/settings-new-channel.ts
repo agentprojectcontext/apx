@@ -39,7 +39,7 @@ const accountOf = (d: SettingsDeps, id: unknown) => d.store.settings.read("chann
 
 export const NEW_CHANNEL: Readonly<Record<string, Setting>> = {
   "channels.add": {
-    does: "connect a new account of a chat app (type, label, email: its address and servers, token: its sign-in as secret://NAME, a variable the owner saved, never its value; an app that takes several parts has one on each line, in the order Channels › New channel asks for them). Then channels.finish. WhatsApp and iMessage are connected by the owner in Channels › New channel",
+    does: "connect a new account of a chat app (type, label, email: its address and servers, token: its sign-in as secret://NAME, a variable the owner saved, never its value; an app that takes several parts has one on each line, in the order Channels › New channel asks for them). Instagram takes numeric Instagram account ID, app secret variable, verification token variable on separate lines. Local drafts only. Then channels.finish. WhatsApp and iMessage are connected by the owner in Channels › New channel",
     asks: "card",
     named: ["token"],
     whole: true,

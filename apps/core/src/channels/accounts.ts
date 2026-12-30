@@ -2,7 +2,14 @@
 // restart drops (the panel closed while one was added). See DECISIONS.md#d-205
 
 import { randomBytes } from "node:crypto";
-import { CHANNEL_DEFAULTS, type ChannelInfo, type ChannelType, channelKindRules, NEW_ACCOUNT } from "@apx/protocol";
+import {
+  CHANNEL_DEFAULTS,
+  type ChannelInfo,
+  ChannelRooms,
+  type ChannelType,
+  channelKindRules,
+  NEW_ACCOUNT,
+} from "@apx/protocol";
 import { accountHolder, attentionGrants } from "../domain/attention-grants.ts";
 import { forgetSetup } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
@@ -68,6 +75,21 @@ export function newAccount(
     enabled: true,
     agent_id: superAgent,
     strangers: unanswered(type),
+    ...(type === "instagram"
+      ? {
+          owner_only: true,
+          rooms: ChannelRooms.parse({
+            rooms: [
+              { id: "comments", name: `${o.label.slice(0, 56)} · Comments`, mode: "always" },
+              { id: "live_comments", name: `${o.label.slice(0, 56)} · Live`, mode: "read" },
+              { id: "messages", name: `${o.label.slice(0, 56)} · DM`, mode: "read" },
+            ],
+            limits: { user_cooldown_s: 0 },
+            rules:
+              "Produce a short local draft for the current comment only, in its language. Include its #ID. Never claim to have sent it. Do not use other commenters' data. If unsure, mark for review.",
+          }),
+        }
+      : {}),
     concurrency: rules.concurrency ?? CHANNEL_DEFAULTS.concurrency,
     owner_thread: rules.ownerThread ?? CHANNEL_DEFAULTS.owner_thread,
     research: NEW_ACCOUNT.research,

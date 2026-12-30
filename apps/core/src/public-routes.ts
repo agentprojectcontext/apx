@@ -31,10 +31,10 @@ export function nativePublicRoutes(deps: {
     const id = /^\/hooks\/([A-Za-z0-9_-]{1,64})$/.exec(pathname)?.[1];
     if (!id) return;
     const channel = deps.store.settings.read("channels").find((c) => c.id === id);
-    if (!channel || (channel.type !== "teams" && channel.type !== "line")) return;
+    if (!channel || (channel.type !== "teams" && channel.type !== "line" && channel.type !== "instagram")) return;
     return {
       id: `channel:${id}`,
-      methods: ["POST"],
+      methods: channel.type === "instagram" ? ["GET", "POST"] : ["POST"],
       // These providers cannot attach an APX bearer. The adapter MUST verify its native HMAC/JWT before delivery.
       authorize: () => true,
       handle: (request, signal) => deps.deliver(id, { ...request, path: "" }, signal),

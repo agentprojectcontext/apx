@@ -12,6 +12,9 @@ export const googlechatAdapter = defer(
 export const imessageAdapter = defer(
   () => (require("./imessage.ts") as typeof import("./imessage.ts")).imessageAdapter,
 );
+export const instagramAdapter = defer(
+  () => (require("./instagram.ts") as typeof import("./instagram.ts")).instagramAdapter,
+);
 export const ircAdapter = defer(() => (require("./irc.ts") as typeof import("./irc.ts")).ircAdapter);
 export const lineAdapter = defer(() => (require("./line.ts") as typeof import("./line.ts")).lineAdapter);
 export const matrixAdapter = defer(() => (require("./matrix.ts") as typeof import("./matrix.ts")).matrixAdapter);

@@ -35,7 +35,9 @@ function finishedAs(
     ...rest,
     strangers: open ? NEW_ACCOUNT.business.strangers : unanswered(config.type),
     ...(open ? { limits: NEW_ACCOUNT.business.limits } : {}),
-    ...(answerer ? { contacts_agent_id: answerer } : { owner_only: true }),
+    ...(answerer
+      ? { contacts_agent_id: answerer, ...(config.type === "instagram" ? { owner_only: false } : {}) }
+      : { owner_only: true }),
     // Only on WhatsApp may the account be the owner's own number, where they write to themselves.
     ...(config.type === "whatsapp" ? { self_owner: line === "personal" } : {}),
   };

@@ -141,6 +141,7 @@ const TYPES = [
   "irc",
   "twitch",
   "teams",
+  "instagram",
   "line",
 ] as const satisfies readonly ChannelInfo["type"][];
 

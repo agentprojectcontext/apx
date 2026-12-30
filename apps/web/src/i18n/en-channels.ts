@@ -208,6 +208,7 @@ export const enChannels = {
   "chs.how.irc": "A nick on a server",
   "chs.how.twitch": "With your channel's chat",
   "chs.how.teams": "With an Azure app",
+  "chs.how.instagram": "With an Instagram social channel",
   "chs.how.line": "With a LINE channel",
   "wa.qr": "QR code",
   "chs.groups.one": "1 group",
