@@ -28,6 +28,7 @@ import {
   type Message,
   offersHats,
   type RoutineRun,
+  runBlob,
   supersededRestarts,
   withOthers,
 } from "./protocol";
@@ -152,6 +153,8 @@ export function ChatScreen({
   // A routine's chat is one of its runs: its header names the routine and which run, and switches to another.
   const routineId = thread.kind === "routine" ? thread.routine_id : undefined;
   const routine = routineId ? data.routines.find((item) => item.id === routineId) : undefined;
+  const blob = runBlob(thread, face, routine ? data.former.find((a) => a.id === routine.agent_id) : undefined);
+  const speakers = blob && blob !== face?.blob ? agents.map((a) => (a.id === face?.id ? { ...a, blob } : a)) : agents;
   // Its task is the page behind: the chat says who it is with, and under it which task.
   const ofWork = work && !thread.engine && !thread.parent_id ? work : undefined;
   const title = routineId ? (routine?.name ?? routineName(thread)) : ofWork ? name : thread.title || name;
@@ -312,7 +315,7 @@ export function ChatScreen({
   const avatar = engine ? (
     <EngineIcon engine={engine} size={30} />
   ) : (
-    <AgentAvatar name={name} blob={face?.blob} id={face?.id} size={30} hat={hat?.look} />
+    <AgentAvatar name={name} blob={blob} id={face?.id} size={30} hat={hat?.look} />
   );
   const actions: TopAction[] = [
     ...(ofWork
@@ -356,7 +359,7 @@ export function ChatScreen({
             ) : (
               <AgentAvatar
                 name={name}
-                blob={face?.blob}
+                blob={blob}
                 id={face?.id}
                 size={30}
                 hat={hat?.look ?? (hats.length ? null : undefined)}
@@ -469,7 +472,7 @@ export function ChatScreen({
                       <View style={item.message.id === flash ? s.flash : undefined}>
                         <ChatMessage
                           message={item.message}
-                          agents={agents}
+                          agents={speakers}
                           waiting={live.state === "input-required"}
                           runState={live.state}
                           runStates={live.runStates}

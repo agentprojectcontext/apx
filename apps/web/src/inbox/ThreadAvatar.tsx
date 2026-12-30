@@ -4,6 +4,7 @@ import { AgentAvatar, EngineIcon, Icons, Tooltip } from "@apx/ui";
 import { Suspense } from "react";
 import { AgentFace } from "../common/AgentFace.tsx";
 import { blobOf } from "../data/identity.ts";
+import { useRunFace } from "../data/routines.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { ChannelFace, WornHat } from "../lazy.ts";
@@ -36,9 +37,10 @@ export function ThreadAvatar({
   const offers = useData((s) => offersHats(thread, s.projects));
   const hat = thread.hat ? agents[thread.hat] : undefined;
   const look = hat?.look;
+  const display = useRunFace(thread, agent, agents);
   const worn = (look || (animated && offers)) && agent && (
     <Suspense key={thread.id} fallback={null}>
-      <WornHat look={look} blob={blobOf(agent)} />
+      <WornHat look={look} blob={blobOf(display)} />
     </Suspense>
   );
   const parent = useData((s) => (thread.parent_id ? s.threads[thread.parent_id] : undefined));
@@ -50,7 +52,7 @@ export function ThreadAvatar({
     : !group && thread.kind === "a2a" && caller && caller.id !== agent?.id
       ? caller
       : undefined;
-  const faces = group ? thread.agent_ids.slice(0, 2).map((id) => agents[id]) : [agent];
+  const faces = group ? thread.agent_ids.slice(0, 2).map((id) => agents[id]) : [display];
   const fallback = <AgentAvatar name={thread.title} size={size} animated={false} />;
   if (thread.channel)
     return (

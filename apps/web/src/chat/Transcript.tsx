@@ -24,6 +24,7 @@ import { showTranscript } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
 import { projectDispatches } from "../data/dispatches.ts";
 import { blobOf, isWorking, routineName, threadAgent } from "../data/identity.ts";
+import { useRunFace } from "../data/routines.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import {
@@ -82,7 +83,7 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
     [thread.engine, engineLabel],
   );
   const showTools = useNav((s) => s.tools);
-  const agent = threadAgent(thread, agents);
+  const agent = useRunFace(thread, threadAgent(thread, agents), agents);
   const look = thread.hat ? agents[thread.hat]?.look : undefined;
   // Who is at work in it: an engine session's engine, never the agent that opened it.
   const speaker = engine?.label ?? agent?.name ?? t("chat.theAgent");
@@ -200,7 +201,9 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             showTools={showTools}
             mailChannel={msg.author.kind === "person" && mailChannels.has(msg.author.channel)}
             agent={agent}
-            author={msg.author.kind === "agent" ? agents[msg.author.id] : undefined}
+            author={
+              msg.author.kind === "agent" ? (msg.author.id === agent?.id ? agent : agents[msg.author.id]) : undefined
+            }
             engine={engine}
             card={answered.get(msg.id)}
             showPlan={msg.id === planAt}

@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SUPER_AGENT_ID } from "./constants.ts";
-import { hatsOf, offersHats } from "./hat-place.ts";
+import { baseFace, hatsOf, offersHats, runBlob } from "./hat-place.ts";
+
+test("a specialty borrowed Home's worker, not its identity", () => {
+  const worker = { id: "custom-home", kind: "secretary", blob: "onyx" };
+  const chat = { kind: "routine", agent_ids: [worker.id] };
+  const specialty = { id: "markets", is_hat: true };
+  assert.equal(runBlob(chat, worker, specialty), "base-robot");
+  assert.equal(runBlob(chat, worker, { id: "off", look: { shape: "cap" } }), "base-robot");
+  assert.equal(runBlob(chat, worker, worker), "onyx");
+  assert.equal(runBlob({ ...chat, kind: "loose" }, worker, specialty), "onyx");
+  assert.equal(runBlob({ ...chat, project_id: "p" }, worker, specialty), "onyx");
+  assert.equal(runBlob(chat, { ...worker, kind: "agent" }, specialty), "onyx");
+  assert.equal(baseFace({ ...specialty, blob: "onyx" }), false);
+  assert.equal(baseFace({ ...specialty, project_id: "p" }), false);
+  assert.equal(baseFace({ id: "person" }), false);
+  assert.equal(baseFace(undefined), false);
+});
 
 const chat = { id: "t", kind: "agent", agent_ids: ["nilo"], project_id: "acme" };
 const projects = [{ id: "acme", hats: "nilo" }, { id: "northwind" }];

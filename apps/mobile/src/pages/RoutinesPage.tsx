@@ -3,7 +3,7 @@ import { Alert, Pressable, Text, View } from "react-native";
 import { useRoutineRuns } from "../hooks/useRoutineRuns";
 import type { Routine, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import type { RoutineRun } from "../protocol";
+import { baseFace, type RoutineRun } from "../protocol";
 import { activationSlots } from "../routines/slots";
 import { flowText, routineStatus, runOutcome, scheduleText } from "../routines/view";
 import { Icon } from "../ui/Icon";
@@ -105,7 +105,15 @@ function RoutineCard({
         <RoutineToggle routine={routine} toggle={actions.toggle} />
       </View>
       <View style={s.flow}>
-        {usesAgent && agent ? <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={16} /> : null}
+        {usesAgent && agent ? (
+          <AgentAvatar
+            name={agent.name}
+            blob={baseFace(agent) ? "base-robot" : agent.blob}
+            id={agent.id}
+            hat={baseFace(agent) ? agent.look : undefined}
+            size={16}
+          />
+        ) : null}
         <Text numberOfLines={1} style={s.flowText}>
           {flowText(routine, agent?.name ?? routine.agent_id)}
         </Text>

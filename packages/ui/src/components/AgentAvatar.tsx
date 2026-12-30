@@ -39,11 +39,19 @@ export function AgentAvatar({
   style,
 }: AgentAvatarProps) {
   const p = blob ? (BLOBS as Record<string, (typeof BLOBS)[BlobName]>)[blob] : undefined;
-  if (!p)
+  const robot = blob === "base-robot";
+  if (!p && !robot)
     return (
       <Avatar name={name} size={size} status={status} statusLabel={statusLabel} className={className} style={style} />
     );
-  const face = (
+  const face = !p ? (
+    <img
+      className="apx-blob__body"
+      src={new URL("./bodies/base-robot.webp", import.meta.url).href}
+      alt=""
+      draggable={false}
+    />
+  ) : (
     <>
       <img className="apx-blob__body" src={p.src} alt="" draggable={false} />
       <svg className="apx-blob__eyes" viewBox={`0 0 ${BLOB_VIEWBOX} ${BLOB_VIEWBOX}`} aria-hidden="true">

@@ -15,7 +15,7 @@ import { type InboxNode, nodeFailed, nodeThreads } from "../hooks/inboxTree";
 import { rowState } from "../hooks/rowState";
 import type { Agent, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { hatName } from "../protocol";
+import { hatName, runBlob } from "../protocol";
 import { scheduleText } from "../routines/view";
 import { TaskTile } from "../tasks/TaskTile";
 import { ChannelMark } from "../ui/ChannelMark";
@@ -75,7 +75,7 @@ export function ThreadAvatar({
   agents: Agent[];
   size: number;
   caller?: string | undefined;
-  data?: Pick<Workspace, "channels" | "persons" | "former">;
+  data?: Pick<Workspace, "channels" | "persons" | "former" | "routines">;
 }) {
   if (thread.engine === "claude" || thread.engine === "codex") return <EngineIcon engine={thread.engine} size={size} />;
   const contact = data && channelIdentity(thread, data);
@@ -103,6 +103,8 @@ export function ThreadAvatar({
   }
   const name = a?.name ?? thread.title;
   const hat = hatWorn(thread, data?.former);
+  const assigned = thread.routine_id ? data?.routines.find((r) => r.id === thread.routine_id)?.agent_id : undefined;
+  const blob = runBlob(thread, a, agentOf(assigned, known));
   return (
     <View
       accessible
@@ -110,7 +112,7 @@ export function ThreadAvatar({
       accessibilityLabel={hat?.look ? t("agentInHat", { name, hat: hatName(hat) }) : name}
       style={{ width: size, height: size }}
     >
-      <AgentAvatar name={name} blob={a?.blob} id={a?.id} size={size} hat={hat?.look} />
+      <AgentAvatar name={name} blob={blob} id={a?.id} size={size} hat={hat?.look} />
     </View>
   );
 }
