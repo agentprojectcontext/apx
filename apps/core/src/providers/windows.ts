@@ -1,27 +1,7 @@
-import type { ProviderConfig } from "../config.ts";
-import { parseRef } from "../domain/refs.ts";
+import { type Endpoint, type EndpointLookup, officialApiModel } from "./api-models.ts";
 
-type Endpoint = Pick<ProviderConfig, "base_url" | "transport">;
-type EndpointLookup = () => Endpoint | undefined;
 type ContextLimits = { window: number | undefined; maxInput?: number };
 export type WindowLookup = (model: string) => number | undefined;
-
-function officialApiLimits(ref: string, endpoint?: EndpointLookup): ContextLimits | undefined {
-  const { engine, model } = parseRef(ref);
-  if (engine !== "openrouter" && engine !== "zen") return undefined;
-  const prefix = engine === "openrouter" ? "openai/" : "";
-  const voxtral = engine === "openrouter" && model === "mistralai/voxtral-small-24b-2507";
-  if (!voxtral && model !== `${prefix}gpt-5.5` && model !== `${prefix}gpt-5.6-terra`) return undefined;
-  const provider = endpoint?.();
-  if (provider?.transport !== "openai-chat") return undefined;
-  const base = provider.base_url.replace(/\/$/, "");
-  const official =
-    engine === "zen"
-      ? base === "https://opencode.ai/zen/v1" || base === "https://opencode.ai/inference/openai/v1"
-      : base === "https://openrouter.ai/api/v1";
-  if (!official) return undefined;
-  return voxtral ? { window: 32_768 } : { window: 1_050_000, maxInput: 922_000 };
-}
 
 function officialGemini(provider: Endpoint | undefined): boolean {
   if (provider?.transport !== "openai-chat") return false;
@@ -55,7 +35,8 @@ const WINDOWS: ReadonlyArray<[RegExp, number]> = [
 
 /** The total window and, where documented separately, the prompt ceiling for this API route. */
 export function contextLimits(model: string, endpoint?: EndpointLookup): ContextLimits {
-  return officialApiLimits(model, endpoint) ?? { window: fallbackWindow(model, endpoint) };
+  const limits = officialApiModel(model, endpoint)?.limits;
+  return limits ? { ...limits } : { window: fallbackWindow(model, endpoint) };
 }
 
 export function contextWindow(model: string, endpoint?: EndpointLookup): number | undefined {

@@ -60,6 +60,7 @@ export type Llm = {
   /** Providers that have a key, for health and the UI ("gemini, anthropic"). */
   label(): string;
   contextWindow?: WindowLookup;
+  readsImages?(ref: string): boolean | undefined;
   complete(req: LlmRequest): Promise<Completion>;
 };
 
@@ -153,8 +154,14 @@ export function createLlm(opts: {
     });
   }
 
+  function endpoint(ref: string) {
+    const { engine } = parseRef(ref);
+    return () => opts.providers().find((p) => p.id === engine);
+  }
+
   return {
-    contextWindow: (ref) => contextWindow(ref, () => opts.providers().find((p) => p.id === parseRef(ref).engine)),
+    contextWindow: (ref) => contextWindow(ref, endpoint(ref)),
+    readsImages: (ref) => readsImages(ref, endpoint(ref)),
     label() {
       const ids = opts
         .providers()
@@ -263,7 +270,7 @@ export function createLlm(opts: {
               model: t.model,
               effort,
               headers,
-              messages: readsImages(ref) === false ? wordsOnly : messages,
+              messages: readsImages(ref, () => t.provider) === false ? wordsOnly : messages,
               tools: req.tools,
               signal: req.signal,
               cacheKey: req.cacheKey,
