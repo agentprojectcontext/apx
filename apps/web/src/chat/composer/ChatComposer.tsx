@@ -30,6 +30,7 @@ import { useSlashMenu } from "./SlashMenu.tsx";
 import { useThreadUsage } from "./usage.ts";
 import { useAttachments } from "./useAttachments.ts";
 import { useDictation } from "./useDictation.ts";
+import { useDictationField } from "./useDictationField.ts";
 import { useFileDrop } from "./useFileDrop.ts";
 import { useWriteNext, writingNow } from "./writeNext.ts";
 
@@ -94,11 +95,12 @@ export function ChatComposer({
   // Send, asked while dictating: the chat it was asked in, which gets the message once its words are in.
   const [sendHeard, setSendHeard] = useState<string>();
   const gotWords = useRef(false);
+  const { field, live, paint, composition, editing } = useDictationField(draftId, text);
   const mic = useDictation(
     made,
-    (words) => {
-      gotWords.current = true;
-      appendWords(words);
+    (words, final) => {
+      if (final) gotWords.current = Boolean(words);
+      paint(words, final);
     },
     (audio) => att.restore([audio]),
   );
@@ -107,9 +109,12 @@ export function ChatComposer({
   const group = thread.kind === "group";
   // The call going on is in this chat: typing talks to it, and its microphone is the call's.
   const inCall = useCalls((s) => thread.kind === "call" && (s.live ?? s.status?.live) === thread.id);
-  const over = useFileDrop(box, (files) => {
-    if (!micBusy) att.add(files);
-  });
+  const addFiles = (picked: FileList) => {
+    if (offline || group || inCall) return;
+    att.add(picked);
+    if (micBusy) field.current?.focus();
+  };
+  const over = useFileDrop(box, addFiles);
   // A queued delegation is work the owner can stop too.
   const busy = isPending(thread.state);
   const room = thread.channel && !thread.channel.person_id ? thread.title : undefined;
@@ -227,17 +232,17 @@ export function ChatComposer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the end of the dictation sends, with what is there then
   useEffect(() => {
     if (!sendHeard || mic.state !== "idle") return;
+    const ready = gotWords.current && sendHeard === draftId && !offline && !att.chips.some((c) => c.error);
+    if (ready && (att.uploading || hearing || editing)) return;
     setSendHeard(undefined);
-    // Nothing understood, or another chat open by now: what was written stays in its field.
-    if (gotWords.current && sendHeard === draftId && !offline) submit(draftOf(draftId), { queue: false });
-  }, [mic.state, sendHeard]);
+    gotWords.current = false;
+    if (ready) submit(draftOf(draftId), { queue: false });
+  }, [mic.state, sendHeard, draftId, offline, att.chips, att.uploading, hearing, editing]);
   const pick = (input: HTMLInputElement | null) => input?.click();
-  const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!micBusy || !mic.heard || !field.current) return;
-    const input = field.current;
-    input.scrollTop = input.scrollHeight;
-  }, [micBusy, mic.heard]);
+  const toggleMic = () => {
+    mic.toggle();
+    field.current?.focus();
+  };
   // After a pick in the + menu (which hands the focus back to +), typing goes on in the field, at its end.
   const backToField = () =>
     window.setTimeout(() => {
@@ -250,13 +255,14 @@ export function ChatComposer({
     if (!writesNext) return;
     writingNow();
     field.current?.focus();
-  }, [writesNext]);
+  }, [writesNext, field]);
   const lastModel = runs.find((r) => r.model)?.model;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (slash.onKey(e)) return true;
+    if (!micBusy && !sendHeard && slash.onKey(e)) return true;
+    if ((micBusy || sendHeard) && e.key === "Enter") return true;
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "u") {
       e.preventDefault();
-      if (!offline && !micBusy) pick(files.current);
+      if (!offline && !group && !inCall) pick(files.current);
       return true;
     }
     return false;
@@ -279,7 +285,12 @@ export function ChatComposer({
           ? t("group.placeholder", { name: thread.title })
           : (placeholder ?? t("composer.placeholder", { name: engine ?? agentName }));
   return (
-    <div ref={box} className={`chat__composer${over ? " is-dropping" : ""}${micBusy ? " is-dictating" : ""}`}>
+    <div
+      ref={box}
+      onCompositionStart={() => composition(true)}
+      onCompositionEnd={() => composition(false)}
+      className={`chat__composer${over ? " is-dropping" : ""}${micBusy ? " is-dictating" : ""}`}
+    >
       {aside && (
         <Suspense fallback={null}>
           <AsidePanel key={thread.id} thread={thread.id} agent={agentName} />
@@ -296,7 +307,7 @@ export function ChatComposer({
         multiple
         hidden
         onChange={(e) => {
-          if (!micBusy) att.add(e.currentTarget.files ?? []);
+          if (e.currentTarget.files) addFiles(e.currentTarget.files);
           e.currentTarget.value = "";
         }}
       />
@@ -315,11 +326,12 @@ export function ChatComposer({
         className="composer--slim"
         highlight={(value) => {
           if (!micBusy) return composerMarks(value, isKnownMention);
-          const split = value.length - mic.heard.length;
+          if (!live || !value.endsWith(live)) return value;
+          const split = value.length - live.length;
           return (
             <>
               {value.slice(0, split)}
-              {mic.heard && <span className="composer__live">{mic.heard}</span>}
+              <span className="composer__live">{live}</span>
             </>
           );
         }}
@@ -333,26 +345,25 @@ export function ChatComposer({
         }
         labels={{ stop: t("composer.stop"), send: t("composer.send") }}
         sendHint={t(group ? "group.sendHint" : "composer.sendHint")}
-        // What is being heard shows where it will stay, after what was already written.
-        value={micBusy ? after(text, mic.heard) : text}
+        value={text}
         onValueChange={(v) => {
           sendKeys.edited();
           setText(v);
         }}
         // Files or context alone can go: the agent reads them.
         ready={(att.ready && !att.uploading) || refs.length > 0}
-        disabled={offline || micBusy}
+        disabled={offline}
         busy={busy && !text.trim() && !att.ready && !refs.length}
         // While dictating the two buttons are stop, where the mic was, and send, where send or the agent's stop was.
         sendNow={
-          micBusy
+          micBusy || sendHeard
             ? {
                 disabled: offline || mic.state === "starting",
                 busy: sendHeard !== undefined,
                 onClick: () => {
                   gotWords.current = false;
                   setSendHeard(draftId);
-                  if (mic.state === "recording") mic.toggle();
+                  if (mic.state === "recording") toggleMic();
                 },
               }
             : undefined
@@ -375,13 +386,19 @@ export function ChatComposer({
               )}
               {att.chips.length > 0 && (
                 <Suspense fallback={<div role="status">{att.chips.map((chip) => chip.name).join(", ")}</div>}>
-                  <AttachChips chips={att.chips} onRemove={att.remove} />
+                  <AttachChips
+                    chips={att.chips}
+                    onRemove={(key) => {
+                      att.remove(key);
+                      if (micBusy) field.current?.focus();
+                    }}
+                  />
                 </Suspense>
               )}
             </>
           ) : undefined
         }
-        popup={slash.popup}
+        popup={micBusy ? null : slash.popup}
         onInputKeyDown={onKey}
         inputRef={field}
         inputAria={slash.aria}
@@ -403,11 +420,15 @@ export function ChatComposer({
                 <PlusMenu
                   thread={thread}
                   made={made}
-                  disabled={offline || micBusy}
+                  disabled={offline}
+                  filesOnly={micBusy || Boolean(sendHeard)}
                   direct={Boolean(thread.engine)}
                   connectors={slash.connectors}
                   onOpen={slash.loadConnectors}
-                  onFiles={() => pick(files.current)}
+                  onFiles={() => {
+                    pick(files.current);
+                    if (micBusy) window.setTimeout(() => field.current?.focus(), 0);
+                  }}
                   onAudio={() => pick(audio.current)}
                   onSkill={() => {
                     slash.skills();
@@ -458,9 +479,9 @@ export function ChatComposer({
                     offline ||
                     mic.state === "transcribing" ||
                     mic.state === "starting" ||
-                    (mic.state === "idle" && att.full)
+                    (mic.state === "idle" && (att.full || Boolean(sendHeard)))
                   }
-                  onClick={mic.toggle}
+                  onClick={toggleMic}
                 />
               </span>
             )}

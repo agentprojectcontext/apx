@@ -36,19 +36,18 @@ const said = (words: (string | null | undefined)[]) => words.filter(Boolean).joi
  * Dictation: what the microphone hears becomes words in the composer, for review before sending; the recording itself
  * is not attached, unless it could not be turned into words: then it is, so what the person said is not lost.
  * The recording is cut at pauses as it goes and each piece is transcribed while the person keeps talking, so stopping
- * leaves only the last seconds to do. While it records, `heard` shows the final words of the pieces done and, after
+ * leaves only the last seconds to do. While it records, the preview shows the final words of the pieces done and, after
  * them, the live words of the rest (only with a transcription engine on this machine).
  */
 export function useDictation(
   thread: string | undefined,
-  onWords: (text: string) => void,
+  onWords: (text: string, final: boolean) => void,
   onKept: (audio: Attached) => void,
 ) {
   const [state, setState] = useState<DictationState>(() =>
     typeof MediaRecorder === "undefined" || !navigator.mediaDevices ? "unsupported" : "idle",
   );
   const [meter, setMeter] = useState({ levels: [] as number[], seconds: 0 });
-  const [heard, setHeard] = useState("");
   const rec = useRef<MediaRecorder | null>(null);
   const current = useRef<Take | undefined>(undefined);
   const stopMeter = useRef<(() => void) | undefined>(undefined);
@@ -146,6 +145,7 @@ export function useDictation(
 
   const finish = async (take: Take) => {
     const audio = new Blob(take.chunks, { type: take.mime });
+    let result = "";
     const isCurrent = () => alive.current && current.current === take;
     try {
       await take.queue;
@@ -154,12 +154,12 @@ export function useDictation(
       // to count as speech) the whole recording goes again, as one.
       const pieces = take.tap && !take.words.includes(undefined) ? said(take.words) : "";
       if (pieces) {
-        onWords(pieces);
+        result = pieces;
         return;
       }
       const words = await transcribe(audio, thread);
       if (!isCurrent()) return;
-      if (words) onWords(words);
+      if (words) result = words;
       else if (words === undefined) {
         const ext = audio.type.startsWith("audio/mp4") ? "m4a" : audio.type.startsWith("audio/ogg") ? "ogg" : "webm";
         const file = new File([audio], `${t("composer.voiceNote")}.${ext}`, { type: audio.type });
@@ -173,7 +173,7 @@ export function useDictation(
       if (isCurrent()) {
         current.current = undefined;
         rec.current = null;
-        setHeard("");
+        onWords(result, true);
         setState("idle");
       }
     }
@@ -200,10 +200,14 @@ export function useDictation(
         words: [],
         drafts: [],
         queue: Promise.resolve(),
-        preview: dictationPreview(setHeard, () => matchMedia("(prefers-reduced-motion: reduce)").matches, {
-          schedule: (fn, ms) => window.setTimeout(fn, ms),
-          cancel: (id) => window.clearTimeout(id),
-        }),
+        preview: dictationPreview(
+          (text) => onWords(text, false),
+          () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+          {
+            schedule: (fn, ms) => window.setTimeout(fn, ms),
+            cancel: (id) => window.clearTimeout(id),
+          },
+        ),
       };
       try {
         take.tap = startVoiceTap(stream, (index, audio) => piece(take, index, audio));
@@ -230,7 +234,6 @@ export function useDictation(
       };
       // A chunk each second, so the words so far can be read while it records when the audio cannot be cut.
       r.start(1000);
-      setHeard("");
       setMeter({ levels: [] as number[], seconds: 0 });
       stopMeter.current = startVoiceMeter(stream, setMeter);
       listening.current = listenTo(take);
@@ -256,5 +259,5 @@ export function useDictation(
       rec.current.stop();
     } else if (state === "idle") void start();
   };
-  return { state, toggle, heard, ...meter };
+  return { state, toggle, ...meter };
 }

@@ -200,6 +200,23 @@ export type NewsEntry = {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: "editable-dictation",
+    since: "2.22.0",
+    title: { en: "Edit while you dictate", es: "Corregí mientras dictás" },
+    about: {
+      en: "Fix a word, paste a screenshot or drop files into the chat without stopping the microphone. Send everything together.",
+      es: "Corregí una palabra, pegá una captura o arrastrá archivos al chat sin parar el micrófono. Mandá todo junto.",
+    },
+    applies: (facts) => facts.desktop === true,
+    text: "On the computer, edit earlier words while dictation continues at the end. Paste a screenshot or drop files without stopping. Stop leaves a draft; Send waits for transcription and uploads.",
+    actions: [
+      {
+        label: { en: "Show me how", es: "Mostrame cómo" },
+        prompt: "Explain how to edit a dictated message and include a screenshot while I speak.",
+      },
+    ],
+  },
+  {
     id: "expand-split-view",
     since: "2.22.0",
     title: { en: "Focus on one split view", es: "Concentrate en una vista dividida" },

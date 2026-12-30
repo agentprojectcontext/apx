@@ -49,7 +49,8 @@ test("dictar deja solo el texto; un audio adjunto conserva audio y texto", async
     await expect(input).toBeVisible();
     await page.getByRole("button", { name: "Dictar", exact: true }).click();
     await expect(page.getByText("Grabando", { exact: true })).toBeVisible();
-    await expect(input).toBeDisabled();
+    await expect(input).toBeEditable();
+    await expect(input).toBeFocused();
     await expect(page.getByRole("button", { name: "Enviar", exact: true })).toBeEnabled();
     await expect
       .poll(() =>

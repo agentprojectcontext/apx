@@ -40,6 +40,7 @@ export function PlusMenu(o: {
   /** The chat once it exists (its folder lists the files). */
   made: string | undefined;
   disabled: boolean;
+  filesOnly: boolean;
   direct: boolean;
   connectors: readonly Connector[] | undefined;
   onOpen: () => void;
@@ -63,7 +64,7 @@ export function PlusMenu(o: {
   const [files, setFiles] = useState<FileEntry[] | undefined>();
 
   const opened = (open: boolean) => {
-    if (!open) return;
+    if (!open || o.filesOnly) return;
     o.onOpen();
     if (!tasksLoaded()) void loadTasks();
     const where = o.made
@@ -223,7 +224,7 @@ export function PlusMenu(o: {
       align="start"
       side="top"
       className="plusmenu"
-      items={items}
+      items={o.filesOnly ? items.slice(0, 1) : items}
       onOpenChange={opened}
       trigger={
         <IconButton

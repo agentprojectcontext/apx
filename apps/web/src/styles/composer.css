@@ -169,9 +169,12 @@
   flex: 1;
 }
 
-/* During dictation the mirror colors the live tail. The field still owns layout and scrolling. */
-.chat__composer.is-dictating .apx-composer.is-disabled {
-  opacity: 1;
+/* The mirror colors the live tail. Keep the real caret visible over transparent text. */
+.chat__composer.is-dictating .apx-composer__input {
+  caret-color: var(--apx-fg);
+}
+.chat__composer.is-dictating .apx-composer__input::selection {
+  background: color-mix(in srgb, var(--apx-accent) 30%, transparent);
 }
 /* The words take the whole width over the buttons, which stay where they were. */
 .chat__composer.is-dictating .composer--slim > .apx-composer__row {
