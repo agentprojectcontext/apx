@@ -19,6 +19,7 @@ export function useAttachments(chat: string, thread: string | undefined) {
         const image = isImage(mimeOf(file));
         const chip: Chip = {
           key: secureRequestKey(),
+          source: file,
           name: file.name || "pasted",
           image,
           ...(image && !tooBig(file) ? { preview: URL.createObjectURL(file) } : {}),

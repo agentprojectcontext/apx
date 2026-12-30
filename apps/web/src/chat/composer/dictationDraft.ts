@@ -37,12 +37,15 @@ function resume({ heard, offset }: Boundary, next: string): number {
 }
 
 /** One recording. Only the untouched suffix of the current draft can be replaced by speech. */
-export function dictationDraft() {
-  let heard = "";
-  let tail = "";
-  let previous = "";
-  let boundary: Boundary = { heard: "", offset: 0 };
-  return (value: string, next: string) => {
+export type SpeechTail = { heard: string; tail: string; previous: string; boundary: Boundary };
+export function dictationDraft(saved?: SpeechTail) {
+  let { heard, tail, previous, boundary } = saved ?? {
+    heard: "",
+    tail: "",
+    previous: "",
+    boundary: { heard: "", offset: 0 },
+  };
+  const merge = (value: string, next: string) => {
     // If an insertion repeats the preceding word, it is still the writer's, not a second live tail.
     let keep = value === previous ? tail.length : value.startsWith(previous) ? 0 : sharedEnd(value, tail);
     if (keep < tail.length) {
@@ -61,6 +64,7 @@ export function dictationDraft() {
     previous = prefix + tail;
     return { text: previous, live: tail.trimStart() };
   };
+  return Object.assign(merge, { snapshot: () => ({ heard, tail, previous, boundary }) });
 }
 
 /** Map a selection around the changed range. Only a collapsed caret at the end follows new speech. */

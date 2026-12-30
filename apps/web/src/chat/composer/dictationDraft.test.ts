@@ -2,6 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { dictationDraft, dictationSelection } from "./dictationDraft.ts";
 
+test("a saved recognition boundary preserves manual corrections across reload", () => {
+  const live = dictationDraft();
+  live("Nota:", "Traé la tasa mañana");
+  const edited = live("Nota: Traé la jarra mañana", "Traé la taza mañana con café");
+  const recovered = dictationDraft(structuredClone(live.snapshot()));
+  assert.equal(
+    recovered(edited.text, "Traé la taza mañana con café y leche.").text,
+    "Nota: Traé la jarra mañana con café y leche.",
+  );
+});
+
 test("the tail can shrink during a revision without taking the writer's correction with it", () => {
   const paint = dictationDraft();
   assert.equal(paint("Nota:", "Traé la tasa mañana").text, "Nota: Traé la tasa mañana");

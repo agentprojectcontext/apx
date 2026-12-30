@@ -1,7 +1,7 @@
 import type { Agent, CatalogEngine, Run, Thread } from "@apx/protocol";
 import { draftKeys } from "@apx/protocol/client";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
-import { Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
+import { Button, Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
 import { type KeyboardEvent, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MOD_ENTER } from "../../common/modKey.ts";
 import { useEngineLabel } from "../../common/useEngineLabel.ts";
@@ -26,6 +26,7 @@ import { ContextChip } from "./ContextChip.tsx";
 import { contextOf, contextRunOf, spentOf, usageStamp } from "./context.ts";
 import { addRef, removeRef, restoreRefs, takeRefs, useContextRefs, withRefs } from "./contextRefs.ts";
 import { composerMarks, isKnownMention } from "./marks.tsx";
+import { usePendingDictation } from "./pendingDictation.ts";
 import { useSlashMenu } from "./SlashMenu.tsx";
 import { useThreadUsage } from "./usage.ts";
 import { useAttachments } from "./useAttachments.ts";
@@ -95,7 +96,13 @@ export function ChatComposer({
   // Send, asked while dictating: the chat it was asked in, which gets the message once its words are in.
   const [sendHeard, setSendHeard] = useState<string>();
   const gotWords = useRef(false);
-  const { field, live, paint, composition, editing } = useDictationField(draftId, text);
+  const { field, live, paint, composition, editing, snapshot, reset, preserveSelection } = useDictationField(
+    draftId,
+    text,
+  );
+  const pending = usePendingDictation(draftId, thread.id);
+  const waiting = pending.state;
+  const locked = waiting === "sending" || waiting === "unconfirmed" || waiting === "restore";
   const mic = useDictation(
     made,
     (words, final) => {
@@ -110,7 +117,7 @@ export function ChatComposer({
   // The call going on is in this chat: typing talks to it, and its microphone is the call's.
   const inCall = useCalls((s) => thread.kind === "call" && (s.live ?? s.status?.live) === thread.id);
   const addFiles = (picked: FileList) => {
-    if (offline || group || inCall) return;
+    if (offline || group || inCall || locked) return;
     att.add(picked);
     if (micBusy) field.current?.focus();
   };
@@ -162,7 +169,7 @@ export function ChatComposer({
   // Resending a draft a failed send gave back reuses its key, so a message the core did save is not saved twice.
   const [sendKeys] = useState(draftKeys);
   const submit = (value: string, { queue }: { queue: boolean }) => {
-    if (micBusy || making.current) return;
+    if (micBusy || waiting || making.current) return;
     // A command picked from the menu waits in the field: sent, it runs instead of going as words.
     const command = att.ready || refs.length ? undefined : slash.command(value);
     if (command) {
@@ -258,6 +265,7 @@ export function ChatComposer({
   }, [writesNext, field]);
   const lastModel = runs.find((r) => r.model)?.model;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (waiting) return e.key === "Enter";
     if (!micBusy && !sendHeard && slash.onKey(e)) return true;
     if ((micBusy || sendHeard) && e.key === "Enter") return true;
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "u") {
@@ -322,6 +330,41 @@ export function ChatComposer({
           e.currentTarget.value = "";
         }}
       />
+      {waiting && (
+        <div className="dictation-status composer__hearing" role="status">
+          <span>
+            {t(
+              waiting === "failed"
+                ? "composer.voiceRetry"
+                : waiting === "unconfirmed"
+                  ? "composer.voiceReceipt"
+                  : waiting === "sending"
+                    ? "composer.voiceSending"
+                    : waiting === "files"
+                      ? "composer.stillUploading"
+                      : "composer.transcribing",
+            )}
+          </span>
+          {(waiting === "slow" || waiting === "failed" || waiting === "unconfirmed") && (
+            <Button variant="ghost" size="sm" disabled={offline} onClick={pending.retry}>
+              {t("composer.retryVoice")}
+            </Button>
+          )}
+          {waiting !== "sending" && waiting !== "restore" && (
+            <IconButton
+              label={t("composer.discardVoice")}
+              size="sm"
+              icon={<Icons.X size={14} />}
+              onClick={pending.discard}
+            />
+          )}
+        </div>
+      )}
+      {mic.state === "recording" && !live && mic.seconds >= 4 && (
+        <span className="composer__hearing" role="status">
+          {t("composer.voiceNoPreview")}
+        </span>
+      )}
       <Composer
         className="composer--slim"
         highlight={(value) => {
@@ -352,15 +395,35 @@ export function ChatComposer({
         }}
         // Files or context alone can go: the agent reads them.
         ready={(att.ready && !att.uploading) || refs.length > 0}
-        disabled={offline}
+        disabled={offline || locked}
         busy={busy && !text.trim() && !att.ready && !refs.length}
         // While dictating the two buttons are stop, where the mic was, and send, where send or the agent's stop was.
         sendNow={
-          micBusy || sendHeard
+          micBusy || sendHeard || waiting
             ? {
-                disabled: offline || mic.state === "starting",
-                busy: sendHeard !== undefined,
+                disabled: offline || mic.state === "starting" || Boolean(waiting),
+                busy: sendHeard !== undefined || Boolean(waiting),
                 onClick: () => {
+                  if (
+                    !prepare &&
+                    !direct &&
+                    !inCall &&
+                    !group &&
+                    !hearing &&
+                    !editing &&
+                    !text.trimStart().startsWith("/")
+                  ) {
+                    field.current?.focus();
+                    mic.submit((audio, words) => {
+                      pending.start(audio, words, snapshot(), preserveSelection, (id) => {
+                        if (!field.current) return;
+                        if (fresh) onMade(id);
+                        else onSent?.();
+                      });
+                      reset();
+                    });
+                    return;
+                  }
                   gotWords.current = false;
                   setSendHeard(draftId);
                   if (mic.state === "recording") toggleMic();
@@ -421,7 +484,7 @@ export function ChatComposer({
                   thread={thread}
                   made={made}
                   disabled={offline}
-                  filesOnly={micBusy || Boolean(sendHeard)}
+                  filesOnly={micBusy || Boolean(sendHeard || waiting)}
                   direct={Boolean(thread.engine)}
                   connectors={slash.connectors}
                   onOpen={slash.loadConnectors}
@@ -464,10 +527,10 @@ export function ChatComposer({
                 <IconButton
                   size="md"
                   shape="circle"
-                  className={`composer__mic is-${mic.state}`}
+                  className={`composer__mic is-${waiting ? "transcribing" : mic.state}`}
                   label={mic.state === "recording" ? t("composer.dictateStop") : t("composer.dictate")}
                   icon={
-                    mic.state === "transcribing" ? (
+                    mic.state === "transcribing" || waiting ? (
                       <Icons.LoaderCircle size={16} />
                     ) : mic.state === "recording" ? (
                       <Icons.Square size={11} fill="currentColor" />
@@ -479,7 +542,7 @@ export function ChatComposer({
                     offline ||
                     mic.state === "transcribing" ||
                     mic.state === "starting" ||
-                    (mic.state === "idle" && (att.full || Boolean(sendHeard)))
+                    (mic.state === "idle" && (att.full || Boolean(sendHeard) || Boolean(waiting)))
                   }
                   onClick={toggleMic}
                 />

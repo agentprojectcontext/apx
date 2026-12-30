@@ -17,6 +17,8 @@ const LISTEN_MAX_BYTES = 8_000_000;
 /** One recording: its audio, and the words of each piece cut from it as they come back. */
 type Take = {
   chunks: Blob[];
+  handoff?: (audio: Blob, words: Promise<string | undefined>) => void;
+  final?: { audio: Blob; words: Promise<string | undefined> };
   mime: string;
   /** Absent where the browser cannot cut the audio: then all of it is transcribed when it stops. */
   tap?: VoiceTap | undefined;
@@ -60,6 +62,8 @@ export function useDictation(
       alive.current = false;
       stopMeter.current?.();
       listening.current?.stop();
+      // Send owns the last dataavailable/stop events even if the chat closes first.
+      if (current.current?.handoff) return;
       current.current?.preview.cancel();
       current.current?.tap?.end();
       current.current = undefined;
@@ -85,7 +89,7 @@ export function useDictation(
     take.words[index] = audio ? null : "";
     if (!audio) return;
     take.queue = take.queue.then(async () => {
-      if (!alive.current || current.current !== take) return;
+      if (!take.handoff && (!alive.current || current.current !== take)) return;
       take.words[index] = await transcribePiece(audio, thread);
       if (current.current !== take) return;
       show(take, true);
@@ -143,21 +147,28 @@ export function useDictation(
     take.preview.flush();
   };
 
+  function handOff(take: Take) {
+    if (!take.final || !take.handoff) return;
+    take.handoff(take.final.audio, take.final.words);
+    current.current = undefined;
+    rec.current = null;
+    if (alive.current) setState("idle");
+  }
+
   const finish = async (take: Take) => {
     const audio = new Blob(take.chunks, { type: take.mime });
     let result = "";
-    const isCurrent = () => alive.current && current.current === take;
-    try {
-      await take.queue;
-      if (!isCurrent()) return;
-      // Every piece came back with words: those are the words. Otherwise (a piece failed, or a recording too short
-      // to count as speech) the whole recording goes again, as one.
+    const isCurrent = () => alive.current && current.current === take && !take.handoff;
+    const final = take.queue.then(() => {
       const pieces = take.tap && !take.words.includes(undefined) ? said(take.words) : "";
-      if (pieces) {
-        result = pieces;
-        return;
-      }
-      const words = await transcribe(audio, thread);
+      if (pieces) return pieces;
+      if (take.handoff) return transcribePiece(audio, thread);
+      return isCurrent() ? transcribe(audio, thread) : undefined;
+    });
+    take.final = { audio, words: final };
+    if (take.handoff) return handOff(take);
+    try {
+      const words = await final;
       if (!isCurrent()) return;
       if (words) result = words;
       else if (words === undefined) {
@@ -228,8 +239,8 @@ export function useDictation(
           piece(take, last.index, last.audio);
         }
         for (const tr of r.stream.getTracks()) tr.stop();
-        if (!alive.current) return;
-        setState("transcribing");
+        if (!alive.current && !take.handoff) return;
+        if (alive.current) setState("transcribing");
         void finish(take);
       };
       // A chunk each second, so the words so far can be read while it records when the audio cannot be cut.
@@ -259,5 +270,12 @@ export function useDictation(
       rec.current.stop();
     } else if (state === "idle") void start();
   };
-  return { state, toggle, ...meter };
+  const submit = (handoff: NonNullable<Take["handoff"]>) => {
+    const take = current.current;
+    if (!take || take.handoff) return;
+    take.handoff = handoff;
+    if (take.final) handOff(take);
+    else toggle();
+  };
+  return { state, toggle, submit, ...meter };
 }

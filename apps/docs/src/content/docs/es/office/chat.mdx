@@ -241,8 +241,7 @@ La caja de abajo ("Escribile a Lucía…") es donde escribís. Algunas cosas que
   proyecto una que sus agentes puedan leer (**Agregar carpeta…**). La vista simple no la muestra.
 - **Dictado por voz.** En [Android](/es/devices/phone/), el micrófono manda audio por tramos a tu APX mientras hablás.
   En iPhone y iPad el reconocimiento es local. En la computadora, **Dictar** pasa la voz a texto; la grabación
-  no se adjunta, salvo que no se haya podido pasar a texto: ahí queda adjunta como nota de voz, así no perdés lo que
-  dijiste. Mientras graba hay dos botones: **parar**, donde estaba el micrófono, deja el texto en el campo para
+  no se adjunta si se pudo pasar a texto. Mientras graba hay dos botones: **parar**, donde estaba el micrófono, deja el texto en el campo para
   revisarlo o seguir dictando, y **enviar** para y lo manda apenas está listo. Si no se entendió nada, no se manda
   nada. Con la voz de APX, o un modelo de transcripción local (whisper.cpp), primero en
   Configuración › Voz y llamadas, todo queda en tu máquina. Mientras hablás, las palabras aparecen como si las
@@ -251,12 +250,17 @@ La caja de abajo ("Escribile a Lucía…") es donde escribís. Algunas cosas que
   para escribir, cortar o pegar mientras hablás. APX conserva el texto hasta tu última corrección y sigue dictando
   al final. Las palabras que todavía puede corregir aparecen en gris. Pegá una captura, arrastrá archivos o usá
   **+** › **Agregar archivo** sin parar. Con **×** quitás un adjunto. **Enviar** espera el texto final y la subida
-  de los archivos para mandar todo en un solo mensaje.
+  de los archivos para mandar todo en un solo mensaje. En un chat normal de la computadora podés cambiar de chat
+  mientras esperás. Si el navegador permite guardar datos, una copia local temporal del audio y los adjuntos te
+  permite recargar la misma pestaña y volver al chat de origen. Si la transcripción se traba o no devuelve texto,
+  **Reintentar** usa la misma grabación. Si faltó la confirmación de envío, reintenta el mismo mensaje.
+  La copia se borra al confirmar el envío o al elegir **Descartar dictado**. Si usás **Parar** sin enviar y falla
+  la transcripción, queda una nota de voz.
 - **Teclas.** Enter envía al chat sin interrumpir al agente. Ctrl/⌘+Enter deja el mensaje en cola mientras
   trabaja. Shift+Enter agrega una línea.
 
 Los borradores de adjuntos, incluidas las cargas en curso, sobreviven a cambiar de chat dentro de la página.
-Seleccioná una miniatura para previsualizar su archivo. A diferencia del texto del borrador guardado, los adjuntos
+Seleccioná una miniatura para previsualizar su archivo. Salvo durante el envío de un dictado, los adjuntos
 no sobreviven a recargar o cerrar la página: no son almacenamiento durable de archivos.
 
 ### Pregunta aparte

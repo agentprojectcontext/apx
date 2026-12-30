@@ -6,6 +6,7 @@ export type AttachmentChip = {
   name: string;
   image: boolean;
   preview?: string;
+  source?: File;
   media?: Attached;
   error?: string;
 };

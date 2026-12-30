@@ -20,6 +20,12 @@ export function useDictationField(id: string, text: string) {
     merge.current ??= dictationDraft();
     const next = merge.current(draftOf(id), words);
     if (final) merge.current = undefined;
+    preserveSelection(next.text);
+    setLive(final ? "" : next.live);
+    keepDraft(id, next.text);
+  };
+  const preserveSelection = (text: string) => {
+    const next = { text };
     const el = field.current;
     if (el && el.value !== next.text) {
       const selection = dictationSelection(el.value, next.text, el.selectionStart, el.selectionEnd);
@@ -31,8 +37,6 @@ export function useDictationField(id: string, text: string) {
         el.scrollTop = selection.follow ? el.scrollHeight : scroll;
       };
     }
-    setLive(final ? "" : next.live);
-    keepDraft(id, next.text);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a committed draft change can move the selection
   useLayoutEffect(() => {
@@ -47,5 +51,17 @@ export function useDictationField(id: string, text: string) {
       pending.current = undefined;
     }
   };
-  return { field, live, paint, composition, editing };
+  return {
+    field,
+    live,
+    paint,
+    composition,
+    editing,
+    preserveSelection,
+    snapshot: () => merge.current?.snapshot(),
+    reset: () => {
+      merge.current = undefined;
+      setLive("");
+    },
+  };
 }
