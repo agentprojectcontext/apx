@@ -5,7 +5,7 @@ const { versionCode } = require("./plugins/version-code.js");
 module.exports = ({ config: base }) => {
   // A local build can name its version (APX_VERSION=2.3.0) without editing app.json; CI writes app.json from the tag.
   const config = { ...base, version: process.env.APX_VERSION?.trim() || base.version };
-  if (process.env.APX_TINY_DIR) {
+  if (process.env.APX_TINY_DIR && process.env.APX_TINY_IN_PLACE !== "1") {
     config.name = "APX Tiny";
     config.scheme = "apxtiny";
     config.android = { ...config.android, package: "dev.apx.mobile.tiny" };

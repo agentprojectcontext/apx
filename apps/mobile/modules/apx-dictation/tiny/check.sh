@@ -4,8 +4,10 @@ set -eu
 apk=${1:?pass the built APK}
 # An interrupted incremental DEX merge can lose the launcher even with a valid APK signature.
 dexdump="${ANDROID_HOME:?}/build-tools/36.0.0/dexdump"
-classes=$("$dexdump" "$apk" | grep 'Class descriptor' | grep -E 'Ldev/apx/(mobile/tiny/Main|dictation/Tiny)')
-for class in mobile/tiny/MainActivity mobile/tiny/MainApplication dictation/Tiny; do
+app=mobile/tiny
+if [ "${APX_TINY_IN_PLACE:-}" = 1 ]; then app=mobile; fi
+classes=$("$dexdump" "$apk" | grep 'Class descriptor' | grep -E "Ldev/apx/($app/Main|dictation/Tiny)")
+for class in "$app/MainActivity" "$app/MainApplication" dictation/Tiny; do
   echo "$classes" | grep -F "Ldev/apx/$class;" || { echo "Missing $class" >&2; exit 1; }
 done
 for name in en-es-it-pt.tzf silero_vad.onnx; do
