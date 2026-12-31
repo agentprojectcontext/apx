@@ -16,7 +16,10 @@ export function runHandlers(
   publications: Pick<ReturnType<typeof createPublicationService>, "verifyReview">,
 ) {
   return {
-    "runs.pending": ({ thread }) => ({ inputs: engine.pending(thread) }),
+    "runs.pending": ({ thread }) => {
+      const proposals = store.messages.pendingProposals(thread);
+      return { inputs: engine.pending(thread), ...(proposals.length ? { proposals } : {}) };
+    },
     // A channel's answer carries the channel the owner wrote on (set by the channel manager, never by a request).
     "runs.respond": async ({ input, decision, text, scope, artifact_review }, ctx) => {
       const record = store.inputs.get(input);

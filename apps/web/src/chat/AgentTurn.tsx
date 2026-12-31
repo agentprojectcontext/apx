@@ -453,11 +453,18 @@ function renderCard(p: Part, agent: Agent | undefined, message: Msg, ended: bool
       );
     case "task":
     case "work_offer":
+      return (
+        <div data-question={p.type === "task" || p.kind === "task" ? p.task_id : undefined}>
+          <Suspense fallback={<span>{p.title}</span>}>
+            <TaskPart part={p} message={message} />
+          </Suspense>
+        </div>
+      );
     case "channel_plan":
     case "hat_plan":
     case "hat_list":
       return (
-        <Suspense fallback={"title" in p ? <span>{p.title}</span> : null}>
+        <Suspense fallback={null}>
           <TaskPart part={p} message={message} />
         </Suspense>
       );

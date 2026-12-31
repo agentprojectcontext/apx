@@ -1,8 +1,8 @@
 import "./QuestionBanner.css";
-import type { PendingInput } from "@apx/protocol";
 import { Button, IconButton, Icons, type StickyScrollHandle } from "@apx/ui";
 import { type RefObject, useEffect, useState } from "react";
 import { useQuestions } from "../data/pendingQuestions.ts";
+import type { NoticeItem } from "../data/questionKinds.ts";
 import { dismiss, pointToQuestion, useDismissed } from "../data/questionNotice.ts";
 import { useT } from "../i18n/index.ts";
 import { nav } from "../shell/nav.ts";
@@ -19,7 +19,8 @@ export function QuestionBanner({ thread, scroll }: { thread: string; scroll: Scr
     </div>
   );
 }
-function Notice({ q, scroll }: { q: PendingInput; scroll: Scroll }) {
+function Notice({ q, scroll }: { q: NoticeItem; scroll: Scroll }) {
+  const proposal = q.kind === "proposal";
   const hidden = useDismissed(q);
   const t = useT();
   const [away, setAway] = useState(false);
@@ -39,7 +40,7 @@ function Notice({ q, scroll }: { q: PendingInput; scroll: Scroll }) {
     const locate = () => {
       if (card?.isConnected) return;
       observer.disconnect();
-      card = content.querySelector(`[data-question="${CSS.escape(id)}"]`);
+      card = content.querySelector(`[data-msg="${CSS.escape(message)}"] [data-question="${CSS.escape(id)}"]`);
       if (card) observer.observe(card);
       else setAway(true);
     };
@@ -58,8 +59,8 @@ function Notice({ q, scroll }: { q: PendingInput; scroll: Scroll }) {
         size="sm"
         variant="ghost"
         title={q.prompt}
-        aria-label={`${t("map.go")}: ${q.prompt}`}
-        leadingIcon={<Icons.MessageCircle size={14} />}
+        aria-label={`${t(proposal ? "map.goProposal" : "map.go")}: ${q.prompt}`}
+        leadingIcon={proposal ? <Icons.ListChecks size={14} /> : <Icons.MessageCircle size={14} />}
         onClick={() => {
           pointToQuestion(q);
           nav.set({ focus: `msg:${message}`, messageTarget: { thread: q.thread_id, message } });

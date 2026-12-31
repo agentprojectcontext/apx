@@ -1,9 +1,9 @@
 import "./QuestionDot.css";
-import type { PendingInput, Thread } from "@apx/protocol";
+import type { Thread } from "@apx/protocol";
 import { Button, Popover } from "@apx/ui";
 import { Suspense, useRef, useState } from "react";
 import { useQuestions } from "../data/pendingQuestions.ts";
-import { canReply } from "../data/questionKinds.ts";
+import { canReply, type NoticeItem } from "../data/questionKinds.ts";
 import { dismiss, pointToQuestion, useDismissed } from "../data/questionNotice.ts";
 import { useT } from "../i18n/index.ts";
 import { InputPart } from "../lazy.ts";
@@ -13,11 +13,11 @@ export function QuestionDot({ thread }: { thread: Thread }) {
   const items = useQuestions(thread.id);
   return items.length ? <Questions thread={thread} items={items} /> : null;
 }
-function Questions({ thread, items }: { thread: Thread; items: PendingInput[] }) {
+function Questions({ thread, items }: { thread: Thread; items: NoticeItem[] }) {
   const t = useT();
   const pointer = useRef(false);
   const [open, setOpen] = useState(false);
-  function jump(q: PendingInput) {
+  function jump(q: NoticeItem) {
     setOpen(false);
     pointToQuestion(q);
     if (q.message_id) go.message(thread.id, q.message_id, thread.engine);
@@ -77,7 +77,10 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
               />
             </Suspense>
           ) : (
-            <p>{q.prompt}</p>
+            <p>
+              {q.kind === "proposal" && `${t("map.proposal")}: `}
+              {q.prompt}
+            </p>
           )}
           <QuestionLinks q={q} jump={() => jump(q)} />
         </section>
@@ -86,7 +89,7 @@ function Questions({ thread, items }: { thread: Thread; items: PendingInput[] })
   );
 }
 
-function QuestionLinks({ q, jump }: { q: PendingInput; jump: () => void }) {
+function QuestionLinks({ q, jump }: { q: NoticeItem; jump: () => void }) {
   const t = useT();
   const hidden = useDismissed(q);
   return (
@@ -97,7 +100,7 @@ function QuestionLinks({ q, jump }: { q: PendingInput; jump: () => void }) {
         </Button>
       )}
       <Button variant="outline" size="sm" onClick={jump}>
-        {t("map.go")}
+        {t(q.kind === "proposal" ? "map.goProposal" : "map.go")}
       </Button>
     </div>
   );

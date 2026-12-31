@@ -90,6 +90,27 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
         `.compile(qb),
     }).map(toMessage);
   const repo = {
+    /** One target per proposed task per chat, even when the same task was offered again. */
+    pendingProposals(thread?: string) {
+      return all({
+        compile: () =>
+          sql<{ id: string; thread_id: string; message_id: string; prompt: string }>`
+          select id, thread_id, message_id, prompt from (
+            select t.id, m.thread_id, m.id as message_id, t.title as prompt, m.created_at,
+              row_number() over (partition by m.thread_id, t.id order by m.seq desc) as position
+            from messages m cross join json_each(m.parts) p
+            join tasks t on t.id = json_extract(p.value, '$.task_id')
+            where instr(m.parts, '"task_id"') > 0 and json_extract(m.author, '$.kind') = 'agent'
+              ${thread ? sql`and m.thread_id = ${thread}` : sql``}
+              and t.proposed = 1 and t.state = 'open' and t.deleted_at is null
+              and not exists (select 1 from persons where id = t.person_id and role = 'blocked')
+              and (json_extract(p.value, '$.type') = 'task' or (
+                json_extract(p.value, '$.type') = 'work_offer' and json_extract(p.value, '$.kind') = 'task'
+                and json_extract(p.value, '$.state') = 'offered'))
+          ) where position = 1 order by created_at, message_id, id
+        `.compile(qb),
+      });
+    },
     /**
      * Messages whose text has every word of `query`, best match first, newest among equals. `exclude` drops those
      * already in a model's view (by id, or by the run that wrote them) before the limit.
