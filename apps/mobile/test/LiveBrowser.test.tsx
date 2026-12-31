@@ -9,6 +9,23 @@ import { InputCard } from "../src/ui/chat/InputCard";
 import { LiveBrowser } from "../src/ui/chat/LiveBrowser";
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "key" }));
+jest.mock("../src/chat/mediaFiles", () => ({ mediaFile: async () => "file:///last.jpg" }));
+
+test("a previous turn shows its own saved page, never a new frame from that tab", async () => {
+  const { call, client } = fakeClient();
+  const card = {
+    type: "browser",
+    tab: "t1",
+    url: URL,
+    title: "Acme",
+    state: "done",
+    shot: { media_id: "med_1", title: "Acme" },
+  } as const;
+  const ui = await render(<BrowserCard part={card} agentName="Kai" client={client} />);
+  expect((await ui.findByTestId("browser-preview")).props.source.uri).toBe("file:///last.jpg");
+  expect(call).not.toHaveBeenCalled();
+  await ui.unmount();
+});
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const URL = "http://127.0.0.1:9000/login";
@@ -40,6 +57,22 @@ function fakeClient() {
   });
   return { call, client: { call } as unknown as ApxClient };
 }
+test("only a current embedded page requests a preview, without taking control or resizing the tab", async () => {
+  const { call, client } = fakeClient();
+  const card = { type: "browser", tab: "t1", url: URL, title: "Acme", state: "agent" } as const;
+  const ui = await render(<BrowserCard part={card} agentName="Kai" client={client} />);
+  expect(call).not.toHaveBeenCalled();
+  await ui.rerender(<BrowserCard part={{ ...card, environment: "vm" }} agentName="Kai" client={client} current />);
+  expect(call).not.toHaveBeenCalled();
+  await ui.rerender(<BrowserCard part={card} agentName="Kai" client={client} current />);
+  const image = await ui.findByTestId("browser-preview");
+  expect(image.props.source.uri).toBe("data:image/jpeg;base64,AAAA");
+  expect(call.mock.calls).toEqual([["browser.frame", { tab: "t1", max_width: 640 }]]);
+  await ui.rerender(<BrowserCard part={card} agentName="Kai" client={client} />);
+  expect(ui.queryByTestId("browser-preview")).toBeNull();
+  await ui.unmount();
+});
+
 const part = {
   type: "input",
   input_id: "inp_1",
