@@ -568,6 +568,8 @@ export const appWorkspaceMethods = {
     result: () =>
       z.object({
         inputs: z.array(PendingInput),
+        // Navigation only. Task proposals are decided on the card, never through runs.respond.
+        proposals: z.array(z.object({ id: Id, thread_id: Id, message_id: Id, prompt: z.string() })).optional(),
       }),
     effect: false,
   }),
