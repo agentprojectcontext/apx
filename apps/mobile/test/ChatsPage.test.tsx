@@ -20,7 +20,7 @@ function required<T>(value: T | undefined): T {
   return value;
 }
 
-const mount = async (patch: Partial<React.ComponentProps<typeof ChatsPage>> = {}) => {
+const mount = async (patch: Partial<Omit<React.ComponentProps<typeof ChatsPage>, "account">> = {}) => {
   const props = {
     data: inboxFixtures(),
     open: jest.fn(),
