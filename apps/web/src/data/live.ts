@@ -16,7 +16,7 @@ import { jobsChanged } from "./jobs.ts";
 import { loadCatalog, models, whenModelsChange } from "./models.ts";
 import { loadNotifications, notificationChanged } from "./notifications.ts";
 import { denied } from "./pairing.ts";
-import { refreshQuestions } from "./pendingQuestions.ts";
+import { hasNotice, proposalChanged, refreshQuestions } from "./pendingQuestions.ts";
 import { refreshWhileLive } from "./refreshWhileLive.ts";
 import { routineRunChanged } from "./routines.ts";
 import { setLiveSocket } from "./socketCall.ts";
@@ -168,7 +168,7 @@ function apply(ev: CoreEvent): void {
     case "message.created":
     case "message.updated": {
       const m = ev.message;
-      if (m.parts.some((p) => p.type === "input")) void refreshQuestions();
+      if (m.parts.some(hasNotice)) void refreshQuestions();
       data.setSoon((s) => {
         const list = s.messages[m.thread_id];
         if (!list) return {};
@@ -193,7 +193,7 @@ function apply(ev: CoreEvent): void {
       return;
     }
     case "message.part":
-      if (ev.part.type === "input") void refreshQuestions();
+      if (hasNotice(ev.part)) void refreshQuestions();
       data.setSoon((s) => {
         const list = s.messages[ev.thread_id];
         const cur = list?.find((m) => m.id === ev.message_id);
@@ -227,9 +227,11 @@ function apply(ev: CoreEvent): void {
       jobsChanged();
       return;
     case "task.updated":
+      proposalChanged(ev.task.id);
       taskChanged(ev.task);
       return;
     case "task.deleted":
+      proposalChanged(ev.task_id);
       taskDeleted(ev.task_id);
       return;
     case "notification.updated":
