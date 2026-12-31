@@ -13,7 +13,7 @@ export {
   QUIET_HOURS,
   UPLOAD_LIMITS,
 } from "../../../packages/protocol/src/client.ts";
-export { receivedComment } from "../../../packages/protocol/src/comment-block.ts";
+export { commentTree, receivedComment } from "../../../packages/protocol/src/comment-block.ts";
 export {
   composeUrl,
   draftKey,

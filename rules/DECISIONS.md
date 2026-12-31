@@ -9435,8 +9435,13 @@ reel, and could not see who was answering whom.
   other comments are given as context, and the agent is told to answer only the one.
 - **Shown first means everyone.** The account's choice decides, whatever was set for a person. Publishing without asking
   sends the same written reply, and one the agent left for the owner still waits.
+- **An answer hangs from its comment.** Someone's answer to another comment is shown under that comment, as the reply is,
+  never after it: a post is not a conversation. An answer to an answer stays under the first one, as Instagram has it.
+  One whose comment APX never got stands on its own and says so. The phone shows the same, with the same choices.
 - **What there was moves.** When the core starts, comments kept per person go to their posts' chats with their drafts,
-  notices and published replies. A person's chat left empty is removed; one with anything else in it stays.
+  notices and published replies. So do the ones of the account's one chat for all comments, where the agent wrote its
+  drafts as messages: each becomes the draft of its comment, and who wrote becomes a contact. A chat left empty is
+  removed, or archived when it had turns; one with anything else in it stays.
 
 Rejected: keeping a chat per person beside the one per post (the same comment to answer in two places); a general box that
 answers the last comment (a reply under the wrong comment is public before anyone notices).

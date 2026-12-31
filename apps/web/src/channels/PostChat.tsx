@@ -1,7 +1,8 @@
 // One of the owner's posts and everyone's comments on it: each with who wrote it and, right under it, the reply that
-// waits for the owner or the one already published. Nothing is written to the chat as a whole (DECISIONS.md#d-364).
+// waits for the owner or the one already published, then the comments that answer it, as Instagram hangs them. Nothing is
+// written to the chat as a whole (DECISIONS.md#d-364).
 import type { ChannelInfo, ContactSuggestion, Message, Thread } from "@apx/protocol";
-import { receivedComment } from "@apx/protocol/comment-block";
+import { commentTree, receivedComment } from "@apx/protocol/comment-block";
 import { Button, IconButton, Icons, Skeleton, StickyScroll, Tag } from "@apx/ui";
 import { useEffect, useMemo } from "react";
 import { shortWhen } from "../common/format.ts";
@@ -47,8 +48,9 @@ export function PostChat({ thread, onBack }: { thread: Thread; onBack(): void })
       if (m.author.kind === "person") by.set(receivedComment(wordsOf(m))?.id ?? m.id, m.author.name);
     return by;
   }, [messages]);
+  const comments = useMemo(() => (messages ?? []).filter((m) => m.author.kind === "person"), [messages]);
+  const { first, under } = useMemo(() => commentTree(comments, wordsOf), [comments]);
   if (!channel) return null;
-  const comments = (messages ?? []).filter((m) => m.author.kind === "person");
   const byId = new Map((messages ?? []).map((m) => [m.id, m]));
 
   return (
@@ -104,11 +106,12 @@ export function PostChat({ thread, onBack }: { thread: Thread; onBack(): void })
         {load !== "ready" && !messages ? (
           <Skeleton height={120} />
         ) : (
-          comments.map((m) => (
+          first.map((m) => (
             <Comment
               key={m.id}
               m={m}
-              replies={suggested.of(m)}
+              suggested={suggested.of}
+              under={(x) => under.get(x.id) ?? []}
               authors={authors}
               message={(id) => byId.get(id)}
               channel={channel}
@@ -127,7 +130,12 @@ export function PostChat({ thread, onBack }: { thread: Thread; onBack(): void })
 
 function Comment(props: {
   m: Message;
-  replies: ContactSuggestion[];
+  /** The replies to one comment that wait or were published. */
+  suggested(m: Message): ContactSuggestion[];
+  /** The comment it hangs from: when it answers that one, its place says so. */
+  on?: string | undefined;
+  /** The comments shown under one. */
+  under(m: Message): Message[];
   /** Who wrote each comment, by its id. */
   authors: ReadonlyMap<string, string>;
   message(id: string): Message | undefined;
@@ -137,7 +145,9 @@ function Comment(props: {
 }) {
   const t = useT();
   const agents = useShownAgents();
-  const { m, replies, authors, channel } = props;
+  const { m, authors, channel } = props;
+  const replies = props.suggested(m);
+  const answers = props.under(m);
   const said = wordsOf(m);
   const c = receivedComment(said);
   const name = m.author.kind === "person" ? m.author.name : "";
@@ -153,13 +163,13 @@ function Comment(props: {
           <span className="chan__rowname">{name}</span>
           <span className="chan__rowtime">{shortWhen(m.created_at)}</span>
         </p>
-        {c?.parent && (
+        {c?.parent && c.parent !== props.on && (
           <p className="chan__commentto">
             <Icons.Reply size={12} /> {to ? t("ch.post.replyTo", { name: to }) : t("ch.post.replyToOther")}
           </p>
         )}
         <p className="chan__commenttext">{c?.body ?? said}</p>
-        {(published.length > 0 || waiting.length > 0) && (
+        {(published.length > 0 || waiting.length > 0 || answers.length > 0) && (
           <div className="chan__replies">
             {published.map((r) => (
               <div key={r.id} className="chan__published">
@@ -180,6 +190,9 @@ function Comment(props: {
                 agentName={nameOf(props.agentId)}
                 onDone={props.onDone}
               />
+            ))}
+            {answers.map((a) => (
+              <Comment key={a.id} {...props} m={a} on={c?.id} />
             ))}
           </div>
         )}

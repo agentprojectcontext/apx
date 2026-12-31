@@ -7,7 +7,7 @@ import { waitFor } from "../testkit/platform.ts";
 import { deliverInstagram, fakeInstagram, IG, IG_KEYS, igComment } from "./fake-instagram.test-support.ts";
 import { instagramAdapter } from "./instagram.ts";
 import { joinedSignIn } from "./instagram-secret.ts";
-import { commentDraft } from "./suggestions.ts";
+import { commentDraft, keptDraft } from "./suggestions.ts";
 
 const { account: ACCOUNT, secret: SECRET, verify: VERIFY, access: ACCESS } = IG;
 const KEYS = IG_KEYS;
@@ -320,6 +320,55 @@ test("Instagram: comments kept per person go to their reels with their drafts, a
     ["user"],
     "what is not a comment stays where it was",
   );
+});
+
+test("Instagram: the account's one chat of comments is shared out by reel, with what the agent wrote as each one's draft", async (t) => {
+  const { env, store, id, said } = await connected(t, KEYS);
+  const agent = store.settings.read("channels").find((c) => c.id === id)?.agent_id ?? "";
+  const room = store.threads.create({
+    kind: "channel",
+    title: "Comments",
+    agent_ids: [agent],
+    channel: { id, conversation: "comments" },
+  });
+  const known = store.persons.create({ name: "Ana", role: "contact" });
+  store.persons.link(known.id, { channel: id, external_id: "222", label: "@ana" });
+  const add = (from: string | undefined, text: string) =>
+    store.messages.add({
+      thread_id: room.id,
+      author: from
+        ? { kind: "person", id: `${id}:${from}`, name: `@visitor${from}`, channel: id }
+        : { kind: "agent", id: agent },
+      parts: [{ type: "text", text }],
+    });
+  add("222", "[Reel 911 · #11]\nIs it on phones?");
+  add(undefined, "#11 · REVISAR (falta contexto del reel)\nBORRADOR: ¿Android o iPhone?");
+  add("333", "[Reel 912 · #12]\nMore tracks!");
+  add("444", "[Reel 911 · #15 ↳ #11]\nI think so");
+  add(undefined, "#12 · REVISAR (no se pudo leer el reel).");
+
+  for (const _ of [1, 2]) await env.core.channels.start();
+  assert.deepEqual(said("911"), [
+    ["@visitor222", "[Reel 911 · #11]\nIs it on phones?"],
+    ["@visitor444", "[Reel 911 · #15 ↳ #11]\nI think so"],
+  ]);
+  assert.deepEqual(said("912"), [["@visitor333", "[Reel 912 · #12]\nMore tracks!"]]);
+  const drafts = store.suggestions.list({ limit: 10 });
+  assert.deepEqual(drafts.map((s) => [s.comment, s.text, s.error, s.state]).sort(), [
+    ["11", "¿Android o iPhone?", undefined, "pending"],
+    ["12", "", "no se pudo leer el reel", "pending"],
+  ]);
+  assert.equal(drafts.find((s) => s.comment === "11")?.person_id, known.id, "who was a contact already stays the same");
+  assert.equal(drafts.find((s) => s.comment === "12")?.thread_id, store.threads.byConversation(id, "912")?.id);
+  const wrote = store.messages.list(store.threads.byConversation(id, "912")?.id ?? "")[0]?.author;
+  assert.equal(wrote?.kind === "person" && wrote.id, store.persons.byAddress(id, "333")?.id);
+  assert.equal(store.threads.get(room.id), undefined, "the shared chat is gone");
+});
+
+test("Instagram: a reply kept as a message is read as its comment's draft", () => {
+  assert.deepEqual(keptDraft("[Reel 911 · #1812345] BORRADOR: ¡Gracias!"), { comment: "1812345", text: "¡Gracias!" });
+  assert.deepEqual(keptDraft("#1812345 · Thanks for that!"), { comment: "1812345", text: "Thanks for that!" });
+  assert.equal(keptDraft("I will look at it soon"), undefined);
 });
 
 test("Instagram: only-when-called still answers comments, read-only keeps them, and past the hourly limit none is drafted", async (t) => {

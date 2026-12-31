@@ -14,7 +14,7 @@ import { untrusted } from "../tools/result.ts";
 import { agentProject, contactAnswerer } from "./agent-project.ts";
 import type { TellOwner } from "./owner-notices.ts";
 import { quietMessage } from "./quiet-message.ts";
-import type { Suggestions } from "./suggestions.ts";
+import { keptDraft, type Suggestions } from "./suggestions.ts";
 import { channelTexts } from "./texts.ts";
 import type { ChannelConfig } from "./types.ts";
 
@@ -76,13 +76,13 @@ export function createComments(deps: {
     return over;
   }
 
-  function authorOf(cfg: ChannelConfig, m: Inbound) {
-    const known = store.persons.byAddress(cfg.id, m.sender.id);
+  function authorOf(cfg: ChannelConfig, sender: Inbound["sender"]) {
+    const known = store.persons.byAddress(cfg.id, sender.id);
     if (known) return known;
-    const name = m.sender.name.slice(0, 80);
+    const name = sender.name.slice(0, 80);
     return store.tx(() => {
       const p = store.persons.create({ name, role: "contact" });
-      store.persons.link(p.id, { channel: cfg.id, external_id: m.sender.id, label: name });
+      store.persons.link(p.id, { channel: cfg.id, external_id: sender.id, label: name });
       return cfg.rooms?.comments_alone ? p : (store.persons.update(p.id, { supervised: true }) ?? p);
     });
   }
@@ -135,7 +135,7 @@ export function createComments(deps: {
     const settings = cfg.rooms;
     const room = settings?.rooms.find((r) => r.id === COMMENTS_ROOM);
     if (!m.comment || !settings || settings.off || !room || !m.text.trim()) return "ignored";
-    const person = authorOf(cfg, m);
+    const person = authorOf(cfg, m.sender);
     if (person.role !== "contact") return "ignored";
     const { id: post, kind, parent } = m.comment;
     const ref = m.ref ?? m.external_id;
@@ -181,15 +181,53 @@ export function createComments(deps: {
   }
 
   /**
-   * Comments kept as one chat per person go to their posts' chats, each with its draft and its published reply, and a
-   * person's chat left with nothing is removed. Anything else in it (the owner's words to the agent) keeps it.
+   * Comments kept in other ways go to their posts' chats, each with its draft and its published reply: the ones of one
+   * chat per person, and before that, of one chat for the whole account. A chat left with nothing is removed. Anything
+   * else in it (the owner's words to the agent) keeps it.
    */
   function splitPosts(cfg: ChannelConfig): void {
-    for (const thread of store.threads.list({ include_archived: true, limit: null })) {
-      if (thread.channel?.id !== cfg.id || !thread.channel.person_id) continue;
-      if (!store.threads.context(thread.id).comments) continue;
+    // Oldest first: a post with no text known is named by its first comment.
+    const chats = store.threads.list({ include_archived: true, limit: null });
+    for (const thread of chats.sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+      if (thread.channel?.id !== cfg.id) continue;
+      if (thread.channel.conversation === COMMENTS_ROOM) store.tx(() => adoptRoom(cfg, thread));
+      else if (!thread.channel.person_id || !store.threads.context(thread.id).comments) continue;
       store.tx(() => split(cfg, thread));
     }
+  }
+
+  /** The account's one chat of comments: who wrote each becomes a contact, and what the agent wrote back, its draft. */
+  function adoptRoom(cfg: ChannelConfig, room: Thread): void {
+    const said = new Map<string, { person: string; body: string }>();
+    const drafts: string[] = [];
+    for (const m of store.messages.list(room.id, Number.MAX_SAFE_INTEGER)) {
+      const text = m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
+      if (m.author.kind === "person") {
+        const c = receivedComment(text);
+        if (!c) continue;
+        const sender = { id: m.author.id.replace(`${cfg.id}:`, ""), name: m.author.name };
+        const person = store.persons.get(m.author.id) ?? authorOf(cfg, sender);
+        store.messages.sign(m.id, { ...m.author, id: person.id });
+        said.set(c.id, { person: person.id, body: c.body });
+      } else if (m.author.kind === "agent") {
+        const draft = keptDraft(text);
+        const to = draft && said.get(draft.comment);
+        if (!draft || !to) continue;
+        store.suggestions.add({
+          person_id: to.person,
+          thread_id: room.id,
+          channel: cfg.id,
+          agent_id: m.author.id,
+          said: [to.body],
+          text: draft.text,
+          error: draft.text ? undefined : draft.why,
+          model: m.model,
+          comment: draft.comment,
+        });
+        drafts.push(m.id);
+      }
+    }
+    store.messages.drop(room.id, drafts);
   }
 
   function split(cfg: ChannelConfig, from: Thread): void {

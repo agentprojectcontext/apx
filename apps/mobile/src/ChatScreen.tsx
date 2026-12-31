@@ -42,6 +42,7 @@ import { ChatMessage } from "./ui/ChatMessage";
 import { ComputerProgress } from "./ui/chat/ComputerProgress";
 import { FailedAnswer } from "./ui/chat/FailedAnswer";
 import { HatPill, HatSheet } from "./ui/chat/HatSheet";
+import { PostComments } from "./ui/chat/PostComments";
 import { QueueTray } from "./ui/chat/QueueTray";
 import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
 import { CameFrom, formerLine, SessionMove } from "./ui/chat/SessionMove";
@@ -418,6 +419,16 @@ export function ChatScreen({
           <EmptyState icon="MessageCircle" title={t("chatWith", { name })} body={t("chatStartHint")} />
           {follows}
         </View>
+      ) : thread.channel?.post && live.client ? (
+        <MediaClient.Provider value={live.client}>
+          <PostComments
+            client={live.client}
+            thread={thread.id}
+            messages={live.messages}
+            agent={name}
+            publishes={data.channels.find((c) => c.id === thread.channel?.id)?.publishes !== false}
+          />
+        </MediaClient.Provider>
       ) : (
         <OpenChat.Provider value={onOpenThread}>
           <MediaClient.Provider value={live.client}>
@@ -528,7 +539,7 @@ export function ChatScreen({
       {live.computer ? <ComputerProgress stage={live.computer} /> : null}
       {live.error ? <Text style={s.error}>{live.error}</Text> : null}
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
-      {earlier ? (
+      {thread.channel?.post ? null : earlier ? (
         <View style={s.readOnly}>
           <Text style={s.readOnlyText}>{t("tkEarlierChat")}</Text>
           <Button

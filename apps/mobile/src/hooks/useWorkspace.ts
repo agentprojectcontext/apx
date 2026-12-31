@@ -96,7 +96,8 @@ export type Thread = {
   follows?: string;
   call?: { mode: "call" | "quick"; device?: string };
   /** A contact's chat on a channel: the channel instance and the person on the other side. */
-  channel?: { id: string; conversation: string; person_id?: string };
+  /** `post`: everyone's comments on one of the owner's posts. */
+  channel?: { id: string; conversation: string; person_id?: string; post?: { kind: string } };
   /** A chat a Flow's step opened. */
   flow?: { id: string; step?: string };
   state: string;
@@ -217,7 +218,15 @@ export type Routine = {
   last?: { run_id: string; thread_id: string; state: string; started_at: string; delivered?: boolean };
 };
 /** A channel (Telegram bot, WhatsApp line…) as the phone lists it. */
-export type Channel = { id: string; type: string; label: string; enabled: boolean; agent_id: string };
+export type Channel = {
+  id: string;
+  type: string;
+  label: string;
+  enabled: boolean;
+  agent_id: string;
+  /** False: what it takes to publish a reply to a comment is missing. */
+  publishes?: boolean;
+};
 /** Someone APX talks to on a channel; `addresses` say which channels know them. */
 export type Person = { id: string; name: string; role: string; addresses: Array<{ channel: string }> };
 /** Someone who wrote on a channel and waits to be let in; the name is the one they gave, the address is where from. */

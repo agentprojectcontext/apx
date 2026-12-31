@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import {
   deliverInstagram,
   fakeInstagram,
@@ -180,7 +181,12 @@ test.describe("comments", () => {
         await expect(chat.getByText("¿Qué cerro es este?")).toHaveCount(0);
         await expect(chat.getByText(/#11|\[Reel/)).toHaveCount(0);
         await expect(chat.getByRole("textbox")).toHaveCount(0);
-        await expect(by("lunaa").getByText("Le contesta a @pedrito")).toBeVisible();
+        // Who answers another hangs from that comment, not after it.
+        await expect(by("pedrito").getByRole("article")).toHaveCount(1);
+        await expect(by("pedrito").getByRole("article", { name: "Comentario de @lunaa" })).toBeVisible();
+        await expect(chat.locator(".chan__comments > .chan__comment")).toHaveCount(3);
+        const own = (comment: Locator, what: string) =>
+          comment.locator(`:scope > .chan__commentmain > .chan__replies > ${what}`);
         // Each reply is inside its own comment.
         const first = by("juancito").filter({ hasText: "circuito nuevo?" });
         const second = by("juancito").filter({ hasText: "Windows?" });
@@ -190,8 +196,8 @@ test.describe("comments", () => {
           [by("lunaa"), REPLIES["16"]],
           [second, REPLIES["12"]],
         ] as const) {
-          await expect(comment.locator(".chan__draft")).toHaveCount(1);
-          await expect(comment.locator(".chan__draft-text")).toHaveText(words ?? "");
+          await expect(own(comment, ".chan__draft")).toHaveCount(1);
+          await expect(own(comment, ".chan__draft").locator(".chan__draft-text")).toHaveText(words ?? "");
         }
         await first.scrollIntoViewIfNeeded();
         await shot("7-reel");
@@ -202,8 +208,8 @@ test.describe("comments", () => {
         await shot("8-edit");
         await second.getByRole("button", { name: "Publicar" }).click();
         await expect(second.locator(".chan__published")).toContainText("Sí, y pronto en Linux.");
-        await by("pedrito").getByRole("button", { name: "Descartar" }).click();
-        await expect(by("pedrito").locator(".chan__replies")).toHaveCount(0);
+        await own(by("pedrito"), ".chan__draft").getByRole("button", { name: "Descartar" }).click();
+        await expect(own(by("pedrito"), ".chan__draft")).toHaveCount(0);
         await first.getByRole("button", { name: "Publicar" }).click();
         await expect(first.locator(".chan__published")).toContainText(REPLIES["11"] ?? "");
         await expect(chat.locator(".chan__draft")).toHaveCount(1);

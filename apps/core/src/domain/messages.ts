@@ -438,6 +438,15 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
       bus.emit({ type: "message.updated", message: out });
       return out;
     },
+    /** Who wrote it, known better than when it was kept. */
+    sign(id: string, author: Message["author"]): void {
+      run(
+        qb
+          .updateTable("messages")
+          .set({ author: JSON.stringify(author) })
+          .where("id", "=", id),
+      );
+    },
     /** Takes out these messages of the thread. */
     drop(threadId: string, ids: string[]): void {
       if (!ids.length) return;

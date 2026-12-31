@@ -57,6 +57,21 @@ export function commentDraft(raw: string): { text: string; why?: string } {
   return { text: text.replace(/^[*_]*(?:draft|borrador)[*_]*\s*:[*_]*\s*/i, "").trim() };
 }
 
+/**
+ * A draft the agent wrote as a message, when an account's comments shared one chat: "#<comment> · REVIEW (why)", then
+ * "DRAFT: …" when it had one. Undefined when the message is not one.
+ */
+export function keptDraft(raw: string): { comment: string; text: string; why?: string } | undefined {
+  const comment = /^\s*\[?[^#\n]{0,40}#(\d+)/.exec(raw)?.[1];
+  if (!comment) return undefined;
+  const words = raw.replace(/^[^\n]*?#\d+\]?\s*[·:—–-]?\s*/, "");
+  const text = /^[*_\s]*(?:draft|borrador)[*_]*\s*:[*_]*\s*([\s\S]+)$/im.exec(words)?.[1]?.trim();
+  if (text) return { comment, text };
+  const left = commentDraft(words);
+  const why = left.why?.replace(/^\(([^()]*)\)\.?$/, "$1");
+  return { comment, text: left.text, ...(why ? { why } : {}) };
+}
+
 export function createSuggestions(deps: {
   store: Store;
   log: Log;
