@@ -196,7 +196,7 @@ test("a project follow-up shows its original Home sender even when not on this d
       respond={async () => {}}
     />,
   );
-  const caption = t("agentFromHome", { name: "Office helper" });
+  const caption = new RegExp(t("agentReceived", { name: "Office helper" }));
   const toggle = () => ui.getByRole("button", { name: caption });
   expect(ui.getByText("Check the project notes.")).toBeTruthy();
   await fireEvent.press(toggle());
@@ -216,7 +216,7 @@ test.each([
         thread_id: "home",
         seq: 1,
         created_at: "2026-01-01T00:00:00Z",
-        author: { kind: "agent", id, from_session: { name: sender, project: "Northwind" } },
+        author: { kind: "agent", id, from_session: { name: sender, project: "Northwind", title: "Review" } },
         parts: [{ type: "text", text: "The review is ready." }],
       }}
       agents={agents}
@@ -224,7 +224,8 @@ test.each([
       respond={async () => {}}
     />,
   );
-  expect(ui.getByRole("button", { name: t("agentFromProject", { name: sender, project: "Northwind" }) })).toBeTruthy();
+  expect(ui.getByRole("button", { name: new RegExp(t("agentReceived", { name: sender })) })).toBeTruthy();
+  expect(ui.getByText(/Review · Northwind/)).toBeTruthy();
   expect(ui.getByText("The review is ready.")).toBeTruthy();
   expect(ui.queryByText(/Office helper/)).toBeNull();
 });

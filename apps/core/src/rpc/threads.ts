@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Thread } from "@apx/protocol";
+import type { Author, Thread } from "@apx/protocol";
 import { takesWords } from "@apx/protocol/task-talk";
 import type { AgentRecord } from "../domain/agents.ts";
 import { ownerActsOn } from "../domain/channels.ts";
@@ -482,8 +482,11 @@ export function threadHandlers(
         throw badRequest((err as Error).message);
       }
     },
-    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task: picked }, ctx) => {
+    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task: picked, from: signed }, ctx) => {
       ownClientThread(thread, ctx);
+      if (signed && (ctx.actor !== "agent" || ctx.agent || ctx.channel || ctx.extensionEvent || ctx.flowEvent))
+        throw badRequest("only an agent client outside APX signs its message");
+      const app = signed && (ctx.client?.name ?? signed.name);
       const about_task = picked ?? chatAbout(thread, ctx);
       if (about_task) checkAboutTask(thread, about_task, ctx);
       if (store.threads.context(thread).audience_consult_record)
@@ -593,7 +596,20 @@ export function threadHandlers(
       if (ctx.actor === "agent")
         return store.tx(() => {
           if (ctx.extensionEvent) checkExtensionReceipt(store, ctx.extensionEvent, thread);
-          const sent = postWords(store, engine, thread, text, { kind: "system" }, false, {
+          const author: Author =
+            signed && app
+              ? {
+                  kind: "agent",
+                  id: ctx.client ? `client:${ctx.client.id}` : "external",
+                  from_session: {
+                    name: app,
+                    project: signed.place ?? "",
+                    ...(signed.session ? { title: signed.session } : {}),
+                    outside: true,
+                  },
+                }
+              : { kind: "system" };
+          const sent = postWords(store, engine, thread, text, author, false, {
             agent_id: agent.id,
             trigger: "channel",
             origin: {
@@ -609,9 +625,11 @@ export function threadHandlers(
                 ? `an observation from extension ${ctx.extensionEvent.extension}`
                 : ctx.flowEvent
                   ? "an external Flow event"
-                  : ctx.client
-                    ? `${ctx.client.name} (an outside app)`
-                    : "an external agent client",
+                  : signed && app
+                    ? [app, signed.session && `session "${signed.session}"`, signed.place].filter(Boolean).join(" · ")
+                    : ctx.client
+                      ? `${ctx.client.name} (an outside app)`
+                      : "an external agent client",
               thread_id: thread,
               run_id: "",
             },

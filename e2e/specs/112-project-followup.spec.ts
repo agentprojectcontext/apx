@@ -2,7 +2,7 @@ import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engin
 import { tempDir } from "../../apps/core/src/testkit/platform.ts";
 import { expect, test } from "./kit.ts";
 
-const ask = "Genial, ¿podés hablar con las otras sesiones para saber si terminaron?";
+const ask = "Bueno, ahora sí, probá hablar con las otras sesiones a ver si terminaron.";
 const brief = "Are you done with your work?";
 
 for (const { width, engine } of [1280, 390].flatMap((width) =>
@@ -51,7 +51,9 @@ for (const { width, engine } of [1280, 390].flatMap((width) =>
       const transcript = page.locator(".transcript");
       await expect(transcript).toBeVisible();
       await env.client.call("threads.send", { thread: "home", text: ask });
-      const label = transcript.locator(".transcript__agent-event > summary", { hasText: "Office helper · Desde Home" });
+      const label = transcript.locator(".transcript__agent-event > summary", {
+        hasText: "Mensaje recibido de Office helper",
+      });
       await expect(label).toHaveCount(1);
       const message = transcript.getByText(brief, { exact: true });
       await expect(message).toBeVisible();
@@ -66,15 +68,20 @@ for (const { width, engine } of [1280, 390].flatMap((width) =>
       await expect(label).toHaveCount(1);
       await page.goto(`${env.core.url}/#thread=home`);
       const returned = transcript.locator(".transcript__agent-event > summary", {
-        hasText: `${from} · Desde ${project.project.name}`,
+        hasText: `Mensaje recibido de ${from}`,
       });
       await expect(returned).toHaveCount(1);
+      // Which session it came from, and the way into it.
+      const place = returned.getByRole("button");
+      await expect(place).toContainText(project.project.name);
       await expect(transcript.getByText("I received the team note.", { exact: true })).toBeVisible();
       await expect(returned.locator("..").locator(".apx-msgmeta__agent")).toHaveCount(0);
       await expect(transcript).toContainText("Home has the result.");
       await page.screenshot({ path: info.outputPath(`reply-to-home-${engine ?? "native"}-${width}.png`) });
       await page.reload();
       await expect(returned).toHaveCount(1);
+      await place.click();
+      await expect(page).toHaveURL(new RegExp(`thread=${target}`));
     } finally {
       await env.core.close();
       await env.cleanup();
