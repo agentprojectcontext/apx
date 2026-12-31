@@ -165,14 +165,15 @@ export const appConnectionsMethods = {
     access: "human",
   }),
   /**
-   * The owner's own Claude Code or Codex sessions on this machine (read from ~/.claude, ~/.codex), newest first;
-   * those APX already goes on with are left out (they are its chats).
+   * The owner's own sessions of an engine on this machine (Claude Code and Desktop, Codex, any ACP agent that lists
+   * them), newest first, with the `app` each was last used in when known; those APX already goes on with are left out
+   * (they are its chats).
    */
   "sessions.native": deferMethod({
     params: () =>
       z
         .object({
-          engine: z.enum(["claude", "codex"]),
+          engine: z.string().min(1).max(80),
           limit: z.number().int().min(1).max(300).optional(),
         })
         .strict(),
@@ -184,6 +185,7 @@ export const appConnectionsMethods = {
             title: z.string(),
             cwd: z.string(),
             updated_at: z.string(),
+            app: z.string().optional(),
           }),
         ),
       }),
@@ -198,11 +200,21 @@ export const appConnectionsMethods = {
     params: () =>
       z
         .object({
-          engine: z.enum(["claude", "codex"]),
-          id: z.string().min(1).max(120),
+          engine: z.string().min(1).max(80),
+          id: z.string().min(1).max(200),
         })
         .strict(),
     result: () => Thread,
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * Adds to an engine session's chat what was said since in its own program (`added` messages). `open`: the app that
+   * has it open now; what is written in the chat then goes to that session, and its answer comes back.
+   */
+  "sessions.refresh": deferMethod({
+    params: () => z.object({ thread: Id }).strict(),
+    result: () => z.object({ added: z.number().int(), open: z.string().optional() }),
     effect: true,
     access: "human",
   }),

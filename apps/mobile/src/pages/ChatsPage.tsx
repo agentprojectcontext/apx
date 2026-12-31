@@ -54,6 +54,7 @@ export function ChatsPage({
   /** Starting and resuming the engines' sessions, in their own tab (left out: no Sessions tab). */
   sessions?: {
     create: (engine: string, project: string) => Promise<Thread>;
+    load: (engine: string) => Promise<void>;
     resume: (engine: string, id: string) => Promise<Thread>;
   };
   /** Each new number opens the search in the first list, for whoever asks for it from outside. */
@@ -201,7 +202,7 @@ export function ChatsPage({
       </PageHead>
       {tab === "tasks" && openTask ? <OpenTasks tasks={tasks} data={data} open={openTask} refresh={refresh} /> : null}
       {tab === "sessions" && sessions ? (
-        <SessionsPage data={data} open={open} create={sessions.create} resume={sessions.resume} />
+        <SessionsPage data={data} open={open} create={sessions.create} load={sessions.load} resume={sessions.resume} />
       ) : null}
       {/* Kept mounted under the other tabs, so the list keeps its place. */}
       <View style={[s.list, !onList && s.hidden]}>

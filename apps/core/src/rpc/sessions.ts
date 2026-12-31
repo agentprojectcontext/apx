@@ -28,12 +28,11 @@ import {
   importSessions,
   nativeExtras,
   nativeProjects,
-  nativeSession,
-  nativeSessions,
-  nativeTranscript,
   pageAsWidget,
 } from "../import/late.ts";
 import type { NativeHomes } from "../import/native-sessions.ts";
+import { bringSession, refreshSession } from "../outside/bring.ts";
+import type { Outside } from "../outside/index.ts";
 import { isInside, samePath } from "../paths.ts";
 import { modeOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
 import { createProject } from "./app.ts";
@@ -53,22 +52,6 @@ export type SessionDeps = {
   /** The agent as it acts in a chat: its mode there, its project's and its callers' (engine/permissions.ts). */
   agentIn: (agent: AgentRecord, threadId: string) => AgentRecord;
 };
-
-/** What is copied into the APX chat so the owner sees where they left off (the engine has it all already). */
-const SHOWN_TURNS = 40;
-const TURN_CHARS = 8000;
-
-/** The registered project whose folder holds `dir` (the deepest one), if any. */
-function projectOf(store: Store, dir: string): string | undefined {
-  let best: { id: string; len: number } | undefined;
-  for (const p of store.projects.list()) {
-    if (!p.path) continue;
-    const root = path.resolve(p.path);
-    if (path.isAbsolute(dir) && isInside(root, dir) && root.length > (best?.len ?? -1))
-      best = { id: p.id, len: root.length };
-  }
-  return best?.id;
-}
 
 /** The registered project in exactly this folder. */
 const projectAt = (store: Store, dir: string) =>
@@ -166,7 +149,7 @@ export function ownersCopy(store: Store, agentIn: SessionDeps["agentIn"], source
   });
 }
 
-export function sessionHandlers(store: Store, homes: NativeHomes, deps: SessionDeps) {
+export function sessionHandlers(store: Store, homes: NativeHomes, outside: Outside, deps: SessionDeps) {
   const superAgent = () => store.agents.list().find((a) => a.kind === "secretary") ?? store.agents.list()[0];
   /** The project a folder brought in lands in: the one APX has there, else the folder made one (or, gone, a new one). */
   const projectFor = (cwd: string, name: string): string => {
@@ -305,46 +288,16 @@ export function sessionHandlers(store: Store, homes: NativeHomes, deps: SessionD
         }),
       );
     },
-    "sessions.native": ({ engine, limit }) => {
+    "sessions.native": async ({ engine, limit }) => {
       const taken = store.harnessSessions.sessionIds(engine);
+      const found = (await outside.program(engine)?.list(limit ?? 100)) ?? [];
       return {
-        sessions: nativeSessions(homes, engine, limit ?? 100)
+        sessions: found
           .filter((s) => !taken.has(s.id))
-          .map(({ id, title, cwd, updated_at }) => ({ id, title, cwd, updated_at })),
+          .map(({ id, title, cwd, updated_at, app }) => ({ id, title, cwd, updated_at, ...(app ? { app } : {}) })),
       };
     },
-    "sessions.resume": ({ engine, id }) => {
-      const already = store.harnessSessions.threadOf(engine, id);
-      const open = already ? store.threads.get(already) : undefined;
-      if (open) return open;
-      const s = nativeSession(homes, engine, id);
-      if (!s) throw notFound(`${engine} session ${id}`);
-      if (!fs.existsSync(s.cwd)) throw badRequest(`the session's folder ${s.cwd} is not on this machine anymore`);
-      const agent = store.agents.list().find((a) => a.kind === "secretary") ?? store.agents.list()[0];
-      if (!agent) throw notFound("an agent to own the session");
-      const turns = nativeTranscript(s, SHOWN_TURNS);
-      return store.tx(() => {
-        const t = store.threads.create({
-          kind: "code",
-          title: s.title,
-          agent_ids: [agent.id],
-          project_id: projectOf(store, s.cwd),
-          cwd: s.cwd,
-          write: "ask",
-          engine,
-        });
-        store.threads.mergeContext(t.id, { model_choice: { model: engine, router: false } });
-        store.harnessSessions.set(t.id, engine, id);
-        for (const turn of turns)
-          store.messages.add({
-            thread_id: t.id,
-            author: turn.role === "user" ? { kind: "user" } : { kind: "agent", id: agent.id },
-            parts: [{ type: "text", text: turn.text.slice(0, TURN_CHARS) }],
-            ...(turn.role === "assistant" ? { model: engine } : {}),
-          });
-        const last = turns.at(-1)?.text ?? "";
-        return store.threads.patch(t.id, { preview: last.slice(0, 140) });
-      });
-    },
+    "sessions.resume": ({ engine, id }) => bringSession(store, outside, engine, id),
+    "sessions.refresh": ({ thread }) => refreshSession(store, outside, thread),
   } satisfies Partial<Handlers>;
 }

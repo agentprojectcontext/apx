@@ -19,6 +19,7 @@ import {
   DelegationActions,
   FailedAnswer,
   GroupPart,
+  OpenElsewhere,
   PostChat,
   RoomPanel,
   ScreenLive,
@@ -201,6 +202,11 @@ export function ChatView({
       <section className="chat" aria-label={thread.title}>
         {header}
         {words}
+        {stored?.engine && !isPutAway(stored) && (
+          <Suspense fallback={null}>
+            <OpenElsewhere key={stored.id} thread={stored.id} />
+          </Suspense>
+        )}
         {via ? (
           <div className="chat__readonly">
             <Icons.Filter size={14} />

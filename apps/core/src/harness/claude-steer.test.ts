@@ -35,6 +35,11 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     prompts.push(m);
     if (prompts.length === 1) {
       send({ type: "system", subtype: "init", model: "reported", session_id });
+      if (said(m).includes("after a cut")) {
+        // What a resumed session does first when a command of its last turn was cut: it closes that, then answers.
+        send({ type: "result", subtype: "success", result: "", session_id, modelUsage: {}, usage, origin: { kind: "task-notification" } });
+        answer("success", "Received: " + said(m), [m.uuid]);
+      }
       if (said(m).includes("run"))
         send({ type: "control_request", request_id: "permission", request: { subtype: "can_use_tool", tool_name: "Bash", input: { command: "git stash drop" } } });
     } else if (m.priority === "now") {
@@ -129,4 +134,16 @@ test("Send now on Claude Code stops the step it is on and runs the words next, i
     /^Now: think it over \| .*stop and list files$/s,
   );
   assert.ok(messages.every((m) => !m.waiting));
+});
+
+test("a resumed session that first closes a cut command still gives its answer to the words sent", async () => {
+  await using s = await claudeSession();
+  const { env, thread } = s;
+  await env.client.call("threads.send", { thread, text: "after a cut" });
+  const { messages, runs } = await env.settle(thread);
+  assert.deepEqual(
+    runs.map((r) => r.state),
+    ["completed"],
+  );
+  assert.equal(said(messages.at(-1)), "Received: after a cut");
 });

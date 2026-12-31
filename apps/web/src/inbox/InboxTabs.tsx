@@ -15,7 +15,7 @@ import { useOpenRow } from "./useOpenRow.ts";
 type Routines = Extract<ListEntry, { kind: "routine" }>;
 
 /** A labelled part of the Inbox; with `foldKey` it folds, closed until the owner opens it (remembered). */
-function InboxSection({
+export function InboxSection({
   label,
   count,
   foldKey,

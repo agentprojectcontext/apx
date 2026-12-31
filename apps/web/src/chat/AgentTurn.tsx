@@ -195,7 +195,8 @@ export function AgentTurn({
   const model = engine
     ? confirmed
       ? (modelOf(confirmed, catalog)?.name ?? <code>{splitRef(confirmed).model}</code>)
-      : t("chat.modelUnconfirmed")
+      : // Read from its own program: there is no run here that could have said it.
+        message.run_id && t("chat.modelUnconfirmed")
     : message.model && baseRef(message.model);
   // The engine notes when the agent's own model did not answer and a fallback did (engine.fallback).
   const fellBack = message.parts.some((p) => p.type === "notice" && p.code === "engine.fallback");

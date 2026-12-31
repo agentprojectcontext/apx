@@ -57,10 +57,6 @@ export const nativeProjects = defer(() => {
   const { nativeProjects }: typeof import("./native-import.ts") = require("./native-import.ts");
   return nativeProjects;
 });
-export const nativeSession = defer(() => {
-  const { nativeSession }: typeof import("./native-sessions.ts") = require("./native-sessions.ts");
-  return nativeSession;
-});
 export const nativeSessions = defer(() => {
   const { nativeSessions }: typeof import("./native-sessions.ts") = require("./native-sessions.ts");
   return nativeSessions;
@@ -68,6 +64,10 @@ export const nativeSessions = defer(() => {
 export const nativeTranscript = defer(() => {
   const { nativeTranscript }: typeof import("./native-sessions.ts") = require("./native-sessions.ts");
   return nativeTranscript;
+});
+export const sessionPath = defer(() => {
+  const { sessionPath }: typeof import("./native-sessions.ts") = require("./native-sessions.ts");
+  return sessionPath;
 });
 export const pageAsWidget = defer(() => {
   const { pageAsWidget }: typeof import("./page-widget.ts") = require("./page-widget.ts");

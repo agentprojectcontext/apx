@@ -20,13 +20,32 @@ rl.on("line", async (line) => {
   const m = JSON.parse(line);
   if (m.id !== undefined && !m.method) return waiting.get(m.id)?.(m.result);
   if (m.method === "initialize")
-    return out({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } });
+    return out({
+      id: m.id,
+      result: { protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: { list: {} } } },
+    });
   if (m.method === "authenticate") {
     fs.appendFileSync(process.env.FAKE_AUTH_LOG ?? "", "browser opened\n");
     return out({ id: m.id, result: {} });
   }
   if (process.env.FAKE_SIGNED_OUT && (m.method === "session/new" || m.method === "session/load"))
     return out({ id: m.id, error: { code: -32000, message: "Authentication required" } });
+  if (m.method === "session/list")
+    return out({
+      id: m.id,
+      result: {
+        sessions: [
+          { sessionId: "own-1", cwd: process.cwd(), title: "Count the shelves", updatedAt: "2026-10-02T10:00:00.000Z" },
+        ],
+      },
+    });
+  // A session somebody had with it on their own: loading it says it all again.
+  if (m.method === "session/load" && m.params.sessionId === "own-1") {
+    const said = (sessionUpdate, text) => update("own-1", { sessionUpdate, content: { type: "text", text } });
+    said("user_message_chunk", "How many shelves?");
+    said("agent_message_chunk", "There are ");
+    said("agent_message_chunk", "four.");
+  }
   if (m.method === "session/new" || m.method === "session/load")
     return out({
       id: m.id,

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { listWhen, textOrder } from "../format";
-import { chatPreview, engineName, ofTask, stateMark } from "../hooks/chatSelectors";
+import { chatPreview, ofTask, stateMark } from "../hooks/chatSelectors";
 import type { Engine, NativeSession, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { EngineIcon } from "../ui/EngineIcon";
@@ -10,8 +10,8 @@ import { BottomSheet, Button, Dot, EmptyState, ListRow, Screen, Spinner, useType
 import { TaskMark } from "../ui/TaskMark";
 import { makeStyles, useTheme } from "../ui/theme";
 
-type EngineId = "claude" | "codex";
-const ENGINES: EngineId[] = ["claude", "codex"];
+/** What shows of each list before "See all". */
+const FEW = 5;
 /** The last folder of a path: enough to tell sessions apart without showing the whole machine path. */
 const folderOf = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
@@ -19,20 +19,20 @@ export function SessionsPage({
   data,
   open,
   create,
+  load,
   resume,
 }: {
   data: Workspace;
   open: (thread: Thread) => void;
   create: (engine: string, project: string) => Promise<Thread>;
+  load: (engine: string) => Promise<void>;
   resume: (engine: string, id: string) => Promise<Thread>;
 }) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
-  const [picking, setPicking] = useState<EngineId>();
-  const engines = data.engines.filter((engine): engine is Engine & { id: EngineId } =>
-    ENGINES.includes(engine.id as EngineId),
-  );
+  const [picking, setPicking] = useState<Engine>();
+  const engines = data.engines.filter((engine) => engine.id !== "native" && engine.installed);
   const local = data.projects.filter((project) => project.path && project.registered !== false);
   const fail = (error: unknown) =>
     Alert.alert(t("couldNotStart"), error instanceof Error ? error.message : String(error));
@@ -45,7 +45,8 @@ export function SessionsPage({
           engine={engine}
           data={data}
           open={open}
-          create={() => setPicking(engine.id)}
+          create={() => setPicking(engine)}
+          load={load}
           resume={(id) => void resume(engine.id, id).then(open).catch(fail)}
         />
       ))}
@@ -62,7 +63,7 @@ export function SessionsPage({
       </Pressable>
       <Text style={[type.meta, { textAlign: "center" }]}>{t("otherEngines")}</Text>
       {picking ? (
-        <BottomSheet title={t("newSessionIn", { engine: engineName(picking) })} onClose={() => setPicking(undefined)}>
+        <BottomSheet title={t("newSessionIn", { engine: picking.label })} onClose={() => setPicking(undefined)}>
           {local.length ? (
             local.map((project) => (
               <ListRow
@@ -73,7 +74,7 @@ export function SessionsPage({
                 onPress={() => {
                   const engine = picking;
                   setPicking(undefined);
-                  void create(engine, project.id).then(open).catch(fail);
+                  void create(engine.id, project.id).then(open).catch(fail);
                 }}
               />
             ))
@@ -91,12 +92,14 @@ function EngineCard({
   data,
   open,
   create,
+  load,
   resume,
 }: {
-  engine: Engine & { id: EngineId };
+  engine: Engine;
   data: Workspace;
   open: (thread: Thread) => void;
   create: () => void;
+  load: (engine: string) => Promise<void>;
   resume: (id: string) => void;
 }) {
   const type = useType();
@@ -104,17 +107,20 @@ function EngineCard({
   const s = useStyles();
   const threads = data.threads
     .filter((thread) => thread.engine === engine.id && !thread.archived)
-    .sort((a, b) => textOrder(b.updated_at, a.updated_at))
-    .slice(0, 5);
+    .sort((a, b) => textOrder(b.updated_at, a.updated_at));
   // Sessions started outside APX (sessions.native already leaves out the ones APX resumed).
-  const native = (data.sessions[engine.id] ?? []).slice(0, 3);
+  const native = data.sessions[engine.id] ?? [];
+  const [all, setAll] = useState(false);
+  const shown = all ? undefined : FEW;
+  const more = threads.length + native.length - Math.min(threads.length, FEW) - Math.min(native.length, FEW);
+  useEffect(() => void load(engine.id), [load, engine.id]);
   const status = engine.logged_in ? "engineConnected" : engine.installed ? "engineSignedOut" : "engineMissing";
   return (
     <View style={s.card}>
       <View style={s.head}>
         <EngineIcon engine={engine.id} size={36} shape="tile" />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.name}>{engineName(engine.id)}</Text>
+          <Text style={s.name}>{engine.label}</Text>
           <View style={s.status}>
             <Dot color={engine.logged_in ? theme.brand : engine.installed ? theme.warning : theme.fgSubtle} />
             <Text numberOfLines={1} style={type.meta}>
@@ -131,12 +137,21 @@ function EngineCard({
           disabled={!engine.installed}
         />
       </View>
-      {threads.map((thread) => (
+      {threads.slice(0, shown).map((thread) => (
         <SessionRow key={thread.id} thread={thread} data={data} onPress={() => open(thread)} />
       ))}
-      {native.map((item) => (
+      {native.slice(0, shown).map((item) => (
         <NativeRow key={item.id} session={item} onPress={() => resume(item.id)} />
       ))}
+      {!all && more > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setAll(true)}
+          style={({ pressed }) => [s.row, pressed && { backgroundColor: theme.fill }]}
+        >
+          <Text style={s.connectText}>{t("moreSessions", { n: more })}</Text>
+        </Pressable>
+      ) : null}
       {!threads.length && !native.length ? <Text style={[type.meta, s.none]}>{t("noSessions")}</Text> : null}
     </View>
   );
@@ -200,7 +215,7 @@ function NativeRow({ session, onPress }: { session: NativeSession; onPress: () =
           {session.title}
         </Text>
         <Text numberOfLines={1} style={s.sub}>
-          {folderOf(session.cwd)}
+          {[session.app, folderOf(session.cwd)].filter(Boolean).join(" · ")}
         </Text>
       </View>
       <Text style={type.meta}>{listWhen(session.updated_at)}</Text>

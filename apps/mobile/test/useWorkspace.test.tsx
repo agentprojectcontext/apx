@@ -68,7 +68,7 @@ test("a fast welcome only loads the workspace once", async () => {
   await hook.unmount();
 });
 
-test("workspace loads primary and secondary data, including supported native sessions", async () => {
+test("workspace loads primary and secondary data, and an engine's own sessions once they are looked at", async () => {
   net.responses["threads.list"] = { threads: [thread] };
   net.responses["projects.list"] = { projects: [{ id: "p_one", name: "Acme" }] };
   net.responses["engines.status"] = {
@@ -88,15 +88,16 @@ test("workspace loads primary and secondary data, including supported native ses
     expect.objectContaining({
       threads: [thread],
       projects: [{ id: "p_one", name: "Acme" }],
-      sessions: { claude: [{ id: "native_1", title: "Session" }] },
+      sessions: {},
       owner: "Alex",
       memories: 7,
     }),
   );
-  expect(
-    net.calls.filter((call) => call.method === "sessions.native").every((call) => call.params.engine === "claude"),
-  ).toBe(true);
-  expect(net.calls.some((call) => call.method === "sessions.native")).toBe(true);
+  // Some engines start their program to list them: not until somebody looks.
+  expect(net.calls.some((call) => call.method === "sessions.native")).toBe(false);
+  await act(() => hook.result.current.loadSessions("other"));
+  expect(hook.result.current.data.sessions).toEqual({ other: [{ id: "native_1", title: "Session" }] });
+  expect(net.calls.findLast((call) => call.method === "sessions.native")?.params.engine).toBe("other");
   await hook.unmount();
   expect(net.sockets[0]?.readyState).toBe(3);
 });

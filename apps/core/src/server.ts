@@ -87,6 +87,7 @@ import { createExtensionEvents } from "./extensions/events.ts";
 import { flowHttpPolicy } from "./flow-http.ts";
 import { notifyDestination } from "./flow-outward.ts";
 import { createFlows } from "./flows.ts";
+import { acpAgents } from "./harness/acp/agents.ts";
 import { thisRunner, writeApxCommand } from "./harness/apx-command.ts";
 import type { CliStatus } from "./harness/detect.ts";
 import { which } from "./harness/detect.ts";
@@ -116,6 +117,7 @@ import { openOwnersChrome } from "./nodes/chrome-launch.ts";
 import { createHeadlessBrowser } from "./nodes/headless-browser.ts";
 import { createWidgetPages } from "./nodes/widget-pages.ts";
 import { officeScheduler } from "./office-wiring.ts";
+import { createOutside, type Outside } from "./outside/index.ts";
 import { createOwnTools } from "./own-tools.ts";
 import { createPageLinks } from "./page-links.ts";
 import { createChatgptLogin } from "./providers/chatgpt-login.ts";
@@ -210,6 +212,8 @@ export type CoreOptions = {
   /** Where errands' places are searched; tests pass a fake instead of OpenStreetMap or Google. */
   carPlaces?: CarDeps["provider"];
   harnesses?: Partial<Record<HarnessId, Harness>>;
+  /** The owner's other programs and their sessions on this computer. */
+  outside?: Outside;
   /** Tests add tools of their own next to the built-in ones. */
   extraTools?: Tool[];
   fileReader?: import("./services/file-reader.ts").FileReaderOptions;
@@ -404,9 +408,13 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     });
   // Bound once the services exist: what the engines' check finds about Codex decides its image service.
   let codexSeen: ((codex: CliStatus) => void) | undefined;
+  const outside =
+    opts.outside ??
+    createOutside({ homes: config.native, home: config.home, acp: () => acpAgents(store), binary: which });
   const harnesses = createHarnesses({
     store,
     llm,
+    outside,
     onDetected: ({ codex }) => codexSeen?.(codex),
     home: config.home,
     stepPatienceMs: config.stepPatienceMs,
@@ -605,6 +613,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     vm,
     signIn,
     opts.fileReader,
+    outside,
   );
   // Tools reach the core through the router like any client, as the agent (owner-only methods refuse them).
   // The router exists only after the engine, hence the late binding.
@@ -1200,6 +1209,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       ownersChrome: opts.ownersChrome ?? { open: () => openOwnersChrome({ browsers: config.chromeHost }) },
       desktopInstaller,
       native: config.native,
+      outside,
       runtimeHomes: config.runtimeSkills.homes,
       updates,
       telemetry,

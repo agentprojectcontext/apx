@@ -292,6 +292,10 @@ function toolOptions(io: TurnIO, counts: Counts) {
   };
 }
 
+/** Whether a result took the message `uuid`. */
+const asksOurs = (m: { user_message_uuid?: string; user_message_uuids?: string[] }, uuid: string): boolean =>
+  m.user_message_uuid === uuid || Boolean(m.user_message_uuids?.includes(uuid));
+
 /**
  * Runs one query and reads its stream: text as it comes, its own tools as cards, the result at the end. The owner's
  * words reach it mid-turn, as they reach our own loop (DECISIONS.md#d-196).
@@ -345,7 +349,8 @@ async function attempt(
     io.onText(prefix);
   });
   try {
-    input.push(userMessage(io, await promptContent(io, o.readImage)));
+    const asked = userMessage(io, await promptContent(io, o.readImage));
+    input.push(asked);
     words.listen();
     const sdk = await loadSdk();
     const cwd = o.cwd(io);
@@ -430,6 +435,12 @@ async function attempt(
         if (!m.parent_tool_use_id) words.take("next");
       } else if (m.type === "result") {
         sessionId = m.session_id;
+        // A resumed session first closes what was pending in it (a command that was cut): that end is not our answer.
+        if (m.subtype === "success" && m.origin?.kind === "task-notification" && !asksOurs(m, asked.uuid)) {
+          text = "";
+          io.onText(prefix);
+          continue;
+        }
         o.tally.window(m.modelUsage[model]?.contextWindow);
         // Words that came after its last tool round, or a "send now" that stopped it: the SDK runs them next.
         if (words.waiting(m.user_message_uuids)) {
@@ -509,7 +520,14 @@ export function claudeHarness(opts: {
         // but only for that, and never after any tool ran (ours or Claude's), since a rerun would repeat its effect.
         // See DECISIONS.md#d-007
         const gone = !startFailure(err, cwd) && /session|conversation/i.test(errorMessage(err));
-        if (io.sessionId && gone && !io.signal.aborted && counts.apx === 0 && counts.builtins === 0) {
+        if (
+          io.sessionId &&
+          !io.sameSession &&
+          gone &&
+          !io.signal.aborted &&
+          counts.apx === 0 &&
+          counts.builtins === 0
+        ) {
           io.onModel?.(undefined);
           return attempt(io, { ...base, counts, tally, resume: undefined }).catch((again) => {
             throw startFailure(again, cwd) ?? again;

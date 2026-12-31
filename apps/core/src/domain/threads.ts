@@ -247,6 +247,8 @@ export type ThreadContext = {
   memory_family?: string;
   memory_cutoff?: string;
   imported?: { engine: "claude" | "codex"; session: string };
+  /** Another program's session gone on with here: it is that conversation or none, never a new one in its place. */
+  brought?: true;
   /** What an imported chat is about, for the agent that takes it over (sessions.digest). */
   digest?: { text: string; at: string };
   /** The chat that told the owner what an update brought (domain/whats-new.ts): the releases it covers. */

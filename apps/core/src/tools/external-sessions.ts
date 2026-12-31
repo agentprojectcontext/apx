@@ -10,6 +10,10 @@ import type { Store } from "../domain/store.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
 import { movedSession, sessionOf } from "../engine/delegation.ts";
 import { workerNamed } from "../engine/hats.ts";
+import { errorMessage } from "../errors.ts";
+import { bringSession, refreshSession } from "../outside/bring.ts";
+import { parseRef } from "../outside/find.ts";
+import type { Outside } from "../outside/index.ts";
 import {
   acceptTaskCard,
   cardReplaced,
@@ -21,6 +25,7 @@ import {
   proposeSession,
 } from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
+import { reachesOutside } from "./reach-outside.ts";
 import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const titleOf = (task: string): string => {
@@ -184,7 +189,7 @@ function sessionDecision(
   return d;
 }
 
-export function externalSessionTools(store: Store): Tool[] {
+export function externalSessionTools(store: Store, outside?: Outside): Tool[] {
   return [
     defineTool({
       name: "start_session",
@@ -330,9 +335,9 @@ export function externalSessionTools(store: Store): Tool[] {
     defineTool({
       name: "continue_session",
       description:
-        "Message another of the owner's sessions, in any project: an agent's, Claude Code's, Codex's or Home (home). It arrives signed by you, with this chat's name. reply:true brings one answer back here; without it, just sends. Also continues an external session opened here.",
+        "Message another of the owner's sessions, in any project or program, or Home (home). It lands in its own conversation, signed by you, with this chat's name. reply:true brings one answer back here; without it, just sends. Also continues an external session opened here.",
       args: z.object({
-        session: z.string().min(1).max(60).describe("chat ID or local session name (list_sessions)"),
+        session: z.string().min(1).max(200).describe("ID or local session name (list_sessions)"),
         task: z.string().min(1).max(50_000),
         reply: z.boolean().optional().describe("bring one answer back here; do not poll"),
       }),
@@ -340,7 +345,7 @@ export function externalSessionTools(store: Store): Tool[] {
       // Between the owner's own sessions it stays on this machine, told apart when outside content is behind it
       // (DECISIONS.md#d-362); one opened from here takes the brief as its order.
       confirm: (a, ctx) => (ctx && sessionOf(store, ctx.thread.id, String(a.session)) ? "untrusted" : "never"),
-      deadlineMs: 15_000,
+      deadlineMs: 60_000,
       when: (thread) =>
         thread.kind === "home" ||
         openSession(store, thread) ||
@@ -349,7 +354,15 @@ export function externalSessionTools(store: Store): Tool[] {
       async run(a, ctx) {
         const local = sessionOf(store, ctx.thread.id, a.session);
         const home = canFollowUpFromHome(ctx.agent, ctx.thread.id);
-        const sub = local ?? store.threads.get(a.session);
+        const there = !local && outside && reachesOutside(store, ctx) ? parseRef(outside, a.session) : undefined;
+        let sub = local ?? store.threads.get(a.session);
+        if (!sub && there && outside)
+          try {
+            // It becomes a chat here, on its own conversation: what is said stays where the owner can read it.
+            sub = await bringSession(store, outside, there.engine, there.id);
+          } catch (err) {
+            return `refused: ${errorMessage(err)}`;
+          }
         if (!sub)
           return home
             ? `refused: no session "${a.session}". Use list_sessions with the project to find existing chats, including archived ones. If no chat can be recovered, use start_session once if the owner asked for a replacement.`
@@ -358,6 +371,9 @@ export function externalSessionTools(store: Store): Tool[] {
           const task = store.tasks.byThread(sub.id)?.id ?? sub.task_id;
           if (task)
             return `refused: this chat can't be continued: it belongs to task ${task}. Read where it stands with task_get.`;
+          const opener = sub.parent_id ? store.threads.get(sub.parent_id) : undefined;
+          if (opener && opener.id !== ctx.thread.id)
+            return `refused: this session was delegated from another chat, "${opener.title}" (${opener.id}), and answers there. Message that chat, or ask the owner to make the session theirs.`;
           return home
             ? "refused: this chat can't be continued from Home. Do not open a replacement to bypass that boundary."
             : "refused: this chat can't be messaged from here (see list_sessions with project)";
@@ -368,6 +384,8 @@ export function externalSessionTools(store: Store): Tool[] {
         if (gone) return gone;
         if (local && (sub.kind !== "code" || !sub.engine))
           return `refused: "${a.session}" is not an external-engine chat`;
+        // What was said in its own program since is in the chat first; one that cannot be read is messaged all the same.
+        if (!local && outside && sub.engine) await refreshSession(store, outside, sub.id).catch(() => undefined);
         const sent = await ctx.call("threads.send", { thread: sub.id, text: a.task });
         if (!local) return JSON.stringify({ thread: sub.id, run: sent.run.id, state: sent.run.state });
         ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === sub.id, {

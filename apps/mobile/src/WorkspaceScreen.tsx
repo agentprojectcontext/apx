@@ -198,9 +198,10 @@ export function WorkspaceScreen({
   const sessionActions = useMemo(
     () => ({
       create: async (engine: string, project: string) => workspace.newSession(engine, project),
+      load: workspace.loadSessions,
       resume: workspace.resumeSession,
     }),
-    [workspace.newSession, workspace.resumeSession],
+    [workspace.newSession, workspace.loadSessions, workspace.resumeSession],
   );
   const [picker, setPicker] = useState<"switch" | "new">();
   /** A chat's long-press sheet, or the Chats tab's ("mark all read"). */

@@ -1,0 +1,14 @@
+/* Above the composer: the session is open in its own program now. */
+.openelsewhere {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 16px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.openelsewhere > svg {
+  flex: none;
+}

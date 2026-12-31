@@ -172,7 +172,7 @@ export const en = {
   "engine.projectHint": "Pick a project with a folder: the session works there.",
   "engine.direct": "Direct",
   "engine.onMac": "On this computer",
-  "engine.resumeHint": "Go on with it here: {engine} picks up its own session",
+  "engine.openIn": "Open in {app}: what you write here reaches it there",
   "engine.resuming": "Opening…",
   "engine.newTitle": "{engine} session",
   "engine.startedBy": "Started by {name}",

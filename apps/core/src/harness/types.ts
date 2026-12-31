@@ -28,6 +28,8 @@ export type TurnIO = {
   signal: AbortSignal;
   /** The external harness's own conversation id for this thread, when there is one. */
   sessionId: string | undefined;
+  /** That conversation or none: a turn that cannot go on in it fails instead of starting another. */
+  sameSession?: boolean;
   /** Whether outside content is in this turn so far (or was in this engine session before: it keeps it). */
   outside(): boolean;
   onText(soFar: string): void;

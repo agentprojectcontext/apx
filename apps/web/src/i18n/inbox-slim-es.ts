@@ -6,5 +6,5 @@ export const esInboxSlim: Partial<Record<MessageKey, string>> = {
   "inbox.account.list": "Cuentas",
   "inbox.account.edit": "Editar cuenta",
   "inbox.account.allChats": "Todos los chats",
-  "nav.engineSessions": "Todas las sesiones",
+  "nav.engineInbox": "Ver en el Inbox",
 };

@@ -1,17 +1,6 @@
 import "../styles/screens.css";
 import type { Result, Thread } from "@apx/protocol";
-import {
-  Button,
-  Dialog,
-  EmptyState,
-  EngineIcon,
-  Field,
-  IconButton,
-  Icons,
-  SearchField,
-  Skeleton,
-  Tooltip,
-} from "@apx/ui";
+import { Button, Dialog, EmptyState, EngineIcon, Field, IconButton, Icons, SearchField, Skeleton } from "@apx/ui";
 import { useEffect, useMemo, useState } from "react";
 import { shortWhen } from "../common/format.ts";
 import { ProjectSelect } from "../common/pickers/ProjectSelect.tsx";
@@ -21,18 +10,17 @@ import { newChatId } from "../data/newChat.ts";
 import { notify } from "../data/notices.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
+import { InboxSection } from "../inbox/InboxTabs.tsx";
 import { ThreadRow } from "../inbox/ThreadRow.tsx";
 import { go, useNav } from "../shell/nav.ts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type Native = Result<"sessions.native">["sessions"][number];
-/** Engines whose own sessions on this machine APX can read and go on with. */
-const NATIVE = new Set(["claude", "codex"]);
 
 /**
- * An outside engine's sessions (Claude Code, Codex, an ACP agent), the engine itself: those started in APX, newest
- * first, and below them the owner's own sessions on this Mac, to go on with here. "New session" asks for the project
- * it works in.
+ * An outside engine's sessions (Claude Code, Codex, an ACP agent), the engine itself: those APX started, delegated or
+ * goes on with, newest first; the archived ones under a fold; and the owner's own on this computer, each read and gone
+ * on with here. "New session" asks for the project it works in.
  */
 export function EngineSessions() {
   const t = useT();
@@ -41,7 +29,7 @@ export function EngineSessions() {
   const engine = useData((s) => s.engines.find((e) => e.id === engineId));
   const threads = useData((s) => s.threads);
   const agents = useData((s) => s.agents);
-  const [ids, setIds] = useState<string[]>();
+  const [found, setFound] = useState<Thread[]>();
   const [native, setNative] = useState<Native[]>();
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -50,8 +38,8 @@ export function EngineSessions() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new chat anywhere may be one of its sessions: read again.
   useEffect(() => {
     let live = true;
-    client.call("threads.list", { engine: engineId }).then(
-      (r) => live && setIds(r.threads.map((x) => x.id)),
+    client.call("threads.list", { engine: engineId, include_archived: true }).then(
+      (r) => live && setFound(r.threads),
       (e: unknown) => live && notify(t("error.load", { error: errText(e) })),
     );
     return () => {
@@ -62,7 +50,6 @@ export function EngineSessions() {
   useEffect(() => {
     let live = true;
     setNative(undefined);
-    if (engineId !== "claude" && engineId !== "codex") return;
     client.call("sessions.native", { engine: engineId, limit: 100 }).then(
       (r) => live && setNative(r.sessions),
       () => live && setNative([]),
@@ -75,21 +62,22 @@ export function EngineSessions() {
   const q = query.trim().toLowerCase();
   const list = useMemo(
     () =>
-      (ids ?? [])
-        .map((id) => threads[id])
-        .filter((x): x is Thread => Boolean(x))
+      (found ?? [])
+        // As it is now; an archived one the panel never loaded, as it was read.
+        .map((x) => threads[x.id] ?? x)
         .filter((x) => !q || `${x.title} ${x.preview ?? ""}`.toLowerCase().includes(q))
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
-    [ids, threads, q],
+    [found, threads, q],
   );
+  const current = list.filter((x) => !x.archived);
+  const archived = list.filter((x) => x.archived);
   const mine = (native ?? []).filter((s) => !q || `${s.title} ${s.cwd}`.toLowerCase().includes(q));
 
   const resume = async (s: Native) => {
-    if (engineId !== "claude" && engineId !== "codex") return;
     setResuming(s.id);
     try {
       const th = await client.call("sessions.resume", { engine: engineId, id: s.id });
-      setIds((cur) => [th.id, ...(cur ?? [])]);
+      setFound((cur) => [th, ...(cur ?? [])]);
       go.engine(engineId, th.id);
     } catch (e) {
       notify(t("error.load", { error: errText(e) }));
@@ -99,6 +87,16 @@ export function EngineSessions() {
   };
   const ready = Boolean(engine?.installed && (engine.logged_in || engine.auth === "on_invocation"));
   const label = engine?.label ?? engineId;
+  const nothing = !list.length && !mine.length;
+  const row = (th: Thread) => (
+    <ThreadRow
+      key={th.id}
+      thread={th}
+      agent={threadAgent(th, agents)}
+      selected={th.id === threadId}
+      onOpen={() => go.engine(engineId, th.id)}
+    />
+  );
 
   return (
     <section className="inbox" aria-label={label}>
@@ -126,9 +124,9 @@ export function EngineSessions() {
         />
       </div>
       <div className="inbox__list">
-        {!ids ? (
+        {!found || (nothing && !native) ? (
           <Skeleton shape="block" height={120} />
-        ) : !ready ? (
+        ) : nothing && !ready ? (
           <EmptyState
             icon={<Icons.Plug />}
             title={t(engine?.installed ? "engine.signIn" : "engine.install", { engine: label })}
@@ -142,16 +140,8 @@ export function EngineSessions() {
           </EmptyState>
         ) : (
           <>
-            {list.map((th) => (
-              <ThreadRow
-                key={th.id}
-                thread={th}
-                agent={threadAgent(th, agents)}
-                selected={th.id === threadId}
-                onOpen={() => go.engine(engineId, th.id)}
-              />
-            ))}
-            {!list.length && !mine.length && (
+            {current.map(row)}
+            {nothing && (
               <EmptyState
                 icon={<Icons.MessageCircle />}
                 title={query ? t("inbox.noResults") : t("engine.empty", { engine: label })}
@@ -168,7 +158,7 @@ export function EngineSessions() {
             )}
           </>
         )}
-        {NATIVE.has(engineId) && (mine.length > 0 || native === undefined) && (
+        {(mine.length > 0 || (list.length > 0 && !native)) && (
           <div className="engine__native">
             <div className="engine__nativehead">
               <Icons.Monitor size={13} />
@@ -179,25 +169,36 @@ export function EngineSessions() {
               <Skeleton height={48} />
             ) : (
               mine.map((s) => (
-                <Tooltip key={s.id} content={t("engine.resumeHint", { engine: label })}>
-                  <button
-                    type="button"
-                    className="engine__session"
-                    disabled={!ready || resuming !== undefined}
-                    onClick={() => void resume(s)}
-                  >
-                    <span className="engine__sessiontop">
-                      <span className="engine__sessiontitle">{s.title}</span>
-                      <span className="engine__sessiontime">{shortWhen(s.updated_at)}</span>
-                    </span>
-                    <span className="engine__sessioncwd">
-                      {resuming === s.id ? t("engine.resuming") : s.cwd.split("/").slice(-2).join("/")}
-                    </span>
-                  </button>
-                </Tooltip>
+                <button
+                  key={s.id}
+                  type="button"
+                  className="engine__session"
+                  disabled={resuming !== undefined}
+                  onClick={() => void resume(s)}
+                >
+                  <span className="engine__sessiontop">
+                    <span className="engine__sessiontitle">{s.title}</span>
+                    <span className="engine__sessiontime">{shortWhen(s.updated_at)}</span>
+                  </span>
+                  <span className="engine__sessioncwd">
+                    {resuming === s.id
+                      ? t("engine.resuming")
+                      : [s.app, s.cwd.split(/[\\/]/).slice(-2).join("/")].filter(Boolean).join(" · ")}
+                  </span>
+                </button>
               ))
             )}
           </div>
+        )}
+        {archived.length > 0 && (
+          <InboxSection
+            label={t("inbox.archived")}
+            count={archived.length}
+            foldKey={`engine:${engineId}:archived`}
+            reveal={archived.some((th) => th.id === threadId)}
+          >
+            {archived.map(row)}
+          </InboxSection>
         )}
       </div>
       {creating && <NewSession engineId={engineId} label={label} onClose={() => setCreating(false)} />}

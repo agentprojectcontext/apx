@@ -8,12 +8,11 @@ import { isChannelKind } from "../channels/kinds.ts";
 import { useChannels } from "../data/channels.ts";
 import { client } from "../data/client.ts";
 import { blobOf, projectEntries, projectInitial, projectTone, threadAgent } from "../data/identity.ts";
-import { rememberSidebar, setPrefs, usePrefs } from "../data/prefs.ts";
+import { setPrefs, usePrefs } from "../data/prefs.ts";
 import { loadRoutines, routinesLoaded, useRoutines } from "../data/routines.ts";
 import { type DataState, data, useData, useShownAgents } from "../data/state.ts";
 import { type T, useT } from "../i18n/index.ts";
 import { chatTitle } from "../inbox/chatTitle.ts";
-import { onlyFilter } from "../inbox/inboxFilter.ts";
 import { openAccount } from "../inbox/openAccount.ts";
 import { ThreadAvatar } from "../inbox/ThreadAvatar.tsx";
 import { KindTile as AppTile, kindOf } from "../surfaces/artifactKind.tsx";
@@ -79,11 +78,7 @@ function shortcutOf(kind: QuickKind, id: string, state: From): Shortcut | undefi
         label: e.label,
         icon: <SessionIcon engine={id} />,
         off: !e.installed,
-        open: () => {
-          rememberSidebar("engineOrder", id);
-          onlyFilter("engines", id);
-          go.inbox();
-        },
+        open: () => go.engine(id),
         here: (n) => n.view === "engine" && n.engineId === id,
       }
     );

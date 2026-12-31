@@ -43,15 +43,10 @@ export function ExternalSessionsNav({ rail }: { rail: boolean }) {
     ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
     setPrefs({ engineOrder: ids });
   };
-  // Picked, an engine narrows the Inbox to its sessions; its own screen (with the sessions on this computer) stays
-  // in the row's menu.
-  const open = (id: string) => {
-    rememberSidebar("engineOrder", id);
+  // Picked, an engine shows its own sessions, those on this computer too; the Inbox narrowed to it is in the menu.
+  const inInbox = (id: string) => {
     onlyFilter("engines", id);
     go.inbox();
-  };
-  const sessions = (id: string) => {
-    go.engine(id);
   };
   const row = (engine: EngineStatus) => (
     <SidebarNavRow
@@ -68,13 +63,13 @@ export function ExternalSessionsNav({ rail }: { rail: boolean }) {
         </>
       }
       active={(view === "engine" && engineId === engine.id) || (view === "inbox" && filtered === engine.id)}
-      onPick={() => open(engine.id)}
+      onPick={() => go.engine(engine.id)}
       order={order}
       onMove={move}
       items={[
-        { label: t("nav.open"), icon: <Icons.Inbox />, onSelect: () => open(engine.id) },
+        { label: t("nav.open"), icon: <Icons.Terminal />, onSelect: () => go.engine(engine.id) },
         quickItem("engine", engine.id),
-        { label: t("nav.engineSessions"), icon: <Icons.Terminal />, onSelect: () => sessions(engine.id) },
+        { label: t("nav.engineInbox"), icon: <Icons.Inbox />, onSelect: () => inInbox(engine.id) },
         { label: t("nav.engineSettings"), icon: <Icons.Settings />, onSelect: () => go.config("external") },
         {
           label: t("inbox.markAllRead"),

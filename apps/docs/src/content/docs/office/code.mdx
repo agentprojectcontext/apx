@@ -101,7 +101,8 @@ the history.
 If you use Claude Code or Codex, APX can host their sessions. You talk to the engine itself, with your own login and
 plan, and APX gives it its chat, panels, approvals and history.
 
-**External sessions** in the sidebar lists each coding CLI installed on this computer. Pick one:
+**External sessions** in the sidebar lists each coding CLI installed on this computer, and each one opens its own
+sessions, whoever started them. To see only its chats in the Inbox, choose **See in the Inbox** in its menu. Pick one:
 
 <Steps>
 
@@ -121,9 +122,25 @@ once. See [Writing while it works](/office/chat/#writing-while-it-works).
 
 ### Resuming your own sessions
 
-Below the sessions started in APX, **On this computer** lists the Claude Code and Codex sessions you already have on
-this machine (from `~/.claude` and `~/.codex`), with their folder. Click one to **go on with it here**: the engine
-picks up its own session, history included, and from then on it lives in APX too.
+Below the sessions started in APX, **On this computer** lists the ones you already have on this machine, with their
+folder: Claude Code's (from a terminal and from Claude Desktop, each marked), Codex's, and those of any ACP agent that
+can list them, such as OpenCode. The archived ones are at the end. Click one to read its conversation and go on with it:
+the engine picks up its own session, history included, and from then on it lives in APX too. What you say later in its
+own app also shows here when you open it.
+
+While the session is open in its app, the chat says so (**Open in Claude Desktop**). What you write goes to that window
+and the answer comes back to both places. Claude and Codex work this way; with the others, close the session in its
+terminal before going on with it here.
+
+What APX can't reach: Claude Desktop's **Chat** and **Cowork** tabs, and chats started in Antigravity, which keep no
+list other programs can read. Claude Desktop's **Code** tab works.
+
+### Writing to one of your sessions through an agent
+
+Ask Home, or an agent in one of your chats, in your own words: "tell the Claude Desktop session about the shop to run
+the tests". It finds the session by its app, title or folder and writes in that same conversation, signed with its own
+name, never as you. You read both sides in **External sessions**. If an agent opened the session itself, it writes
+through the session it already has.
 
 ### Sessions your agent starts
 

@@ -320,6 +320,7 @@ export const es: Record<Key, string> = {
   startedBy: "Iniciada por {name}",
   noLocalProjects: "Todavía no hay proyectos con carpeta en tu computadora.",
   noSessions: "Todavía no hay sesiones.",
+  moreSessions: "Ver {n} más",
   connectEngine: "Conectar una CLI",
   connectEngineHow: "Las CLIs se configuran en APX desde tu computadora: Config › Sesiones externas.",
   otherEngines: "Gemini CLI · OpenCode · cualquier agente ACP",

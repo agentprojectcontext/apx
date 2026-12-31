@@ -158,7 +158,7 @@ export function channelName(type: string): string {
 
 /** An outside engine's product name ("Claude Code"); unknown ones keep their id. */
 export function engineName(engine: string): string {
-  return ENGINE_NAMES[engine] ?? engine;
+  return ENGINE_NAMES[engine] ?? engine.replace(/^acp:/, "");
 }
 
 /** A contact's chat: who is on the other side and on which app ("telegram"), never the answering agent's face. */

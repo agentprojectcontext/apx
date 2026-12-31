@@ -11,6 +11,8 @@ import { createPermissions } from "../engine/permissions.ts";
 import { unauthorized } from "../errors.ts";
 import { cachedCatalog } from "../models/catalog.ts";
 import { modelSettings } from "../models/choice.ts";
+import type { Outside } from "../outside/index.ts";
+import { throughOpenSession } from "../outside/turn.ts";
 import type { Llm } from "../providers/llm.ts";
 import { mediaData } from "../services/uploads.ts";
 import { harnessDir, harnessRoots } from "../tools/folders.ts";
@@ -54,6 +56,8 @@ export function createHarnesses(deps: {
   home: string;
   /** How a child process reaches this core's tool gate (the MCP proxy command, minus the token). */
   mcpProxy: () => { command: string; args: string[]; env: Record<string, string> };
+  /** The owner's own programs: a session one of them has open is messaged there. */
+  outside: Outside;
   overrides?: Partial<Record<HarnessId, Harness>>;
   /** Waits before the native loop asks its model list again (default in native.ts). */
   stepPatienceMs?: readonly number[] | undefined;
@@ -145,7 +149,8 @@ export function createHarnesses(deps: {
   }
 
   return {
-    get: (id: HarnessId): Harness => registry[id],
+    get: (id: HarnessId): Harness =>
+      id === "native" ? registry.native : throughOpenSession(registry[id], deps.outside, store),
     defaultId,
     async status(refresh = false): Promise<EngineStatus[]> {
       if (refresh || !cache || Date.now() - cache.at > STATUS_CACHE_MS) {

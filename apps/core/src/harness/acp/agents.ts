@@ -107,25 +107,24 @@ function modelsOf(r: NewSessionResult): { models: AcpModel[]; current: string | 
   };
 }
 
-/**
- * Starts the agent, says hello and opens (or loads) a session in `cwd`. Updates and the agent's requests go to the
- * given handlers from the start, so nothing the agent says during setup is lost.
- */
-export async function openSession(
+type StartOptions = {
+  binary: string;
+  cwd: string;
+  /** The APX agent it runs for: its commands carry it as APX_AGENT, as ours do. */
+  apxAgent?: string | undefined;
+  /** Stops the setup too: a canceled turn does not wait for the agent to start. */
+  signal?: AbortSignal | undefined;
+  onUpdate?(update: Record<string, unknown>): void;
+  onRequest?: RequestHandler;
+};
+
+type Initialized = { agentCapabilities?: { loadSession?: boolean; sessionCapabilities?: { list?: unknown } } };
+
+/** Starts the agent and says hello; `close` stops it, and it is stopped already when the hello fails. */
+export async function startAgent(
   agent: AcpAgent,
-  o: {
-    binary: string;
-    cwd: string;
-    /** The APX agent it runs for: its commands carry it as APX_AGENT, as ours do. */
-    apxAgent?: string | undefined;
-    mcpServers?: Array<{ name: string; command: string; args: string[]; env: Array<{ name: string; value: string }> }>;
-    resume?: string | undefined;
-    /** Stops the setup too: a canceled turn does not wait for the agent to start. */
-    signal?: AbortSignal | undefined;
-    onUpdate?(update: Record<string, unknown>): void;
-    onRequest?: RequestHandler;
-  },
-): Promise<AcpSession> {
+  o: StartOptions,
+): Promise<{ rpc: Rpc; init: Initialized; close(): Promise<void> }> {
   const child = spawn(o.binary, agent.args, {
     cwd: o.cwd,
     env: { ...childEnv(), ...agent.env, ...(o.apxAgent ? { APX_AGENT: o.apxAgent } : {}) },
@@ -151,8 +150,12 @@ export async function openSession(
   const stop = () => void close();
   o.signal?.addEventListener("abort", stop, { once: true });
   if (o.signal?.aborted) void close();
+  const end = () => {
+    o.signal?.removeEventListener("abort", stop);
+    return close();
+  };
   try {
-    const init = await rpc.request<{ agentCapabilities?: { loadSession?: boolean } }>(
+    const init = await rpc.request<Initialized>(
       "initialize",
       // The agent works with its own files and terminal; what it wants to change comes to us as permissions.
       {
@@ -161,6 +164,28 @@ export async function openSession(
       },
       INIT_MS,
     );
+    return { rpc, init, close: end };
+  } catch (err) {
+    await end();
+    throw err;
+  }
+}
+
+/**
+ * Starts the agent and opens (or loads) a session in `cwd`. Updates and the agent's requests go to the given handlers
+ * from the start, so nothing the agent says during setup is lost.
+ */
+export async function openSession(
+  agent: AcpAgent,
+  o: StartOptions & {
+    mcpServers?: Array<{ name: string; command: string; args: string[]; env: Array<{ name: string; value: string }> }>;
+    resume?: string | undefined;
+    /** No new session when that one cannot be loaded. */
+    onlyResume?: boolean | undefined;
+  },
+): Promise<AcpSession> {
+  const { rpc, init, close } = await startAgent(agent, o);
+  try {
     const params = { cwd: o.cwd, mcpServers: o.mcpServers ?? [] };
     let r: NewSessionResult;
     const open = async (): Promise<NewSessionResult> => {
@@ -172,10 +197,12 @@ export async function openSession(
             SESSION_MS,
           );
           return { ...res, sessionId: o.resume };
-        } catch {
+        } catch (err) {
+          if (o.onlyResume) throw err;
           // A session the agent no longer has: a new one.
         }
       }
+      if (o.onlyResume) throw new Error(`${agent.label} cannot go on with that session`);
       return rpc.request<NewSessionResult>("session/new", params, SESSION_MS);
     };
     try {
@@ -205,13 +232,9 @@ export async function openSession(
           return false;
         }
       },
-      close() {
-        o.signal?.removeEventListener("abort", stop);
-        return close();
-      },
+      close,
     };
   } catch (err) {
-    o.signal?.removeEventListener("abort", stop);
     await close();
     throw err;
   }

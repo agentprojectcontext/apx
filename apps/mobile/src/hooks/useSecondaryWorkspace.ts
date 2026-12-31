@@ -7,7 +7,6 @@ import type {
   Agent,
   Channel,
   Engine,
-  NativeSession,
   Notice,
   Pairing,
   PendingInput,
@@ -65,16 +64,6 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
       get<Workspace["disk"]>("storage.status", {}),
       get<{ profile: Account | null }>("account.get", {}),
     ]);
-    let native: Array<[string, NativeSession[] | undefined]> | undefined;
-    if (engines?.engines) {
-      const installed = engines.engines.filter((engine) => engine.installed && ["claude", "codex"].includes(engine.id));
-      const lists = await Promise.all(
-        installed.map((engine) =>
-          get<{ sessions: NativeSession[] }>("sessions.native", { engine: engine.id, limit: 100 }),
-        ),
-      );
-      native = installed.map((engine, i) => [engine.id, lists[i]?.sessions]);
-    }
     // Recovery can overlap an older workspace load that still carries a settled input.
     setData((d) =>
       revision !== latest.current
@@ -91,9 +80,6 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
             inputs: pending?.inputs ?? d.inputs,
             routines: routines?.routines ?? d.routines,
             engines: engines?.engines ?? d.engines,
-            sessions: native
-              ? Object.fromEntries(native.map(([id, list]) => [id, list ?? d.sessions[id] ?? []]))
-              : d.sessions,
             jobs: jobs ?? d.jobs,
             owner: owner?.name ?? d.owner,
             channels: channels?.channels ?? d.channels,

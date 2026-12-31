@@ -103,7 +103,9 @@ cambios aparte (stash), deshacer el último commit, cambiar de rama y leer el hi
 Si usás Claude Code o Codex, APX puede alojar sus sesiones. Hablás con el motor en persona, con tu propio login y tu
 plan, y APX le da su chat, sus paneles, sus aprobaciones y su historial.
 
-**Sesiones externas** en la barra lateral lista cada CLI de código instalada en esta computadora. Elegí una:
+**Sesiones externas** en la barra lateral lista cada CLI de código instalada en esta computadora, y cada una abre sus
+propias sesiones, las haya empezado quien las haya empezado. Para ver sólo sus chats en el Inbox, elegí **Ver en el
+Inbox** en su menú. Elegí una:
 
 <Steps>
 
@@ -123,9 +125,25 @@ momento. Mirá [Escribir mientras trabaja](/es/office/chat/#escribir-mientras-tr
 
 ### Retomar tus propias sesiones
 
-Debajo de las sesiones empezadas en APX, **En esta computadora** lista las sesiones de Claude Code y Codex que ya
-tenés en esta máquina (de `~/.claude` y `~/.codex`), con su carpeta. Tocá una para **seguirla acá**: el motor retoma
-su propia sesión, con historial y todo, y desde ahí vive también en APX.
+Debajo de las sesiones empezadas en APX, **En esta computadora** lista las que ya tenés en esta máquina, con su
+carpeta: las de Claude Code (de una terminal y de Claude Desktop, cada una marcada), las de Codex y las de cualquier
+agente ACP que sepa listarlas, como OpenCode. Las archivadas están al final. Tocá una para leer su charla y seguirla:
+el motor retoma su propia sesión, con historial y todo, y desde ahí vive también en APX. Lo que digas después en su
+propia app también aparece acá cuando la abrís.
+
+Mientras la sesión está abierta en su app, el chat lo dice (**Abierta en Claude Desktop**). Lo que escribís le llega a
+esa ventana y la respuesta queda en los dos lados. Claude y Codex funcionan así; con los demás, cerrá la sesión en su
+terminal antes de seguirla acá.
+
+A lo que APX no llega: las pestañas **Chat** y **Cowork** de Claude Desktop, y los chats empezados en Antigravity, que
+no tienen una lista que otros programas puedan leer. La pestaña **Code** de Claude Desktop sí funciona.
+
+### Escribirle a una de tus sesiones por medio de un agente
+
+Pedíselo a Home, o a un agente en uno de tus chats, con tus palabras: "decile a la sesión de Claude Desktop de la tienda
+que corra las pruebas". Encuentra la sesión por su app, su título o su carpeta y escribe en esa misma charla, firmado
+con su nombre, nunca como vos. Los dos lados se leen en **Sesiones externas**. Si la sesión la abrió el propio agente,
+le escribe por la que ya tiene.
 
 ### Sesiones que abre tu agente
 

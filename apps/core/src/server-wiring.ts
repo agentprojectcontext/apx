@@ -39,6 +39,7 @@ import { refProblem } from "./models/choice.ts";
 import type { NodeBroker } from "./nodes/broker.ts";
 import type { HeadlessBrowser } from "./nodes/headless-browser.ts";
 import type { WidgetPages } from "./nodes/widget-pages.ts";
+import type { Outside } from "./outside/index.ts";
 import type { OwnTools } from "./own-tools.ts";
 import { findProgram } from "./programs.ts";
 import { accessHandlers } from "./rpc/access.ts";
@@ -263,13 +264,14 @@ export function builtinTools(
   vm?: Computer,
   signIn?: SignIn,
   fileReader?: import("./services/file-reader.ts").FileReaderOptions,
+  outside?: Outside,
 ): Tool[] {
   const tools = [
-    ...agentTools(store),
+    ...agentTools(store, outside),
     workflowTool(store),
     ...agentSetTools(store),
     ...chatTools(store),
-    ...externalSessionTools(store),
+    ...externalSessionTools(store, outside),
     ...browserTools(store, home, () => appPorts(port()), vm, signIn),
     ...surfaceTools(store, home),
     ...ownerTools(store),
@@ -377,6 +379,8 @@ type HandlerDeps = {
   desktopInstaller: Parameters<typeof desktopInstallHandlers>[0];
   /** Where Claude Code and Codex keep the owner's own sessions. */
   native: Parameters<typeof sessionHandlers>[1];
+  /** The owner's other programs that keep sessions here. */
+  outside: Outside;
   /** Other agent apps' folders that get APX's skills for them. */
   runtimeHomes: Parameters<typeof resourceHandlers>[0]["runtimeHomes"];
   updates: Updates;
@@ -606,7 +610,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...gitHandlers(d.store, d.upkeep),
     ...terminalHandlers(d.store, d.terminals, d.app.home),
     ...hermesHandlers(d.store, d.internal),
-    ...sessionHandlers(d.store, d.native, {
+    ...sessionHandlers(d.store, d.native, d.outside, {
       home: d.app.home,
       apc: d.apc,
       ask: (agent, about, system, user) => d.upkeep.study(agent, system, user, about),

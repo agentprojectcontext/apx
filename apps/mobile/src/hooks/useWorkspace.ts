@@ -267,7 +267,7 @@ export type Health = {
 };
 export type FileEntry = { name: string; path: string; kind: "dir" | "file"; bytes?: number };
 export type Engine = { id: string; label: string; installed: boolean; logged_in: boolean; detail?: string };
-export type NativeSession = { id: string; title: string; cwd: string; updated_at: string };
+export type NativeSession = { id: string; title: string; cwd: string; updated_at: string; app?: string };
 /** Who is signed in: only what the phone shows of them. */
 export type Account = { name: string; photo: string; handle: string };
 export type Workspace = {
@@ -487,11 +487,14 @@ export function useWorkspace(creds: Creds) {
       } catch {
         /* Read state can wait for the next sync. */
       }
-      return rpc<{ thread: Thread; messages: import("../protocol").Message[]; runs: unknown[] }>(
+      const read = await rpc<{ thread: Thread; messages: import("../protocol").Message[]; runs: unknown[] }>(
         client,
         "threads.get",
         { thread: threadId },
       );
+      // An engine's chat: what was said since in its own program comes in as new messages.
+      if (read.thread.engine) void rpc(client, "sessions.refresh", { thread: threadId }).catch(() => undefined);
+      return read;
     },
     [client],
   );
@@ -837,6 +840,17 @@ export function useWorkspace(creds: Creds) {
     [client],
   );
 
+  /** Reads an engine's own sessions on the computer: only when they are looked at, since some start their program. */
+  const loadSessions = useCallback(
+    async (engine: string) => {
+      const found = await rpc<{ sessions: NativeSession[] }>(client, "sessions.native", { engine, limit: 100 }).catch(
+        () => undefined,
+      );
+      if (found) setData((d) => ({ ...d, sessions: { ...d.sessions, [engine]: found.sessions } }));
+    },
+    [client],
+  );
+
   const resumeSession = useCallback(
     async (engine: string, id: string) => {
       const thread = await rpc<Thread>(client, "sessions.resume", { engine, id });
@@ -923,6 +937,7 @@ export function useWorkspace(creds: Creds) {
     createChat,
     newSession,
     makeChat,
+    loadSessions,
     resumeSession,
   };
 }

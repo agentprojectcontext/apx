@@ -146,7 +146,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "engine.projectHint": "Elegí un proyecto con carpeta: la sesión trabaja ahí.",
   "engine.direct": "Directo",
   "engine.onMac": "En esta computadora",
-  "engine.resumeHint": "Seguila acá: {engine} retoma su propia sesión",
+  "engine.openIn": "Abierta en {app}: lo que escribas acá le llega ahí",
   "engine.resuming": "Abriendo…",
   "engine.newTitle": "Sesión de {engine}",
   "engine.startedBy": "Iniciada por {name}",

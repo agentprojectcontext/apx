@@ -9,6 +9,7 @@ import { CONTACT_CONSULT } from "../domain/runs.ts";
 import { callTool, inputOrEnd, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import type { Harness } from "../harness/index.ts";
 import type { NativeHomes } from "../import/native-sessions.ts";
+import type { Outside } from "../outside/index.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { hasUntrusted, UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
@@ -266,7 +267,9 @@ test("an agent, an outside app, a contact or a Flow cannot call it", async () =>
   const model = new ApxClient({ url: env.core.url, actor: "agent" });
   await assert.rejects(model.call("sessions.promote", { thread: sub.id }), /is reserved to the owner/);
   // The handler refuses too, should a caller ever reach it as human.
-  const handler = sessionHandlers(env.core.store, {} as NativeHomes, {} as SessionDeps)["sessions.promote"];
+  const handler = sessionHandlers(env.core.store, {} as NativeHomes, {} as Outside, {} as SessionDeps)[
+    "sessions.promote"
+  ];
   const base = { transport: "internal", role: "operator", actor: "human", session: undefined } as const;
   const log = { info() {}, warn() {}, error() {}, debug() {} } as unknown as CallContext["log"];
   const callers: Array<Partial<CallContext>> = [

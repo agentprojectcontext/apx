@@ -237,6 +237,8 @@ contact's chat are an instruction to the agent (`<owner_instruction>`), answered
 
 <a id="d-023"></a>
 ## D-023 — 2026-10-02 — An engine session is the engine itself, with the owner's own Claude Code settings
+*Amended by [D-366](#d-366): any engine's own sessions are listed, and one open in its program is messaged there.*
+
 External sessions (Sessions › Claude Code, Codex, an ACP agent) were an agent (the super-agent) running on that
 engine, so the owner talked to Roby, not to the engine. A thread can now be an engine session (`Thread.engine`): a
 code thread in a project's folder where the engine keeps its own prompt (Claude Code's preset with a one-line APX
@@ -9361,6 +9363,7 @@ Docs impact: updated office/chat and devices/phone in English and Spanish.
 
 <a id="d-362"></a>
 ## D-362 — 2026-12-30 — Sessions message each other, whatever the owner's words
+*Amended by [D-366](#d-366): APX also writes first to a session that runs outside it.*
 *Amended by [D-365](#d-365): the same reading, not a phrase list, now decides on work apart.*
 
 Amends D-313. A message from Home or Claude Code to another session needed the owner's current message to match a list
@@ -9487,3 +9490,35 @@ replaces failed on the owner's own words.
 
 Docs impact: updated concepts/hats, office/chat and office/tasks in English and Spanish, the `apx-hats`
 skill and rules/PROMPT_SIZE.md.
+
+<a id="d-366"></a>
+## D-366 — 2026-12-31 — The owner's sessions in other programs are read and written to from APX
+
+Amends D-023 and D-362. The owner asked an agent to write to a session of Claude Desktop and it had no way to; picking an
+engine under External sessions only narrowed the Inbox, so their own sessions there were out of sight.
+
+- **One interface for every program** (`apps/core/src/outside/`): what it is called, its sessions, their turns, and, if
+  it can be known, whether somebody has one open and how to message it. Claude and Codex read their own files; any ACP
+  agent, also one the owner adds, answers `session/list` and `session/load`. Tools, methods and screens ask the
+  interface and name no program.
+- **An outside session becomes a chat** the first time it is opened or written to, on its own conversation
+  (`bringSession`). What is said later in the program is added when the chat is looked at or messaged
+  (`sessions.refresh`), so the owner reads both sides here.
+- **Open there, it is messaged there.** Two processes on one conversation lose each other's words. While a program has
+  the session open, the turn hands it the message and waits for its answer in the program's own transcript
+  (`throughOpenSession`): Claude through `SendMessage` to the session's address, from a short session of the smallest
+  model whose text and destination APX sets in a hook; Codex through `codex queue`. Closed, the engine resumes it.
+- **That conversation or none.** A chat brought in never falls back to a new session when its own cannot be loaded.
+- **Signed.** The message says which agent wrote it and that APX passes the answer on; the owner's own words in the chat
+  say they come from it. Nothing is ever typed into another program's window.
+- **Who may.** Home, and an owner's open session whose agent may act outside, as with chats of other projects.
+- **A session delegated from another chat** is written to from the chat that opened it, which is where it answers.
+
+Not reachable: Claude Desktop's Chat and Cowork, and Antigravity's chats started outside APX. They offer other programs
+no list and no way in. Rejected: driving their windows (it takes the owner's screen, and types as the owner); resuming
+an open session in a second process.
+
+A result Claude Code gives for a command cut in an earlier turn is no longer taken as the answer: the turn ended with no
+message while the real answer came right after.
+
+Docs impact: updated office/code, office/secretary and concepts/conversations in English and Spanish.

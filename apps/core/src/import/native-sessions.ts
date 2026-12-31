@@ -15,8 +15,10 @@ export type NativeSession = {
   cwd: string;
   updated_at: string;
   file: string;
+  /** What started it, as Claude Code notes it ("claude-desktop", "cli"). */
+  entrypoint?: string | undefined;
 };
-export type NativeTurn = { role: "user" | "assistant"; text: string };
+export type NativeTurn = { role: "user" | "assistant"; text: string; at?: string | undefined };
 export type NativeHomes = { claude: string; codex: string };
 
 /** How APX frames an agent's turn ("[context: …]", "[contexto: …]"): such a session is APX's own, not the owner's. */
@@ -138,8 +140,10 @@ function claudeSessionCached(f: Found): NativeSession | undefined {
 function claudeSession(file: string, mtime: number): NativeSession | undefined {
   let cwd = "";
   let first = "";
+  let entrypoint: string | undefined;
   for (const o of jsonLines(readSlice(file, "start", HEAD_BYTES))) {
     if (!cwd && typeof o.cwd === "string") cwd = o.cwd;
+    if (!entrypoint && typeof o.entrypoint === "string") entrypoint = o.entrypoint;
     if (!first && o.type === "user" && !o.isMeta && !o.isSidechain)
       first = textOf((o.message as { content?: unknown } | undefined)?.content);
     if (cwd && first) break;
@@ -156,6 +160,7 @@ function claudeSession(file: string, mtime: number): NativeSession | undefined {
     cwd,
     updated_at: new Date(mtime).toISOString(),
     file,
+    ...(entrypoint ? { entrypoint } : {}),
   };
 }
 
@@ -214,27 +219,39 @@ export function nativeSessions(homes: NativeHomes, engine: NativeEngine, limit: 
   return found.flatMap((f) => codexSession(f.file, f.mtime, names) ?? []).slice(0, limit);
 }
 
-/** One session by id, wherever it is among the newest `scan`. */
-export function nativeSession(homes: NativeHomes, engine: NativeEngine, id: string): NativeSession | undefined {
-  return nativeSessions(homes, engine, 1000).find((s) => s.id === id);
+/** A Codex session's file by its id, which its name carries; APX's own runs too. */
+export function sessionPath(homes: NativeHomes, id: string): string | undefined {
+  return files(path.join(homes.codex, "sessions"), 3, (n) => n.startsWith("rollout-") && n.endsWith(`-${id}.jsonl`))[0]
+    ?.file;
 }
 
-/** What was said in a session, owner and engine, text only (tool calls and their output left out). */
+/** The end of a long transcript is read first, and more of it only while the turns asked for are not all there. */
+const TURNS_BYTES = 2 * 1024 * 1024;
+
+/** The last `max` turns of a session, owner and engine, text only (tool calls and their output left out). */
 export function nativeTranscript(s: NativeSession, max: number): NativeTurn[] {
+  const size = fs.statSync(s.file, { throwIfNoEntry: false })?.size;
+  if (size === undefined || s.file.endsWith(".zst")) return turnsIn(s.engine, sessionText(s.file) ?? "").slice(-max);
+  for (let bytes = TURNS_BYTES; ; bytes *= 4) {
+    const turns = turnsIn(s.engine, readSlice(s.file, "end", bytes));
+    if (turns.length >= max || bytes >= size) return turns.slice(-max);
+  }
+}
+
+function turnsIn(engine: NativeEngine, text: string): NativeTurn[] {
   const turns: NativeTurn[] = [];
-  const text = sessionText(s.file);
-  if (text === undefined) return [];
   for (const o of jsonLines(text)) {
-    if (s.engine === "claude") {
+    const at = typeof o.timestamp === "string" ? { at: o.timestamp } : {};
+    if (engine === "claude") {
       if (o.isSidechain || o.isMeta) continue;
       const content = (o.message as { content?: unknown } | undefined)?.content;
       if (o.type !== "user" && o.type !== "assistant") continue;
       const t = textOf(content);
-      if (t) turns.push({ role: o.type, text: t });
+      if (t) turns.push({ role: o.type, text: t, ...at });
     } else {
       const m = codexMessage(o);
-      if (m) turns.push(m);
+      if (m) turns.push({ ...m, ...at });
     }
   }
-  return turns.slice(-max);
+  return turns;
 }

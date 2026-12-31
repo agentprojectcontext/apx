@@ -123,6 +123,11 @@ button.chatprocesses {
   cursor: pointer;
 }
 
+/* Nothing above them: no line. */
+.engine__native:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
 /* An engine's sessions on this Mac, below those started in APX. */
 .engine__native {
   margin-top: 12px;

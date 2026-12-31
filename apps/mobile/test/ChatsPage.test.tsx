@@ -357,7 +357,7 @@ test("holding a tab marks only that tab's chats read", async () => {
 });
 
 test("the engines' sessions are a tab of Chats, and the lists come back as they were", async () => {
-  const sessions = { create: jest.fn(), resume: jest.fn() };
+  const sessions = { create: jest.fn(), load: jest.fn(async () => {}), resume: jest.fn() };
   const without = await mount();
   expect(without.queryByRole("tab", { name: t("navSessions") })).toBeNull();
   await without.unmount();
@@ -401,7 +401,7 @@ test("a list that is not open says what waits in it", async () => {
 });
 
 test("the top buttons are the page's own, and the menu's search opens in the first list", async () => {
-  const ui = await mount({ sessions: { create: jest.fn(), resume: jest.fn() } });
+  const ui = await mount({ sessions: { create: jest.fn(), load: jest.fn(async () => {}), resume: jest.fn() } });
   await showTab(ui, t("navSessions"));
   expect(ui.queryByRole("button", { name: t("searchChats") })).toBeNull();
   await ui.rerender(<ChatsPage {...ui.props} find={1} />);
@@ -424,7 +424,10 @@ test("a session that is a task's work carries the tasks icon", async () => {
     { ...session, id: "of_task", title: "Launch code", kind: "a2a", parent_id: "task_chat_a" },
     { ...session, id: "loose", title: "Loose code" },
   );
-  const ui = await mount({ data, sessions: { create: jest.fn(), resume: jest.fn() } } as never);
+  const ui = await mount({
+    data,
+    sessions: { create: jest.fn(), load: jest.fn(async () => {}), resume: jest.fn() },
+  } as never);
   await showTab(ui, t("navSessions"));
   const row = (name: RegExp) => within(ui.getByRole("button", { name }));
   expect(row(/Launch code/).getByTestId("task-mark")).toBeVisible();
@@ -446,4 +449,32 @@ test("open tasks have their own tab, which says when one waits, and a tap opens 
   expect(ui.queryByText("Sent")).toBeNull();
   await act(async () => fireEvent.press(ui.getByText("Paint it")));
   expect(openTask).toHaveBeenCalledWith("Paint it");
+});
+
+test("every engine on the computer lists its own sessions, and the rest open with See more", async () => {
+  const data = inboxFixtures();
+  data.engines = [
+    { id: "acp:shelf", label: "Shelf Coder", installed: true, logged_in: true },
+    { id: "acp:gone", label: "Not here", installed: false, logged_in: false },
+  ];
+  data.sessions = {
+    "acp:shelf": Array.from({ length: 7 }, (_, i) => ({
+      id: `s${i}`,
+      title: `Shelf ${i}`,
+      cwd: "/work/acme",
+      updated_at: "2026-10-02T10:00:00.000Z",
+      app: "Shelf Desktop",
+    })),
+  };
+  const sessions = { create: jest.fn(), load: jest.fn(async () => {}), resume: jest.fn(async () => data.threads[0]) };
+  const ui = await mount({ data, sessions: sessions as never });
+  await showTab(ui, t("navSessions"));
+  expect(ui.getByText("Shelf Coder")).toBeVisible();
+  expect(ui.queryByText("Not here")).toBeNull();
+  expect(sessions.load).toHaveBeenCalledWith("acp:shelf");
+  expect(ui.getAllByText("Shelf Desktop · acme")).toHaveLength(5);
+  await fireEvent.press(ui.getByText(t("moreSessions", { n: 2 })));
+  await fireEvent.press(ui.getByRole("button", { name: /Shelf 6/ }));
+  expect(sessions.resume).toHaveBeenCalledWith("acp:shelf", "s6");
+  await ui.unmount();
 });

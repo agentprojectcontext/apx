@@ -224,6 +224,9 @@ export const AgentEvent = lazy(() => import("./chat/AgentEvent.tsx").then((m) =>
 export const TaskDescription = lazy(() =>
   import("./chat/TaskDescription.tsx").then((m) => ({ default: m.TaskDescription })),
 );
+export const OpenElsewhere = lazy(() =>
+  import("./engines/OpenElsewhere.tsx").then((m) => ({ default: m.OpenElsewhere })),
+);
 export const EngineSessions = lazy(() =>
   import("./engines/EngineSessions.tsx").then((m) => ({ default: m.EngineSessions })),
 );

@@ -134,6 +134,7 @@ type StartCoreOptions = {
   /** Known port for browser fixtures whose origin must be allowed before the core starts. */
   port?: number;
   harnesses?: Partial<Record<Harness["id"], Harness>>;
+  outside?: CoreOptions["outside"];
   extraTools?: Tool[];
   fileReader?: import("../services/file-reader.ts").FileReaderOptions;
   /** Lets the scripted model also answer auxiliary calls (titles, summaries); off by default. */
@@ -244,6 +245,7 @@ export async function startCore(opts: StartCoreOptions) {
       llm: opts.means ? withReader(opts.llm, opts.means) : opts.llm,
       ffmpeg: opts.ffmpeg,
       ...(opts.harnesses ? { harnesses: opts.harnesses } : {}),
+      ...(opts.outside ? { outside: opts.outside } : {}),
       ...(opts.extraTools ? { extraTools: opts.extraTools } : {}),
       ...(opts.fileReader ? { fileReader: opts.fileReader } : {}),
       ...(opts.channelAdapters ? { channelAdapters: opts.channelAdapters } : {}),

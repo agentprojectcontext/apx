@@ -1075,6 +1075,7 @@ async function runEngine(
     ...t.io(),
     models: engine.refs,
     sessionId: resumed,
+    sameSession: store.threads.context(t.thread.id).brought === true,
     input: t.input,
   });
   if (outcome.sessionUsage) {

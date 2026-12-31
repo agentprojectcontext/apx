@@ -75,6 +75,7 @@ export function acpHarness(opts: {
         binary,
         cwd: opts.cwd(io),
         resume: io.sessionId,
+        onlyResume: io.sameSession,
         signal: io.signal,
         mcpServers: [
           {

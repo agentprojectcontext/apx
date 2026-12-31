@@ -59,18 +59,37 @@ test("a project's text file opens as code with line numbers, is edited and saved
   fs.rmSync(path.join(repo, "price.ts"));
 });
 
-test("the owner's Claude Code and Codex sessions are listed", async ({ page }) => {
+for (const [where, size] of [
+  ["computer", { width: 1280, height: 800 }],
+  ["phone", { width: 390, height: 844 }],
+] as const)
+  test(`an engine opens its own sessions and their conversation, on a ${where}`, async ({ page }, info) => {
+    await page.setViewportSize(size);
+    await open(page);
+    const pick = async (engine: string) => {
+      const list = await openSection(page, "Sesiones externas");
+      await list.getByRole("group", { name: engine, exact: true }).locator(".apx-nav").click();
+    };
+    await pick("Codex");
+    await expect(page.getByText("Add a footer")).toBeVisible();
+    await pick("Claude Code");
+    const session = page.getByRole("button", { name: /Refactor the cart module/ }).first();
+    await expect(session).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`sessions-${where}.png`) });
+    await session.click();
+    await expect(page.locator(".transcript")).toContainText("Refactor the cart module");
+    // Its answer is signed by the engine, not by the agent that keeps the chat.
+    await expect(page.locator(".apx-msgmeta").first()).toContainText("Claude Code");
+    await page.screenshot({ path: info.outputPath(`conversation-${where}.png`) });
+  });
+
+test("an engine's menu narrows the Inbox to its chats", async ({ page }) => {
   await open(page);
-  // A row narrows the Inbox; the sessions on this computer are the row's "All sessions".
-  const sessions = async (engine: string) => {
-    const list = await openSection(page, "Sesiones externas");
-    await list.getByRole("group", { name: engine, exact: true }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Todas las sesiones" }).click();
-  };
-  await sessions("Claude Code");
-  await expect(page.getByText("Refactor the cart module")).toBeVisible();
-  await sessions("Codex");
-  await expect(page.getByText("Add a footer")).toBeVisible();
+  const list = await openSection(page, "Sesiones externas");
+  await list.getByRole("group", { name: "Codex", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Ver en el Inbox" }).click();
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Limpiar" })).toBeVisible();
 });
 
 test("a plain folder becomes a project from the sidebar and opens", async ({ page }) => {

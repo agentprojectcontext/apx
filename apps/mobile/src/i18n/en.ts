@@ -314,6 +314,7 @@ export const en = {
   startedBy: "Started by {name}",
   noLocalProjects: "No project with a folder on your computer yet.",
   noSessions: "No sessions yet.",
+  moreSessions: "See {n} more",
   connectEngine: "Connect a CLI",
   connectEngineHow: "CLIs are set up in APX on your computer: Settings › External sessions.",
   otherEngines: "Gemini CLI · OpenCode · any ACP agent",

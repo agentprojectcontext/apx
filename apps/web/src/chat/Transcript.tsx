@@ -431,7 +431,8 @@ const TranscriptRow = memo(function TranscriptRow({
             showPlan={showPlan}
             hideRestart={hideRestart}
             // Only the engine's answers are its own: the task its caller sent is the caller's words.
-            engine={msg.run_id ? engine : undefined}
+            // Its answers: from a run here, or read from its own program. Its caller's task names no model.
+            engine={msg.run_id || msg.model ? engine : undefined}
             actions={<Regenerate thread={thread} message={msg} from={asker} messages={messages} />}
           />
         </Suspense>

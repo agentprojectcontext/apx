@@ -16,10 +16,13 @@ import { budgetLeft } from "../engine/breaker.ts";
 import { sessionOf } from "../engine/delegation.ts";
 import { hatsFor } from "../engine/hats.ts";
 import { engineLabel } from "../harness/labels.ts";
+import { findSessions } from "../outside/find.ts";
+import type { Outside } from "../outside/index.ts";
 import { isInside } from "../paths.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
 import { homeProjectSession, homeSessionConfirm, whoWorks } from "./external-sessions.ts";
 import { briefTitle } from "./home-work.ts";
+import { reachesOutside } from "./reach-outside.ts";
 import { cap, fromTeam } from "./result.ts";
 import { defineTool, type Tool, type ToolContext, ToolFailed } from "./types.ts";
 
@@ -42,7 +45,7 @@ export function midPlan(store: Store, taskId: string | undefined, agentId: strin
   return "not asked: you do this task's work yourself; a worker of your own may help with it. Finish your plan's steps; hand a separable piece for someone else as a subtask (task_create with parent); it comes back to you. A reviewer, if the change needs one, once the rest of the plan is done.";
 }
 
-export function agentTools(store: Store): Tool[] {
+export function agentTools(store: Store, outside?: Outside): Tool[] {
   return [
     defineTool({
       name: "list_agents",
@@ -283,12 +286,34 @@ export function agentTools(store: Store): Tool[] {
     defineTool({
       name: "list_sessions",
       description:
-        "List sessions opened here. With project: the chats you can message with continue_session, newest first (from Home, archived ones too).",
-      args: z.object({ project: z.string().min(1).max(500).optional().describe('name or ID; "all": every project') }),
+        "List sessions opened here. With project: the chats you can message with continue_session, newest first (from Home, archived ones too). With app: those another program keeps here (Claude Desktop, Codex…).",
+      args: z.object({
+        project: z.string().min(1).max(500).optional().describe('name or ID; "all": every project'),
+        app: z.string().min(1).max(80).optional().describe('as the owner calls it, or "all"'),
+        query: z.string().max(200).optional().describe("with app: in title or folder"),
+      }),
       effect: "none",
-      deadlineMs: 5_000,
+      // A program that must be started to say its sessions takes a few seconds.
+      deadlineMs: 45_000,
       title: () => "Looked up sessions",
       async run(a, ctx) {
+        if (a.app) {
+          if (!outside || !reachesOutside(store, ctx)) return "Other programs' sessions cannot be reached from here.";
+          const found = await findSessions(store, outside, { app: a.app, query: a.query, limit: 25 });
+          if (!found) {
+            const here = outside.engines().map((e) => engineLabel(store, e));
+            return `No program "${a.app}" with sessions APX can reach. It knows: ${here.join(", ")}.`;
+          }
+          const rows = found.map((s) => ({
+            // One APX opened, delegated or brought in goes by its chat here.
+            id: s.chat ?? s.ref,
+            title: s.title,
+            app: s.app ?? engineLabel(store, s.engine),
+            folder: s.cwd,
+            updated: s.updated_at,
+          }));
+          return rows.length ? fromTeam("outside_sessions", {}, JSON.stringify(rows)) : "No sessions there match.";
+        }
         if (a.project) {
           const fromHome = canFollowUpFromHome(ctx.agent, ctx.thread.id);
           if (!fromHome && !openSession(store, ctx.thread)) return "Other chats cannot be reached from here.";

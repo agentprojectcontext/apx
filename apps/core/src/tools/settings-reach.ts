@@ -263,6 +263,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
     "the owner explicitly imports private mailbox history with apx channels email-history; agents must not import it unasked",
   "surfaces.import": PANEL,
   "sessions.resume": PANEL,
+  "sessions.refresh": PANEL,
   // A tap takes the work from its caller and never widens its write (DECISIONS.md#d-322).
   "sessions.promote": AS_OWNER,
   "tasks.to_chat": AS_OWNER,

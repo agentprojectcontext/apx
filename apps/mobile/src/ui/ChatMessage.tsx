@@ -161,7 +161,7 @@ export function ChatMessage({
   const name =
     author.kind === "agent"
       ? // Only the engine's answers are its own: the task its caller sent is the caller's words.
-        thread?.engine && message.run_id
+        thread?.engine && (message.run_id || message.model)
         ? engineName(thread.engine)
         : (agent?.name ?? t("agent"))
       : "name" in author
@@ -520,7 +520,7 @@ export function ChatMessage({
           </>
         ) : !restartOnly && (hasText || message.model || message.delivery || via) ? (
           <View style={[s.metaRow, { marginLeft: author.kind === "person" ? 40 : 6 }]}>
-            {(thread?.engine === "claude" || thread?.engine === "codex") && message.run_id ? (
+            {thread?.engine && (message.run_id || message.model) ? (
               <EngineIcon engine={thread.engine} size={16} />
             ) : agent && !directMessage ? (
               <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={16} />
@@ -528,7 +528,8 @@ export function ChatMessage({
             <Text numberOfLines={1} style={[s.meta, { flexShrink: 1 }]}>
               {[
                 directMessage ? undefined : name,
-                message.model,
+                // One read from its own program says only which program.
+                message.model === thread?.engine ? undefined : message.model,
                 fellBack ? t("modelFallback") : undefined,
                 clock(message.created_at),
               ]

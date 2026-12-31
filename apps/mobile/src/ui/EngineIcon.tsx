@@ -8,7 +8,7 @@ export function EngineIcon({
   size = 34,
   shape = "circle",
 }: {
-  engine: "claude" | "codex";
+  engine: string;
   size?: number;
   shape?: "circle" | "tile";
 }) {
@@ -29,6 +29,20 @@ export function EngineIcon({
       </Svg>
     );
   }
+  if (engine !== "codex")
+    // Any other: a terminal's prompt, as the panel shows it.
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
+        {back("#3f3f46")}
+        <Path
+          d="M7.5 8.5 11 12l-3.5 3.5M12.5 15.5h4"
+          stroke="#fff"
+          strokeWidth={1.7}
+          strokeLinecap="round"
+          fill="none"
+        />
+      </Svg>
+    );
   const mark = ENGINE_MARKS.codex;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
