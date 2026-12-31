@@ -33,8 +33,8 @@ export async function launchSandboxApp(entry: string, env: NodeJS.ProcessEnv): P
   });
 }
 
-export async function launchDesktop(home: string): Promise<ElectronApplication> {
-  await rpc("setup.finish");
+export async function launchDesktop(home: string, core?: { home: string; url: string }): Promise<ElectronApplication> {
+  if (!core) await rpc("setup.finish");
   // Keep the native tray reachable by the test, without adding a bridge to the product.
   const entry = path.join(home, "tray-test.cjs");
   fs.writeFileSync(
@@ -70,8 +70,8 @@ export async function launchDesktop(home: string): Promise<ElectronApplication> 
     DO_NOT_TRACK: "1",
     APX_CONNECTION: "local",
     APX_URL: "",
-    APX_HOME: (await world.info()).home,
-    APX_PORT: process.env.E2E_PORT ?? "7460",
+    APX_HOME: core?.home ?? (await world.info()).home,
+    APX_PORT: core ? new URL(core.url).port : (process.env.E2E_PORT ?? "7460"),
     APX_WEB_URL: "http://127.0.0.1:9",
   });
 }
