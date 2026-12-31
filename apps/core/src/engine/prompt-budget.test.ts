@@ -98,7 +98,7 @@ const agentsMd = (chars: number) => {
   return text.slice(0, chars);
 };
 
-test("a realistic owner's turns stay within their own budget", async () => {
+test("a realistic owner's turns stay within their own budget", async (test) => {
   const wa = fakeWhatsApp();
   const project = fs.mkdtempSync(path.join(temp, "acme-"));
   const rules = agentsMd(20_000);
@@ -153,6 +153,9 @@ test("a realistic owner's turns stay within their own budget", async () => {
     const tools = JSON.stringify(call?.tools ?? []).length;
     assert.ok(system <= REALISTIC.system, `system prompt: ${system} chars, budget ${REALISTIC.system}`);
     assert.ok(tools <= REALISTIC.tools, `tools: ${tools} chars, budget ${REALISTIC.tools}`);
+    test.diagnostic(
+      `realistic turn: ${system}/${REALISTIC.system} system chars, ${tools}/${REALISTIC.tools} tool chars`,
+    );
 
     const before = llm.calls.length;
     wa.fromOwner("¿qué tengo hoy?");
