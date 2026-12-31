@@ -284,6 +284,7 @@ function fakeKeychain() {
     assert.equal(cmd, "/usr/bin/security");
     const account = args[args.indexOf("-a") + 1] ?? "";
     if (args[0] === "-i") {
+      assert.ok(!/[\r\n]/.test((opts.input ?? "").replace(/\n$/, "")), "one command per write");
       const line = Buffer.from(opts.input ?? "", "utf8")
         .subarray(0, 4096)
         .toString("utf8");
@@ -308,6 +309,27 @@ function fakeKeychain() {
   };
   return { run, items };
 }
+
+test("a multi-line channel sign-in survives a fresh Keychain reader without sending extra command lines", async () => {
+  const dir = tempDir("apx-secrets-");
+  try {
+    const sys = fakeKeychain();
+    const open = () => createSecrets(dir.path, "keychain", {}, sys.run);
+    for (const value of [
+      "17855555555555555\nexample-app\nexample-verify",
+      "one\r\ntwo",
+      "one\rtwo",
+      "apx-parts:v1:2",
+    ]) {
+      open().set("channel-instagram", value);
+      assert.equal(open().resolve("secret://channel-instagram"), value);
+    }
+    open().set("channel-instagram", null);
+    assert.equal(sys.items.size, 0);
+  } finally {
+    await dir.remove();
+  }
+});
 
 test("a Keychain value longer than one `security` line comes back whole, and leaves no parts once removed", async () => {
   const dir = tempDir("apx-secrets-");

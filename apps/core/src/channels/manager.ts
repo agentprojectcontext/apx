@@ -83,7 +83,7 @@ type Live = {
 };
 
 const tokenName = channelSecret;
-const MASKED: ReadonlySet<string> = new Set(["email", "googlechat", "teams"]);
+const MASKED: ReadonlySet<string> = new Set(["email", "googlechat", "teams", "instagram"]);
 const RETRY_MS = [10_000, 30_000, 60_000, 120_000, 300_000];
 
 export function createChannels(deps: {
@@ -428,6 +428,8 @@ export function createChannels(deps: {
     const chat = store.threads.get(run.thread_id);
     // They were blocked while it was being written: it goes nowhere.
     if ((chat && blocks.silenced(chat)) || blocks.askerBlocked(run.input?.origin)) return;
+    // A social draft stays in the conversation, never in the delivery queue.
+    if (to && configs().some((c) => c.id === to.channel && c.type === "instagram")) return;
     const checkRoom = roomHoursReply(run);
     const msg = run.message_id ? store.messages.get(run.message_id) : undefined;
     let out = (msg?.parts ?? [])

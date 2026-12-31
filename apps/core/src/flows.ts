@@ -16,8 +16,10 @@ import { keptMode } from "./engine/hats.ts";
 import { badRequest, conflict, errorMessage, notFound } from "./errors.ts";
 import { flowEngineOf } from "./flow-ai-step.ts";
 import { ADDS_ONLY, createFlowGraphExecutor } from "./flow-graph-executor.ts";
+import { nativeHook, signedBody } from "./flow-inbound.ts";
 import { type FlowOutside, flowOutwardIssues } from "./flow-outward.ts";
 import type { FlowHttpDeps, FlowNotifier } from "./flow-outward-steps.ts";
+import { flowReplies } from "./flow-reply.ts";
 import { createFlowTests, flowEventOf, shownHeaders } from "./flow-tests.ts";
 import type { Log } from "./log.ts";
 import type { Llm } from "./providers/llm.ts";
@@ -176,9 +178,11 @@ export function createFlows(deps: {
   const { store } = deps;
   const tell = deps.tell ?? (() => {});
   /** Who waits for a run to end (`ask`). */
+  const replies = flowReplies((f, e) => store.flowGraphRuns.load(f, e));
   const asked = new Map<string, () => void>();
   /** A run moved: ids and states only, the screen reads the rest. */
   const moved = (flow: string, event: string) => {
+    replies.moved(flow, event);
     const run = store.flowGraphRuns.load(flow, event);
     if (run && run.state !== "pending") asked.get(event)?.();
     if (run)
@@ -220,6 +224,8 @@ export function createFlows(deps: {
       throw new FlowBindingChanged("Flow graph binding changed");
   };
   const tests = createFlowTests({
+    replies,
+    http: deps.http,
     store,
     timers,
     now: () => api.now(),
@@ -462,6 +468,7 @@ export function createFlows(deps: {
     },
     async close() {
       closed = true;
+      replies.close();
       tests.close();
       await Promise.all([running, graphs?.close()]);
     },
@@ -478,14 +485,18 @@ export function createFlows(deps: {
       // A schedule Flow has no address: a POST to it is as unknown as one to no Flow.
       if (!found?.enabled || store.flowGraphs.trigger(found.id) === "schedule") return;
       const id = found.id;
-      const published = store.flowGraphs.get(id).published;
+      const { published, publishedRevision } = store.flowGraphs.get(id);
+      const native = nativeHook(published);
       return {
         id: `flow:${id}`,
+        queryKey: native?.queryKey,
+        signedBody: signedBody(native, found.projectId, deps.http),
         methods: published ? hookMethods(published) : ["POST"],
         authorize: () => true,
         async handle(request, signal) {
           if (signal.aborted) return { status: 503 };
-          const event = flowEventOf(request);
+          if (store.flowGraphs.get(id).publishedRevision !== publishedRevision) return { status: 409 };
+          const event = flowEventOf(request, native);
           if ("status" in event) return event;
           if (signal.aborted) return { status: 503 };
           try {
@@ -495,7 +506,7 @@ export function createFlows(deps: {
             const headers = shownHeaders(request.headers);
             const state = store.flows.receive(id, event.id, event.data, authorize(flow), at, undefined, headers);
             if (state === "pending") api.kick();
-            return { status: 202, body: { state } };
+            return replies.answer(id, event.id, native, state, signal);
           } catch (error) {
             return {
               status: error instanceof FlowCapacityError ? 429 : 400,

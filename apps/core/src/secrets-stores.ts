@@ -93,7 +93,12 @@ export function keychainStore(service: string, run: Run = runCommand): ValueStor
       const before = partsOf(read(name));
       let now = 0;
       if (value === null) remove(name);
-      else if (Buffer.byteLength(q(value)) + Buffer.byteLength(q(name)) + service.length < LINE_BYTES)
+      // The interactive writer treats even a quoted newline as a new command. Use the existing parts format.
+      else if (
+        !/[\r\n]/.test(value) &&
+        !value.startsWith(PARTS) &&
+        Buffer.byteLength(q(value)) + Buffer.byteLength(q(name)) + service.length < LINE_BYTES
+      )
         write(name, value);
       else {
         const encoded = Buffer.from(value, "utf8").toString("base64");

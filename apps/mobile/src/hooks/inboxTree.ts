@@ -30,6 +30,8 @@ export type InboxFilter = {
   agents?: readonly string[];
   /** The archived chats instead of the others. */
   archived?: boolean;
+  /** Only this channel account's conversations. */
+  accountId?: string;
   /** Channel accounts whose chats are left out. */
   hiddenChannels?: readonly string[];
   /** Each channel account's chats under one row. */
@@ -69,6 +71,7 @@ export function inboxTree(
   const nodes = new Map<string, InboxNode>();
   for (const thread of threads) {
     if (Boolean(thread.archived) !== Boolean(options.archived)) continue;
+    if (options.accountId !== undefined && thread.channel?.id !== options.accountId) continue;
     if (thread.kind === "task" && !thread.task_id && !thread.preview.trim()) continue;
     if (!options.routines && under(thread, (item) => item.kind === "routine")) continue;
     if (options.tasks === false && under(thread, isTask)) continue;

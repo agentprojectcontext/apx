@@ -340,6 +340,8 @@ export const es: Record<Key, string> = {
   routinesFailedOne: "1 falló",
   connectedTo: "Vinculado a {host}",
   nothingHere: "Todavía no hay nada acá.",
+  channelNoChats: "Todavía no hay chats en este canal",
+  channelShowAllChats: "Ver todos los chats",
   channelsHow: "Conectá Telegram, WhatsApp, Discord o Slack desde APX en tu computadora.",
   agent: "Agente",
   filesChanged: "{n} archivos cambiados",
@@ -853,6 +855,8 @@ export const es: Record<Key, string> = {
   livePage: "Página: {title}",
   liveLost: "No se pudo mostrar la página",
   liveLostBody: "Revisá la conexión con tu computadora.",
+  liveUpdate:
+    "Esta versión de APX en tu computadora no puede mostrar la pestaña. Actualizá y reiniciá APX ahí, y volvé a entrar.",
   tkSeeTask: "Ver la tarea",
   tkPassed: "Le pasé esto, tal cual",
   tkApprove: "Aprobar",

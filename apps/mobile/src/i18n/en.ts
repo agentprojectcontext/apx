@@ -334,6 +334,8 @@ export const en = {
   routinesFailedOne: "1 failed",
   connectedTo: "Paired with {host}",
   nothingHere: "Nothing here yet.",
+  channelNoChats: "No chats in this channel yet",
+  channelShowAllChats: "Show all chats",
   channelsHow: "Connect Telegram, WhatsApp, Discord or Slack from APX on your computer.",
   agent: "Agent",
   filesChanged: "{n} files changed",
@@ -846,6 +848,8 @@ export const en = {
   livePage: "Page: {title}",
   liveLost: "The page could not be shown",
   liveLostBody: "Check the connection with your computer.",
+  liveUpdate:
+    "This version of APX on your computer can't show the tab. Update and restart APX there, then enter again.",
   tkSeeTask: "See the task",
   tkPassed: "I passed this on, word for word",
   tkApprove: "Approve",

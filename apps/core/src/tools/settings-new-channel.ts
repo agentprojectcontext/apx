@@ -5,6 +5,7 @@ import { isUnfinished } from "../channels/accounts.ts";
 import { CHANNEL_CATALOG } from "../channels/catalog.ts";
 import { namedKeys } from "../channels/stored-sign-in.ts";
 import { keyLike } from "../log.ts";
+import { splitSecretName } from "../secrets.ts";
 import { inlineName } from "./result.ts";
 import { agentName, type Params, quoted, type Setting, type SettingsDeps, str } from "./settings-kit.ts";
 
@@ -39,16 +40,25 @@ const accountOf = (d: SettingsDeps, id: unknown) => d.store.settings.read("chann
 
 export const NEW_CHANNEL: Readonly<Record<string, Setting>> = {
   "channels.add": {
-    does: "connect a new account of a chat app (type, label, email: its address and servers, token: its sign-in as secret://NAME, a variable the owner saved, never its value; an app that takes several parts has one on each line, in the order Channels › New channel asks for them). Then channels.finish. WhatsApp and iMessage are connected by the owner in Channels › New channel",
+    does: "connect a new account of a chat app (type, label, email: its address and servers, token: its sign-in as secret://NAME, or secret://~PROJECT_ID/NAME for an exact project variable; never its value; an app that takes several parts has one on each line, in the order Channels › New channel asks for them). Instagram takes numeric Instagram account ID, app secret variable, verification token variable on separate lines. Local drafts only. Then channels.finish. WhatsApp and iMessage are connected by the owner in Channels › New channel",
     asks: "card",
     named: ["token"],
     whole: true,
-    says: (p) => {
+    says: (p, d) => {
       const at = inlineName(str((p.email as Params | undefined)?.address) || str(p.label));
-      const keys = [...new Set(namedKeys(str(p.token)))];
+      const keys = [...new Set(namedKeys(str(p.token)))].map((ref) => {
+        const { project_id, name } = splitSecretName(ref);
+        return project_id
+          ? `${name} (${inlineName(d.store.projects.get(project_id)?.name ?? project_id)} · ${project_id})`
+          : name;
+      });
       return [
         `Connect a new ${appOf(p.type)} account${at ? `: ${at}` : ""}`,
-        keys.length ? `It signs in with ${keys.join(", ")}, sent to ${where(p)}. The agent does not see it.` : "",
+        keys.length
+          ? p.type === "instagram"
+            ? `APX verifies Instagram webhooks locally using ${keys.join(", ")}. The agent does not see the values. Account: ${inlineName(str(p.token).split("\n")[0] ?? "")}`
+            : `It signs in with ${keys.join(", ")}, sent to ${where(p)}. The agent does not see it.`
+          : "",
       ]
         .filter(Boolean)
         .join("\n");
@@ -63,10 +73,29 @@ export const NEW_CHANNEL: Readonly<Record<string, Setting>> = {
       const pasted = token.split("\n").some((line) => !line.trim().startsWith("secret://") && keyLike(line.trim()));
       if (pasted || (!names.length && !KEYLESS.has(str(p.type))))
         return "its sign-in goes as secret://NAME, a variable the owner saved in Resources › Variables, never as its value";
-      const missing = names.filter((n) => d.variable && !d.variable(n));
-      return missing.length
-        ? `there is no variable named ${missing.join(", ")}: ask the owner to save it in Resources › Variables`
-        : undefined;
+      if (token.split("\n").some((line) => line.trim().startsWith("secret://") && !namedKeys(line).length))
+        return "invalid variable reference: use secret://NAME or secret://~PROJECT_ID/NAME";
+      if (p.type === "instagram") {
+        const [id, app, verify, extra] = token.split("\n");
+        if (
+          !/^\d{1,32}$/.test(id ?? "") ||
+          !namedKeys(app ?? "").length ||
+          !namedKeys(verify ?? "").length ||
+          extra !== undefined ||
+          app?.trim() === verify?.trim()
+        )
+          return "Instagram needs an account ID and two distinct saved variables on separate lines";
+      }
+      for (const ref of names) {
+        const { name, project_id } = splitSecretName(ref);
+        const choices = d.variable?.(name);
+        if (choices && !choices.includes(ref)) {
+          if (!project_id && choices.length)
+            return `Use the exact project reference for ${name}: ${choices.map((key) => `secret://${key}`).join(", ")}`;
+          return `there is no variable named ${ref}: check the name and project in Resources › Variables`;
+        }
+      }
+      return undefined;
     },
     owner: async (p, _d, call) => {
       const { id } = await call("channels.add", p as never);

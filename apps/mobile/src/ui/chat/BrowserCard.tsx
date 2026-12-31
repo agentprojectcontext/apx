@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Pressable, Text, View } from "react-native";
+import { mediaFile } from "../../chat/mediaFiles";
 import { t } from "../../i18n";
 import { type ApxClient, isOwnPage, type Message } from "../../protocol";
 import { Icon } from "../Icon";
@@ -19,7 +20,9 @@ export function BrowserCard({
   part,
   agentName,
   client,
+  current = false,
 }: {
+  current?: boolean;
   part: BrowserPart;
   agentName: string;
   client?: ApxClient | undefined;
@@ -56,26 +59,36 @@ export function BrowserCard({
       onPress={() => (enters ? setInside(true) : void openLink(part.url, client))}
       style={({ pressed }) => [s.card, pressed && { backgroundColor: theme.fill }]}
     >
-      <View style={s.tile}>
-        <Icon name={vm ? "Monitor" : chrome ? "Chrome" : "Globe"} size={18} color={theme.brandSoftFg} />
-      </View>
-      <View style={s.body}>
-        <Text numberOfLines={1} style={s.title}>
-          {title}
-        </Text>
-        {vm ? null : (
-          <Text numberOfLines={1} style={s.host}>
-            {host}
-          </Text>
-        )}
-        <View style={s.statusRow}>
-          {live ? <Dot color={part.state === "handoff" ? theme.warning : theme.brand} size={6} /> : null}
-          <Text numberOfLines={2} style={[s.status, part.state === "handoff" && !vm && { color: theme.warning }]}>
-            {status}
-          </Text>
+      {client && !part.environment && (part.shot || (current && live && part.state !== "user")) ? (
+        <Preview
+          key={`${part.tab}:${part.shot?.media_id ?? part.url}`}
+          client={client}
+          tab={part.tab}
+          media={part.shot?.media_id}
+        />
+      ) : null}
+      <View style={s.row}>
+        <View style={s.tile}>
+          <Icon name={vm ? "Monitor" : chrome ? "Chrome" : "Globe"} size={18} color={theme.brandSoftFg} />
         </View>
+        <View style={s.body}>
+          <Text numberOfLines={1} style={s.title}>
+            {title}
+          </Text>
+          {vm ? null : (
+            <Text numberOfLines={1} style={s.host}>
+              {host}
+            </Text>
+          )}
+          <View style={s.statusRow}>
+            {live ? <Dot color={part.state === "handoff" ? theme.warning : theme.brand} size={6} /> : null}
+            <Text numberOfLines={2} style={[s.status, part.state === "handoff" && !vm && { color: theme.warning }]}>
+              {status}
+            </Text>
+          </View>
+        </View>
+        {opens ? <Icon name={enters ? "ChevronRight" : "ExternalLink"} size={15} color={theme.fgSubtle} /> : null}
       </View>
-      {opens ? <Icon name={enters ? "ChevronRight" : "ExternalLink"} size={15} color={theme.fgSubtle} /> : null}
     </Pressable>
   );
   return (
@@ -94,10 +107,48 @@ export function BrowserCard({
   );
 }
 
+/** History can reuse the agent's picture, but must never peek into a tab reused by another turn. */
+function Preview({ client, tab, media }: { client: ApxClient; tab: string; media: string | undefined }) {
+  const s = useStyles();
+  const [uri, setUri] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    const picture = media
+      ? mediaFile(client, {
+          key: media,
+          kind: "image",
+          media_id: media,
+          mime: "image/jpeg",
+          name: "browser-snapshot.jpg",
+        })
+      : client
+          .call("browser.frame", { tab, max_width: 640 })
+          .then((frame) => (frame.data ? `data:${frame.mime};base64,${frame.data}` : undefined));
+    void picture.then(
+      (value) => {
+        if (active) setUri(value);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, tab, media]);
+  return uri ? (
+    <Image
+      testID="browser-preview"
+      source={{ uri }}
+      resizeMode="contain"
+      style={s.preview}
+      onError={() => setUri(undefined)}
+    />
+  ) : null;
+}
+
 const useStyles = makeStyles((theme) => ({
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  preview: { width: "100%", aspectRatio: 2, borderRadius: 8, backgroundColor: theme.fill },
   card: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 12,
     padding: 12,
     borderRadius: theme.radiusLg,

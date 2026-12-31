@@ -147,6 +147,7 @@ const CHANNEL_NAMES: Record<string, string> = {
   slack: "Slack",
   email: "Email",
   imessage: "iMessage",
+  instagram: "Instagram",
 };
 const ENGINE_NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex" };
 

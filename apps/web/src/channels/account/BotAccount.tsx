@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PublicAddress } from "../../config/PublicAddress.tsx";
 import { notify } from "../../data/notices.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
+import { VariablePicker } from "../../resources/VariablePicker.tsx";
 import { ConnectionCard, OwnerLink } from "./parts.tsx";
 import type { Create, PaneProps } from "./types.ts";
 
@@ -21,6 +22,7 @@ export type BotKind =
   | "irc"
   | "twitch"
   | "teams"
+  | "instagram"
   | "line";
 
 /**
@@ -157,6 +159,15 @@ const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSp
       { label: "tm.tenant", placeholder: "00000000-0000-0000-0000-000000000000", pattern: GUID, plain: true },
     ],
   },
+  instagram: {
+    name: "Instagram",
+    steps: ["ig.start", "ig.subscribe", "ig.local"],
+    tokens: [
+      { label: "ig.account", placeholder: "178…", plain: true, pattern: /^\d{1,32}$/ },
+      { label: "ig.secret", placeholder: "0123456789abcdef…", pattern: /^[a-f0-9]{32}$/i },
+      { label: "ig.verify", placeholder: "16–128", pattern: /^[\w.-]{16,128}$/ },
+    ],
+  },
   line: {
     name: "LINE",
     steps: ["ln.step1", "ln.step2", "ln.step3", "ln.step4"],
@@ -168,7 +179,7 @@ const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSp
 };
 
 /** Kinds that deliver only to a webhook: their screen shows the public address to paste into the platform. */
-export const WEBHOOK_KINDS: readonly BotKind[] = ["teams", "line"];
+export const WEBHOOK_KINDS: readonly BotKind[] = ["teams", "instagram", "line"];
 
 /** Kinds whose last step, for the first run's own bot, is to link the owner with a code: a new channel sends none. */
 const LINKS_BY_CODE: readonly BotKind[] = ["discord", "slack"];
@@ -183,10 +194,17 @@ export const isBotKind = (k: string): k is BotKind => Object.hasOwn(BOTS, k);
 export const botSpec = (kind: BotKind) => BOTS[kind];
 
 /** The token fields of a kind, as one value ("xoxb-… xapp-…" for Slack) once every field holds a valid token. */
-export function useTokens(kind: BotKind) {
+const refName = (s: string) =>
+  /^secret:\/\/((?:~[a-zA-Z0-9_.-]{1,128}\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63})$/.exec(s)?.[1];
+export function useTokens(kind: BotKind, connecting = false) {
   const specs = BOTS[kind].tokens;
   const [values, setValues] = useState<string[]>(() => specs.map(() => ""));
-  const ok = specs.every((s, i) => s.pattern.test((values[i] ?? "").trim()));
+  const ok =
+    specs.every((s, i) => {
+      const v = (values[i] ?? "").trim();
+      return v.startsWith("secret://") ? connecting && !s.plain && !!refName(v) : s.pattern.test(v);
+    }) &&
+    (kind !== "instagram" || values[1]?.trim() !== values[2]?.trim());
   return {
     specs,
     values,
@@ -197,14 +215,14 @@ export function useTokens(kind: BotKind) {
     joined: values
       .map((v) => v.trim())
       .filter(Boolean)
-      .join(" "),
+      .join(connecting && values.some((v) => refName(v.trim())) ? "\n" : " "),
   };
 }
 
 /** A new bot account: how to make the bot, its token(s), and Connect, which makes the account with them. */
 export function BotConnect({ kind, create }: { kind: BotKind; create: Create }) {
   const t = useT();
-  const tokens = useTokens(kind);
+  const tokens = useTokens(kind, true);
   const [busy, setBusy] = useState(false);
   const connect = async () => {
     setBusy(true);
@@ -222,7 +240,21 @@ export function BotConnect({ kind, create }: { kind: BotKind; create: Create }) 
         {tokens.specs.map((spec, i) => (
           <div className="pform__field" key={spec.label}>
             <span className="pform__label">{t(spec.label)}</span>
-            <TokenInput spec={spec} value={tokens.values[i] ?? ""} onChange={(v) => tokens.set(i, v)} />
+            {refName(tokens.values[i] ?? "") ? (
+              <div>
+                <code>{tokens.values[i]}</code>{" "}
+                <Button size="sm" variant="ghost" onClick={() => tokens.set(i, "")}>
+                  {t("common.cancel")}
+                </Button>
+              </div>
+            ) : (
+              <TokenInput spec={spec} value={tokens.values[i] ?? ""} onChange={(v) => tokens.set(i, v)} />
+            )}
+            {!spec.plain && (
+              <div>
+                <VariablePicker channel rowLabel={t(spec.label)} onPick={(name) => tokens.set(i, `secret://${name}`)} />
+              </div>
+            )}
             {i === tokens.specs.length - 1 && <span className="pform__hint">{t("tg.tokenHint")}</span>}
           </div>
         ))}
@@ -377,7 +409,11 @@ export function BotAccount({ kind, ...pane }: PaneProps & { kind: BotKind }) {
           <StoredToken channel={channel} kind={kind} onSave={saveNow} />
         </SettingRow>
       )}
-      <OwnerLink channelId={channel.id} type={channel.type} name={name} />
+      {kind === "instagram" ? (
+        <p className="pform__hint">{t("ig.local")}</p>
+      ) : (
+        <OwnerLink channelId={channel.id} type={channel.type} name={name} />
+      )}
       {WEBHOOK_KINDS.includes(kind) && <PublicAddress channelId={channel.id} />}
     </>
   );

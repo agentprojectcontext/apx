@@ -1,8 +1,9 @@
 import { sentenceCase } from "../format";
 import { channelName, listedThreads } from "../hooks/chatSelectors";
-import type { Agent, Workspace } from "../hooks/useWorkspace";
+import type { Agent, Channel, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import type { SectionId } from "../nav/places";
+import { ChannelMark } from "../ui/ChannelMark";
 import { AgentAvatar, Dot, EmptyState, IconTile, ListGroup, ListRow, Page, Screen, TopBar } from "../ui/kit";
 import { useTheme } from "../ui/theme";
 
@@ -12,12 +13,14 @@ export function MoreDetailPage({
   data,
   chatWith,
   openProject,
+  openChannel,
   newProject,
 }: {
   id: Extract<SectionId, "agents" | "projects" | "channels">;
   data: Workspace;
   chatWith: (agent: Agent) => void;
   openProject: (id: string) => void;
+  openChannel: (channel: Channel) => void;
   newProject: () => void;
 }) {
   const theme = useTheme();
@@ -64,8 +67,9 @@ export function MoreDetailPage({
               key={channel.id}
               label={channel.label || channelName(channel.type)}
               sub={`${channelName(channel.type)} · ${agentName(channel.agent_id)}`}
-              leading={<IconTile icon="Send" tone="info" />}
+              leading={<IconTile icon={<ChannelMark type={channel.type} size={21} />} />}
               trailing={<Dot color={channel.enabled ? theme.brand : theme.fgSubtle} />}
+              onPress={() => openChannel(channel)}
             />
           ))}
         </ListGroup>

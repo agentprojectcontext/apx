@@ -11,6 +11,9 @@ import type { FlowEventSource } from "./domain/flow-graphs.ts";
 import type { Store } from "./domain/store.ts";
 import type { RunTimers } from "./engine/engine.ts";
 import { conflict } from "./errors.ts";
+import { nativeEvent, nativeHook, queryKey, signedBody } from "./flow-inbound.ts";
+import type { FlowHttpDeps } from "./flow-outward-steps.ts";
+import type { flowReplies } from "./flow-reply.ts";
 import type { PublicRoutes } from "./transport/hooks.ts";
 
 /** How long a test waits for its event. */
@@ -24,7 +27,11 @@ const SHOWN = ["content-type", "content-length", "user-agent", "idempotency-key"
  * The event a Flow's address takes, or the answer that refuses it: a POST's body `{"id": "...", "data": ...}` in JSON;
  * a GET's query, its `id` parameter as the event's id (a new one when it has none) and the rest as `data`.
  */
-export function flowEventOf(request: HookRequest): { id: string; data: unknown } | HookResponse {
+export function flowEventOf(
+  request: HookRequest,
+  native?: ReturnType<typeof nativeHook>,
+): { id: string; data: unknown } | HookResponse {
+  if (native) return nativeEvent(request, native);
   if (request.method === "GET") return queryEvent(request.query ?? "");
   if (request.body.length > 65536) return { status: 413 };
   if (!request.headers["content-type"]?.startsWith("application/json")) return { status: 415 };
@@ -73,6 +80,8 @@ export function shownHeaders(headers: Record<string, string>): Record<string, st
 export type FlowKeys = { has(path: string): boolean; verify(path: string, headers: Record<string, string>): boolean };
 
 export function createFlowTests(deps: {
+  replies: ReturnType<typeof flowReplies>;
+  http?: FlowHttpDeps | undefined;
   store: Store;
   timers: RunTimers;
   now: () => Date;
@@ -162,17 +171,31 @@ export function createFlowTests(deps: {
         if (!waiting || !api.until(waiting.id)) return;
         const address = `/flows/${path}`;
         const pinned = listening.get(waiting.id);
+        if (!pinned) return;
+        const graph = JSON.parse(pinned.graph) as FlowGraph;
+        const native = nativeHook(graph);
+        const signed = signedBody(native, waiting.projectId, deps.http);
+        const check = (headers: Record<string, string>, method?: string, query?: string) => {
+          if (method === "GET" && native?.queryKey) return keys.verify(address, queryKey(query, native.queryKey));
+          if (method === "POST" && signed) return true;
+          return !keys.has(address) || keys.verify(address, headers);
+        };
         return {
           id: `flow-test:${waiting.id}`,
-          methods: pinned ? hookMethods(JSON.parse(pinned.graph) as FlowGraph) : ["POST"],
-          authorize: (headers) => !keys.has(address) || keys.verify(address, headers),
+          methods: hookMethods(graph),
+          authorize: check,
           async handle(request, signal) {
             if (signal.aborted) return { status: 503 };
             const l = listening.get(waiting.id);
             // Stopped, out of time or renamed while the body came: nothing waits here any more.
-            if (!l || l.until <= deps.now().getTime() || store.flows.get(waiting.id)?.path !== path)
+            if (!l || l !== pinned || l.until <= deps.now().getTime() || store.flows.get(waiting.id)?.path !== path)
               return { status: 404, body: { error: "No test is waiting at this address" } };
-            const parsed = flowEventOf(request);
+            if (
+              !check(request.headers, request.method, request.query) ||
+              (request.method === "POST" && signed && !signed(request))
+            )
+              return { status: 401 };
+            const parsed = flowEventOf(request, native);
             if ("status" in parsed) return parsed;
             if (signal.aborted) return { status: 503 };
             // One event: taken before admission, so a second POST racing it finds nothing waiting.
@@ -182,7 +205,7 @@ export function createFlowTests(deps: {
               // Heard before its first step moves, so the editor knows which run to follow.
               said(waiting.id, "received", { event: r.event });
               if (r.state === "pending") deps.kick();
-              return { status: 202, body: { state: r.state } };
+              return deps.replies.answer(waiting.id, r.event, native, r.state, signal);
             } catch (error) {
               said(waiting.id, "refused");
               return error instanceof FlowCapacityError

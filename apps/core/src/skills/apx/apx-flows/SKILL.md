@@ -79,7 +79,7 @@ step's output, a table read's row included).
 
 | kind | fields |
 |---|---|
-| `webhook` | `methods` (optional): `["POST"]` (default, JSON `{"id", "data"}`), `["GET"]` (query parameters are the data) or both. Its key is the owner's, in the editor |
+| `webhook` | `methods` (optional): `["POST"]` (default, JSON `{"id", "data"}`), `["GET"]` (query parameters are the data) or both. Its key is the owner's, in the editor. Add `native: {}` for provider payloads (`$trigger.body`, `.method`, `.query`, `.encoding`, `.contentType`, 32 KiB total). Options inside `native`: `queryKey` names the GET parameter carrying the address key, `challenge: {field, guard?: {name,value}}` echoes a verified GET without running, `signature: {header,secret:"secret://NAME"}` verifies POST HMAC-SHA256, `reply: {status:200,format:"text",text:"OK"}` for a fast acknowledgement or `{status:200,format:"json",after:"step_id"}` to return an entire step output to the caller (15 s total, never expose private data). Otherwise Bearer and 202. |
 | `schedule` | `cron`: five fields in the owner's time zone, at most every five minutes (`"30 8 * * 1-5"`); days with different times join up to seven with `;` (`"0 4,5,6 * * 1; 15 9 * * 3,5"`) |
 | `condition` | `cases: [{id, label, match}]` (1–15), the first that holds is the way out, then `"no"`. `match`: `{kind: "all" \| "any", rules: [{left, op, right, type}]}` (1–10 comparisons, every one or at least one), or `{kind: "expr", expr}`. Older checks keep `{kind: "equals", value}` on the `input` binding |
 | `vars` | `vars: [{name, value: {kind: "literal", value} \| {kind: "expr", expr}}]`; later steps read `$vars.name` |

@@ -11,6 +11,7 @@ import { AiFields, aiNote, taskHint } from "./AiFields.tsx";
 import { CaseFields } from "./CaseFields.tsx";
 import { type Address, HookFields } from "./HookFields.tsx";
 import { InputPicker } from "./InputPicker.tsx";
+import { NativeFields } from "./NativeFields.tsx";
 import { HttpFields, NotifyFields } from "./OutwardFields.tsx";
 import { ScheduleFields } from "./ScheduleFields.tsx";
 import { branchesOf, chainOrder, type FlowGraph, type FlowNode, STEP } from "./steps.tsx";
@@ -24,7 +25,7 @@ import { CmdFields, JsFields, SqlFields, VarsFields } from "./WorkFields.tsx";
  * What step `n`'s template fields can insert, by field: the project's secrets (and the owner's for every project) are
  * loaded once, and the secrets group offers to save a new one, through the same dialog as Resources.
  */
-function useValues(graph: FlowGraph, n: FlowNode | undefined, projectId: string): [Values, ReactNode] {
+function useValues(graph: FlowGraph, n: FlowNode | undefined, projectId: string): [Values, ReactNode, string[]] {
   const t = useT();
   const [secrets, setSecrets] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
@@ -55,7 +56,7 @@ function useValues(graph: FlowGraph, n: FlowNode | undefined, projectId: string)
       }}
     />
   );
-  return [values, dialog];
+  return [values, dialog, secrets];
 }
 
 /** Steps that work with a project's agents, tables, routines or folder: before one is chosen, they say so. */
@@ -122,7 +123,7 @@ export function Inspector(props: {
 }) {
   const t = useT();
   const { graph, selected: n } = props;
-  const [values, dialog] = useValues(graph, n, props.projectId);
+  const [values, dialog, secrets] = useValues(graph, n, props.projectId);
   const meta = STEP[n.kind];
   const outs = graph.edges.filter((e) => e.source === n.id);
   return (
@@ -144,7 +145,7 @@ export function Inspector(props: {
           />
         )}
       </Field>
-      <Fields {...props} n={n} values={values} />
+      <Fields {...props} secrets={secrets} n={n} values={values} />
       {dialog}
       {outs.length > 0 && (
         <div className="fe-outs">
@@ -176,7 +177,7 @@ export function Inspector(props: {
   );
 }
 
-function Fields(props: Parameters<typeof Inspector>[0] & { n: FlowNode; values: Values }) {
+function Fields(props: Parameters<typeof Inspector>[0] & { n: FlowNode; values: Values; secrets: string[] }) {
   const t = useT();
   const { n, update } = props;
   const needs = NEEDS_PROJECT[n.kind];
@@ -188,7 +189,10 @@ function Fields(props: Parameters<typeof Inspector>[0] & { n: FlowNode; values: 
         <>
           <TriggerKind n={n} update={update} />
           {n.kind === "webhook" ? (
-            <HookFields address={props.address} n={n} update={update} />
+            <>
+              <HookFields address={props.address} n={n} update={update} />
+              <NativeFields nodes={props.graph.nodes} n={n} update={update} secrets={props.secrets} />
+            </>
           ) : (
             <ScheduleFields cron={n.cron} onCron={(cron) => update({ ...n, cron })} />
           )}

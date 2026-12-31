@@ -1331,6 +1331,17 @@ export const en = {
   "channel.sms.name": "SMS",
   "channel.sms.text": "A phone number for text messages (through Twilio).",
   "channel.line.name": "LINE",
+  "channel.instagram.name": "Instagram",
+  "channel.instagram.text": "Social channel · Post and reel comments in one conversation.",
+  "ig.start":
+    "In Meta for Developers, open Instagram with Instagram Login. Use the professional account ID, not the app ID.",
+  "ig.subscribe":
+    "Choose a verification token different from the secret. Once connected, copy the public URL to Meta and subscribe to comments, live_comments and messages.",
+  "ig.local":
+    "Local drafts only. Live comments and DM notices are kept separately, without private message text. Nothing is posted.",
+  "ig.account": "Instagram account ID",
+  "ig.secret": "Instagram app secret",
+  "ig.verify": "Verification token",
   "channel.line.text": "A LINE official account.",
   "channel.whatsapp.name": "WhatsApp",
   "channel.whatsapp.text": "One account linked by QR. It answers nobody until you say who they are, starting with you.",

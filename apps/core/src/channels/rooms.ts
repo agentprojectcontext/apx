@@ -318,12 +318,17 @@ export function createRooms(deps: {
       if (take()) await send(cfg, room, roomThread(cfg, room), authorOf(cfg, m), m, rowId);
     },
     /** A message in a room: kept, and answered when the room's mode and limits allow. Resolves once it is handled. */
-    handle(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored" | "room_waiting"> {
+    async handle(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored" | "room_waiting"> {
       const settings = cfg.rooms;
       const room = settings?.rooms.find((r) => r.id === m.conversation);
       if (!settings || settings.off || !room || !m.text.trim()) return Promise.resolve("ignored");
       const thread = roomThread(cfg, room);
       const who = authorOf(cfg, m);
+      // Live and private alerts are read-only, even if a room is reconfigured.
+      if (cfg.type === "instagram" && room.id !== "comments") {
+        keep(cfg, thread, m);
+        return Promise.resolve("done");
+      }
       const called = Boolean(m.room?.called) || calledByName(m.text, settings.names);
       const closed = Boolean(cfg.hours && !withinHours(cfg.hours, new Date(clock()), ownerTimeZone(store)));
       if (closed && !who.owner && deps.captureClosed?.(cfg, m, rowId, thread.id))
@@ -340,6 +345,12 @@ export function createRooms(deps: {
       if (decision === "keep") {
         keep(cfg, thread, m);
         return Promise.resolve("done");
+      }
+      // Each comment has its own target, even in a batch by the same author. Queue in the same sealed chat.
+      if (cfg.type === "instagram" && decision === "reply") {
+        if (limited(cfg, settings, room.id, room.name || room.id, m.sender.id)) keep(cfg, thread, m);
+        else await send(cfg, room, thread, who, m, rowId);
+        return "done";
       }
       // One person's quick messages are one question: the earlier ones are kept, the last one is answered.
       const key = `${cfg.id}|${room.id}|${m.sender.id}`;
