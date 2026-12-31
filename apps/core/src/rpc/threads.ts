@@ -11,7 +11,7 @@ import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
 import { type Attachment, type Origin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerSaid } from "../domain/task-asked.ts";
+import { ownerOrderHere } from "../domain/task-asked.ts";
 import { ownerTalksTo } from "../domain/task-input-wait.ts";
 import { toWork } from "../domain/task-session.ts";
 import { boardScope, visibleTask } from "../domain/tasks.ts";
@@ -211,14 +211,14 @@ export function ownersThread(
 }
 
 /**
- * The calling agent works for the owner, and their own words started its turn (`ownerSaid`: never the work APX starts on
- * a task) or say yes in it to the open card for this very session.
+ * The calling agent works for the owner, and their own words in this chat started its turn or the one it goes on with
+ * (`ownerOrderHere`: never the work APX starts on a task), or say yes in it to the open card for this very session.
  */
 function ownerAskedFor(store: Store, ctx: CallContext, session: Parameters<typeof ownerAcceptsSession>[2]): boolean {
   if (!ctx.agent || ctx.client || ctx.channel) return false;
   const thread = store.threads.get(ctx.agent.thread_id);
   if (!thread || !store.runs.get(ctx.agent.run_id) || !worksForOwner(store, thread)) return false;
-  return ownerSaid(store, ctx.agent.run_id) || ownerAcceptsSession(store, ctx.agent, session);
+  return ownerOrderHere(store, ctx.agent.run_id) || ownerAcceptsSession(store, ctx.agent, session);
 }
 
 export function threadHandlers(

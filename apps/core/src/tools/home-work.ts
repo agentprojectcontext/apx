@@ -13,17 +13,18 @@ import type { ToolContext } from "./types.ts";
 export type Draft = Omit<WorkOffer, "type" | "offer_id" | "state" | "thread_id">;
 
 /** The turn that reaches for the work: what deciding needs of it. */
-type Turn = Pick<ToolContext, "agent" | "run" | "untrusted"> & { thread: Pick<Thread, "id" | "kind"> };
-type Ctx = Pick<ToolContext, "agent" | "thread" | "run" | "untrusted" | "upsertPart">;
+type Turn = Pick<ToolContext, "agent" | "run" | "untrusted" | "asked"> & { thread: Pick<Thread, "id" | "kind"> };
+type Ctx = Pick<ToolContext, "agent" | "thread" | "run" | "untrusted" | "asked" | "upsertPart">;
 
 /** What the agent reads when a card now asks the owner. */
 const OFFERED =
-  "offered: a card in this chat asks the owner whether to start this apart or do it here. Say so in one line and stop.";
+  "offered: a card in this chat asks the owner whether to start this apart or do it here. Say so in one line and stop. Only if they had asked for it apart: call again with asked:true, and it starts.";
 /** The owner keeps this kind of work in the chat ("Don't ask again" with Do it here). */
 const KEEP_HERE = "not started: the owner wants this done here. Do it in this chat.";
 /** The owner answered this card with Do it here. */
 const CHOSE_HERE = "not started: the owner chose to do this here. Do it in this chat.";
-const WAITS = "already offered: its card waits for the owner. Do not offer it again; say so in one line and stop.";
+const WAITS =
+  "already offered: its card waits for the owner. Do not offer it again; say so in one line and stop. Only if they now ask to start it, in any words: call again with asked:true.";
 
 /**
  * What the owner kept with "Don't ask again"; always start never covers a turn that read outside content or follows
@@ -55,8 +56,8 @@ export type HomeDecision =
   { way: "start"; open?: OfferAt | undefined; yes?: true } | { way: "offer" } | { way: "done"; result: string };
 
 /**
- * From Home: start (asked now, the owner's yes in words to its card still open, or kept as always start), offer it on
- * a card, or what the agent reads instead (done here, already offered or started).
+ * From Home: start (asked now, the owner's yes in words to its card still open, or kept as always start), offer it on a
+ * card, or what the agent reads instead (done here, already offered or started).
  */
 export function homeDecision(store: Store, ctx: Turn, draft: Draft): HomeDecision {
   const cards = offersIn(store, ctx.thread.id)
@@ -66,7 +67,7 @@ export function homeDecision(store: Store, ctx: Turn, draft: Draft): HomeDecisio
   const latest = cards[0];
   // Started in this very turn: never twice.
   if (latest?.part.state === "started" && latest.message.run_id === ctx.run.id) return startedIn(latest);
-  if (askedApart(store, ctx.agent.id, ctx.run.id)) return { way: "start", open };
+  if (askedApart(store, ctx)) return { way: "start", open };
   // An answer stops the same call only in the exchange right after it: the same title weeks later is new work.
   if (latest && latest.part.state !== "offered" && latest.message.seq > exchangeStart(store, ctx)) {
     if (latest.part.state === "here") return { way: "done", result: CHOSE_HERE };
@@ -100,8 +101,12 @@ const startedIn = (o: OfferAt): HomeDecision => ({
  * Whether a call from Home can only leave a card: not asked apart, no yes in words to an open card, nothing kept as
  * always start. Its card is then the owner's confirmation, so the call needs no other (DECISIONS.md#d-322).
  */
-export function onlyCard(store: Store, ctx: Pick<Ctx, "agent" | "thread" | "run">, kind: Draft["kind"]): boolean {
-  if (ctx.thread.kind !== "home" || askedApart(store, ctx.agent.id, ctx.run.id)) return false;
+export function onlyCard(
+  store: Store,
+  ctx: Pick<Ctx, "agent" | "thread" | "run" | "asked">,
+  kind: Draft["kind"],
+): boolean {
+  if (ctx.thread.kind !== "home" || askedApart(store, ctx)) return false;
   if (workOfferPrefs(store)[kind] === "start") return false;
   return !offersIn(store, ctx.thread.id).some(
     (o) => o.part.kind === kind && o.part.state === "offered" && saidYes(store, ctx.run.id, o),
@@ -178,8 +183,11 @@ export function showProposal(ctx: Ctx, task: Task): string {
 }
 
 /** Whether the owner's words in this turn say yes to this proposal's card in this chat (the core checks it again). */
-export const acceptedHere = (store: Store, ctx: { thread: { id: string }; run: { id: string } }, task: Task): boolean =>
-  ownerAccepts(store, { thread_id: ctx.thread.id, run_id: ctx.run.id }, task);
+export const acceptedHere = (
+  store: Store,
+  ctx: { thread: { id: string }; run: { id: string }; asked?: ToolContext["asked"] },
+  task: Task,
+): boolean => ownerAccepts(store, { thread_id: ctx.thread.id, run_id: ctx.run.id }, task, ctx.asked === "meant");
 
 /** The agent reached for accepting what the owner's words did not: a card of the task as it is now asks them, once. */
 export function askToAccept(store: Store, ctx: Ctx, task: Task): string {

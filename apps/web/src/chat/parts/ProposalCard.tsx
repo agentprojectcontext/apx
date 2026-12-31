@@ -85,11 +85,13 @@ function useAnswer({ part, thread, message, task }: Props) {
 function ProposalSummary({
   projectName,
   who,
+  hat,
   modelName,
   capture,
 }: {
   projectName: string;
   who: Agent | undefined;
+  hat: Agent | undefined;
   modelName: string;
   capture: boolean;
 }) {
@@ -103,6 +105,11 @@ function ProposalSummary({
           <span className="taskoffer__agent">
             {who && <AgentAvatar name={who.name} blob={blobOf(who)} size={16} animated={false} />}
             <span className="apx-cap">{who?.name ?? t("workOffer.nobody")}</span>
+            {hat?.look && (
+              <span role="img" aria-label={hatName(hat)}>
+                <HatMark look={hat.look} size={16} />
+              </span>
+            )}
           </span>
           {who && (
             <>
@@ -136,10 +143,10 @@ function useOfferHat(
   const enabled =
     who &&
     !external &&
-    (!task || project) &&
     offersHats(
       { id: part.offer_id, kind: project ? "code" : "loose", agent_ids: [who.id], project_id: project },
       projects,
+      who,
     );
   const hats = enabled ? hatsOf(Object.values(former), project) : [];
   const legacy =
@@ -171,6 +178,7 @@ function useOfferHat(
   );
   return {
     control,
+    selected,
     inherited,
     reset: () => setPicked(undefined),
     legacy,
@@ -238,7 +246,9 @@ function useDestination({ task, part }: Props) {
     // Session starts must not silently ignore a different agent on a core that only accepts task assignees.
     ...(!task && assignee ? { project: project ?? null } : {}),
   };
-  const summary = <ProposalSummary projectName={projectName} who={who} modelName={modelName} capture={capture} />;
+  const summary = (
+    <ProposalSummary projectName={projectName} who={who} hat={hat.selected} modelName={modelName} capture={capture} />
+  );
   const controls = (
     <>
       {!capture && (

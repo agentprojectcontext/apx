@@ -1,5 +1,5 @@
-// What the owner's words mean for the gates on work apart, read with no model: a plain yes, or an ask for work apart.
-// In doubt it is neither, and a card asks them. See DECISIONS.md#d-322.
+// What the owner's words mean where only they decide, read with no model: a plain yes to a card, or a task to stop or let
+// go on. In doubt it is neither, and a card asks them. See DECISIONS.md#d-322.
 
 const any = (...words: string[]) => `(?:${words.join("|")})`;
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -49,128 +49,13 @@ export function saysYes(text: string, names: string[] = []): boolean {
   return new RegExp(`^(?=(?:${TAIL} )*${YES}(?: |$))${parts}(?: ${parts}){0,5}$`, "u").test(said);
 }
 
-// --- An ask for work apart -------------------------------------------------------------------------------------------
+// --- Reading an order ------------------------------------------------------------------------------------------------
 
 /** Where an order starts: the clause, or after a word that leads into one ("and", "podés", "can you"). */
 const LEAD = `(?:^|(?<![\\w'])${any(
   "y|e|o|entonces|despues|luego|ahora|dale|ok|okay|bueno|si|mejor|tambien|podes|podrias|puedes|queres|quiero|necesito|hay que",
   "and|then|also|just|now|yes|can you|could you|will you|would you|let's|you can|(?:want|need) you to|(?:want|need) to",
 )} )(?:me |nos )?`;
-/** An order to make or put something, in its forms no plain telling shares. */
-const MAKE = any(
-  // With its accent, anywhere; as typed without it, only where an order starts (never after "y": "corre y crea").
-  "(?<!\\w)(?:crea|arma|inicia|lanza|genera|agrega|anota|arranca|hace|pone|deja|manda)~",
-  "^(?:crea|arma|inicia|incia|inica|lanza|genera|agrega|anota|arranca|hace|pone|abre|haz|pon)",
-  "(?<!\\w)(?:abri|abrime|abrila|abrilo|creame|armame|haceme|anotame|agregame|poneme)~?",
-  "(?<!\\w)(?:hace|pone|crea|arma|anota|deja|guarda|pasa|move|abri|resolve)(?:lo|la|los|las)",
-  "(?<!\\w)(?:quiero|necesito|mejor) que (?:me |nos |lo |la )?(?:abras|crees|armes|hagas|inicies|anotes|agregues|pongas)",
-  `${LEAD}(?:crear|abrir|armar|hacer|iniciar|lanzar|anotar|agregar|poner|crearlo|hacerlo|ponerlo|abris|creas|armas)`,
-  `${LEAD}(?:make|create|open|start|begin|launch|spin up|set up|add|put|move|track|run|do|use)`,
-);
-const ONE =
-  "(?:una|un|otra|otro|unas|unos|dos|tres|varias|a|an|another|one|two|three|several|separate|new|nueva|nuevas)";
-const WORK =
-  "(?:tarea|sesion|chat|hilo|task|session|thread)(?:s|es)?(?![\\w-]| ?(?:list|manager|board|view|table|model|runner|bar|page|screen|form|queue|token|cookie|store|id|component|button|endpoint|type|name))";
-const HELPERS = "(?:sub-?agente?s?|ayudantes?|helpers?|workers?)(?![\\w.-])";
-const MANY = "dos|tres|cuatro|cinco|seis|varios|two|three|four|five|six|both|several|a few|a couple of";
-const COUNT = `(?:un|una|unos|a|an|another|one|some|more|mas|${MANY})`;
-/** Workers that are a part of a program, not someone to give work to: "two background workers". */
-const PROGRAM = "(?:web|service|background|queue|celery|cron|job|build|node|server|thread|process)";
-
-/** Agents as someone to give work to, unnamed: "otro agente", "the QA agent", "el equipo". */
-const SOMEONE =
-  "(?:(?:al?|el|la|un|otro|the|an|another|a different|our|my) )*(?:\\w+ )?(?:agente|agent)(?:s)?(?![\\w-])";
-const TEAM = "(?:al equipo|a tu equipo|a mi equipo|(?:to )?(?:the|my|your) team)(?=$| (?:y|para|and|to|now|please)\\b)";
-
-/** What someone named is asked to do: "que Vera lo revise". */
-const DOES = any(
-  "haga|hagan|vea|vean|mire|revise|revisen|chequee|resuelva|resuelvan|arregle|encargue|ocupe|escriba|arme|prepare|busque",
-  "investigue|analice|termine|siga|pruebe|valide|corrija|responda|conteste|controle|verifique|ayude|trabaje|rehaga",
-  "actualice|disene|publique|redacte|audite|confirme|tome|retome|continue|estudie|opine",
-);
-/** Orders that hand work to someone: "pedile a", "pasáselo a". */
-const HAND =
-  "(?<!\\w)(?:pedi|deci|pregunta|consulta|pasa|asigna|encarga|deriva|delega|dej?a)(?:le|lo|la|los|las|selo|sela|selos|selas)";
-const GIVE = `${LEAD}(?:assign|hand|give|pass|delegate)(?: \\S+){1,3}? (?:(?:off |over )?to )`;
-
-/** What opens a sentence that tells what something does, or when: "el cron corre y crea…". */
-const TELLS =
-  "(?:el|la|los|las|un|una|cada|ese|esa|este|esta|cuando|si|al|como|porque|que|the|a|an|when|if|each|every|it|this|that)";
-
-/** Asks for work apart that name nobody. */
-const APART = [
-  // Typed without accents, after something else: "tenemos el proyecto listo e inicia una sesion nueva".
-  `^(?!${TELLS} )(?:\\S+ ){1,16}?(?:y|e) (?:inicia|incia|inica|abre|arranca|crea|arma|lanza) (?:(?:otra|otro) (?:sesion|chat|hilo)|(?:una|un) (?:(?:nueva|nuevo) (?:sesion|chat|hilo)|(?:sesion|chat|hilo) (?:nueva|nuevo|aparte)))(?![\\w-])`,
-  // Only that, between commas: "una sesión, no una tarea".
-  "^(?:una sesion|un chat|un hilo)(?: (?:nueva|nuevo|aparte))?$",
-  `${MAKE}(?: \\S+){0,3}? (?:${ONE} )(?:\\S+ )?${WORK}`,
-  `${MAKE}(?: (?:it|this|that|lo|la|esto|eso))? (?:como |as |en |in )?(?:tareas|sesiones|tasks|sessions)(?![\\w-])`,
-  `${MAKE} (?:como|as) (?:tarea|task)`,
-  // Naming it alone: "nueva sesión para esto", "en una sesión aparte".
-  `^(?:en |in |como |as )?(?:una |a |an )?(?:otra|nueva|another|new) ${WORK}(?=$| (?:para|for|con|with|por|please)\\b)`,
-  `(?:^|(?<!\\w)(?:en|in|como|as) )(?:una |un |a )?(?:${WORK} (?:aparte|separada|separado|por separado)|separate ${WORK})`,
-  // Delegating and parallel work.
-  "(?<!\\w)(?:delega~|delega(?:lo|la|los|las|selo|sela|le))",
-  `${LEAD}(?:delegar(?:lo|la|selo|sela)?|delegate(?! (?:is|was|pattern|method|class|call|calls|to (?:the )?(?:parent|base|super|child))\\b))(?!\\w)`,
-  "(?<!\\w)(?:hace|corre|resolve|revisa|arma|trabaja|arregla)(?:lo|la|los|las|~ (?:todo|esto|eso|ambos|ambas)) (?:\\S+ ){0,2}en paralelo",
-  `(?:${LEAD})(?:run|do|work on|handle|check|review|tackle|fix|make) (?:it|this|that|these|those|them|both|all|all of them|everything) in parallel`,
-  "^(?:en paralelo|in parallel)(?!\\w)",
-  `${LEAD}fan (?:(?:it|this|that|these|them) )?out(?!\\w)`,
-  // Helpers.
-  `(?<!\\w)(?:usa|usen|consulta|lanza|pone|manda|suma)~? (?:a |con )?(?:${COUNT} )?${HELPERS}`,
-  `${LEAD}(?:usar|lanzar|sumar) (?:${COUNT} )?${HELPERS}`,
-  `${LEAD}(?:use|start|spawn|launch|consult|ask|get|add) (?:${COUNT} )${HELPERS}`,
-  // Described, only when it says how many: "start four slow workers".
-  `${LEAD}(?:use|start|spawn|launch|consult|ask) (?:${MANY}) (?!${PROGRAM} )[a-z-]+ ${HELPERS}`,
-  `${LEAD}(?:do|run|check|consult|review|research) (?:\\S+ ){1,4}with (?:${COUNT} )?${HELPERS}`,
-  `${LEAD}(?:use|spawn|launch|start) (?:helpers|sub-?agents)(?![\\w.-])`,
-  `(?<!\\w)(?:reparti|dividi)(?:lo|la|los|las) (?:entre|en) (?:\\S+ ){0,2}${HELPERS}`,
-  `${LEAD}(?:split|divide|share) (?:it|this|that|them) (?:between|among|across) (?:\\S+ ){0,2}${HELPERS}`,
-  // Someone unnamed.
-  `${HAND} (?:${TEAM}|${SOMEONE})`,
-  `${GIVE}(?:${SOMEONE}|(?:the|my|your) team(?=$| (?:and|now|please)\\b))`,
-  `${LEAD}hand (?:it|this|that|them) off(?=$| (?:now|please|to (?:${SOMEONE}|(?:the|my) team))\\b)`,
-  "(?<!\\w)(?:pasa|encarga)(?:selo|sela|selos|selas)$",
-  `${LEAD}hand (?:it|this|that|them) over$`,
-  `${LEAD}(?:ask|have|let|get) ${SOMEONE}`,
-  `(?<!para )(?<!\\w)que (?:lo |la |los |las |se )?(?:${DOES} ${SOMEONE}|${SOMEONE} (?:lo |la |los |las |se )?${DOES})(?!\\w)`,
-].map((p) => new RegExp(p, "u"));
-
-/** Names that are also a role or an everyday word: they name the agent only as "@name". */
-const COMMON = new RegExp(
-  `^${any(
-    "mobile|web|max|qa|dev|devs|app|apps|api|core|data|docs?|design|designer|diseno|disenador|home|admin|support|soporte",
-    "sales|ventas|marketing|backend|frontend|front|back|ops|devops|test|tester|tests|testing|security|seguridad|research",
-    "researcher|writer|editor|coder|developer|desarrollador|reviewer|revisor|assistant|asistente|agent|agente|helper|worker",
-    "ayudante|content|contenido|legal|finance|finanzas|product|producto|project|proyecto|team|equipo|client|cliente|user",
-    "server|desktop|terminal|infra|release|build|email|mail|news|social|seo|crm|it|me|him|her|them|us|they|someone",
-  )}$`,
-);
-
-/** Asks that name an agent as the one who does it. A name said in passing is not one. */
-function addressed(clause: string, name: string): boolean {
-  const n = bare(name.toLowerCase()).trim();
-  if (n.length < 2) return false;
-  const x = `${escaped(n)}(?![\\w-]|\\.\\w)`;
-  const said = (p: string) => unnegated(clause, new RegExp(p, "u"));
-  if (said(`(?<![\\w.@])@${x}`)) return true;
-  if (COMMON.test(n)) return false;
-  return [
-    `(?<!para )(?<!\\w)que (?:lo |la |los |las |se )?${DOES} ${x}`,
-    `(?<!para )(?<!\\w)que ${x} (?:lo |la |los |las |se |me |nos )*${DOES}(?!\\w)`,
-    `${HAND}(?: \\S+){0,6}? a ${x}`,
-    `(?<!\\w)(?:hace|consulta|habla|trabaja|resolve|revisa)(?:lo|la|los|las) con ${x}`,
-    `(?<!\\w)(?:usa|consulta)~? a ${x}`,
-    `${LEAD}(?:pedirle|decirle|preguntarle|pasarle|pasarselo|asignarselo|delegarselo|consultarle)(?: \\S+){0,6}? a ${x}`,
-    `${LEAD}(?:ask|tell|have|let|get|consult) (?:the )?${x}(?! know)`,
-    `${GIVE}(?:the )?${x}`,
-    `${LEAD}(?:hand|give|assign) ${x} (?:the|this|that|it|these|a|an)(?!\\w)`,
-    `${LEAD}request(?: \\S+){1,4}? from ${x}`,
-    `${LEAD}(?:do|check|review|handle|fix) (?:it|this|that|them) with ${x}`,
-    `(?<!\\w)${x} (?:should|can) (?:do|handle|take|check|review|fix)(?!\\w)`,
-  ].some(said);
-}
-
 const NOT =
   /(?<!\w)(?:no|ni|nunca|jamas|tampoco|sin|nada de|evita\w*|en vez de|en lugar de|not|never|without|avoid|instead of|rather than|cannot|dont|\w+n't)(?!\w)/;
 
@@ -180,10 +65,6 @@ function unnegated(clause: string, words: RegExp): boolean {
   // The match may itself start with the word before it, so a negation just inside its lead counts too.
   return Boolean(found && !NOT.test(clause.slice(0, found.index + found[0].length)));
 }
-
-/** They keep the work in the chat: "hacelo vos", "do it here". */
-const HERE =
-  /(?<!\w)(?:(?:hace|resolve|arregla|revisa|termina|segui)(?:lo|la|los|las)|hazlo|(?:do|fix|handle|check|keep|finish) (?:it|this|that|them))(?: \w+)? (?:vos|tu|aca|aqui|en este chat|yourself|here|in this chat)(?!\w)/;
 
 /** Fillers that would cut a negation from what it denies: "don't, please, open a session". */
 const FILLER = /\s*,?\s*(?<!\w)(?:por favor|porfa|please|por ahora|for now|en serio)(?!\w)\s*,?\s*/g;
@@ -195,26 +76,6 @@ const clausesOf = (message: string): string[] =>
     .split(CUT)
     .map((c) => c.trim().replace(/\s+/g, " "))
     .filter(Boolean);
-
-/** What one message says of work apart: asks for it, keeps it here, or neither. */
-function verdict(message: string, agents: string[]): "apart" | "here" | undefined {
-  const clauses = clausesOf(message);
-  if (clauses.some((c) => unnegated(c, HERE))) return "here";
-  if (clauses.some((c) => APART.some((p) => unnegated(c, p)) || agents.some((a) => addressed(c, a)))) return "apart";
-  return clauses.some((c) => APART.some((p) => p.test(c))) ? "here" : undefined;
-}
-
-/**
- * The owner's words ask for work apart: they say so, or give it to another of their agents by name. The last message
- * that says either way decides, so a later "do it here" takes an earlier ask back.
- */
-export function asksSeparateWork(words: string[], otherAgents: string[]): boolean {
-  for (const message of words.toReversed()) {
-    const says = verdict(message, otherAgents);
-    if (says) return says === "apart";
-  }
-  return false;
-}
 
 // --- Stopping a task and letting it go on ----------------------------------------------------------------------------
 

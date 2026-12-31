@@ -24,9 +24,9 @@ export function ownerSpoke(store: Store, runId: string): Said[] {
 
 /**
  * The owner's message in this turn that says yes: the last thing they said in it, so a later no wins. `agents` may be
- * named in it as who does the work.
+ * named in it as who does the work. `meant`: a light model read a yes in it, whatever words it has (DECISIONS.md#d-365).
  */
-export function ownerYes(store: Store, runId: string, agents: string[] = []): Message | undefined {
+export function ownerYes(store: Store, runId: string, agents: string[] = [], meant = false): Message | undefined {
   const origin = store.runs.get(runId)?.input?.origin;
   // Said about a task they picked, it answers that task's news: no card here is accepted by it (DECISIONS.md#d-326).
   // In the chat about the task everything is, so a yes there is one unless the task itself waits for it.
@@ -35,7 +35,7 @@ export function ownerYes(store: Store, runId: string, agents: string[] = []): Me
   if (about && (store.threads.context(thread).about_task !== about || store.tasks.get(about)?.awaits_owner))
     return undefined;
   const last = ownerSpoke(store, runId).at(-1);
-  return last && saysYes(last.text, agents) ? last.message : undefined;
+  return last && (meant || saysYes(last.text, agents)) ? last.message : undefined;
 }
 
 /** The owner's words in the caller's turn say yes to the open card that offers this session in this chat. */
@@ -78,9 +78,9 @@ export function proposalCards(store: Store, threadId: string, task: Task): Messa
  * The owner's words in the caller's turn accept this proposal: a yes, to a card for it that an earlier turn left in
  * this chat before they wrote, on a task nobody changed since.
  */
-export function ownerAccepts(store: Store, caller: Caller, task: Task): boolean {
+export function ownerAccepts(store: Store, caller: Caller, task: Task, meant = false): boolean {
   const agents = store.agents.list().map((a) => a.name);
-  const yes = ownerYes(store, caller.run_id, agents);
+  const yes = ownerYes(store, caller.run_id, agents, meant);
   if (!yes || yes.thread_id !== caller.thread_id || task.updated_at > yes.created_at) return false;
   return proposalCards(store, caller.thread_id, task).some((m) => m.run_id !== caller.run_id && m.seq < yes.seq);
 }

@@ -2,7 +2,7 @@
 import { z } from "zod";
 import type { Store } from "../domain/store.ts";
 import { projectFocus } from "../domain/work-offers.ts";
-import { HAT_OFF, hatLine, hatOn, hatText, wearNamed } from "../engine/hats.ts";
+import { HAT_OFF, hatAsked, hatLine, hatOn, hatText, wearNamed } from "../engine/hats.ts";
 import { notFound } from "../errors.ts";
 import {
   agentSkills,
@@ -26,6 +26,10 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
       args: z.object({ name: z.string().min(1).max(64), file: z.string().max(300).optional() }),
       effect: "none",
       deadlineMs: 5_000,
+      asksFor: (a, ctx) =>
+        a.name.startsWith("hat:") && ctx.run
+          ? hatAsked(store, ctx.thread.id, ctx.run.id, a.name.slice(4).trim())
+          : undefined,
       title: (a) =>
         a.file
           ? `Read ${String(a.file).split(/[\\/]/).at(-1)} from the skill ${a.name}`
@@ -38,7 +42,11 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
           const ref = a.name.slice(4).trim();
           const thread = store.threads.get(ctx.thread.id);
           if (!thread) throw notFound(`thread ${ctx.thread.id}`);
-          const hat = wearNamed(store, thread, ref === "none" ? null : ref, { agent: ctx.agent.id, run: ctx.run });
+          const hat = wearNamed(store, thread, ref === "none" ? null : ref, {
+            agent: ctx.agent.id,
+            run: ctx.run,
+            asked: ctx.asked,
+          });
           const line = hatLine(store, thread, store.agents.get(ctx.agent.id) ?? ctx.agent, ctx.callId);
           if (line)
             ctx.upsertPart(

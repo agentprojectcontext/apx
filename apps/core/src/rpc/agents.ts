@@ -1,7 +1,7 @@
 // Agents: list, create, edit, archive. A project agent's definition is its file (.apx/agents/<slug>.md): edits are
 // written there and read back through the index; what only APX knows (model choice, browser profile) lives in the
 // database. Global agents (no project) live in the database.
-import { type Agent, type ModelChoice, names, parentIn, reportsOf } from "@apx/protocol";
+import { type Agent, BASE_PROJECT_ID, type ModelChoice, names, parentIn, reportsOf } from "@apx/protocol";
 import type { ApcSync } from "../apc/sync.ts";
 import {
   archiveAgentFile,
@@ -130,7 +130,8 @@ export function agentHandlers(
     }
     return former.map((a) => ({
       ...a,
-      ...(places.has(a.id) ? { hat_in: places.get(a.id) } : {}),
+      ...(places.has(a.id) ? { hat_in: places.get(a.id)?.filter((p) => p !== BASE_PROJECT_ID) } : {}),
+      ...(places.has(a.id) && !places.get(a.id)?.includes(BASE_PROJECT_ID) ? { hat_base: false as const } : {}),
       // Turned off, only a chat that has it on goes on showing it.
       ...(a.is_hat && store.myHats.isOff(a.id) ? { is_hat: undefined } : {}),
       ...(a.is_hat && a.project_id && !offered.has(a.id) && !store.myHats.isOff(a.id) ? { hat_duplicate: true } : {}),

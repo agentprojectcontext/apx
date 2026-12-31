@@ -145,7 +145,7 @@ export function ChatScreen({
   const agents = were.length ? [...data.agents, ...were] : data.agents;
   const heir = data.projects.find((item) => item.id === were[0]?.project_id)?.hats;
   const contact = channelIdentity(thread, data);
-  const hats = thread.hat || offersHats(thread, data.projects) ? hatsOf(data.former, thread.project_id) : [];
+  const hats = thread.hat || offersHats(thread, data.projects, agent) ? hatsOf(data.former, thread.project_id) : [];
   const hat = thread.hat ? data.former.find((item) => item.id === thread.hat) : undefined;
   const wearing = hat ? hatName(hat) : t(thread.hat ? "hatGone" : "hatNone");
   // An engine session speaks as its engine; the agent that opened it is only who started it (DECISIONS.md#d-274).

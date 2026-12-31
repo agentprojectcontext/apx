@@ -619,6 +619,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       {
         actor: as.owner ? "human" : "agent",
         sessionFollowup: as.sessionFollowup,
+        asked: as.asked,
         agent: { id: as.run.agent_id, run_id: as.run.id, thread_id: as.run.thread_id, call_id: as.callId },
       },
       as.sessionFollowup &&

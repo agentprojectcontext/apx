@@ -401,13 +401,13 @@ export type Sections = {
   edits?: boolean | undefined;
   /** This chat works a task: how to work it (TASK_WORK), told once here rather than in each turn's task block. */
   task?: boolean | undefined;
-  /** Home, the super-agent's: what is done there and what leaves it (HOME_WORK). */
+  /** Home, the super-agent's: a chat like any other (HOME_WORK). */
   home?: boolean | undefined;
 };
 
-/** Home's line alone: what is done there, and how work apart leaves it (DECISIONS.md#d-322). */
+/** Home's line alone: it limits nothing done there, and says how work leaves it (DECISIONS.md#d-365). */
 const HOME_WORK =
-  "This is the owner's daily chat: agenda, office and quick things are done here. A project's work or a large job leaves it for the owner's session (start_session owner:true, in its project); a task only when they ask or to track a date. Unasked, a card asks.";
+  "This is the owner's daily chat. Work here as in any other: any project, any size, the same tools and permissions. Work goes apart (start_session owner:true, a task) when they ask for it, in any words, or say yes to your card.";
 
 /** Told to whoever can change files: a change a person sees is checked running, never left to the owner (D-166). */
 export const VISUAL_CHECK =

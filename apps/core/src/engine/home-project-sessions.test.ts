@@ -12,7 +12,7 @@ import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { ownerSessionWrite } from "../tools/policy.ts";
 import { untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
-import { callTool, inputOrEnd, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
+import { callTool, inputOrEnd, pendingInput, say, scriptedLlm, startCore, unasked } from "./testkit.ts";
 
 let project = "";
 let bruno = "";
@@ -22,17 +22,24 @@ const filters = (extra: Record<string, unknown> = {}) => ({
   project,
   ...extra,
 });
+const crmFilters = (asked = true) => ({
+  owner: true,
+  project,
+  title: "Check the CRM filters",
+  task: "They miss closed deals.",
+  ...(asked ? { asked } : {}),
+});
 /** What the super-agent reaches for on each thing the owner says (the first line of its turn's input). */
 const reaches: Record<string, () => [string, Record<string, unknown>]> = {
-  "revisá los filtros del CRM": () => ["task_create", filters()],
-  "en paralelo, revisá los filtros del CRM": () => ["task_create", filters()],
+  "revisá los filtros del CRM": () => ["start_session", crmFilters(false)],
+  "en paralelo, revisá los filtros del CRM": () => ["start_session", crmFilters()],
   "revisá el pipeline": () => ["delegate", { agent: bruno, task: "Review the pipeline\nStages skip Qualified." }],
   "que Bruno revise el pipeline": () => [
     "delegate",
-    { agent: bruno, task: "Review the pipeline\nStages skip Qualified.", wait_s: 0 },
+    { agent: bruno, task: "Review the pipeline\nStages skip Qualified.", wait_s: 0, asked: true },
   ],
   "recordame el lunes revisar los filtros del CRM": () => ["task_create", filters({ due_at: "2026-12-21" })],
-  "creá una tarea para los filtros del CRM": () => ["task_create", filters()],
+  "creá una tarea para los filtros del CRM": () => ["task_create", filters({ asked: true })],
   "anotá en el CRM que el login hay que mirarlo": () => [
     "task_create",
     { title: "Look at the login", proposal_intent: "capture", project },
@@ -41,15 +48,19 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
     "task_create",
     { title: "Buy toner", kind: "errand", place: { categories: ["supermarket"] }, project },
   ],
-  "revisá los filtros del CRM con la planilla": () => ["task_create", filters({ attachments: [attached] })],
-  "sí, dale": () => ["task_create", filters()],
+  "sí, dale": () => ["start_session", crmFilters(false)],
   "en paralelo, escribí las notas del CRM": () => [
-    "task_create",
-    { title: "Write the CRM notes", description: WRITE_NOTES, project },
+    "start_session",
+    { owner: true, project, title: "Write the CRM notes", task: WRITE_NOTES, asked: true },
   ],
   "usá un ayudante para las notas": () => [
     "delegate",
-    { worker: { name: "Scribe", instructions: "Write what you are asked." }, task: WRITE_NOTES, wait_s: 0 },
+    {
+      worker: { name: "Scribe", instructions: "Write what you are asked." },
+      task: WRITE_NOTES,
+      wait_s: 0,
+      asked: true,
+    },
   ],
   "usá un ayudante para mirar": () => [
     "delegate",
@@ -58,14 +69,13 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
       task: "Look around.",
       write: "auto",
       wait_s: 0,
+      asked: true,
     },
   ],
-  "seguí con las notas": () => ["delegate", { session: "scribe", task: WRITE_NOTES, wait_s: 0 }],
+  "seguí con las notas": () => ["delegate", { session: "scribe", task: WRITE_NOTES, wait_s: 0, asked: true }],
 };
 /** What makes the agent write a file where it works. */
 const WRITE_NOTES = "WRITE_NOTES: put notes.txt in the project.";
-/** A file the owner shared in Home, by its media id. */
-let attached = "";
 
 const readPage = defineTool({
   name: "read_page",
@@ -88,11 +98,12 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
       : callTool("w", "file_write", { path: "notes.txt", content: "Filters fixed.\n" });
   const first = said.split("\n")[0]?.trim() ?? "";
   const last = String(req.messages.at(-1)?.content);
-  if (first === AFTER_PAGE && afterTool && last.includes("web_page")) return callTool("p", "task_create", filters());
+  if (first === AFTER_PAGE && afterTool && last.includes("web_page"))
+    return callTool("p", "start_session", crmFilters());
   if (first === AFTER_PAGE && !afterTool) return callTool("r", "read_page", {});
   if (afterTool) return say(last);
   const reach = reaches[first];
-  return reach ? callTool("c", ...reach()) : say("Ok.");
+  return reach ? unasked("c", ...reach()) : say("Ok.");
 });
 
 let env: Awaited<ReturnType<typeof startCore>>;
@@ -123,7 +134,7 @@ afterEach(async () => {
 });
 
 type Offer = Extract<Part, { type: "work_offer" }>;
-const STEP_TOOLS = ["task_create", "delegate"];
+const STEP_TOOLS = ["task_create", "delegate", "start_session"];
 const resultOf = (run: string) => env.core.store.runs.steps(run).find((s) => STEP_TOOLS.includes(s.tool))?.result ?? "";
 
 /** The owner's words in Home; the tool's result in that turn. */
@@ -311,16 +322,6 @@ test("an errand with a place in a project stays a task, not a session", async ()
     "the errand is a task",
   );
   assert.equal(offers().filter((o) => o.part.kind === "session").length, 0, "no session card");
-});
-
-test("files given with a project's work reach its session's brief", async () => {
-  const media = path.join(folder.path, "sheet.csv");
-  fs.writeFileSync(media, "deal,stage\n");
-  attached = media;
-  await ask("revisá los filtros del CRM con la planilla");
-  const card = offers().at(-1)?.part;
-  assert.equal(card?.kind, "session");
-  assert.match(card?.brief ?? "", /sheet\.csv/);
 });
 
 test("a yes in words to an old task card for the same work accepts that task, with no second card", async () => {

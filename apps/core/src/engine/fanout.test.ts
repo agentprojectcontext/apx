@@ -47,7 +47,7 @@ function gated(keys: string[]) {
           type: "function",
           function: {
             name: "delegate",
-            arguments: JSON.stringify({ agent: "scout", session: k, task: `look into ${k}`, wait_s: 0 }),
+            arguments: JSON.stringify({ agent: "scout", session: k, task: `look into ${k}`, wait_s: 0, asked: true }),
           },
         })),
       };

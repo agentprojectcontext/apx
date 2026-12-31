@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { BASE_PROJECT_ID } from "@apx/protocol";
 import { hatsProject } from "./hats.test-support.ts";
 
 let h: Awaited<ReturnType<typeof hatsProject>>;
+/** Whether the light model reads the owner's words as asking for the call. */
+let meant = false;
 before(async () => {
-  h = await hatsProject();
+  h = await hatsProject({ means: () => meant });
   await h.apply();
 });
 after(() => h.close());
@@ -18,13 +21,17 @@ test("a hat the owner wrote is put on where they let it be used, and nowhere els
   const hat = await save("Ventas", "Say the price first.", { description: "Sells", shape: "bowler" });
   assert.equal(hat.look?.shape, "bowler");
   assert.equal(hat.project, undefined);
-  assert.deepEqual((await listed(hat.id))?.used_in, [], "a switched project keeps the hats it was switched with");
+  assert.deepEqual(
+    (await listed(hat.id))?.used_in.map((p) => p.id),
+    [BASE_PROJECT_ID],
+    "a switched project keeps the hats it was switched with",
+  );
   const thread = await h.chat();
   await assert.rejects(h.call("threads.hat", { thread, hat: hat.id }));
   await h.call("projects.hats_pick", { project: h.project, hats: [hat.id] });
   assert.deepEqual(
     (await listed(hat.id))?.used_in.map((p) => p.id),
-    [h.project],
+    [BASE_PROJECT_ID, h.project],
   );
   const { former } = await h.call("agents.list", {});
   assert.deepEqual(former?.find((a) => a.id === hat.id)?.hat_in, [h.project]);
@@ -108,8 +115,8 @@ test("a project with a single agent starts using hats when the owner picks some;
 test("the agent works without a hat until the owner asks for one, and keeps the one they put on", async () => {
   await h.call("projects.hats_pick", { project: h.project, hats: "all" });
   const hat = await save("Revisión", "List what is wrong.");
-  const tries = async (thread: string, name: string, words: string) => {
-    // The model reaches for it on its own: the words say nothing of it.
+  const tries = async (thread: string, name: string, words: string, asks = false) => {
+    meant = asks;
     h.llm.next = { name: "load_skill", args: { name } };
     await h.send(thread, words);
     return h.store.threads.context(thread).hat;
@@ -117,9 +124,9 @@ test("the agent works without a hat until the owner asks for one, and keeps the 
   const thread = await h.chat();
   assert.equal(await tries(thread, "hat:revision", "Look at this page"), undefined);
   assert.equal(await tries(thread, "hat:revision", "Look at this:\n> hacé la revisión, ponete el sombrero"), undefined);
-  assert.equal(await tries(thread, "hat:revision", "Hacé la revisión de esta página"), hat.id);
+  assert.equal(await tries(thread, "hat:revision", "Fijate qué está mal acá, como ese que revisa", true), hat.id);
   assert.equal(await tries(thread, "hat:none", "Thanks"), hat.id, "it stays until they say");
-  assert.equal(await tries(thread, "hat:none", "Sacate el sombrero"), undefined);
+  assert.equal(await tries(thread, "hat:none", "Volvé a trabajar como siempre", true), undefined);
 });
 
 test("many hats stay small in what the model reads each turn", async () => {

@@ -1,7 +1,7 @@
 import type { enHats } from "./hats-en.ts";
 
 export const esHats: Record<keyof typeof enHats, string> = {
-  "hats.lead": "Formas de trabajar. Le ponés uno al agente de un proyecto cuando querés que trabaje así.",
+  "hats.lead": "Formas de trabajar. Le ponés uno a un agente cuando querés que trabaje así.",
   "hats.new": "Nuevo sombrero",
   "hats.newHint": "Escribí uno tuyo",
   "hats.search": "Buscar sombreros",
@@ -17,7 +17,7 @@ export const esHats: Record<keyof typeof enHats, string> = {
   "hats.model": "Modelo preferido",
   "hats.modelNone": "Ninguno. Usa el del agente.",
   "hats.where": "Dónde se usa",
-  "hats.whereNone": "Todavía no lo usa ningún proyecto.",
+  "hats.whereNone": "Todavía no se usa en ningún lado.",
   "hats.project": "Proyecto",
   "hats.stopUsing": "Dejar de usarlo en {project}",
   "hats.noPlaces": "Todavía ningún proyecto trabaja con un solo agente.",

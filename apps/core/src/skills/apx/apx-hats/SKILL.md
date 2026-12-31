@@ -55,7 +55,10 @@ To change one they have: `hat_write {hat}` reads it, then send `hat` with what c
 - A session with it on: `start_session` with `owner: true`, the project, the hat's short name as `agent`, and the work
   in the owner's own words as `task`. If the project does not use that hat yet, first `hat_write` with `hat`, `projects`
   and `asked: true`.
-- In Home, `start_session` with `owner: true`, `agent` set to the hat id and no project starts a Home session with it on.
+- Outside any project, in Home or any chat: `start_session` with `owner: true`, `agent` set to the hat id and no project
+  starts a session of the super-agent with it on.
+- Every agent with no project can wear the owner's hats. `Default` in `projects` lets them use one, like any project.
+- When the owner asked for the session, in any words, say `asked: true`: it starts. Your own idea goes on a card.
 - For a Home routine, use `routine_set` with the existing `routine` id and `agent` set to the exact hat id. Leave all
   other fields out unless asked to change them. Do not run it unless the owner asks. Use `routine_list` to read it back.
 - In a chat with that agent, the owner writes `@name`, or presses the card's button.

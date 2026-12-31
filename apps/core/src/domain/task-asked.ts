@@ -68,8 +68,8 @@ const RELAY_DEPTH = 8;
 
 /**
  * The turns this one carries on for: the one that delegated to it, the one whose delegation it hears back, the one
- * that started the command whose end it hears, or the owner's turn whose plan it goes on with. A task given to an
- * agent is not followed: working it is not an order.
+ * that started the command whose end it hears, the owner's turn whose plan it goes on with, or the one that left the
+ * card they connected or saved. A task given to an agent is not followed: working it is not an order.
  */
 function relayedFrom(store: Store, run: RunRecord): string[] {
   const o = run.input?.origin;
@@ -85,6 +85,8 @@ function relayedFrom(store: Store, run: RunRecord): string[] {
       return [store.jobs.get(o.job_id)?.run_id ?? []].flat();
     case "plan_continue":
       return o.after === "owner" ? [o.from_run] : [];
+    case "connected":
+      return [store.messages.get(o.message_id)?.run_id ?? []].flat();
     default:
       return [];
   }
@@ -92,7 +94,7 @@ function relayedFrom(store: Store, run: RunRecord): string[] {
 
 /**
  * The turn whose owner's words this one carries on, itself or one up its chain of delegations, the turns that hear
- * their results and background commands' ends (DECISIONS.md#d-322). A chain that starts with a routine, a background
+ * their results and background commands' ends, and their answers to its cards (DECISIONS.md#d-322). A chain that starts with a routine, a background
  * check or an agent's own idea has none.
  */
 export function ownerOrderRun(store: Store, runId: string): RunRecord | undefined {
@@ -111,6 +113,12 @@ export function ownerOrderRun(store: Store, runId: string): RunRecord | undefine
     return undefined;
   };
   return up(runId, 0);
+}
+
+/** The owner's order in this same chat is what the turn goes on with: their message, or what followed from it here. */
+export function ownerOrderHere(store: Store, runId: string): boolean {
+  const order = ownerOrderRun(store, runId);
+  return Boolean(order && order.thread_id === store.runs.get(runId)?.thread_id);
 }
 
 /** The owner's order reached this turn, directly or relayed (`ownerOrderRun`). */

@@ -34,7 +34,7 @@ export function ThreadAvatar({
   const t = useT();
   const agents = useShownAgents();
   // Where a hat may go on, its place is there from the start: the drawing moves when the hat changes.
-  const offers = useData((s) => offersHats(thread, s.projects));
+  const offers = useData((s) => offersHats(thread, s.projects, agent));
   const hat = thread.hat ? agents[thread.hat] : undefined;
   const look = hat?.look;
   const display = useRunFace(thread, agent, agents);

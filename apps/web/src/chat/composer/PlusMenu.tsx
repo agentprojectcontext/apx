@@ -99,7 +99,7 @@ export function PlusMenu(o: {
   ];
   /** The hats of this chat and shortcuts to the projects that work with one agent. */
   const hats = (): MenuEntry[] => {
-    const own = offersHats(o.thread, projects) ? hatsOf(Object.values(former), o.thread.project_id) : [];
+    const own = offersHats(o.thread, projects, chatAgent) ? hatsOf(Object.values(former), o.thread.project_id) : [];
     const { made } = o;
     const agent = chatAgent?.name ?? "";
     const onPick = (hat: Agent | null) => {

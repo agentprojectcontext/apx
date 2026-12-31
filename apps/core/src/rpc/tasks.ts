@@ -352,7 +352,8 @@ export function taskHandlers(
       };
     },
     "tasks.create": (given, ctx) => {
-      const { hat, ...p } = { ...given, ...workedBy(store, given.assignee, given.project) };
+      const at = taskProject(store, ctx.agent, given, ctx);
+      const { hat, ...p } = { ...given, ...workedBy(store, given.assignee, at, ctx.agent?.id) };
       checkColumn(store, p.status);
       const project = taskProject(store, ctx.agent, p, ctx);
       checkAssignee(store, p.assignee, project, Boolean(ctx.agent));
@@ -466,6 +467,7 @@ export function taskHandlers(
           store,
           c.assignee,
           project === undefined ? cur.project_id : (project ?? undefined),
+          ctx.wearer ?? ctx.agent?.id,
         );
         // The owner giving it to the agent alone takes the hat off; the agent taking it again keeps the one it has.
         const hat = named ?? (c.assignee && !ctx.agent ? null : undefined);
@@ -480,7 +482,7 @@ export function taskHandlers(
             ctx.channel?.role !== "contact" &&
             !store.threads.context(ctx.agent.thread_id).client &&
             // Accepted already, a retry changes nothing below.
-            (!cur.proposed || ownerAccepts(store, ctx.agent, cur)),
+            (!cur.proposed || ownerAccepts(store, ctx.agent, cur, ctx.asked === "meant")),
         );
         const ownerDirect =
           ctx.actor === "human" &&

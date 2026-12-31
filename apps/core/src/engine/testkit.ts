@@ -25,6 +25,7 @@ import { scratchRoot } from "../tools/folders.ts";
 import type { Tool } from "../tools/types.ts";
 import type { RunTimers } from "./engine.ts";
 import type { InputWaits } from "./inputs.ts";
+import { MEANT_SYSTEM } from "./owner-meant.ts";
 
 export type Script = (
   req: LlmRequest,
@@ -84,13 +85,41 @@ export function offeredIn(call: Pick<LlmRequest, "tools"> | undefined): string[]
   const named = groups.flatMap((g) => g.slice(g.indexOf(": ") + 2).split(", "));
   return [...tools.map((t) => t.function.name), ...named];
 }
+/** The tools that start work apart (DECISIONS.md#d-322). */
+const APART = ["delegate", "workflow", "start_session", "task_create", "task_update"];
+/**
+ * A scripted model's call. What it starts apart the scripted owner asked for, and it says so, unless a test of that
+ * very gate gives `asked` itself.
+ */
 export const callTool = (id: string, name: string, args: object): { message: AssistantItem } => ({
   message: {
     role: "assistant",
     content: null,
-    tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(args) } }],
+    tool_calls: [
+      {
+        id,
+        type: "function",
+        function: { name, arguments: JSON.stringify(APART.includes(name) ? { asked: true, ...args } : args) },
+      },
+    ],
   },
 });
+
+/** A call the model makes on its own: nobody asked for it unless it says so. */
+export const unasked = (id: string, name: string, args: object) =>
+  callTool(id, name, APART.includes(name) ? { asked: false, ...args } : args);
+
+/** The scripted model with a light one beside it, which reads by `means` whether the owner told it to do something. */
+const withReader = (llm: Llm, means: (asked: string) => boolean): Llm => ({
+  ...llm,
+  complete: async (req) => {
+    if (req.messages[0]?.content !== MEANT_SYSTEM)
+      return req.tools?.length ? llm.complete(req) : { ...say(""), ...READER };
+    const run = means(String(req.messages.at(-1)?.content));
+    return { ...say(JSON.stringify({ decision: run ? "run" : "ask" })), ...READER };
+  },
+});
+const READER = { model: "fake/fake-1", finish: "stop" } as const;
 
 type StartCoreOptions = {
   token?: string;
@@ -109,6 +138,8 @@ type StartCoreOptions = {
   fileReader?: import("../services/file-reader.ts").FileReaderOptions;
   /** Lets the scripted model also answer auxiliary calls (titles, summaries); off by default. */
   aux?: boolean;
+  /** A light model that reads whether the owner told it to do an action, from the action and their words. */
+  means?: (asked: string) => boolean;
   /** Enable background extraction and consolidation only in tests that exercise them. */
   memoryMaintenance?: boolean;
   channelAdapters?: Record<string, AdapterFactory>;
@@ -210,7 +241,7 @@ export async function startCore(opts: StartCoreOptions) {
       ...(opts.publicArtifactFetch ? { publicArtifactFetch: opts.publicArtifactFetch } : {}),
       ...(opts.extensionFetch ? { extensionFetch: opts.extensionFetch } : {}),
       integrationFetch: opts.integrationFetch ?? (async () => new Response("{}", { status: 200 })),
-      llm: opts.llm,
+      llm: opts.means ? withReader(opts.llm, opts.means) : opts.llm,
       ffmpeg: opts.ffmpeg,
       ...(opts.harnesses ? { harnesses: opts.harnesses } : {}),
       ...(opts.extraTools ? { extraTools: opts.extraTools } : {}),
@@ -247,7 +278,7 @@ export async function startCore(opts: StartCoreOptions) {
   // Tests choose their model like an owner would: through the settings, never through code defaults.
   if (!core.store.settings.get("model_default"))
     core.store.settings.set("model_default", JSON.stringify({ model: "fake/fake-1", router: false }));
-  if (!opts.aux && !core.store.settings.get("model_aux")) core.store.settings.set("model_aux", "off");
+  if (!opts.aux && !opts.means && !core.store.settings.get("model_aux")) core.store.settings.set("model_aux", "off");
   core.store.settings.write("memory", {
     ...core.store.settings.read("memory"),
     auto_capture: opts.memoryMaintenance ?? false,

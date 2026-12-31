@@ -149,14 +149,14 @@ function fanOut(messages: Message[], said: string): Array<{ name: string; argume
     const worker = { name: "Staggered researcher", instructions: "Check the part you are given." };
     return [1, 2, 3].map((n) => ({
       name: "delegate",
-      arguments: JSON.stringify({ worker, task: `check part ${n}`, wait_s: 0 }),
+      arguments: JSON.stringify({ worker, task: `check part ${n}`, wait_s: 0, asked: true }),
     }));
   }
   if (!/^start four slow workers/i.test(said)) return undefined;
   const worker = { name: "Slow researcher", instructions: "Check the part you are given." };
   return [1, 2, 3, 4].map((n) => ({
     name: "delegate",
-    arguments: JSON.stringify({ worker, task: `check part ${n}`, wait_s: 0 }),
+    arguments: JSON.stringify({ worker, task: `check part ${n}`, wait_s: 0, asked: true }),
   }));
 }
 
@@ -223,7 +223,7 @@ function toolCall(messages: Message[], said: string): { name: string; arguments:
       : undefined;
   }
   const worker = { name: "Researcher", instructions: "Check every source and list it." };
-  const delegate = { name: "delegate", arguments: JSON.stringify({ worker, task: "check the sources" }) };
+  const delegate = { name: "delegate", arguments: JSON.stringify({ worker, task: "check the sources", asked: true }) };
   // Two delegations in one turn, the second after the first's result: past a one-turn limit the breaker refuses it.
   if (/^start two workers/i.test(said)) {
     const sinceOwner = messages.slice(messages.findLastIndex((m) => m.role === "user"));
@@ -254,6 +254,7 @@ function toolCall(messages: Message[], said: string): { name: string; arguments:
         worker: { name: "Scout", instructions: "Check the sources quickly." },
         task: "check the sources",
         wait_s: 0,
+        asked: true,
       }),
     };
   if (/^show a widget/i.test(said))
@@ -402,7 +403,7 @@ function toolCall(messages: Message[], said: string): { name: string; arguments:
   if (into)
     return {
       name: "delegate",
-      arguments: JSON.stringify({ worker, task: "check the project sources", project: into[1] }),
+      arguments: JSON.stringify({ worker, task: "check the project sources", project: into[1], asked: true }),
     };
   return /^start a worker/i.test(said) ? delegate : undefined;
 }
@@ -475,6 +476,8 @@ export async function fakeLlm() {
         : undefined;
       const text =
         fakeDiscoveryReply(system, textOf(body.messages?.at(-1))) ??
+        // Whether the owner told it to do something (engine/owner-meant.ts): what these tests ask for, they ask for.
+        (system.startsWith("You check one thing for a personal assistant") ? '{"decision":"run"}' : undefined) ??
         (system.startsWith("You pick who answers") ? groupPick(textOf(body.messages?.at(-1))) : undefined) ??
         signed ??
         (/^nothing worth telling/i.test(said) ? "SKIP" : undefined) ??

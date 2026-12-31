@@ -213,3 +213,24 @@ test("the same summary expands all fields and asks before discarding without sta
   );
   expect(ui.getByText(t("workOfferClosed"))).toBeTruthy();
 });
+
+test("any agent with no project goes with a hat, picked by its drawing and shown on the closed card", async () => {
+  const hats = [
+    { id: "h1", name: "Vehicle analyst", is_hat: true, look: { shape: "bowler", color: "black" } },
+    { id: "h2", name: "Off here", is_hat: true, hat_base: false, look: { shape: "cap", color: "red" } },
+  ];
+  const team = [...agents, { id: "nora", name: "Nora" }];
+  for (const agent_id of ["roby", "nora"]) {
+    const call = jest.fn(async () => ({ part: offer({ state: "started", thread_id: "th_new" }) }));
+    const ui = await show(offer({ agent_id }), call, { agents: team, former: hats });
+    expect(ui.queryByLabelText("Vehicle analyst")).toBeNull();
+    await press(ui.getByText(t("defaultProject")));
+    await press(ui.getByLabelText(`${t("hatRow")}: ${t("hatNone")}`));
+    expect(ui.queryByText("Off here")).toBeNull();
+    await press(ui.getByText("Vehicle analyst"));
+    expect(ui.getByLabelText("Vehicle analyst")).toBeTruthy();
+    await press(ui.getByText(t("workOfferNewSession")));
+    expect(call).toHaveBeenCalledWith("offers.answer", expect.objectContaining({ hat: "h1" }), expect.any(String));
+    await ui.unmount();
+  }
+});

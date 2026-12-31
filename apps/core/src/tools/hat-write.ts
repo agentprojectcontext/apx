@@ -1,16 +1,25 @@
 // hat_write: the owner's agents read their hats and write one for them. One the owner asked for is saved at once; any
 // other waits on its card for them, since what a hat says is what agents follow (DECISIONS.md#d-349).
-import { HAT_SHAPES, HAT_WORDS_MAX, type HatList, type HatPlan } from "@apx/protocol";
+import { BASE_PROJECT_ID, HAT_SHAPES, HAT_WORDS_MAX, type HatList, type HatPlan } from "@apx/protocol";
 import { hatName } from "@apx/protocol/hat-place";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
 import { hatInstructions } from "../domain/hat-options.ts";
-import { hatBase, hatPlans, mayUseHats, planProjects, saveHatPlan, writesHats } from "../domain/hat-plans.ts";
+import {
+  hatBase,
+  hatPlaces,
+  hatPlans,
+  mayUseHats,
+  planProjects,
+  saveHatPlan,
+  writesHats,
+} from "../domain/hat-plans.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
 import { READY_HATS } from "../domain/ready-hats.ts";
+import { askedApart } from "../domain/separate-work.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
-import { askedForHat } from "../engine/hats.ts";
+import { ownerRelayed } from "../domain/task-asked.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
 import { addedSkills } from "../skills/skills.ts";
 import { defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -106,6 +115,13 @@ export function hatWriteTool(store: Store): Tool {
     confirm: (a) => (a.remove?.length ? "always" : lists(a) || changesTheirs(a) ? "untrusted" : "never"),
     ownerSetting: (a) => lists(a) || changesTheirs(a),
     explain: (a) => (a.remove?.length ? `Remove these hats: ${said(known(a.remove))}` : undefined),
+    asksFor: (a) =>
+      a.asked !== false && writing(a) !== undefined && !changesTheirs(a)
+        ? {
+            act: `${a.hat ? "change" : "make"} the hat (a way of working for the assistant) "${a.name ?? store.agents.get(a.hat ?? "")?.name ?? a.hat}"${a.description ? `, for: ${a.description}` : ""}`,
+            claimed: a.asked === true,
+          }
+        : undefined,
     deadlineMs: 15_000,
     title: (a) =>
       a.remove?.length
@@ -200,7 +216,7 @@ export function hatWriteTool(store: Store): Tool {
           shape: store.settings.read("hat_looks")[old.id],
           instructions: old.prompt,
         };
-        const projects = store.projects.list().filter((p) => mayUseHats(store, p.id));
+        const projects = hatPlaces(store).filter((p) => mayUseHats(store, p.id));
         return JSON.stringify(
           read ?? {
             hats: mine.map(row),
@@ -227,7 +243,7 @@ export function hatWriteTool(store: Store): Tool {
       // Its own project, when the one agent of it writes one.
       const here = ctx.agent.project_id && !old ? store.projects.get(ctx.agent.project_id) : undefined;
       const asked = (a.projects ?? []).map((ref) => {
-        const found = called(store.projects.list(), ref);
+        const found = called(hatPlaces(store), ref);
         if (!found) throw new Error(`no project "${ref}": call hat_write with no args for them`);
         if (!mayUseHats(store, found.id))
           throw new Error(
@@ -249,6 +265,8 @@ export function hatWriteTool(store: Store): Tool {
           { id: p.id, name: p.name },
         ]),
       );
+      // For the base project alone is for no project in particular, which its card says with no name.
+      if (uses.size === 1) uses.delete(BASE_PROJECT_ID);
       const projects = [...uses.values()];
       const plan: HatPlan = {
         type: "hat_plan",
@@ -270,8 +288,8 @@ export function hatWriteTool(store: Store): Tool {
       for (const card of inThread)
         if (replaces(card.part) && card.message.run_id !== ctx.run.id) hatPlans.set(store, card, { state: "closed" });
       // Words this turn read from outside, or work the owner did not ask for, never become a hat by themselves.
-      const wanted = askedForHat(store, ctx.run);
-      const now = a.asked === true && !ctx.readOutside() && wanted;
+      const wanted = (a.asked || ctx.asked === "meant") && ctx.asked !== "denied" && ownerRelayed(store, ctx.run.id);
+      const now = wanted && askedApart(store, ctx) && !ctx.readOutside();
       const { base, ...fresh } = now ? saveHatPlan(store, plan) : { ...plan, ...(wanted ? { goes_on: true } : {}) };
       // One made in this same turn is new to the owner however many times it was touched since.
       const isNew = now && earlier?.state === "saved" && !earlier.base;
@@ -280,7 +298,7 @@ export function hatWriteTool(store: Store): Tool {
       if (!now)
         return `on a card in this chat, not saved: the owner reads it and saves it there. Say so in one line, with what you decided for them${wanted ? "; once they save it you get a turn to go on with the rest, so do not ask them to tell you" : ""}. To correct it, send it again whole with the same name.`;
       const slug = store.agents.get(shown.hat ?? "")?.slug;
-      return `saved: hat ${shown.hat} (hat:${slug})${projects.length ? `, used by ${projects.map((p) => p.name).join(", ")}` : ""}. Its card is in this chat, with a button to start a session with it on. If they also asked for work with it, go on now: start_session with owner:true, the requested project (omit it for Home) and agent:"${shown.hat}".`;
+      return `saved: hat ${shown.hat} (hat:${slug})${projects.length ? `, used by ${projects.map((p) => p.name).join(", ")}` : ""}. Its card is in this chat, with a button to start a session with it on. If they also asked for work with it, go on now: start_session with owner:true, asked:true, the requested project (omit it for none) and agent:"${shown.hat}".`;
     },
   });
 }

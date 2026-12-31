@@ -23,9 +23,9 @@ Every engine session in a chat of the owner's own carries `list_sessions` and `c
 the 1,063 chars more replace guessing from the owner's words when to offer them. A turn that answers another session's
 message does not carry them.
 
-Home's own turn carries one section more than a chat: `## Home`, the line that says what is done there and how work
-apart leaves it, as the owner's session (in its project) asked on a card when the owner did not ask, and a task only
-when asked or to track a date ([D-322](DECISIONS.md#d-322), 256 chars, 243 when it sent a project's work to a task). A
+Home's own turn carries one section more than a chat: `## Home`, one line that says work is done there as in any other
+chat, and goes apart when the owner asks or accepts a card ([D-365](DECISIONS.md#d-365), 235 chars, 256 when it sent a
+project's work to a session). A
 fresh install's Home sends 6,361 chars of system prompt on 2026-12-19 (6,348 with the task line, 6,093 before it); the
 default turn and the realistic owner are measured in other chats, so their numbers do not move (6,064 and 8,239). The
 turn the owner starts with "Do it here" on a project's card carries a `[project for this turn]` block in its input

@@ -52,11 +52,9 @@ export function checkSelfHandoff(store: Store, asker: Asker, project: string | u
     throw conflict(
       "already delegated work in this turn: continue here with the existing helpers; do not create another executor",
     );
-  if (
-    store.runs
-      .steps(run.id)
-      .some((step) => step.state === "running" && !["task_create", "task_update"].includes(step.tool))
-  )
+  // The call that hands it on is itself running: a task's own, or a start the owner's yes to its card answered.
+  const handing = ["task_create", "task_update", "start_session"];
+  if (store.runs.steps(run.id).some((step) => step.state === "running" && !handing.includes(step.tool)))
     throw conflict("another tool is still running in this turn: finish it before transferring execution");
   // In Home the family is every topic of the owner's, not the work handed on (DECISIONS.md#d-322).
   if (source.kind !== "home" && store.threads.busy(store.threads.family(source.id), run.id))

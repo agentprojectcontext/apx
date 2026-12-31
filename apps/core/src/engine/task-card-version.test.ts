@@ -12,7 +12,7 @@ import { offerAt, setOffer } from "../domain/work-offers.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
-import { callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
+import { callTool, pendingInput, say, scriptedLlm, startCore, unasked } from "./testkit.ts";
 
 const readPage = defineTool({
   name: "read_page",
@@ -38,7 +38,7 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
     project,
     due_at: "2027-01-10",
   };
-  if (said.startsWith("revisá") && !afterTool) return callTool("c", "task_create", filters);
+  if (said.startsWith("revisá") && !afterTool) return unasked("c", "task_create", filters);
   if (said.startsWith("dale") && !afterTool) return callTool("d", "task_update", { task, accept: true });
   if (said.startsWith("leé") && !afterTool) return callTool("r", "read_page", {});
   if (said.startsWith("leé") && last.includes("web_page"))

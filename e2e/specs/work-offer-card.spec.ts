@@ -2,7 +2,7 @@
 // task in <project>?", answered with New session / New task or Do it here (DECISIONS.md#d-322).
 import fs from "node:fs";
 import path from "node:path";
-import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
+import { say, scriptedLlm, startCore, unasked } from "../../apps/core/src/engine/testkit.ts";
 import { tempDir } from "../../apps/core/src/testkit/platform.ts";
 import { expect, openSettings, test } from "./kit.ts";
 import { expectAlignedProposal } from "./proposal-alignment.ts";
@@ -34,22 +34,23 @@ for (const width of [1280, 390]) {
         if (afterTool) return say("Te dejé la tarjeta.");
         const first = said.split("\n")[0]?.trim() ?? "";
         if (first === "anotá lo de los filtros")
-          return callTool("c", "task_create", {
+          return unasked("c", "task_create", {
             title: "Check the CRM filters",
             description: "They miss closed deals.",
             goal: "Closed deals show",
             project,
-            // A date to track keeps it a task; a project's other work is a session there (DECISIONS.md#d-322).
             due_at: "2026-12-21",
+            propose: true,
           });
         if (first === "revisá los reportes del CRM")
-          return callTool("c", "task_create", {
+          return unasked("c", "start_session", {
+            owner: true,
             title: "Fix the CRM reports",
-            description: "Totals are off.",
+            task: "Totals are off.",
             project,
           });
         const reach = reaches[first];
-        return reach ? callTool("c", ...reach) : say("Listo.");
+        return reach ? unasked("c", ...reach) : say("Listo.");
       }),
     });
     try {

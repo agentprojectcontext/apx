@@ -1,21 +1,23 @@
 // Hats (DECISIONS.md#d-322): what a project's other agents became once it works with one. A hat is instructions, skills
 // and a preferred model that the project's agent puts on and takes off in a chat, as it does a group of skills. It says
 // how to work and nothing else: who may do what stays with the agent, its project and the owner's rules.
-import type { Part, Thread } from "@apx/protocol";
+import { BASE_PROJECT_ID, type Part, type Thread } from "@apx/protocol";
 import { hatName, isHomeHatChat } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { hatOptions } from "../domain/hat-options.ts";
 import { withOutsider, worksForOwner } from "../domain/owner-work.ts";
-import { ownerSpoke } from "../domain/owner-yes.ts";
 import { kept } from "../domain/project-hats-plan.ts";
 import { lineage } from "../domain/projects.ts";
 import type { RunRecord } from "../domain/runs.ts";
+import { askedApart, type OwnerAsked } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
+import { ownerOrderWords } from "../domain/task-asked.ts";
 import { workHat } from "../domain/task-session.ts";
 import { badRequest, notFound } from "../errors.ts";
 import { modeOf, withProjectAutonomy } from "../tools/policy.ts";
 import { inlineName } from "../tools/result.ts";
+import type { AskedFor } from "../tools/types.ts";
 
 const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
 /** As much of a hat's instructions as a turn carries; an agent's prompt has no limit of its own. */
@@ -29,25 +31,25 @@ const oneAgent = (store: Store, agent: AgentRecord): boolean =>
 export const ownWords = (store: Store, agent: AgentRecord): string =>
   oneAgent(store, agent) ? store.hatWords.text(agent.id, agent.prompt) : agent.prompt;
 
-/** An installation keeps its original super-agent id, which need not be the one seeded today. */
-const homeChat = (agent: AgentRecord, thread: Thread): boolean =>
-  agent.kind === "secretary" && !agent.project_id && isHomeHatChat(thread, agent.id);
+const homeChat = (agent: AgentRecord, thread: Thread): boolean => isHomeHatChat(thread, agent);
+/** An agent of the base project: every one of them wears the owner's hats, whatever its id or kind. */
+const ofBase = (agent: AgentRecord | undefined): boolean => !!agent && !agent.project_id && !agent.is_hat;
 
 /** Every hat of the agent's place, the ones turned off too: what a chat has on stays on. */
 const everyHatFor = (store: Store, agent: AgentRecord, home: boolean): AgentRecord[] =>
   home
-    ? store.agents.mine()
+    ? store.myHats.usedIn(BASE_PROJECT_ID)
     : agent.project_id && oneAgent(store, agent)
       ? [...store.agents.hats([agent.project_id]), ...store.myHats.usedIn(agent.project_id)]
       : [];
 
 /**
- * The hats an agent may put on, when it is the one agent of its project: the project's, then the owner's own that they
- * let it use; no other agent has any, and none is one the owner turned off.
+ * The hats an agent may put on, none of them turned off: in the base project the owner's own that it uses, for each of
+ * its agents; in another one, for its one agent, the project's and then the owner's that they let it use.
  */
 export const hatsFor = (store: Store, agent: AgentRecord, thread?: Thread): AgentRecord[] =>
-  thread && homeChat(agent, thread)
-    ? store.agents.mine().filter((h) => !store.myHats.isOff(h.id))
+  ofBase(agent) && (!thread || homeChat(agent, thread))
+    ? store.myHats.usedIn(BASE_PROJECT_ID).filter((h) => !store.myHats.isOff(h.id))
     : agent.project_id && oneAgent(store, agent)
       ? hatOptions(store, store.agents.hats([agent.project_id]), store.myHats.usedIn(agent.project_id))
       : [];
@@ -144,53 +146,30 @@ const plain = (text: string): string =>
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim()} `;
-/** The word itself, in the languages the apps speak. */
-const HAT_WORD = / (?:hats?|sombreros?) /;
-
-/**
- * Whether the owner's words in this turn, or the ones before it, ask for a hat: they name it or say the word. What
- * someone hands on asks only with `hat:<name>`. A hat is the owner's to put on: the agent never picks one by itself.
- */
-function askedFor(store: Store, run: RunRecord, hat: AgentRecord | undefined): boolean {
-  const { input } = run;
-  const spoke = ownerSpoke(store, run.id);
-  if (!spoke.length) {
-    const handed =
-      input?.origin.kind === "agent" && !input.origin.outside && !input.origin.session_followup
-        ? plain(input.text)
-        : "";
-    return !!hat && [hat.id, hat.slug].some((n) => n && handed.includes(` hat${plain(n)}`));
-  }
-  const before = store.messages.ownerBefore(run.thread_id, spoke[0]?.message.seq)?.parts ?? [];
-  const said = plain(
-    [...before.flatMap((p) => (p.type === "text" ? [p.text] : [])), ...spoke.map((s) => s.text)]
-      .join("\n")
-      .replaceAll(QUOTED, " "),
-  );
-  const names = hat ? [hat.slug, hatName(hat), hat.name].flatMap((n) => (n ? [plain(n)] : [])) : [];
-  return HAT_WORD.test(said) || names.some((n) => said.includes(n));
+/** Whether what someone handed on says to put this hat on, with `hat:<name>`: the owner's choice, passed along. */
+function handedHat(run: RunRecord, hat: AgentRecord): boolean {
+  const origin = run.input?.origin;
+  if (origin?.kind !== "agent" || origin.outside || origin.session_followup) return false;
+  const handed = plain(run.input?.text ?? "");
+  return [hat.id, hat.slug].some((n) => n && handed.includes(` hat${plain(n)}`));
 }
 
-/** How far back a chat is still about the hats the owner brought up: they say the word once, then "do it", "one for all". */
-const ABOUT_HATS = 6;
-
 /**
- * Whether the owner asked for a hat in their own words, in this turn or their last messages in the chat. The turn their
- * Save on a card starts goes on with what they had asked.
+ * What the agent's own change of hat needs the owner to have asked for: a hat is theirs to choose. Undefined when it
+ * changes nothing. With no model to read their words, putting one on needs its name in them.
  */
-export function askedForHat(store: Store, run: RunRecord): boolean {
-  if (askedFor(store, run, undefined)) return true;
-  const spoke = ownerSpoke(store, run.id);
-  if (!spoke.length && run.input?.origin.kind !== "connected") return false;
-  let seq = spoke[0]?.message.seq;
-  for (let i = 0; i < ABOUT_HATS; i++) {
-    const before = store.messages.ownerBefore(run.thread_id, seq);
-    if (!before) return false;
-    if (before.parts.some((p) => p.type === "text" && HAT_WORD.test(plain(p.text.replaceAll(QUOTED, " ")))))
-      return true;
-    seq = before.seq;
-  }
-  return false;
+export function hatAsked(store: Store, threadId: string, runId: string, ref: string): AskedFor | undefined {
+  const thread = store.threads.get(threadId);
+  if (!thread || noHatsHere(store, thread)) return undefined;
+  const on = hatOn(store, thread);
+  if (ref === "none")
+    return on && { act: `take off the hat "${hatName(on)}" and work without one in this chat`, claimed: true };
+  const agent = agentOf(store, thread);
+  const hat = agent && called(addressable(store, agent, thread), ref);
+  if (!hat || hat.id === on?.id) return undefined;
+  const said = plain(ownerOrderWords(store, runId).join("\n").replaceAll(QUOTED, " "));
+  const named = [hat.slug, hatName(hat), hat.name].some((n) => n && said.includes(plain(n)));
+  return { act: `work with the hat (way of working) "${hatName(hat)}" on in this chat`, claimed: named };
 }
 
 /**
@@ -201,14 +180,14 @@ export function wearNamed(
   store: Store,
   thread: Thread,
   ref: string | null,
-  by?: { agent: string; run: RunRecord },
+  by?: { agent: string; run: RunRecord; asked?: OwnerAsked | undefined },
 ): AgentRecord | undefined {
   const worn = by && workHat(store, thread.id);
   // Its work only reads (engine/permissions.ts): the agent does not lift that itself.
   if (worn && store.agents.purged(worn))
     throw badRequest("the hat on here was an agent's that is deleted for good: only the owner takes it off");
   if (ref === null) {
-    if (by && hatOn(store, thread) && !askedFor(store, by.run, undefined)) throw badRequest(NOT_ASKED);
+    if (by && hatOn(store, thread) && !askedApart(store, by)) throw badRequest(NOT_ASKED);
     wear(store, thread, null, by?.agent);
     return undefined;
   }
@@ -218,7 +197,8 @@ export function wearNamed(
   const hats = agent ? addressable(store, agent, thread) : [];
   const hat = called(hats, ref);
   if (!hat) throw notFound(`hat ${ref} (here: ${hats.map((h) => h.slug ?? h.id).join(", ")})`);
-  if (by && hatOn(store, thread)?.id !== hat.id && !askedFor(store, by.run, hat)) throw badRequest(NOT_ASKED);
+  if (by && hatOn(store, thread)?.id !== hat.id && !askedApart(store, by) && !handedHat(by.run, hat))
+    throw badRequest(NOT_ASKED);
   wear(store, thread, hat.id, by?.agent);
   return hat;
 }
@@ -259,31 +239,40 @@ export function hatLine(
   };
 }
 
-/** A hat always runs as a real agent. Only owner chat and routine entry points opt in to hats in Home. */
-export function workerFor(
-  store: Store,
-  id: string,
-  project?: string,
-  homeHats = false,
-): { agent: string; hat?: string } {
-  const agent = store.agents.isMine(id) ? wearerIn(store, project, homeHats) : store.agents.wearerOf(id);
+/** Whether work with no project may take a hat, and which of the base project's agents wears it: else the super-agent. */
+type Base = boolean | string | undefined;
+
+/** A hat always runs as a real agent. The owner's chats, tasks and routines opt in to the base project's hats. */
+export function workerFor(store: Store, id: string, project?: string, base?: Base): { agent: string; hat?: string } {
+  const agent = store.agents.isMine(id) ? wearerIn(store, project, base) : store.agents.wearerOf(id);
   return agent ? { agent, hat: id } : { agent: id };
 }
 
-/** The one agent of this project or its nearest ancestor; in Home, only the super-agent. */
-const wearerIn = (store: Store, project: string | undefined, homeHats = false): string | undefined =>
-  !project && homeHats
-    ? store.agents.list().find((a) => a.kind === "secretary" && !a.project_id)?.id
-    : lineage(store.projects, project)
-        .map((p) => store.projects.get(p)?.hats)
-        .find(Boolean);
+/** The one agent of this project or its nearest ancestor; in the base project, the one named or the super-agent. */
+function wearerIn(store: Store, project: string | undefined, base: Base): string | undefined {
+  if (project || !base)
+    return lineage(store.projects, project)
+      .map((p) => store.projects.get(p)?.hats)
+      .find(Boolean);
+  const named = typeof base === "string" ? store.agents.get(base) : undefined;
+  if (named && ofBase(named) && store.agents.active(named.id)) return named.id;
+  return store.agents.list().find((a) => a.kind === "secretary" && !a.project_id)?.id;
+}
 
-/** A hat cannot run as itself or start new work in Home while turned off. */
+/** Why a hat is not for new work in the base project, or undefined when it is. */
+const notInBase = (store: Store, hat: string): string | undefined =>
+  store.myHats.isOff(hat)
+    ? "this hat is turned off; turn it on or pick another"
+    : store.myHats.usedIn(BASE_PROJECT_ID).some((h) => h.id === hat)
+      ? undefined
+      : "this hat is not used here; the owner chooses where each one is, in Hats";
+
+/** A hat cannot run as itself, nor start new work in the base project while turned off or not used there. */
 export function checkWorker(store: Store, worker: { agent: string; hat?: string }): void {
   if (store.agents.isMine(worker.agent))
     throw badRequest("a hat cannot work on its own; use it in Home or in a project with one agent");
-  if (worker.hat && store.agents.get(worker.agent)?.kind === "secretary" && store.myHats.isOff(worker.hat))
-    throw badRequest("this hat is turned off; turn it on or pick another");
+  const why = worker.hat && ofBase(store.agents.get(worker.agent)) ? notInBase(store, worker.hat) : undefined;
+  if (why) throw badRequest(why);
 }
 
 /**
@@ -303,16 +292,16 @@ export function workerNamed(
   store: Store,
   ref: string,
   project: string | undefined,
-  homeHats = false,
+  base?: Base,
 ): { agent: AgentRecord; hat?: AgentRecord } | { error: string } {
-  const at = store.agents.get(wearerIn(store, project, homeHats) ?? "");
-  if (!project && at?.kind === "secretary") {
+  const at = store.agents.get(wearerIn(store, project, base) ?? "");
+  if (!project && at && ofBase(at)) {
     const named = store.agents.resolve(ref, project);
     if ("agent" in named) return named;
     const hat = called(store.agents.mine(), ref);
     if (!hat) return named;
-    if (store.myHats.isOff(hat.id)) return { error: "this hat is turned off; turn it on or pick another" };
-    return { agent: at, hat };
+    const error = notInBase(store, hat.id);
+    return error ? { error } : { agent: at, hat };
   }
   const hat = store.agents.wearerOf(ref)
     ? store.agents.get(ref)
@@ -324,14 +313,15 @@ export function workerNamed(
   return hat && agent ? { agent, hat } : store.agents.resolve(ref, project);
 }
 
-/** The same for a task's assignee, which is an id; a hat's short name reads as that hat. */
+/** The same for a task's assignee, which is an id; a hat's short name reads as that hat. `wearer`: who puts it on. */
 export function workedBy(
   store: Store,
   assignee: string | null | undefined,
   project: string | undefined,
+  wearer?: string,
 ): { assignee?: string; hat?: string } {
   if (!assignee) return {};
-  const to = workerNamed(store, assignee, project);
+  const to = workerNamed(store, assignee, project, wearer ?? true);
   return "hat" in to && to.hat ? { assignee: to.agent.id, hat: to.hat.id } : {};
 }
 

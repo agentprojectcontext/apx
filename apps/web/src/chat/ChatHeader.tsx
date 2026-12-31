@@ -62,7 +62,7 @@ export function ChatHeader({
   const group = thread.kind === "group";
   // A new chat is not made yet: a hat goes on it by name, with its first message.
   const hasMenu = !sub && !isNewChat(thread.id);
-  const offersHat = Boolean(thread.hat || (offersHats(thread, projects) && !isNewChat(thread.id)));
+  const offersHat = Boolean(thread.hat || (offersHats(thread, projects, agent) && !isNewChat(thread.id)));
   const hatInMenu = paneTitled && hasMenu && offersHat;
   const hatAgents = useData((s) => (hatInMenu ? s.former : undefined));
   const actions = useThreadMenu(thread, {

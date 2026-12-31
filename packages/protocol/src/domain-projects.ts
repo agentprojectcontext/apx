@@ -53,7 +53,7 @@ export const AUTONOMY_RULES: Record<Autonomy, Required<AgentRules>> = {
  * How a subproject names the base project as its parent (the base has no id of its own elsewhere: it is the absence of
  * a project). Never a real project's id, which always starts with `p_`.
  */
-export const BASE_PROJECT_ID = "~default";
+export { BASE_PROJECT_ID } from "./hat-place.ts";
 
 /** The base project (no folder): the owner may name it, describe it and give it a kind, like any other. */
 export const BaseProject = z.object(

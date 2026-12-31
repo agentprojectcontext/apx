@@ -3,8 +3,8 @@ import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Agent, Thread } from "../../hooks/useWorkspace";
 import { t } from "../../i18n";
-import { type ApxClient, letUseHat, type Message, offersHats } from "../../protocol";
-import { Button, HatMark } from "../kit";
+import { type ApxClient, BASE_PROJECT_ID, letUseHat, type Message, offersHats } from "../../protocol";
+import { AgentAvatar, Button, HatMark } from "../kit";
 import { OptionSheet } from "../OptionSheet";
 import { PlanLine, usePlanStyles } from "./PlanLine";
 
@@ -116,7 +116,11 @@ function SavedHat({
   const nameOf = (id?: string) => agents.find((a) => a.id === id)?.name ?? "";
   const only = plan.projects ?? (plan.project && [plan.project]);
   const places = projects.filter((p) => nameOf(p.hats) && (!only || only.some((x) => x.id === p.id)));
-  const here = thread && offersHats(thread, projects) && (!plan.project || !!thread.project_id) ? thread : undefined;
+  const answers = agents.find((a) => a.id === thread?.agent_ids[0]);
+  const inBase = !only || only.some((x) => x.id === BASE_PROJECT_ID);
+  const here = thread && offersHats(thread, projects, answers) && (inBase || !!thread.project_id) ? thread : undefined;
+  // Outside projects any agent may wear it: the one of this chat, or the super-agent from a project's.
+  const free = here && !here.project_id ? answers : agents.find((a) => a.kind === "secretary");
   const worn = here?.hat === hat;
   const wearer = nameOf(thread?.agent_ids[0]);
   const pick = async (place: string) => {
@@ -125,12 +129,17 @@ function SavedHat({
     setProblem("");
     try {
       if (place === WEAR && here) {
-        if (here.project_id) await letUseHat(client, here.project_id, hat);
+        await letUseHat(client, here.project_id, hat);
         await client.call("threads.hat", { thread: chat.thread.id, hat });
+      } else if (place === HOME) {
+        if (!free) return;
+        await letUseHat(client, undefined, hat);
+        const made = await client.call("threads.create", { kind: "loose", agent_id: free.id });
+        await client.call("threads.hat", { thread: made.id, hat });
+        chat.openThread(made.id);
       } else {
-        const project = place === HOME ? undefined : place;
-        if (project) await letUseHat(client, project, hat);
-        const made = await client.call("threads.create", { kind: "loose", agent_id: hat, project_id: project });
+        await letUseHat(client, place, hat);
+        const made = await client.call("threads.create", { kind: "loose", agent_id: hat, project_id: place });
         chat.openThread(made.id);
       }
     } catch (error) {
@@ -138,10 +147,34 @@ function SavedHat({
     }
     setBusy(false);
   };
+  const face = (a: Agent | undefined) =>
+    a ? <AgentAvatar id={a.id} name={a.name} blob={a.blob} size={28} hat={{ shape: plan.shape }} /> : null;
   const options = [
-    ...(here && !worn ? [{ value: WEAR, label: t("hatPlanWear", { agent: wearer }) }] : []),
-    ...(here && !here.project_id ? [{ value: HOME, label: t("hatPlanSession", { agent: wearer }) }] : []),
-    ...places.map((p) => ({ value: p.id, label: t("hatPlanSession", { agent: nameOf(p.hats) }), sub: p.name })),
+    ...(here && !worn
+      ? [
+          {
+            value: WEAR,
+            label: t("hatPlanWear", { agent: wearer }),
+            leading: <HatMark look={{ shape: plan.shape }} size={24} />,
+          },
+        ]
+      : []),
+    ...(inBase && free
+      ? [
+          {
+            value: HOME,
+            label: t("hatPlanSession", { agent: free.name }),
+            sub: t("defaultProject"),
+            leading: face(free),
+          },
+        ]
+      : []),
+    ...places.map((p) => ({
+      value: p.id,
+      label: t("hatPlanSession", { agent: nameOf(p.hats) }),
+      sub: p.name,
+      leading: face(agents.find((a) => a.id === p.hats)),
+    })),
   ];
   return (
     <View style={[s.card, s.small]}>

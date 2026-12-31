@@ -31,7 +31,7 @@ const refused = async (run: () => Promise<unknown>): Promise<string | undefined>
 
 /** The project uses it, and this app knows it before any chat has it on. */
 async function ready(project: string | undefined, hat: string): Promise<void> {
-  if (project) await letUseHat(client, project, hat);
+  await letUseHat(client, project, hat);
   await reloadAgents();
 }
 
@@ -43,8 +43,17 @@ export const wearHere = (thread: string, project: string | undefined, hat: strin
   });
 
 /** A new session with a project's agent, with it on. */
-export const sessionWith = (project: string | undefined, hat: string, idem: string, open: (thread: string) => void) =>
+export const sessionWith = (project: string, hat: string, idem: string, open: (thread: string) => void) =>
   refused(async () => {
     await ready(project, hat);
     open((await createThread({ agentId: hat, projectId: project }, idem)).id);
+  });
+
+/** The same outside any project, where each agent may wear it: with this one. */
+export const baseSessionWith = (agent: string, hat: string, idem: string, open: (thread: string) => void) =>
+  refused(async () => {
+    await ready(undefined, hat);
+    const { id } = await createThread({ agentId: agent }, idem);
+    await client.call("threads.hat", { thread: id, hat });
+    open(id);
   });

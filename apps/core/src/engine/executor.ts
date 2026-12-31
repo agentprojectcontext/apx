@@ -30,6 +30,7 @@ import {
   unanswered,
 } from "./executor-support.ts";
 import { folderBinding } from "./inputs.ts";
+import { ownerMeant } from "./owner-meant.ts";
 import { bringsOthersWords, ownerText } from "./owner-only.ts";
 import { confirmPrompt, deletePrompt, deletionCard, folderPrompt, ownerCardPrompt } from "./owner-words.ts";
 import { guarded, inGitFolder, namesAgentFiles, pathsOf } from "./paths.ts";
@@ -183,7 +184,14 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const args = parsed.args;
     // An engine's own tools read what APX never sees: its turns do not count.
     const ownerAlone = () => onlyOwner && !o.external();
-    const where = { agent, thread: o.permissions.scope(agent, thread), run, onlyOwner: ownerAlone };
+    const scope = { agent, thread: o.permissions.scope(agent, thread), run, onlyOwner: ownerAlone };
+    // What only the owner asks for is read in their words before anything decides on it (DECISIONS.md#d-365).
+    const wanted = tool.asksFor?.(args, scope);
+    const meant =
+      wanted &&
+      (await ownerMeant({ store, run, agentId: agent.id, thread, judge: o.judge, untrusted, callId }, wanted));
+    signal.throwIfAborted();
+    const where = { ...scope, ...(meant ? { asked: meant } : {}) };
     const asked = authorize(tool, args, agent, untrusted, tool.confirm(args, where), where);
     const here = await onThisComputer(tool, args, agent, untrusted, asked, signal, (method, params) =>
       o.call(method, params, { run, callId }),
@@ -224,7 +232,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
 
     // A read-only code thread refuses anything that would need an OK, and any change to files, before anyone is asked;
     // its temp files are not the code.
-    const level = tool.confirm(args, { agent, thread: callThread, run });
+    const level = tool.confirm(args, { ...where, thread: callThread });
     const changesFiles = Boolean(tool.workspace) && !tool.reads?.(args) && !tool.scratch?.(args);
     if (
       worksInFolder(thread) &&
@@ -410,6 +418,8 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const effect = tool.reads?.(args) ? "none" : tool.effect;
     const stepId = store.runs.beginStep(run.id, { call_id: callId, tool: name, args, effect });
     store.runs.setActivity(run.id, title, true);
+    // With no model to ask, the agent's word is not enough where outside content could be speaking through it.
+    const ownerAsk = meant === "claimed" && untrusted && !approved ? undefined : meant;
     const seen: Array<{ media_id: string; mime: string }> = [];
     const workSignal = step ? AbortSignal.any([signal, step]) : signal;
     const ctx: Omit<ToolContext, "runCommand"> = {
@@ -422,6 +432,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       readOutside: () => readOutside,
       onlyOwner: ownerAlone,
       approved: () => approved,
+      ...(ownerAsk ? { asked: ownerAsk } : {}),
       ...(here ? { onThisComputer: true as const } : {}),
       ...(o.inView ? { inView: () => o.inView as ReadonlySet<string> } : {}),
       approvalFor: (n) => byName.get(n)?.approval,
@@ -446,6 +457,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
           ...(name === "continue_session" && method === "threads.send"
             ? { sessionFollowup: { outside: untrusted && !approved, reply: args?.reply === true } }
             : {}),
+          ...(ownerAsk ? { asked: ownerAsk } : {}),
         });
         task = taskTouched(store, thread, method, params, result) ?? task;
         passed = wordsPassed(method, result) ?? passed;

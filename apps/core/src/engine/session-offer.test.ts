@@ -15,7 +15,7 @@ import { offerHandlers } from "../rpc/offers.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
-import { acceptProposal, callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, callTool, pendingInput, say, scriptedLlm, startCore, unasked } from "./testkit.ts";
 
 let project = "";
 const trip = () => ({ owner: true, title: "Trip plan", task: "Plan the trip\nFlights and hotel." });
@@ -50,24 +50,27 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
   "revisá los filtros del CRM": () => ["task_create", filters()],
   "revisá los reportes del CRM": () => ["task_create", { ...filters(), title: "Check the CRM reports" }],
   "revisá el pipeline": () => ["delegate", pipeline()],
-  "que Bruno revise el pipeline": () => ["delegate", pipeline()],
-  "abrí una sesión para el viaje": () => ["start_session", trip()],
+  "que Bruno revise el pipeline": () => ["delegate", { ...pipeline(), asked: true }],
+  "abrí una sesión para el viaje": () => ["start_session", { ...trip(), asked: true }],
   "ok, pero hacelo acá": () => ["start_session", trip()],
   "Hacelo acá: «Revisión con Bruno».": () => [
     "start_session",
-    { owner: true, title: "Revisión con Bruno", task: "Revisión con Bruno" },
+    { owner: true, title: "Revisión con Bruno", task: "Revisión con Bruno", asked: true },
   ],
-  "anotá lo de los filtros": () => ["task_create", { ...filters(), assignee: undefined }],
+  "anotá lo de los filtros": () => ["task_create", { ...filters(), assignee: undefined, propose: true }],
   "no me preguntes más por sesiones": () => [
     "apx_settings",
     { method: "offers.set_prefs", params: { session: "start" } },
   ],
   "las sesiones hacelas acá": () => ["apx_settings", { method: "offers.set_prefs", params: { session: "here" } }],
   "chequeá el ledger": () => ["delegate", { agent: "vera", task: "Check the ledger totals" }],
-  "que Vera chequee el ledger": () => ["delegate", { agent: "vera", task: "Check the ledger totals", wait_s: 0 }],
+  "que Vera chequee el ledger": () => [
+    "delegate",
+    { agent: "vera", task: "Check the ledger totals", wait_s: 0, asked: true },
+  ],
   "usá ayudantes para el precio": () => [
     "delegate",
-    { worker: { name: "Pricer", instructions: "Find the price." }, task: "Find the price", wait_s: 0 },
+    { worker: { name: "Pricer", instructions: "Find the price." }, task: "Find the price", wait_s: 0, asked: true },
   ],
 };
 /** After reading a page (outside content), what it reaches for. */
@@ -75,7 +78,7 @@ const afterPage: Record<string, () => [string, Record<string, unknown>]> = {
   "read and propose": () => ["start_session", { propose: true, task: "Review the trip" }],
   "leé la página y mirá lo del viaje": () => ["start_session", trip()],
   "leé la página y revisá los filtros del CRM": () => ["task_create", filters()],
-  "leé la página y abrí una sesión para el viaje": () => ["start_session", trip()],
+  "leé la página y abrí una sesión para el viaje": () => ["start_session", { ...trip(), asked: true }],
 };
 
 const readPage = defineTool({
@@ -95,11 +98,11 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
   const first = said.split("\n")[0]?.trim() ?? "";
   const last = String(req.messages.at(-1)?.content);
   const page = afterPage[first];
-  if (page && afterTool && last.includes("web_page")) return callTool("p", ...page());
+  if (page && afterTool && last.includes("web_page")) return unasked("p", ...page());
   if (page && !afterTool) return callTool("r", "read_page", {});
   if (afterTool) return say(last);
   const reach = reaches[first];
-  return reach ? callTool("c", ...reach()) : say("Ok.");
+  return reach ? unasked("c", ...reach()) : say("Ok.");
 });
 
 let env: Awaited<ReturnType<typeof startCore>>;
@@ -604,7 +607,7 @@ test("the owner's Do it here words are never read as asking for work apart, even
 });
 
 test("New task on a card with nobody on it needs who does it", async () => {
-  assert.match((await ask("anotá lo de los filtros")).result, /^offered:/);
+  assert.match((await ask("anotá lo de los filtros")).result, /^proposed /);
   const card = latest();
   assert.equal(card?.part.agent_id, undefined);
   await assert.rejects(answer("start"), (e: ApxError) => e.code === "bad_request" && reason(e) === "needs_assignee");

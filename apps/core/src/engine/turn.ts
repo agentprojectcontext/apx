@@ -27,6 +27,7 @@ import { worksIn } from "../domain/projects.ts";
 import { engineOf, harnessOf, isCliRef } from "../domain/refs.ts";
 import { failureOf, resetLabel } from "../domain/run-failure.ts";
 import { inChrome, type RunRecord, runsOnComputer } from "../domain/runs.ts";
+import type { OwnerAsked } from "../domain/separate-work.ts";
 import { setupOf } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
@@ -192,7 +193,13 @@ export type ToolCall = <M extends MethodName>(
   method: M,
   params: Params<M>,
   /** `owner`: the call acts for the owner, who just approved this very tool call (see ToolContext.callAsOwner). */
-  as: { run: RunRecord; callId: string; owner?: boolean; sessionFollowup?: { outside: boolean; reply?: boolean } },
+  as: {
+    run: RunRecord;
+    callId: string;
+    owner?: boolean;
+    sessionFollowup?: { outside: boolean; reply?: boolean };
+    asked?: OwnerAsked;
+  },
 ) => Promise<Result<M>>;
 
 export type Turn = {

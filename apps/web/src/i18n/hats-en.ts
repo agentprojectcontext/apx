@@ -1,6 +1,6 @@
 // Hats: the page with all of them, writing one, which ones a project uses, and the ones ready to add.
 export const enHats = {
-  "hats.lead": "Ways of working. You put one on a project's agent when you want it to work like that.",
+  "hats.lead": "Ways of working. You put one on an agent when you want it to work like that.",
   "hats.new": "New hat",
   "hats.newHint": "Write one, or start from one of the ready ones",
   "hats.search": "Search hats",
@@ -16,7 +16,7 @@ export const enHats = {
   "hats.model": "Preferred model",
   "hats.modelNone": "None. Uses the agent's.",
   "hats.where": "Where it is used",
-  "hats.whereNone": "No project uses it yet.",
+  "hats.whereNone": "It is not used anywhere yet.",
   "hats.project": "Project",
   "hats.stopUsing": "Stop using it in {project}",
   "hats.noPlaces": "No project works with one agent yet.",

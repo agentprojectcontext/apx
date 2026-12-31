@@ -78,7 +78,8 @@ export function offerHandlers(
       if (start && due && due < start) throw badRequest("due date before start", { reason: "date_order" });
       if (
         hat &&
-        (!hatsFor(store, agent).some((h) => h.id === hat) || workedBy(store, hat, project_id).assignee !== agent.id)
+        (!hatsFor(store, agent).some((h) => h.id === hat) ||
+          workedBy(store, hat, project_id, agent.id).assignee !== agent.id)
       )
         throw badRequest("choose a hat available to this agent");
       const model =
@@ -177,7 +178,7 @@ export function offerHandlers(
     const hat = a.hat === undefined ? (same ? offered.hat : undefined) : a.hat;
     if (hat) {
       const agent = who && store.agents.get(who);
-      const worker = workedBy(store, hat, project);
+      const worker = workedBy(store, hat, project, who);
       if (!agent || worker.assignee !== who || worker.hat !== hat || !hatsFor(store, agent).some((h) => h.id === hat))
         throw badRequest("choose a hat available to this agent");
     }
@@ -196,7 +197,7 @@ export function offerHandlers(
         ...(assignee ? { assignee } : {}),
         ...(a.description && !offered.description.trim() ? { description: a.description } : {}),
       },
-      { actor: "human" },
+      { actor: "human", wearer: who },
     );
     const done = { ...taskOffered(task), state: "started" as const, thread_id: task.thread_id };
     return offer.message.parts[offer.index]?.type === "task"

@@ -125,7 +125,8 @@ test("the chat says the hat the owner put on, with its name or from the chat's b
 test("a chat where someone besides the owner speaks says it takes no hat, and takes none", async () => {
   const offered = async (thread: string) => {
     const { projects } = await h.call("projects.list", {});
-    return offersHats((await h.call("threads.get", { thread })).thread, projects);
+    const chat = (await h.call("threads.get", { thread })).thread;
+    return offersHats(chat, projects, h.store.agents.get(chat.agent_ids[0] ?? ""));
   };
   assert.equal(await offered(await h.chat()), true);
   for (const outside of [{ client: "Acme tool" }, { flow_step: { flow: "f", node: "n", bot: true } }]) {

@@ -154,6 +154,7 @@ test("a failed handoff rolls back creation and reassignment with their session a
       session: undefined,
       log: createLog("test", true),
       agent: { id: "superagent", thread_id: chat.id, run_id: source.id },
+      asked: "claimed",
     };
     const handlers = taskHandlers(
       env.core.store,

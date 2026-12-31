@@ -1,10 +1,11 @@
 import { DEFAULT_AUTONOMY, ModelRef, type Thread, WritePolicy } from "@apx/protocol";
+import { hatName } from "@apx/protocol/hat-place";
 import { z } from "zod";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { canFollowUpFromHome, openSession, sessionPeer } from "../domain/project-followup.ts";
 import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
-import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
+import { askedArg, OFFER_INSTEAD, offerFirst, ownersCall } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
 import { movedSession, sessionOf } from "../engine/delegation.ts";
@@ -20,12 +21,18 @@ import {
   proposeSession,
 } from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
-import { defineTool, type Tool, type ToolContext } from "./types.ts";
+import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const titleOf = (task: string): string => {
   const line = task.trim().split("\n")[0]?.trim() ?? "";
   return line.length > 80 ? `${line.slice(0, 79)}…` : line || "Session";
 };
+
+/** Who a call puts to work, as the owner knows them: an id tells nobody whether they asked for it. */
+export function whoWorks(store: Store, ref: string | undefined): string {
+  const known = ref ? store.agents.get(ref) : undefined;
+  return ref ? `, with ${known ? hatName(known) : ref} at work on it` : "";
+}
 
 type StartArgs = {
   engine?: string | undefined;
@@ -57,7 +64,7 @@ async function ownersSession(
   project: { id: string; autonomy?: string | undefined } | undefined,
   ctx: ToolContext,
 ): Promise<string> {
-  const found = !asked.engine && asked.agent ? workerNamed(store, asked.agent, project?.id, true) : undefined;
+  const found = !asked.engine && asked.agent ? workerNamed(store, asked.agent, project?.id, ctx.agent.id) : undefined;
   if (found && "error" in found) return `refused: ${found.error}`;
   // A hat named for it is its project's agent with that hat on.
   const hat = found && "hat" in found ? found.hat : undefined;
@@ -85,7 +92,7 @@ async function ownersSession(
     ...(project && asked.cwd !== undefined ? { cwd: asked.cwd } : {}),
     ...(asked.write ? { write: asked.write } : {}),
   };
-  const home = sessionDecision(store, ctx, draft, asked.propose);
+  const home = sessionDecision(store, ctx, draft, asked);
   if (typeof home === "string") return home;
   const accepted = await acceptTaskCard(store, ctx, home);
   if (accepted) return accepted;
@@ -157,13 +164,8 @@ export function homeProjectSession(
  * A call from Home that may open the owner's session confirms as start_session does: never when it can only leave a
  * card (the card is the OK), else when outside content in the turn could have asked for it (DECISIONS.md#d-266).
  */
-export function homeSessionConfirm(
-  store: Store,
-  ctx: { agent: ToolContext["agent"]; thread: ToolContext["thread"]; run?: ToolContext["run"] | undefined } | undefined,
-): "never" | "untrusted" {
-  return ctx?.run && onlyCard(store, { agent: ctx.agent, thread: ctx.thread, run: ctx.run }, "session")
-    ? "never"
-    : "untrusted";
+export function homeSessionConfirm(store: Store, ctx: CheckContext | undefined): "never" | "untrusted" {
+  return ctx?.run && onlyCard(store, { ...ctx, run: ctx.run }, "session") ? "never" : "untrusted";
 }
 
 /** A string ends the call before any start. A proposal is always card-only; automatic decisions belong to Home. */
@@ -171,7 +173,7 @@ function sessionDecision(
   store: Store,
   ctx: ToolContext,
   work: Draft,
-  propose = false,
+  { propose }: { propose?: true | undefined },
 ): string | Extract<HomeDecision, { way: "start" }> | undefined {
   const draft: Draft = ctx.untrusted() ? { ...work, untrusted: true } : work;
   if (propose) return proposeSession(store, ctx, draft);
@@ -202,13 +204,25 @@ export function externalSessionTools(store: Store): Tool[] {
         title: z.string().max(80).optional().describe("short name of the work"),
         task: z.string().min(1).max(50_000),
         owner: z.literal(true).optional(),
+        asked: askedArg,
         propose: z.literal(true).optional().describe("only show a session card in this chat; never start"),
       }),
       effect: "external",
       // Its calls pass the same policy in the caller's mode and its write is never more than the caller's: like a
       // delegation it runs in Auto, unless outside content in the turn could have asked for it (DECISIONS.md#d-266).
       // A call that can only leave a card needs no other: the card is the owner's OK (DECISIONS.md#d-322).
-      confirm: (a, ctx) => (a.propose ? "never" : homeSessionConfirm(store, ctx)),
+      // Nor does one refused for not being asked: elsewhere than Home the agent reads how to offer it.
+      confirm: (a, ctx) =>
+        a.propose || (ctx?.run && ctx.thread.kind !== "home" && offerFirst(store, { ...ctx, run: ctx.run }))
+          ? "never"
+          : homeSessionConfirm(store, ctx),
+      asksFor: (a, ctx) =>
+        a.propose || !ctx.run || !ownersCall(store, ctx.agent.id, ctx.run.id)
+          ? undefined
+          : {
+              act: `start a session apart from this chat${whoWorks(store, a.agent ?? a.engine)}: ${a.title ?? titleOf(a.task)}`,
+              claimed: a.asked === true,
+            },
       deadlineMs: 15_000,
       title: (a) =>
         a.propose ? "Proposed a session" : a.engine ? `Started a ${a.engine} session` : "Started a session",
@@ -218,8 +232,7 @@ export function externalSessionTools(store: Store): Tool[] {
         if (a.propose && a.engine && !a.owner) return "refused: only an owner's session can be proposed (owner:true)";
         if (!a.engine && !a.owner && !a.propose)
           return "refused: without an engine a session is the owner's (owner:true); to ask another agent for help use delegate";
-        if (!a.propose && ctx.thread.kind !== "home" && offerFirst(store, ctx.agent.id, ctx.run.id))
-          return OFFER_INSTEAD;
+        if (!a.propose && ctx.thread.kind !== "home" && offerFirst(store, ctx)) return OFFER_INSTEAD;
         // The owner's session without an engine needs no project: from a chat with none it is a loose chat of theirs.
         if (!a.engine && !a.project && !ctx.thread.project_id) return ownersSession(store, a, undefined, ctx);
         const matches = store.projects
@@ -260,7 +273,7 @@ export function externalSessionTools(store: Store): Tool[] {
         );
         const title = a.title?.trim() || titleOf(a.task);
         // Started from Home on its card, an engine session is the owner's (DECISIONS.md#d-322).
-        const home = sessionDecision(store, ctx, {
+        const draft: Draft = {
           kind: "session",
           title,
           agent_id: ctx.agent.id,
@@ -270,7 +283,8 @@ export function externalSessionTools(store: Store): Tool[] {
           ...(a.model ? { model: a.model } : {}),
           ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
           write,
-        });
+        };
+        const home = sessionDecision(store, ctx, draft, a);
         if (typeof home === "string") return home;
         const accepted = await acceptTaskCard(store, ctx, home);
         if (accepted) return accepted;

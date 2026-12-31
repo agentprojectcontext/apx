@@ -7,6 +7,7 @@ import { HatMark } from "../common/Hats.tsx";
 import { AgentFallbacks, AgentModelPicker } from "../config/models/AgentModelPicker.tsx";
 import { useChannels } from "../data/channels.ts";
 import { PROFILE_KEY } from "../data/engines.ts";
+import { DEFAULT_PID, realProjectId } from "../data/identity.ts";
 import { activeProfileName, loadProfiles, useProfiles } from "../data/profiles.ts";
 import { useRoutines } from "../data/routines.ts";
 import { useData } from "../data/state.ts";
@@ -120,6 +121,7 @@ export function CardHome(props: Props) {
     useChannels((s) => s.channels),
   );
   const isSuper = role === "super";
+  const base = useData((s) => s.base.name);
   const [photo, setPhoto] = useState(unfolded === "photo");
   const where =
     role === "project" && project
@@ -158,7 +160,11 @@ export function CardHome(props: Props) {
           <Channels accounts={accounts} />
         </Group>
       )}
-      {role === "project" && project && <CardHats project={project} worn={worn?.id} />}
+      {agent.project_id ? (
+        role === "project" && project && <CardHats project={project} worn={worn?.id} />
+      ) : (
+        <CardHats project={{ id: DEFAULT_PID, name: base }} worn={worn?.id} />
+      )}
       {Boolean(draft?.prompt.trim()) && (
         <p className="acard__own">
           <span>{t("card.own.note")}</span>
@@ -242,7 +248,7 @@ function Personality({ agent, role, d, unfolded }: Props) {
   );
 }
 
-/** The hats a project's agent can put on: which ones, and how each works a click away. */
+/** The hats an agent can put on where it works: which ones, and how each works a click away. */
 function CardHats({ project, worn }: { project: { id: string; name: string }; worn: string | undefined }) {
   const t = useT();
   const former = useData((s) => s.former);
@@ -250,7 +256,7 @@ function CardHats({ project, worn }: { project: { id: string; name: string }; wo
   const [choosing, setChoosing] = useState(false);
   // A project with a team has none until it works with one agent.
   if (!place) return null;
-  const hats = hatsOf(Object.values(former), project.id);
+  const hats = hatsOf(Object.values(former), realProjectId(project.id));
   return (
     <section className="acard__group" aria-label={t("card.hats")}>
       <header>

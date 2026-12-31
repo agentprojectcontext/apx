@@ -1057,7 +1057,7 @@ export const en = {
   inputAccepted: "Accepted",
   chPlanTitle: "This is how I will answer",
   hats: "Hats",
-  hatsLead: "Ways of working. You put one on a project's agent when you want it to work that way.",
+  hatsLead: "Ways of working. You put one on an agent when you want it to work that way.",
   hatsNew: "New hat",
   hatsSearch: "Search hats",
   hatsNoMatch: "No hat has that name.",

@@ -5,6 +5,7 @@ import type { ApprovalTarget } from "../domain/approvals.ts";
 import type { Asked, InputRecord } from "../domain/inputs.ts";
 import type { JobRecord } from "../domain/jobs.ts";
 import type { RunRecord } from "../domain/runs.ts";
+import type { OwnerAsked } from "../domain/separate-work.ts";
 import type { Worker } from "../domain/threads.ts";
 import type { WorkflowAsk } from "../domain/workflow-plan.ts";
 import type { ToolSpec } from "../providers/types.ts";
@@ -52,6 +53,8 @@ export type ToolContext = {
   onlyOwner?(): boolean;
   /** The owner said yes to this very call on its card, not a mode, a rule or Auto's judge. */
   approved?(): boolean;
+  /** Whether the owner asked for what this call does, when the tool needs them to (Tool.asksFor). */
+  asked?: OwnerAsked | undefined;
   /** This thread's runs already in the model's view (projected history and this run): search skips what it sees. */
   inView?(): ReadonlySet<string>;
   /** The owner-approvable tools of this turn (MCP), by name: what an agent may hand to another one. */
@@ -139,12 +142,16 @@ export type ToolContext = {
   }>;
 };
 
+/** Something only the owner asks for: what it is, in a line, and whether the agent says they did. */
+export type AskedFor = { act: string; claimed: boolean };
+
 /** What a tool's pre-check may look at: who calls, from which chat. */
 export type CheckContext = Pick<ToolContext, "agent" | "thread"> & {
   signal?: AbortSignal;
   /** The turn the call is in, when the executor asks. */
   run?: ToolContext["run"] | undefined;
   onlyOwner?: ToolContext["onlyOwner"];
+  asked?: ToolContext["asked"];
 };
 
 export type Tool = {
@@ -228,6 +235,8 @@ export type Tool = {
   keepsCard?:
     | ((args: Record<string, unknown>, agent: AgentRecord, ctx?: CheckContext) => KeepsCard | undefined)
     | undefined;
+  /** What this call does only because the owner asked: their words are read for it first (engine/owner-meant.ts). */
+  asksFor?: ((args: Record<string, unknown>, ctx: CheckContext) => AskedFor | undefined) | undefined;
   /**
    * How long the turn waits for the owner's yes before it goes on without it, the card staying open: a contact is not
    * left in silence meanwhile. The turn's own wait when unset.
@@ -271,6 +280,7 @@ export function defineTool<S extends Args>(def: {
   deletes?: (args: z.output<S>, ctx: CheckContext) => Deletion | undefined;
   ownerSetting?: (args: z.output<S>) => boolean;
   keepsCard?: (args: z.output<S>, agent: AgentRecord, ctx?: CheckContext) => KeepsCard | undefined;
+  asksFor?: (args: z.output<S>, ctx: CheckContext) => AskedFor | undefined;
   title(args: Partial<z.input<S>>): string;
   run(args: z.output<S>, ctx: ToolContext): Promise<string>;
 }): Tool {
@@ -329,6 +339,9 @@ export function defineTool<S extends Args>(def: {
           keepsCard: (a: Record<string, unknown>, agent: AgentRecord, ctx?: CheckContext) =>
             def.keepsCard?.(a as z.output<S>, agent, ctx),
         }
+      : {}),
+    ...(def.asksFor
+      ? { asksFor: (a: Record<string, unknown>, ctx: CheckContext) => def.asksFor?.(a as z.output<S>, ctx) }
       : {}),
     ...(def.local ? { local: (a: Record<string, unknown>) => def.local?.(a as z.output<S>) === true } : {}),
     ...(def.reads ? { reads: (a: Record<string, unknown>) => def.reads?.(a as z.output<S>) === true } : {}),

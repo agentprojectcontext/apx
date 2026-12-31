@@ -1063,7 +1063,7 @@ export const es: Record<Key, string> = {
   inputAccepted: "Aceptada",
   chPlanTitle: "Así voy a atender",
   hats: "Sombreros",
-  hatsLead: "Formas de trabajar. Le ponés uno al agente de un proyecto cuando querés que trabaje así.",
+  hatsLead: "Formas de trabajar. Le ponés uno a un agente cuando querés que trabaje así.",
   hatsNew: "Nuevo sombrero",
   hatsSearch: "Buscar sombreros",
   hatsNoMatch: "No hay sombreros con ese nombre.",

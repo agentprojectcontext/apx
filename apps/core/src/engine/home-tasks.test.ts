@@ -1,5 +1,5 @@
-// From Home a task is one the owner asked for in words, or work with a date to track; a project's other work is the
-// owner's session there, asked on its card. A project's chat keeps its way (DECISIONS.md#d-322).
+// From Home a task is what it is in any other chat: saved when nobody starts on it, asked on its card when an agent
+// would start now and the owner did not ask for it (DECISIONS.md#d-322).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -47,7 +47,13 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
   if (said.includes("<delegation_result"))
     return afterTool
       ? say(String(req.messages.at(-1)?.content))
-      : callTool("follow", "task_create", { title: "Track the price", description: "Check it weekly." });
+      : callTool("follow", "task_create", {
+          title: "Track the price",
+          description: "Check it weekly.",
+          goal: "The price is known",
+          assignee: "superagent",
+          asked: false,
+        });
   if (afterTool) return say(String(req.messages.at(-1)?.content));
   if (said.includes("use a worker"))
     return callTool("w", "delegate", {
@@ -59,9 +65,10 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
     return callTool("u", "task_update", {
       task: env.core.store.tasks.list({ limit: 200 }).find((t) => t.title === "Weekly report")?.id,
       assignee: "superagent",
+      asked: false,
     });
   const args = reaches[said.trim()];
-  return args ? callTool("t", "task_create", args()) : say("Ok.");
+  return args ? callTool("t", "task_create", { asked: false, ...args() }) : say("Ok.");
 });
 
 // A core per case: the owner's earlier messages in Home count as part of their request (DECISIONS.md#d-187).
@@ -96,11 +103,15 @@ const homeCards = async () =>
     m.parts.filter((p) => p.type === "work_offer" || p.type === "task"),
   );
 
-test("from Home, a task with no project the owner did not ask for is refused with what to do instead", async () => {
-  const step = await ask("revisá la factura de Northwind");
-  assert.match(step?.result ?? "", /^not created: from Home a task is for a date or a delivery to track/);
-  assert.match(step?.result ?? "", /start_session/);
-  assert.equal(task("Check the Northwind invoice"), undefined);
+test("a task with nobody on it is saved from Home as from another chat of the same agent", async () => {
+  const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+  for (const thread of [HOME_THREAD_ID, chat.id]) {
+    const step = await ask("revisá la factura de Northwind", thread);
+    assert.equal(step?.state, "ok");
+    const t = task("Check the Northwind invoice");
+    assert.deepEqual([t?.proposed, t?.assignee], [undefined, undefined], step?.result);
+    await env.client.call("tasks.close", { task: t?.id ?? "", state: "dropped" });
+  }
 });
 
 test("from Home, the owner asking for a task in words creates it with no project", async () => {
@@ -111,18 +122,14 @@ test("from Home, the owner asking for a task in words creates it with no project
   assert.equal(t.project_id, undefined);
 });
 
-test("from Home, a project's work the owner did not ask apart is a session card there, the super-agent's when unassigned", async () => {
-  for (const [said, title, agent] of [
-    ["revisá el pipeline del CRM", "Check the CRM pipeline", "superagent"],
-    ["revisá los filtros del CRM", "Check the CRM filters", "superagent"],
-  ] as const) {
-    await ask(said);
-    assert.equal(task(title), undefined, `${title}: no task`);
-    const card = (await homeCards()).find((p) => p.type === "work_offer" && p.title === title);
-    assert.equal(card?.type === "work_offer" && card.kind, "session", title);
-    assert.equal(card?.type === "work_offer" && card.project_id, project, title);
-    assert.equal(card?.type === "work_offer" ? card.agent_id : undefined, agent, title);
-  }
+test("from Home, a project's task an agent would start now is a card when the owner did not ask for it", async () => {
+  await ask("revisá el pipeline del CRM");
+  const t = task("Check the CRM pipeline");
+  assert.equal(t?.proposed, true);
+  const [card] = await homeCards();
+  assert.ok(card?.type === "work_offer");
+  assert.deepEqual([card.kind, card.project_id, card.agent_id, card.task_id], ["task", project, "superagent", t?.id]);
+  assert.equal(env.core.store.threads.byTask(t?.id ?? "").length, 0, "nothing started");
   assert.equal(env.core.store.threads.context(HOME_THREAD_ID).task_handoff, undefined, "nothing was handed off");
 });
 
@@ -139,7 +146,7 @@ test("from Home, a dated reminder with nobody assigned is created", async () => 
   assert.ok(task("Call Ana"), step?.result);
 });
 
-test("from Home, a turn hearing a result cannot open a task with no project the owner did not ask for", async () => {
+test("from Home, a turn hearing a result starts nobody on a task the owner did not ask for", async () => {
   await ask("use a worker to find the dollar price");
   answer();
   const heard = await waitFor(
@@ -148,8 +155,9 @@ test("from Home, a turn hearing a result cannot open a task with no project the 
     "Home hears the result",
   );
   const step = env.core.store.runs.steps(heard.id).find((s) => s.tool === "task_create");
-  assert.match(step?.result ?? "", /^not created:/);
-  assert.equal(task("Track the price"), undefined);
+  assert.equal(step?.state, "ok", step?.result);
+  assert.equal(task("Track the price")?.proposed, true);
+  assert.equal(env.core.store.threads.byTask(task("Track the price")?.id ?? "").length, 0, "nothing started");
 });
 
 test("in a project's chat, tasks keep their way: an unassigned one the owner's words led to starts as a task", async () => {
@@ -160,10 +168,11 @@ test("in a project's chat, tasks keep their way: an unassigned one the owner's w
   assert.equal(t?.proposed, undefined);
 });
 
-test("from Home, putting an agent on an agent's task with no project is the same door as creating one", async () => {
+test("putting an agent on an open task the owner did not ask for starts nothing, in Home and elsewhere", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
   await ask("creá una tarea para el informe semanal", chat.id);
-  const step = await ask("revisá el informe semanal");
-  assert.match(step?.result ?? "", /^not created: from Home a task is for a date or a delivery to track/);
-  assert.equal(task("Weekly report")?.assignee, undefined);
+  for (const thread of [HOME_THREAD_ID, chat.id]) {
+    await ask("revisá el informe semanal", thread);
+    assert.equal(env.core.store.threads.byTask(task("Weekly report")?.id ?? "").length, 0, "nothing started");
+  }
 });

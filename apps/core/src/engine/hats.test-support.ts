@@ -7,16 +7,17 @@ import { DatabaseSync } from "node:sqlite";
 import { APX_DIR } from "../apc/folder.ts";
 import type { CallContext } from "../rpc/context.ts";
 import { tempDir } from "../testkit/platform.ts";
-import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
+import { callTool, say, scriptedLlm, startCore, unasked } from "./testkit.ts";
 
 /** Runs the call a message names (`{"name": …, "args": …}`), then says what the tool answered. */
 const callingLlm = () => {
-  /** A call the model makes on its own, once, whatever the message says. */
-  const own: { next?: { name: string; args: object } | undefined } = {};
+  /** Calls the model makes on its own, each once and in order, whatever the message says. */
+  type Call = { name: string; args: object };
+  const own: { next?: Call | Call[] | undefined } = {};
   const llm = scriptedLlm((req, { said, afterTool }) => {
-    const call = own.next;
-    own.next = undefined;
-    if (call) return callTool("own", call.name, call.args);
+    const [call, ...rest] = [own.next ?? []].flat();
+    own.next = rest;
+    if (call) return unasked("own", call.name, call.args);
     if (afterTool) return say(`done: ${String(req.messages.at(-1)?.content)}`);
     const at = said.indexOf('{"name"');
     if (at < 0) return say("ok");

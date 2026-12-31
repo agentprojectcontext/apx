@@ -2,11 +2,11 @@ import "../../styles/chat-cards.css";
 import "./channel-plan.css";
 import type { HatPlan } from "@apx/protocol";
 import { secureRequestKey } from "@apx/protocol/client";
-import { offersHats } from "@apx/protocol/hat-place";
+import { BASE_PROJECT_ID, offersHats } from "@apx/protocol/hat-place";
 import { Badge, Button, IconButton, Icons, Menu, type MenuEntry } from "@apx/ui";
 import { useRef, useState } from "react";
 import { HatMark } from "../../common/Hats.tsx";
-import { acceptHat, sessionWith, wearHere } from "../../data/hatPlan.ts";
+import { acceptHat, baseSessionWith, sessionWith, wearHere } from "../../data/hatPlan.ts";
 import { useData } from "../../data/state.ts";
 import { usePack, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
@@ -92,6 +92,7 @@ function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
   const thread = useData((s) => s.threads[threadId]);
   const projects = useData((s) => s.projects);
   const agents = useData((s) => s.agents);
+  const base = useData((s) => s.base.name);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const nameOf = (id?: string) => (id ? (agents[id]?.name ?? "") : "");
@@ -104,7 +105,11 @@ function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
     setBusy(false);
     if (why) setProblem(why);
   };
-  const here = thread && offersHats(thread, projects) && (!part.project || !!thread.project_id) ? thread : undefined;
+  const wearer = agents[thread?.agent_ids[0] ?? ""];
+  const inBase = !only || only.some((x) => x.id === BASE_PROJECT_ID);
+  const here = thread && offersHats(thread, projects, wearer) && (inBase || !!thread.project_id) ? thread : undefined;
+  // Outside projects any agent may wear it: the one of this chat, or the super-agent from a project's.
+  const free = here && !here.project_id ? wearer : Object.values(agents).find((a) => a.kind === "secretary");
   const worn = here?.hat === hat;
   const items: MenuEntry[] = [
     { label: t("hatPlan.open"), icon: <Icons.Eye size={14} />, onSelect: () => go.hats(hat) },
@@ -117,12 +122,13 @@ function Saved({ part, threadId }: { part: HatPlan; threadId: string }) {
           },
         ]
       : []),
-    ...(here && !here.project_id
+    ...(inBase && free
       ? [
           {
-            label: t("hatPlan.session", { agent: nameOf(here.agent_ids[0]) }),
+            label: t("hatPlan.session", { agent: free.name }),
+            description: base,
             icon: <Icons.MessageCircle size={14} />,
-            onSelect: () => void run(() => sessionWith(undefined, hat, secureRequestKey(), go.inboxThread)),
+            onSelect: () => void run(() => baseSessionWith(free.id, hat, secureRequestKey(), go.inboxThread)),
           },
         ]
       : []),

@@ -7771,6 +7771,10 @@ Docs impact: updated `concepts/autonomy.mdx`, `office/routines.mdx` and `office/
 hats stay in their projects. No hat is a worker or grants permissions; the routine keeps the hat id and starts as the
 super-agent. Turning the hat off prevents new Home runs with it; chats already wearing it keep it.*
 
+*Amended by [D-365](#d-365) (2026-12-31): Home is a chat like any other, every agent of the base project wears hats, and
+whether the owner asked is read by meaning. Where this entry says that work leaves Home by itself, that a word list
+decides, or that hats are the super-agent's alone, D-365 is the rule.*
+
 *Merges [D-237](#d-237), [D-238](#d-238), [D-309](#d-309), [D-320](#d-320) and the first half of [D-312](#d-312): this
 entry is the whole rule on who does the work, and their text as decided is in [HISTORY](HISTORY.md#merged-decisions).
 Amends [D-076](#d-076), [D-208](#d-208), [D-266](#d-266), [D-271](#d-271), [D-282](#d-282), [D-311](#d-311) and
@@ -9099,6 +9103,7 @@ Docs impact: updated `office/browser.mdx`, `office/tasks.mdx`, `devices/phone.md
 
 <a id="d-349"></a>
 ## D-349 — 2026-12-27 — A hat asked for in a chat is made there, and its card goes on from it
+*Amended by [D-365](#d-365): whether the owner asked is read by meaning, in any words.*
 
 The owner's words: they asked the super-agent for a hat and got a `.md` file to import, because it had no way to make one;
 asked outright it should make it, and still send the card of the one made, with a button to start a session with an agent
@@ -9356,6 +9361,8 @@ Docs impact: updated office/chat and devices/phone in English and Spanish.
 
 <a id="d-362"></a>
 ## D-362 — 2026-12-30 — Sessions message each other, whatever the owner's words
+*Amended by [D-365](#d-365): the same reading, not a phrase list, now decides on work apart.*
+
 Amends D-313. A message from Home or Claude Code to another session needed the owner's current message to match a list
 of phrasings in Spanish and English, and no outside content in the turn. "Probá hablar con las otras sesiones" did not
 match, any other language never did, and in total Home could not send at all, since something from outside is nearly
@@ -9435,3 +9442,43 @@ Rejected: keeping a chat per person beside the one per post (the same comment to
 answers the last comment (a reply under the wrong comment is public before anyone notices).
 
 Docs impact: updated channels/overview in English and Spanish, the channels skill, the ingress rule and the news entry.
+
+<a id="d-365"></a>
+## D-365 — 2026-12-31 — Home is a chat like any other, and what the owner asks for is read by its meaning
+
+Amends [D-322](#d-322), [D-349](#d-349) and [D-362](#d-362). The owner works in Home all day so as not to look for chats.
+There, "start the session on your own", with the hat already saved, left a card: no phrase of the list matched it. Hats
+could be put on in Home only by the super-agent, found by its factory id, and other agents of the base project had none.
+The phone did not offer the base project at all. The owner's rule: the same agent, permissions and tools in Home and in
+a session apart.
+
+- **Home limits nothing.** Its one line in the prompt says so: any project, any size, and work goes apart when the owner
+  asks or accepts a card. It used to say that a project's work leaves Home.
+- **Asking is a meaning.** The agent says `asked` on the call, and a light model of the owner's reads only their words,
+  with what the assistant had said just before, and answers whether they told it to do that action (`ownerMeant` in
+  `engine/owner-meant.ts`). It covers sessions, tasks, delegating, fan-outs, saving a hat and a yes to an open card, in
+  any language, dictated or misspelled.
+- **What does not authorize**: a no, taking it back, a mention, a question, a passing idea, asking the assistant to do it
+  itself, and what they paste or retell from somebody else. Those leave the card. So does anything the agent offers
+  unasked. The words of a page, a mail, another agent or an outside app are never given to the reader as the owner's.
+- **The reader never blocks and never widens.** With no light model, or an answer that is not one of the two, the agent's
+  own `asked` counts only when the owner's words started the turn and nothing from outside was read in it. Every
+  permission, confirmation after outside content and "Don't ask again" stays as it was.
+- **It lasts through Save.** A turn that goes on after the owner saves a hat reads the order that asked for it, so the
+  session they had asked for starts without asking again.
+- **Every agent of the base project wears hats**, in Home, in a chat of its own and on a card (`offersHats` and
+  `isHomeHatChat` in the protocol, by project and not by id). The base project is a place like the others: a hat can be
+  let in or taken out of it (`projects.hats_pick`, `hat_base` on the hat), and it starts with all of them, as Home did.
+- **A card shows the hat's drawing** beside the agent, also while folded, on the panel and the phone.
+
+What still depends on where: `delegate` from Home to a project's agent opens the owner's session there; Home answers an
+unasked call with the card itself, and other chats with a text that says how to offer one; "Don't ask again" is Home's;
+stopping or letting a task go on from words is still a list (`holdAsked`), where a miss only asks.
+
+Rejected: more phrases; the agent quoting the owner's words as proof (dictation and paraphrase fail it, and a quote
+proves nothing about what was meant); trusting the agent's `asked` alone (a page it read could have it say so).
+D-322 had rejected a model call here for its cost: it is one short call, only when work would go apart, and the list it
+replaces failed on the owner's own words.
+
+Docs impact: updated concepts/hats, office/chat and office/tasks in English and Spanish, the `apx-hats`
+skill and rules/PROMPT_SIZE.md.

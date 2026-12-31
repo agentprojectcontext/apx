@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { type CatalogEngine, type ModelChoice, splitRef } from "../../chat/models";
 import { dueWhen } from "../../format";
 import type { OfferAnswer, WorkOffer } from "../../hooks/answerWorkOffer";
 import type { Agent } from "../../hooks/useWorkspace";
 import { type Key, t } from "../../i18n";
-import { type ApxClient, hatName, hatsOf, offeredHat, offerText, type Result } from "../../protocol";
+import { type ApxClient, hatName, hatsOf, offeredHat, offersHats, offerText, type Result } from "../../protocol";
 import { momentOf, pickerValue } from "../../tasks/when";
 import { DateSheet } from "../DateSheet";
 import { Icon } from "../Icon";
-import { AgentAvatar } from "../kit";
+import { AgentAvatar, HatMark } from "../kit";
 import { ModelSheet } from "../ModelSheet";
 import { OptionSheet } from "../OptionSheet";
 import { makeStyles, useTheme } from "../theme";
@@ -40,6 +40,7 @@ const labels: Record<Sheet, Key> = {
   due: "tkDue",
 };
 const none = "~none";
+const hatMark = (hat: Agent, size: number) => (hat.look ? <HatMark look={hat.look} size={size} /> : null);
 function useDetails({ client, part }: Destination) {
   const [task, setTask] = useState<Result<"tasks.get">["task"]>();
   const [revision, refresh] = useState(0);
@@ -71,7 +72,9 @@ export function useProposal(props: Destination) {
   const project = edit.project === undefined ? (task?.project_id ?? part.project_id) : edit.project;
   const place = projects.find((p) => p.id === project);
   const projectName = place?.name ?? t("defaultProject");
-  const hats = agent && place?.hats === agent.id && !part.engine ? hatsOf(former, place.id) : [];
+  const chat = { id: part.offer_id, kind: project ? "code" : "loose", agent_ids: agent ? [agent.id] : [] };
+  const offered = !part.engine && offersHats({ ...chat, ...(project ? { project_id: project } : {}) }, projects, agent);
+  const hats = offered ? hatsOf(former, project ?? undefined) : [];
   const legacy = !part.hat && !edit.assignee && edit.project === undefined ? offeredHat(hats, part.brief) : undefined;
   const hat = hats.find((h) => h.id === (edit.hat === undefined ? (task?.hat ?? part.hat ?? legacy) : edit.hat));
   const model =
@@ -107,7 +110,7 @@ export function useProposal(props: Destination) {
   };
   const s = useStyles();
   const theme = useTheme();
-  const row = (key: Sheet, value: string, disabled = false) => (
+  const row = (key: Sheet, value: string, disabled = false, leading?: ReactNode) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${t(labels[key])}: ${value}`}
@@ -116,6 +119,7 @@ export function useProposal(props: Destination) {
       onPress={() => show(key)}
     >
       <Text style={s.label}>{t(labels[key])}</Text>
+      {leading}
       <Text numberOfLines={2} style={s.value}>
         {value}
       </Text>
@@ -141,6 +145,11 @@ export function useProposal(props: Destination) {
             <Text style={s.short} numberOfLines={1}>
               {agent?.name ?? t("offerUnassigned")}
             </Text>
+            {hat ? (
+              <View accessible accessibilityRole="image" accessibilityLabel={hatName(hat)}>
+                {hatMark(hat, 20)}
+              </View>
+            ) : null}
             {agent ? (
               <Text numberOfLines={1} style={s.short}>
                 · {modelLabel}
@@ -156,7 +165,7 @@ export function useProposal(props: Destination) {
           {row("project", projectName, !!agent?.project_id && !capture)}
           {!capture ? (
             <>
-              {row("hat", hat ? hatName(hat) : t("hatNone"), !hats.length)}
+              {row("hat", hat ? hatName(hat) : t("hatNone"), !hats.length, hat && hatMark(hat, 20))}
               {row("model", modelLabel)}
               {row("mode", mode ? t(modes[mode]) : t("offerInherit"))}
               {row("start", start ? dueWhen(momentOf(start).toISOString()) : t("tkStartsNow"))}
@@ -277,7 +286,10 @@ function Pick({
       : sheet === "project"
         ? [{ value: none, label: t("defaultProject") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]
         : sheet === "hat"
-          ? [{ value: none, label: t("hatNone") }, ...hats.map((h) => ({ value: h.id, label: hatName(h) }))]
+          ? [
+              { value: none, label: t("hatNone") },
+              ...hats.map((h) => ({ value: h.id, label: hatName(h), leading: hatMark(h, 24) })),
+            ]
           : [
               { value: none, label: t("offerInherit") },
               ...Object.entries(modes).map(([value, key]) => ({ value, label: t(key) })),

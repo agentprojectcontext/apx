@@ -14,7 +14,7 @@ const llm = scriptedLlm((req, { said, afterTool }) => {
   }
   // "<words>: <task>" hands the task to Vera, whatever the words; only the owner's words decide if it goes.
   const hand = /^(unasked|give it to Vera): (task_\w+)$/.exec(said);
-  if (hand) return callTool("hand", "task_update", { task: hand[2], assignee: "vera" });
+  if (hand) return callTool("hand", "task_update", { task: hand[2], assignee: "vera", asked: hand[1] !== "unasked" });
   if (said.startsWith("create: "))
     return callTool("make", "task_create", { goal: "Done as asked", title: said.slice(8) });
   if (said.startsWith("for ann: "))

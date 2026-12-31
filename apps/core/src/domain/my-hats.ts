@@ -1,7 +1,8 @@
 // The owner's own hats (DECISIONS.md#d-322): written in APX, of no project, for the one agent of each project they let
-// use them. One is a row beside the hats projects have (`agents.archived` = AGENT_HAT) with no project, so chats, tasks
+// use them, and for every agent of the base project (BASE_PROJECT_ID) while it uses them. One is a row beside the hats projects have (`agents.archived` = AGENT_HAT) with no project, so chats, tasks
 // and routines name either the same way.
 import { randomBytes } from "node:crypto";
+import { BASE_PROJECT_ID } from "@apx/protocol";
 import { sql as raw } from "kysely";
 import { conflict, notFound } from "../errors.ts";
 import { AGENT_HAT, type AgentRecord, type agentsRepo } from "./agents.ts";
@@ -68,12 +69,13 @@ export function myHatsRepo(
     pick,
     /** The owner's hats this project's agent may put on; none where it has no one agent. */
     usedIn: (project: string): AgentRecord[] =>
-      agentOf(project) ? agents.mine().filter((h) => uses(project, h.id)) : [],
+      project === BASE_PROJECT_ID || agentOf(project) ? agents.mine().filter((h) => uses(project, h.id)) : [],
     /** Where each of the owner's hats may be put on, by hat. */
     places(): Map<string, string[]> {
       const mine = agents.mine();
       const out = new Map(mine.map((h) => [h.id, [] as string[]]));
-      for (const { id } of q.all(qb.selectFrom("projects").select("id").where("hats", "is not", null)))
+      const theirs = q.all(qb.selectFrom("projects").select("id").where("hats", "is not", null));
+      for (const { id } of [{ id: BASE_PROJECT_ID }, ...theirs])
         for (const h of mine) if (uses(id, h.id)) out.get(h.id)?.push(id);
       return out;
     },
@@ -97,7 +99,7 @@ export function myHatsRepo(
     },
     /** `agents`: the team of a project that never had to choose who stays. */
     setPick(project: string, picked: HatPick, team: readonly string[]): void {
-      if (!agentOf(project)) {
+      if (project !== BASE_PROJECT_ID && !agentOf(project)) {
         const [only, ...more] = team;
         if (!only || more.length) throw conflict("only a project that works with one agent has hats");
         switched.single(project, only);

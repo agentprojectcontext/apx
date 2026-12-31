@@ -28,15 +28,17 @@ function core() {
         assignee: "vera",
       });
     if (said.includes("plan the offsite"))
-      return callTool("s", "start_session", { owner: true, title: "Offsite", task: "Plan the offsite" });
+      return callTool("s", "start_session", { owner: true, title: "Offsite", task: "Plan the offsite", asked: false });
     if (said.includes("fix it yourself"))
       return callTool("t", "task_create", {
         title: "Ledger on the side",
+        asked: false,
         description: "Recount.",
         goal: "Balanced",
         assignee: "vera",
       });
-    return callTool("d", "delegate", { agent: "vera", task: "check the ledger totals" });
+    const asked = said.includes("have Vera");
+    return callTool("d", "delegate", { agent: "vera", task: "check the ledger totals", asked });
   });
   return llm;
 }

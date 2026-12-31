@@ -9,7 +9,7 @@ import { canReadChat } from "../domain/chat-access.ts";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { canFollowUpFromHome, openSession, sessionPeer } from "../domain/project-followup.ts";
 import { type ProjectRecord, worksIn } from "../domain/projects.ts";
-import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
+import { askedArg, OFFER_INSTEAD, offerFirst, ownersCall } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
 import { budgetLeft } from "../engine/breaker.ts";
@@ -18,7 +18,7 @@ import { hatsFor } from "../engine/hats.ts";
 import { engineLabel } from "../harness/labels.ts";
 import { isInside } from "../paths.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
-import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
+import { homeProjectSession, homeSessionConfirm, whoWorks } from "./external-sessions.ts";
 import { briefTitle } from "./home-work.ts";
 import { cap, fromTeam } from "./result.ts";
 import { defineTool, type Tool, type ToolContext, ToolFailed } from "./types.ts";
@@ -210,6 +210,7 @@ export function agentTools(store: Store): Tool[] {
             .describe("project name, id, or a path inside it: the agent works in that folder"),
           write: WritePolicy.optional().describe("in its folder; never more than yours"),
           task: z.string().min(1),
+          asked: askedArg,
           independent: z
             .boolean()
             .optional()
@@ -224,6 +225,14 @@ export function agentTools(store: Store): Tool[] {
         const found = a.agent ? store.agents.resolve(a.agent, ctx.thread.project_id) : undefined;
         const work = homeWork(store, ctx, a, found && "agent" in found ? found.agent : undefined);
         return typeof work === "object" ? homeSessionConfirm(store, ctx) : "never";
+      },
+      asksFor: (a, ctx) => {
+        if (!ctx.run || !ownersCall(store, ctx.agent.id, ctx.run.id)) return undefined;
+        const found = a.agent ? store.agents.resolve(a.agent, ctx.thread.project_id) : undefined;
+        const agent = found && "agent" in found ? found.agent : undefined;
+        if (!homeWork(store, ctx, a, agent) && openHere(store, ctx.thread, a.session, agent)) return undefined;
+        const who = a.worker ? `, with ${a.worker.name} at work on it` : whoWorks(store, agent?.id ?? a.agent);
+        return { act: `hand this work to another agent${who}: ${briefTitle(a.task)}`, claimed: a.asked === true };
       },
       // The wait itself is bounded by wait_s; this covers the bookkeeping around it.
       deadlineMs: 130_000,
@@ -243,12 +252,9 @@ export function agentTools(store: Store): Tool[] {
         // (DECISIONS.md#d-322).
         const home = homeWork(store, ctx, a, agent);
         if (typeof home === "string") return home;
-        if (home) return homeSession(store, ctx, home, a.task);
+        if (home) return homeSession(store, ctx, home, a);
         // Work apart the owner did not ask for is offered, not started; a session already open here goes on.
-        const open = store.threads
-          .sessions(ctx.thread.id)
-          .some((t) => (a.session && t.session === a.session) || (agent && t.agent_ids[0] === agent.id));
-        if (!open && offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
+        if (!openHere(store, ctx.thread, a.session, agent) && offerFirst(store, ctx)) return OFFER_INSTEAD;
         const place = placeOf(store, a.project, ctx.agent, forOwner);
         if (typeof place === "string") return place;
         const answer = await ctx.delegate(
@@ -340,6 +346,12 @@ export function agentTools(store: Store): Tool[] {
   ];
 }
 
+/** A session this chat already has with that agent, or by that name: asking again goes on in it. */
+const openHere = (store: Store, thread: Thread, session: string | undefined, agent: AgentRecord | undefined): boolean =>
+  store.threads
+    .sessions(thread.id)
+    .some((t) => (session && t.session === session) || (agent && t.agent_ids[0] === agent.id));
+
 type HomeWork = { agent: AgentRecord; project: string; old?: string | undefined };
 
 /** From Home, the project's agent and project a delegation names, when it names both; a string: why not. */
@@ -362,7 +374,12 @@ function homeWork(
  * `delegate` from Home to a project's agent: the owner's session in that project with that agent, which the owner
  * opens and writes in; its first result is told here as a notice (DECISIONS.md#d-322).
  */
-function homeSession(store: Store, ctx: ToolContext, work: HomeWork, brief: string): Promise<string> | string {
+function homeSession(
+  store: Store,
+  ctx: ToolContext,
+  work: HomeWork,
+  { task: brief }: { task: string },
+): Promise<string> | string {
   return homeProjectSession(
     store,
     {

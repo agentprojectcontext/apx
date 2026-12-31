@@ -13,14 +13,15 @@ let project = "";
 let bruno = "";
 let late: Record<string, unknown> | undefined;
 /** Saves the work as a note, then puts Bruno on it; or creates it at once with `late`. */
-const llm = scriptedLlm((req, { system }) => {
+const llm = scriptedLlm((req, { system, said }) => {
   if (system.startsWith("You are Bruno")) return say("Reviewed.");
   const last = req.messages.at(-1);
   const result = last?.role === "tool" ? String(last.content) : "";
   const work = { title: TITLE, description: "Rewrite them all.", goal: "Filters rewritten", project };
-  if (late) return result ? say("Ok.") : callTool("late", "task_create", { ...work, assignee: bruno, ...late });
+  const asked = said.includes("que Bruno");
+  if (late) return result ? say("Ok.") : callTool("late", "task_create", { ...work, assignee: bruno, asked, ...late });
   if (!result) return callTool("note", "task_create", { ...work, proposal_intent: "capture" });
-  if (/^created /.test(result)) return callTool("put", "task_update", { task: made()?.id, assignee: bruno });
+  if (/^created /.test(result)) return callTool("put", "task_update", { task: made()?.id, assignee: bruno, asked });
   return say("Ok.");
 });
 

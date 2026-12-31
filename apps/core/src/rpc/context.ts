@@ -1,4 +1,5 @@
 import type { Actor, ClientRole, ClientScope } from "@apx/protocol";
+import type { OwnerAsked } from "../domain/separate-work.ts";
 import type { Log } from "../log.ts";
 
 /** Who is calling. Every handler gets it explicitly — no ambient/implicit identity. */
@@ -21,6 +22,10 @@ export type CallContext = {
   agent?: { id: string; run_id: string; thread_id: string; call_id?: string | undefined } | undefined;
   /** Core-only proof that continue_session made this call, with its observation boundary. */
   sessionFollowup?: { outside: boolean; reply?: boolean } | undefined;
+  /** Core-only: whether the owner asked for the tool call behind this one (engine/owner-meant.ts). */
+  asked?: OwnerAsked | undefined;
+  /** Core-only: the base project's agent that puts on the hat this call gives a task (rpc/offers.ts). */
+  wearer?: string | undefined;
   /**
    * Internal Flow admission: the event (or, with `graph`, one step of its pinned revision) and its run commit
    * together. Never accepted from a transport.

@@ -123,7 +123,8 @@ function projectRules(store: Store, projectId: string | undefined, rule: RegExp)
   }
 }
 
-export type Answer = { decision: "run" | "ask"; why?: string; model: string };
+/** `unclear`: it did not answer in the form asked for, which asks the owner like an "ask". */
+export type Answer = { decision: "run" | "ask"; unclear?: true; why?: string; model: string };
 
 /** The judge's answer: none without a model, on a failure or past the deadline. */
 export async function askJudge(
@@ -143,15 +144,16 @@ export async function askJudge(
 }
 
 /** The judge's line of JSON: anything but a clear "run" asks; its why is kept short, as it said it. */
-function parse(answer: string): { decision: "run" | "ask"; why?: string } {
+function parse(answer: string): Omit<Answer, "model"> {
   const json = /\{[^{}]*\}/.exec(answer)?.[0];
-  if (!json) return { decision: "ask" };
+  if (!json) return { decision: "ask", unclear: true };
   try {
     const v = JSON.parse(json) as { decision?: unknown; why?: unknown };
     const why = typeof v.why === "string" ? shortWhy(v.why) : undefined;
-    return { decision: v.decision === "run" ? "run" : "ask", ...(why ? { why } : {}) };
+    const said = v.decision === "run" || v.decision === "ask" ? v.decision : undefined;
+    return { decision: said ?? "ask", ...(said ? {} : { unclear: true as const }), ...(why ? { why } : {}) };
   } catch {
-    return { decision: "ask" };
+    return { decision: "ask", unclear: true };
   }
 }
 

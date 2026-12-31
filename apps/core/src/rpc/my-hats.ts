@@ -1,9 +1,9 @@
 // The owner's own hats (DECISIONS.md#d-322): listed with the ones projects keep, written, drawn, and given to projects.
 // All of it is the owner's own hand: an agent writes one they asked for, or leaves it on a card for them (DECISIONS.md#d-349).
-import type { HatPlace, HatPlan, Message, OwnerHat, Params } from "@apx/protocol";
+import { BASE_PROJECT_ID, type HatPlace, type HatPlan, type Message, type OwnerHat, type Params } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { AuxAbout } from "../domain/aux-calls.ts";
-import { hatPlans, saveHatPlan } from "../domain/hat-plans.ts";
+import { baseName, hatPlans, saveHatPlan } from "../domain/hat-plans.ts";
 import { READY_HATS } from "../domain/ready-hats.ts";
 import type { EngineIds } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
@@ -33,15 +33,19 @@ export function myHatsHandlers(
   saved: (message: Message, hat: HatPlan) => void = () => {},
 ) {
   const teamOf = (project: string) => store.agents.list().filter((a) => a.project_id === project && a.kind === "agent");
-  const places = (): HatPlace[] =>
-    store.projects.list().flatMap((p): HatPlace[] => {
+  const uses = (id: string) => (store.myHats.pick(id) === "all" ? "all" : "chosen");
+  /** The base project first, as the apps list it: its agents need no switch to use hats. */
+  const places = (): HatPlace[] => [
+    { id: BASE_PROJECT_ID, name: baseName(store), uses: uses(BASE_PROJECT_ID) },
+    ...store.projects.list().flatMap((p): HatPlace[] => {
       const fresh = !p.hats && !store.projectHats.receipt(p.id) && teamOf(p.id).length === 1;
       if (!p.hats && !fresh) return [];
-      const uses = !fresh && store.myHats.pick(p.id) === "all" ? "all" : "chosen";
-      return [{ id: p.id, name: p.name, uses, ...(fresh ? { fresh } : {}) }];
-    });
+      return [{ id: p.id, name: p.name, uses: fresh ? "chosen" : uses(p.id), ...(fresh ? { fresh } : {}) }];
+    }),
+  ];
   const shown = (a: AgentRecord): OwnerHat => {
     const named = (id: string) => {
+      if (id === BASE_PROJECT_ID) return [{ id, name: baseName(store) }];
       const p = store.projects.get(id);
       return p ? [{ id: p.id, name: p.name }] : [];
     };
@@ -133,7 +137,7 @@ export function myHatsHandlers(
     },
     "projects.hats_pick": ({ project, hats }, ctx) => {
       owner(ctx);
-      if (!store.projects.get(project)) throw notFound(`project ${project}`);
+      if (project !== BASE_PROJECT_ID && !store.projects.get(project)) throw notFound(`project ${project}`);
       store.myHats.setPick(
         project,
         hats,

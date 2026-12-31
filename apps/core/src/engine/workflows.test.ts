@@ -26,7 +26,13 @@ function caller(args: Record<string, unknown>) {
       const message: AssistantItem = {
         role: "assistant",
         content: null,
-        tool_calls: [{ id: "w1", type: "function", function: { name: "workflow", arguments: JSON.stringify(args) } }],
+        tool_calls: [
+          {
+            id: "w1",
+            type: "function",
+            function: { name: "workflow", arguments: JSON.stringify({ asked: true, ...args }) },
+          },
+        ],
       };
       return { message };
     }

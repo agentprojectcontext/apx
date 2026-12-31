@@ -19,6 +19,7 @@ const llm = scriptedLlm((_req, { said, afterTool }) => {
   assigned = !said.includes("Task ");
   if (assigned)
     return callTool("c1", "task_update", {
+      asked: said.includes("start a separate session"),
       task: idea,
       assignee,
       description: "One page with sizes",

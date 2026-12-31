@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { SUPER_AGENT_ID } from "@apx/protocol";
+import { BASE_PROJECT_ID, SUPER_AGENT_ID } from "@apx/protocol";
+import { HOME_THREAD_ID } from "../domain/seed.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { asCall, hatsProject } from "./hats.test-support.ts";
 import { callTool, inputsOrEnd, say, scriptedLlm } from "./testkit.ts";
@@ -24,11 +25,18 @@ const chat = (agent_id = SUPER_AGENT_ID, project_id?: string) =>
   h.call("threads.create", { kind: "loose", agent_id, project_id });
 const save = async (name: string) => (await h.call("hats.save", { name, instructions: `Always check ${name}.` })).hat;
 
-test("the super-agent wears the owner's hat in Home, never in other agents' or project chats", async () => {
+test("any agent with no project wears the owner's hats, in Home and in a chat of its own, never in a project's", async () => {
   const hat = await save("Ledger");
   const home = await chat();
   const stranger = await h.call("agents.create", { name: "Helper", slug: "helper" });
-  for (const other of [await chat(stranger.id), await chat(SUPER_AGENT_ID, h.project), await chat(h.lead, h.project)]) {
+  for (const thread of [HOME_THREAD_ID, (await chat(stranger.id)).id]) {
+    await h.call("threads.hat", { thread, hat: hat.id });
+    assert.equal((await h.call("threads.get", { thread })).thread.hat, hat.id);
+    await h.send(thread, "Check this");
+    assert.match(lastInput(), /Always check Ledger/);
+    await h.call("threads.hat", { thread, hat: null });
+  }
+  for (const other of [await chat(SUPER_AGENT_ID, h.project), await chat(h.lead, h.project)]) {
     await assert.rejects(h.call("threads.hat", { thread: other.id, hat: hat.id }));
     await h.send(other.id, "@ledger check this");
     assert.doesNotMatch(lastInput(), /Always check Ledger/);
@@ -48,6 +56,23 @@ test("the super-agent wears the owner's hat in Home, never in other agents' or p
   await assert.rejects(chat(hat.id), /turned off/);
   await h.send(started.id, "Check again");
   assert.match(lastInput(), /Always check Ledger/, "existing chats keep the hat they were wearing");
+});
+
+test("the base project chooses which hats its agents use, as any project does", async () => {
+  const one = await save("Stock");
+  const other = await save("Prices");
+  const place = async () => (await h.call("hats.list", {})).projects[0];
+  assert.deepEqual([(await place())?.id, (await place())?.uses], [BASE_PROJECT_ID, "all"]);
+  await h.call("projects.hats_pick", { project: BASE_PROJECT_ID, hats: [one.id] });
+  assert.equal((await place())?.uses, "chosen");
+  const { id: thread } = await chat();
+  await h.call("threads.hat", { thread, hat: one.id });
+  await assert.rejects(h.call("threads.hat", { thread, hat: other.id }));
+  const { former } = await h.call("agents.list", {});
+  assert.equal(former?.find((a) => a.id === other.id)?.hat_base, false);
+  assert.equal(former?.find((a) => a.id === one.id)?.hat_base, undefined);
+  await h.call("projects.hats_pick", { project: BASE_PROJECT_ID, hats: "all" });
+  await h.call("threads.hat", { thread, hat: other.id });
 });
 
 test("an approved in-place routine edit keeps its settings and its scheduled run wears the global hat", () =>

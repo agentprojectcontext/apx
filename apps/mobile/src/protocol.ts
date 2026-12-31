@@ -29,6 +29,7 @@ export {
 export { folderFile } from "../../../packages/protocol/src/folder-file.ts";
 export {
   atName,
+  BASE_PROJECT_ID,
   baseFace,
   displayHatNotice,
   hatName,

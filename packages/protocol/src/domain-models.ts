@@ -173,6 +173,8 @@ export const Agent = z.object(
     hat_duplicate: () => z.boolean().optional(),
     /** One of the owner's own hats: the projects whose agent may put it on. A project's hat is its `project_id`'s. */
     hat_in: () => z.array(Id).optional(),
+    /** One of the owner's own hats that the agents of the base project may not put on; absent, they may. */
+    hat_base: () => z.literal(false).optional(),
     /** What it is called as a hat: what it is for. `name` stays its own, for the chats it spoke in. */
     hat_name: () => z.string().optional(),
     project_id: () => Id.optional(),

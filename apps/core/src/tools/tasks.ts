@@ -4,9 +4,9 @@ import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
-import { homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
+import { askedArg, offerFirst, ownersCall } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
+import { ownerOrdered, ownerRelayed, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
 import {
   boardScope,
@@ -22,7 +22,7 @@ import { workedBy, workerNamed } from "../engine/hats.ts";
 import { answerHere } from "../engine/office.ts";
 import { goOnCard } from "../engine/owner-words.ts";
 import { badRequest, CallError } from "../errors.ts";
-import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
+import { whoWorks } from "./external-sessions.ts";
 import { readsOutside } from "./folders.ts";
 import {
   acceptedHere,
@@ -52,6 +52,8 @@ const untilArg = z
   .max(40)
   .optional()
   .describe("to watch or follow something for days: when it ends (none said: in a week; a month at most)");
+/** A later start waits for its date; one already past starts now, so it is asked like any other. */
+const startsLater = (a: { start_at?: string | undefined }) => Date.parse(a.start_at ?? "") > Date.now();
 const isMediaId = (value: string) => /^med_[0-9a-f]{16}$/.test(value);
 const attachmentIds = async (refs: string[] | undefined, ctx: ToolContext) =>
   refs &&
@@ -127,7 +129,7 @@ function handsOnWhenAsked(
 ): void {
   // The owner's own task keeps its path (DECISIONS.md#d-295); a review is not a hand-off.
   if (!change.assignee || t.created_by === "owner" || t.status === "review" || change.status === "review") return;
-  const found = workerNamed(store, change.assignee, t.project_id);
+  const found = workerNamed(store, change.assignee, t.project_id, ctx.agent.id);
   const to = "agent" in found ? found.agent : undefined;
   if (!to || to.id === ctx.agent.id || to.id === t.assignee) return;
   // The owner's words: this turn's message, a comment APX handed on as the turn's input, or the task's own request.
@@ -262,33 +264,6 @@ const PAUSED = (who: string) =>
 
 const EXHAUSTIVE_PAGE = 25;
 
-/**
- * The files a task call gave, named for a session's brief: a path as given (the session can read it), a file shared in
- * the chat by its name, which stays there.
- */
-const filesNamed = (store: Store, refs: string[] | undefined): string =>
-  (refs ?? [])
-    .map((ref) => {
-      if (!isMediaId(ref)) return `- ${ref}`;
-      const m = store.media.get(ref);
-      return `- ${m?.prompt ?? ref} (shared in the chat this came from; not attached here, ask for it there)`;
-    })
-    .join("\n");
-
-/** A task's words as the brief of the session that does its work instead. */
-const taskBrief = (
-  a: { title: string; goal?: string | undefined; description?: string | undefined },
-  files = "",
-): string =>
-  [
-    a.title,
-    a.goal?.trim() ? `Done when: ${a.goal.trim()}` : "",
-    a.description?.trim() ?? "",
-    files && `Files:\n${files}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-
 export function taskTools(store: Store, home: string): Tool[] {
   const outsideAssets = (a: { attachments?: string[] }, ctx: CheckContext) =>
     readsOutside(
@@ -326,22 +301,18 @@ export function taskTools(store: Store, home: string): Tool[] {
     project: string,
     ctx: ToolContext,
   ): string | Exclude<HomeDecision, { way: "done" }> => {
-    const found = a.assignee ? workerNamed(store, a.assignee, project) : undefined;
+    const found = a.assignee ? workerNamed(store, a.assignee, project, ctx.agent.id) : undefined;
     const agent = found && "agent" in found ? found.agent.id : a.assignee;
-    const d = homeDecision(store, ctx, {
-      kind: "task",
-      title: a.title,
-      ...(agent ? { agent_id: agent } : {}),
-      project_id: project,
-    });
+    const draft = { kind: "task" as const, title: a.title, project_id: project };
+    const d = homeDecision(store, ctx, agent ? { ...draft, agent_id: agent } : draft);
     return d.way === "done" ? d.result : d;
   };
   /**
    * A task the owner did not ask for in this turn waits for them to accept it; so does work the super-agent would start
    * apart from the chat when they did not ask for it apart (DECISIONS.md#d-322).
    */
-  const unasked = (ctx: ToolContext, { apart } = { apart: true }): boolean =>
-    (apart && offerFirst(store, ctx.agent.id, ctx.run.id)) || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
+  const unasked = (ctx: ToolContext, apart = true): boolean =>
+    (apart && offerFirst(store, ctx)) || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
   const createdText = (t: Task, ctx: ToolContext): string => {
     const under = t.parent_id ? `, a subtask of ${t.parent_id}` : "";
     if (t.proposed) {
@@ -532,28 +503,17 @@ export function taskTools(store: Store, home: string): Tool[] {
         ...described(commitmentArgs),
         start_at: z.string().max(40).optional().describe("work begins"),
         until: untilArg,
+        asked: askedArg,
         propose: z.boolean().optional().describe("a chip the owner accepts before work starts"),
         proposal_intent: z.enum(["work", "capture"]).optional().describe("capture saves without starting work"),
       }),
       effect: "local",
       outside: outsideAssets,
-      // From Home a project's work opens the owner's session: it confirms as start_session does (DECISIONS.md#d-266).
-      confirm: (a, ctx) => {
-        if (!ctx?.run || ctx.thread.kind !== "home") return handsOff;
-        // A project out of reach is refused by check; here it only means no session opens.
-        let project: string | undefined;
-        try {
-          project = taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a);
-        } catch {
-          return handsOff;
-        }
-        const way = homeTaskWay(
-          store,
-          { thread: ctx.thread, run: ctx.run },
-          { ...a, active_until: a.until, project_id: project },
-        );
-        return way === "session" ? homeSessionConfirm(store, ctx) : handsOff;
-      },
+      confirm: () => handsOff,
+      asksFor: (a, ctx) =>
+        a.propose || !a.assignee || startsLater(a) || !ctx.run || !ownersCall(store, ctx.agent.id, ctx.run.id)
+          ? undefined
+          : { act: `open a task${whoWorks(store, a.assignee)}: ${a.title}`, claimed: a.asked === true },
       check: (a, ctx) => {
         checkNamed(a, a.due_at, taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a));
         // Work handed on needs its arrival point, or whoever does it cannot tell when it drifts (DECISIONS.md#d-187).
@@ -562,35 +522,18 @@ export function taskTools(store: Store, home: string): Tool[] {
       },
       deadlineMs: 5_000,
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
-      async run({ until: active_until, ...given }, ctx) {
+      async run({ until: active_until, asked: _asked, ...given }, ctx) {
         const a = { ...given, active_until };
         const project = taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a);
-        // From Home a project's work is the owner's session there; a task is what they ask for or a date to track.
-        const way = homeTaskWay(store, ctx, { ...a, project_id: project });
-        if (typeof way === "object") return way.refused;
-        if (way === "session" && project)
-          return homeProjectSession(
-            store,
-            {
-              task: taskBrief(a, filesNamed(store, a.attachments)),
-              title: a.title,
-              ...(a.assignee ? { agent: a.assignee } : {}),
-            },
-            project,
-            ctx,
-          );
-        // From Home a project's task nobody asked for is asked on its card (DECISIONS.md#d-322); a note with nobody on it
-        // starts nothing, so it is saved as any chat saves it.
-        const note = a.proposal_intent === "capture" && !a.assignee;
-        const fromHome = ctx.thread.kind === "home" && project && !note ? homeTask(a, project, ctx) : undefined;
+        // Work that starts now is the owner's call, asked on Home's own card there (DECISIONS.md#d-322). What starts
+        // nothing yet (nobody on it, or a date ahead) is saved in any chat alike.
+        const starts = Boolean(a.assignee) && !startsLater(a);
+        const fromHome = ctx.thread.kind === "home" && project && starts ? homeTask(a, project, ctx) : undefined;
         if (typeof fromHome === "string") return fromHome;
         const start = fromHome?.way === "start" ? fromHome : undefined;
         const accepted = await acceptTaskCard(store, ctx, start);
         if (accepted) return accepted;
-        // A later start waits for its date; one already past starts now, so it is asked like any other.
-        const later = Date.parse(a.start_at ?? "") > Date.now();
-        const propose =
-          a.propose || fromHome?.way === "offer" || unasked(ctx, { apart: !fromHome && Boolean(a.assignee) && !later });
+        const propose = a.propose || fromHome?.way === "offer" || unasked(ctx, !fromHome && starts);
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.
         const same = propose
           ? store.tasks
@@ -636,6 +579,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         until: z.string().max(40).optional(),
         ...stageArgs,
         reviewer: z.string().max(80).optional().describe('"owner" or agent'),
+        asked: askedArg,
         accept: z.boolean().optional().describe("the owner said yes now; pass their chosen assignee if needed"),
         save_proposal: z
           .literal(true)
@@ -651,9 +595,21 @@ export function taskTools(store: Store, home: string): Tool[] {
       confirm: (a, ctx) => {
         if (goesOnUnasked(store, a, ctx)) return "always";
         const t = a.accept ? store.tasks.get(a.task) : undefined;
-        return a.accept && !(t && ctx?.run && !acceptedHere(store, { thread: ctx.thread, run: ctx.run }, t))
+        return a.accept && !(t && ctx?.run && !acceptedHere(store, { ...ctx, run: ctx.run }, t))
           ? "untrusted"
           : handsOff;
+      },
+      asksFor: (a, ctx) => {
+        const t = a.accept || a.assignee ? store.tasks.get(a.task) : undefined;
+        if (!t || !ctx.run || !ownerRelayed(store, ctx.run.id)) return undefined;
+        if (a.accept)
+          return t.proposed
+            ? { act: `start the proposed task${whoWorks(store, a.assignee ?? t.assignee)}: ${t.title}`, claimed: true }
+            : undefined;
+        const begins = a.assignee !== t.assignee && t.state === "open" && !store.threads.byTask(t.id).length;
+        return begins && a.assignee
+          ? { act: `start the task${whoWorks(store, a.assignee)}: ${t.title}`, claimed: a.asked === true }
+          : undefined;
       },
       keepsCard: (a, _agent, ctx) => (goesOnUnasked(store, a, ctx) ? "card" : undefined),
       explain: (a) => {
@@ -669,7 +625,10 @@ export function taskTools(store: Store, home: string): Tool[] {
       },
       deadlineMs: 5_000,
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
-      async run({ task, why, accept, summary, icon, look_at, news, paused, stages, until, ...rest }, ctx) {
+      async run(
+        { task, why, accept, summary, icon, look_at, news, paused, stages, until, asked: _asked, ...rest },
+        ctx,
+      ) {
         const c = { ...rest, active_until: until };
         const current = taskOf(task, ctx);
         // Handed over first: whatever else this call changes, the task gets what the owner said, not a retelling.
@@ -682,12 +641,10 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (accept && current.proposed && !acceptedHere(store, ctx, current)) return askToAccept(store, ctx, current);
         // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
         // own task, their yes and the agent already on it are not (DECISIONS.md#d-322).
-        const found = c.assignee ? workerNamed(store, c.assignee, current.project_id) : undefined;
+        const found = c.assignee ? workerNamed(store, c.assignee, current.project_id, ctx.agent.id) : undefined;
         const onAgent = found && "agent" in found && found.agent.id !== current.assignee;
         const opens = onAgent && !accept && current.created_by !== "owner";
         const project = current.project_id;
-        const refused = opens && homeRefusesTask(store, ctx, { project_id: project, assignee: c.assignee });
-        if (refused) return refused;
         keepsOwnTask(store, current, c, ctx);
         handsOnWhenAsked(store, current, c, ctx);
         // Work not begun starts here as task_create would start it, by the same decision (DECISIONS.md#d-322).

@@ -27,6 +27,7 @@ const agents = [
   { id: "roby", name: "Roby", kind: "secretary" },
   { id: "rosa", name: "Rosa", project_id: "p1" },
   { id: "nilo", name: "Nilo", project_id: "p2" },
+  { id: "vera", name: "Vera" },
 ] as Agent[];
 const one = [
   { id: "p1", name: "Acme", hats: "rosa" },
@@ -44,6 +45,7 @@ const core = () =>
           { id: "h1", used_in: [] },
           { id: "h2", used_in: [{ id: "p1" }] },
         ],
+        projects: [{ id: "~default" }, { id: "p1" }, { id: "p2" }],
       };
     if (method === "threads.create") return { id: "t9" };
     if (method === "hats.accept") return { part: plan() };
@@ -106,4 +108,24 @@ test("one that waits is saved by the owner, and says why when it could not go on
   call.mockRejectedValueOnce(new Error("no core"));
   await press(view.getByText(t("hatPlanSession", { agent: "Rosa" })));
   expect(view.getByText(t("hatPlanNextFailed", { error: "no core" }))).toBeTruthy();
+});
+
+test("an agent with no project puts it on or starts a session with it, which the base project then uses", async () => {
+  const { call, openThread, ui } = show(plan(), { id: "t2", kind: "loose", agent_ids: ["vera"] } as Thread);
+  const view = await ui;
+  await more(view);
+  expect(view.getByText(t("hatPlanWear", { agent: "Vera" }))).toBeTruthy();
+  expect(view.getByText(t("defaultProject"))).toBeTruthy();
+  await press(view.getByText(t("hatPlanSession", { agent: "Vera" })));
+  expect(call).toHaveBeenCalledWith("projects.hats_pick", { project: "~default", hats: ["h1"] });
+  expect(call).toHaveBeenCalledWith("threads.create", { kind: "loose", agent_id: "vera" });
+  expect(call).toHaveBeenCalledWith("threads.hat", { thread: "t9", hat: "h1" });
+  expect(openThread).toHaveBeenCalledWith("t9");
+});
+
+test("from a project's chat, one for no project in particular also starts a session outside any", async () => {
+  const { ui } = show(plan(), rosa);
+  const view = await ui;
+  await more(view);
+  expect(view.getByText(t("hatPlanSession", { agent: "Roby" }))).toBeTruthy();
 });
