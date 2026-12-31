@@ -270,6 +270,7 @@
                       "**/SurfacePart.tsx",
                       "**/TaskDescription.tsx",
                       "**/AgentEvent.tsx",
+                      "**/AgentTurn.tsx",
                       "**/AnswerTasks.tsx",
                       "**/SubthreadPart.tsx",
                       "**/ChannelBundle.tsx",

@@ -157,6 +157,7 @@ export const RewindEditor = lazy(() => import("./chat/RewindParts.tsx").then((m)
 // A message link's right-click menu, or an app link's button.
 export const MessageLink = lazy(() => import("./chat/LinkMenu.tsx").then((m) => ({ default: m.MessageLink })));
 // Parts only some messages carry, and the way to the task from a chat that helped on it.
+export const AgentTurn = lazy(() => import("./chat/AgentTurn.tsx").then((m) => ({ default: m.AgentTurn })));
 export const NoticePart = lazy(() => import("./chat/parts/NoticePart.tsx").then((m) => ({ default: m.NoticePart })));
 export const InlineView = lazy(() => import("./chat/InlineView.tsx").then((m) => ({ default: m.InlineView })));
 export const ChangesPart = lazy(() => import("./chat/parts/ChangesPart.tsx").then((m) => ({ default: m.ChangesPart })));

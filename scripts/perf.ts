@@ -72,8 +72,8 @@ function walSequence(file: string): number | undefined {
 
 const dist = path.join(root, "apps/web/dist");
 
-/** Lazy screens that must stay their own chunk: one static import from the first screen would merge it into the entry. */
-const LAZY_SCREENS = ["ProjectScreen", "ConfigModal", "ChannelScreen", "ResourcesScreen"];
+/** Screens and chat parts that must stay in their own chunks, off the first load. */
+const LAZY_SCREENS = ["ProjectScreen", "ConfigModal", "ChannelScreen", "ResourcesScreen", "AgentTurn"];
 
 // A core already on the port would answer for ours: the numbers, and its models, would be someone else's.
 if (

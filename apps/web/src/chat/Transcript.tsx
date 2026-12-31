@@ -12,6 +12,7 @@ import {
   Icons,
   MentionText,
   Message,
+  Skeleton,
   StickyScroll,
   type StickyScrollHandle,
   SystemNote,
@@ -31,6 +32,7 @@ import { useData, useShownAgents } from "../data/state.ts";
 import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import {
   AgentEvent,
+  AgentTurn,
   EmailCard,
   FromTask,
   GroupPart,
@@ -44,7 +46,6 @@ import {
   WornHat,
 } from "../lazy.ts";
 import { nav, useNav } from "../shell/nav.ts";
-import { AgentTurn } from "./AgentTurn.tsx";
 
 type AnswerCard = ReturnType<typeof answerCards> extends Map<string, infer C> ? C : never;
 type GenerationImages = ReturnType<typeof imageGenerationRuns> extends Map<string, infer G> ? G : never;
@@ -418,20 +419,22 @@ const TranscriptRow = memo(function TranscriptRow({
           </AgentEvent>
         </Suspense>
       ) : (
-        <AgentTurn
-          thread={thread}
-          message={msg}
-          generationImages={generationImages}
-          agent={author}
-          showAvatar={room}
-          showTools={showTools}
-          showSkills={!comments}
-          showPlan={showPlan}
-          hideRestart={hideRestart}
-          // Only the engine's answers are its own: the task its caller sent is the caller's words.
-          engine={msg.run_id ? engine : undefined}
-          actions={<Regenerate thread={thread} message={msg} from={asker} messages={messages} />}
-        />
+        <Suspense fallback={<Skeleton width="55%" height={44} shape="block" />}>
+          <AgentTurn
+            thread={thread}
+            message={msg}
+            generationImages={generationImages}
+            agent={author}
+            showAvatar={room}
+            showTools={showTools}
+            showSkills={!comments}
+            showPlan={showPlan}
+            hideRestart={hideRestart}
+            // Only the engine's answers are its own: the task its caller sent is the caller's words.
+            engine={msg.run_id ? engine : undefined}
+            actions={<Regenerate thread={thread} message={msg} from={asker} messages={messages} />}
+          />
+        </Suspense>
       )}
     </div>
   );
