@@ -11,7 +11,7 @@ import { go } from "../shell/nav.ts";
 import { quickItem } from "../shell/quickItem.tsx";
 import { askRemove } from "./account/removeAsk.ts";
 import { accountName, accountWhere, appName } from "./accountName.ts";
-import { isChannelKind, roomsWord } from "./kinds.ts";
+import { hasComments, isChannelKind, roomsWord } from "./kinds.ts";
 
 export function accountItems(
   channel: ChannelInfo,
@@ -85,7 +85,7 @@ export function accountItems(
 
 /** The account's line under its name: the number or bot it runs as and its rooms (its icon says the app). */
 export function accountLine(channel: ChannelInfo, t: T): string {
-  const rooms = channel.rooms?.rooms.length ?? 0;
+  const rooms = hasComments(channel.type) ? 0 : (channel.rooms?.rooms.length ?? 0);
   const line = [
     accountWhere(channel, accountName(channel, t)),
     rooms ? t(`chs.${roomsWord(channel.type)}.${rooms === 1 ? "one" : "other"}`, { n: rooms }) : undefined,

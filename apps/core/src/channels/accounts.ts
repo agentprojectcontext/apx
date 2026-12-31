@@ -85,8 +85,6 @@ export function newAccount(
               { id: "messages", name: `${o.label.slice(0, 56)} · DM`, mode: "read" },
             ],
             limits: { user_cooldown_s: 0 },
-            rules:
-              "Produce a short local draft for the current comment only, in its language. Include its #ID. Never claim to have sent it. Do not use other commenters' data. If unsure, mark for review.",
           }),
         }
       : {}),

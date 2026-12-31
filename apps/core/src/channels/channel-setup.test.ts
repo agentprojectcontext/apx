@@ -285,6 +285,29 @@ test("only the owner opens the chat or turns anything on", async () => {
   assert.equal(latest().part.state, "offered");
 });
 
+test("the super-agent sets an account up from the owner's own chat, and only the owner's button applies it", async () => {
+  const boss = await env.client.call("threads.create", { kind: "agent", agent_id: "superagent" });
+  const ask = async (tool: string, args: object) => {
+    await env.client.call("threads.send", {
+      thread: boss.id,
+      text: `DO tool_run ${JSON.stringify({ tool, args })}`,
+    });
+    await env.settle(boss.id);
+    return JSON.stringify(store().messages.list(boss.id).at(-1)?.parts ?? []);
+  };
+  assert.match(await ask("channel_setup", {}), /say which account[\s\S]*tg/);
+  assert.match(await ask("channel_setup", { account: "tg" }), /services/);
+  await ask("channel_propose", { account: "tg", knowledge: "We open at nine." });
+  const card = store()
+    .messages.list(boss.id)
+    .flatMap((m) => m.parts.flatMap((p) => (p.type === "channel_plan" ? [{ message: m.id, plan: p.plan_id }] : [])))
+    .at(-1);
+  assert.ok(card, "the card is in that chat");
+  assert.notEqual(account()?.knowledge, "We open at nine.");
+  await env.client.call("channels.setup.apply", card);
+  assert.equal(account()?.knowledge, "We open at nine.");
+});
+
 test("an account taken out leaves nothing for the next one with its id", async () => {
   fs.rmSync(words, { force: true });
   await env.client.call("channels.set", { id: "tg", channel: null });

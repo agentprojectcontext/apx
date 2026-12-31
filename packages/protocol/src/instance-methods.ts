@@ -103,6 +103,7 @@ export type InstanceMemory = z.infer<typeof InstanceMemory>;
 export const InstanceChannel = ChannelInfo.omit({
   token_set: true,
   token_hint: true,
+  publishes: true,
   status: true,
   error: true,
   account: true,

@@ -29,6 +29,9 @@ export type EpochMemory = {
   sources: string[];
 };
 
+/** What a post of the owner's is about, as the platform shows it to everyone. */
+export type PostAbout = { caption?: string | undefined; link?: string | undefined };
+
 /** What the context builder, the upkeep and the channels keep per thread. */
 export type ThreadContext = {
   /** The hat this chat works with: the id of the agent it was (DECISIONS.md#d-322, engine/hats.ts). */
@@ -81,6 +84,8 @@ export type ThreadContext = {
   their_last?: { channel: string; conversation: string; ref: string; message_id: string };
   /** A public room of a server (a Discord channel): its turns are sealed, whoever wrote. */
   room?: { name: string };
+  /** Someone's public comments on the owner's posts, by post: what is written here is published under a comment. */
+  comments?: { posts: Record<string, PostAbout> };
   compaction?: Epoch;
   /** A turn's blocks last sent per agent, to send one again only when it changes (engine/block-deltas.ts). */
   blocks_shown?: Record<string, Record<string, { hash: string; at: number }>>;
@@ -311,12 +316,14 @@ type ThreadRow = Parameters<typeof projectThread>[0];
 const PREVIEW_CHARS = 160;
 /**
  * A chat's last line in a list; a mail's leading "[subject: …]" (email.ts) shows as its subject, and the note on mail
- * read from before the mailbox was added ("[historical mail; …]") is the agent's, not the list's.
+ * read from before the mailbox was added ("[historical mail; …]") is the agent's, not the list's, as is where a public
+ * comment was made (comment-block.ts).
  */
 export const previewOf = (text: string) =>
   text
     .replace(/^\[historical mail[^\]\n]*\]\n?/, "")
     .replace(/^\[subject: ([^\]\n]*)\]\n?/, "$1 · ")
+    .replace(/^\[(?:Reel|Post) \d+ · #\d+[^\]\n]*\]\n/, "")
     .slice(0, PREVIEW_CHARS);
 
 export function threadsRepo(

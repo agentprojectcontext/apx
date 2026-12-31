@@ -154,6 +154,8 @@ export const ChannelInfo = z.object(
     token_set: () => z.boolean(),
     /** The stored token, masked for the owner to recognize it: the bot's number and the secret's last four. */
     token_hint: () => z.string().optional(),
+    /** Instagram: whether it has the access token that publishes replies. */
+    publishes: () => z.boolean().optional(),
     status: () => z.enum(["off", "starting", "running", "error"]),
     error: () => z.string().optional(),
     /** The account the channel runs as (a bot's @name, a WhatsApp number). */

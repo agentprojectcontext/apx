@@ -48,6 +48,11 @@ missing and shows you a card, **This is how I will answer**:
 - What it will know and the rules it will follow, whole. They replace what the account had.
 - **I cannot**: what you asked for that is not possible yet, and why.
 
+- **Comments**, on Instagram: shown to you before publishing, published without asking, or not answered.
+
+You can also ask your super-agent, from any chat with it: "set up my Instagram". It asks which account if there are
+several, and shows you the same card.
+
 Nothing applies until you press **Turn it on**. **Change something** goes back to the chat, and a new card takes the place
 of the old one. If a line says **Decide**, say whose it is before the agent can use it. If a service changed since the card
 was made, that tool stays out until you look at it.
@@ -77,7 +82,7 @@ account](#who-is-on-an-account)) and **Activity** (what went out).
 
 ## Available channels
 
-The current channel catalog has **17 connectable types**. This counts channel adapters, not Google integrations,
+The current channel catalog has **18 connectable types**. This counts channel adapters, not Google integrations,
 MCP servers or paired devices. Each type below has setup instructions; several related services share a guide.
 
 | Channel | Setup and important limit |
@@ -99,6 +104,7 @@ MCP servers or paired devices. Each type below has setup instructions; several r
 | Twitch | [Chat bot](/channels/irc-twitch/#twitch); public room, not a DM inbox. |
 | Microsoft Teams | [Azure bot](/channels/teams-line/#microsoft-teams); public HTTPS webhook required. |
 | LINE | [Official Account](/channels/teams-line/#line); public HTTPS webhook required. |
+| Instagram | [Comments on your posts](#comments-on-instagram); public HTTPS webhook required. |
 
 Start in **Channels › New channel**. A second account of the same app (another WhatsApp number, another bot,
 another mailbox) is one more **New channel** of that app. Each account is a
@@ -652,11 +658,33 @@ checksum. On a system with no such build (anything but macOS, Linux or Windows o
 | SMS | Unverified | A Twilio number, checked every few seconds (no webhook) |
 | ntfy | Unverified | Push notifications to your phone, and your replies from the ntfy app; only you |
 | Nextcloud Talk, IRC, Twitch | Unverified | A bot user (Nextcloud), a nick (IRC) or a bot account (Twitch chat); their rooms are listed like Telegram groups |
+| [Instagram](#comments-on-instagram) | Unverified | Comments on your posts, delivered to a public address; replies need an access token |
 | Microsoft Teams, LINE | Unverified | A bot (Azure Bot, LINE Messaging API) that delivers to a [public address](#a-public-address-for-teams-and-line) |
 
 <Aside type="note">
 The terminal adds Telegram bots only. Every other channel is set up in **Channels**.
 </Aside>
+
+## Comments on Instagram
+
+Whoever comments on your posts has one chat, named after their username, whatever post they write on. Each message there
+is one of their comments, with a link to the post when it is known.
+
+1. In Meta's developer site, create an app with Instagram and copy its app secret. Pick a verify token: any words only you
+   know.
+2. In **Channels › New channel › Instagram**, paste the account's number, the app secret and the verify token. APX shows
+   the address to give Meta; subscribe it to **comments**.
+3. To publish replies, generate an access token for the account in the same Meta app, with permission to manage comments,
+   and paste it in **Access token**. It lasts about 60 days. You can add or replace it later in the account's settings.
+
+**Comments** in the account's settings says what happens with each one:
+
+- **Shows you before publishing**: the reply waits in that person's chat. **Publish** it, **Edit** it first or discard it.
+- **Publishes without asking**: the reply goes out on its own.
+- **Does not answer**: the comment is kept to read.
+
+Without the access token nothing is published: replies wait for you to copy them, and the agent does not know what the post
+says. Private messages and live comments are only announced, never answered.
 
 ## A public address for Teams and LINE
 

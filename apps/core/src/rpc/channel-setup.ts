@@ -1,11 +1,12 @@
 // The chat where the owner sets up how an account answers people, and the button that turns on what the agent proposed
 // there. Only the owner's own session does either (DECISIONS.md#d-347).
 import type { ChannelPlan, ChannelRooms } from "@apx/protocol";
+import { withComments } from "@apx/protocol/comment-mode";
 import type { AttentionOffers } from "../attention-offers.ts";
 import { accountTitle } from "../channels/accounts.ts";
 import type { Channels } from "../channels/manager.ts";
 import { accountBase, planAt, setPlan } from "../domain/channel-plans.ts";
-import { openSetupChat, setupOf } from "../domain/serving-agents.ts";
+import { openSetupChat, setsUp } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
 import { conflict, notFound, unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
@@ -63,12 +64,13 @@ export function channelSetupHandlers(
       const p = at.part;
       if (p.state === "on") return { part: p, channels: channels.info() };
       if (p.state === "closed") throw conflict("a newer proposal took its place");
-      if (setupOf(store, at.message.thread_id) !== p.channel)
+      if (!setsUp(store, at.message.thread_id, p.channel))
         throw conflict("another agent answers this account now: set it up with that one");
       if (applying.has(plan)) throw conflict("it is being turned on");
       applying.add(plan);
       try {
-        const settings = p.appointments || p.web || p.called_by || p.knowledge !== undefined || p.rules !== undefined;
+        const settings =
+          p.appointments || p.web || p.called_by || p.comments || p.knowledge !== undefined || p.rules !== undefined;
         if (settings)
           await channels.change(p.channel, (now) => {
             if (!now) throw notFound(`channel ${p.channel}`);
@@ -80,7 +82,12 @@ export function channelSetupHandlers(
             return {
               ...(p.web ? rest : now),
               ...(p.web ? { research: p.web.who, ...(p.web.sites ? { web_sites: p.web.sites } : {}) } : {}),
-              ...(p.called_by && now.rooms ? { rooms: onlyCalled(now.rooms, p.called_by.names) } : {}),
+              ...(p.called_by && now.rooms && now.type !== "instagram"
+                ? { rooms: onlyCalled(now.rooms, p.called_by.names) }
+                : {}),
+              ...(p.comments && now.rooms && now.type === "instagram"
+                ? { rooms: withComments(now.rooms, p.comments) }
+                : {}),
               ...(p.knowledge === undefined ? {} : { knowledge: p.knowledge }),
               ...(p.rules === undefined ? {} : { rules: p.rules }),
               ...(how

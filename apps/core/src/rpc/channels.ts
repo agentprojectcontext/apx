@@ -400,7 +400,17 @@ export function channelHandlers(
       if (who.role === "owner") throw badRequest("your own addresses are always read");
       const blocked = scope === "domain" ? `@${address.split("@")[1] ?? ""}` : address;
       if (blocked === "@") throw badRequest(`${address} has no domain`);
-      const { token_set: _t, token_hint: _h, status: _s, error: _e, account: _a, qr: _q, id: _id, ...saved } = cfg;
+      const {
+        token_set: _t,
+        token_hint: _h,
+        publishes: _p,
+        status: _s,
+        error: _e,
+        account: _a,
+        qr: _q,
+        id: _id,
+        ...saved
+      } = cfg;
       const list = cfg.email.blocked ?? [];
       const next = undo ? list.filter((x) => x !== blocked) : list.includes(blocked) ? list : [...list, blocked];
       if (next.length !== list.length)

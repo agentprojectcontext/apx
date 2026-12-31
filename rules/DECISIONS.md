@@ -9382,3 +9382,30 @@ Rejected: more phrases, or a model that classifies the request (a second guess a
 a card per message (the owner would carry the conversation themselves).
 
 Docs impact: updated office/secretary and reference/cli in English and Spanish, rules/PROMPT_SIZE.md and the `apx` skill.
+
+<a id="d-363"></a>
+## D-363 — 2026-12-30 — On Instagram a chat is a person, and the super-agent sets an account up
+Amends D-088, D-336 and D-347. Comments shared one draft-only room per post, so the owner saw a post's chat instead of a
+person's, and a reply could be read but never published. And asked to set a channel up, the super-agent did not know how:
+the setup tools lived only in the account's own chat.
+
+- **One chat per commenter.** The conversation is the author's id. Each comment is a message whose first line names the
+  post, the comment, the one it answers and, when known, the post's link; the panel and the phone show only the words.
+  Rooms that held a post's comments stay as they were, to read.
+- **Its reply.** Each comment gets its own suggestion, answering that comment. The owner publishes, edits or discards it.
+  Publishing uses the account's access token, an optional fourth part of the sign-in kept as a secret; without it the
+  reply is only a draft, whatever the owner chose.
+- **The choice** is shown first, published without asking, or not answered, on the account. The default is shown first.
+  Changing it carries over to the people who only write on that account.
+- **What it may read** before replying is what the account allows people, and the web when its research is for everyone.
+  Never the owner's chats. What it says is public, so the account's notes for rooms join the ones for people.
+- **Setup from the owner's chat.** The super-agent has `channel_setup` and `channel_propose` in a chat of the owner,
+  naming the account. The card and its **Turn it on** stay the owner's; no agent allows a tool or publishes by itself.
+- **What it can use**, in the panel, opens inside the settings with a way back. A service's tools are searchable, with
+  those that only read first; those that change things and those that cannot be added are folded.
+
+Rejected: a chat per post with everyone in it (nobody is remembered from one post to the next); publishing by default
+(a wrong public reply is seen by everyone before the owner is).
+
+Docs impact: updated channels/overview in English and Spanish, the channels and variables skills, the ingress rule and
+the news entry.

@@ -49,6 +49,11 @@ una tarjeta, **Así voy a atender**:
 - Lo que va a saber y las reglas que va a respetar, enteras. Reemplazan lo que tenía la cuenta.
 - **No puedo**: lo que pediste y todavía no se puede, y por qué.
 
+- **Comentarios**, en Instagram: te los muestra antes de publicar, publica sin preguntarte o no contesta.
+
+También se lo podés pedir a tu súper agente, desde cualquier chat con él: "configurá mi Instagram". Si hay varias cuentas
+te pregunta cuál, y te muestra la misma tarjeta.
+
 Nada se aplica hasta que tocás **Prenderlo**. **Cambiar algo** vuelve a la charla, y una tarjeta nueva toma el lugar de la
 anterior. Si una línea dice **Decidir**, decí de quién es antes de que el agente lo use. Si un servicio cambió desde que se
 armó la tarjeta, esa herramienta queda afuera hasta que la mires.
@@ -79,7 +84,7 @@ cuenta](#quién-está-en-una-cuenta)) y **Actividad** (lo que salió).
 
 ## Canales disponibles
 
-El catálogo actual tiene **17 tipos conectables**. Son adaptadores de canales, no integraciones de Google,
+El catálogo actual tiene **18 tipos conectables**. Son adaptadores de canales, no integraciones de Google,
 servidores MCP ni dispositivos vinculados. Todos tienen instrucciones abajo; algunos servicios relacionados comparten guía.
 
 | Canal | Configuración y límite importante |
@@ -101,6 +106,7 @@ servidores MCP ni dispositivos vinculados. Todos tienen instrucciones abajo; alg
 | Twitch | [Bot de chat](/es/channels/irc-twitch/#twitch); sala pública, no bandeja de directos. |
 | Microsoft Teams | [Bot Azure](/es/channels/teams-line/#microsoft-teams); requiere webhook HTTPS público. |
 | LINE | [Cuenta oficial](/es/channels/teams-line/#line); requiere webhook HTTPS público. |
+| Instagram | [Comentarios en tus publicaciones](#comentarios-en-instagram); requiere webhook HTTPS público. |
 
 Empezá en **Canales › Nuevo canal**. Una segunda cuenta de la misma app (otro número de WhatsApp, otro bot,
 otra casilla) es un **Nuevo canal** más de esa app. Cada cuenta es
@@ -672,11 +678,34 @@ Windows en x64/arm64), instalá ffmpeg vos.
 | SMS | Sin verificar | Un número de Twilio, revisado cada pocos segundos (sin webhook) |
 | ntfy | Sin verificar | Notificaciones push en tu teléfono, y tus respuestas desde la app de ntfy; sólo vos |
 | Nextcloud Talk, IRC, Twitch | Sin verificar | Un usuario bot (Nextcloud), un nick (IRC) o una cuenta bot (chat de Twitch); sus salas se listan como los grupos de Telegram |
+| [Instagram](#comentarios-en-instagram) | Sin verificar | Comentarios en tus publicaciones, que llegan a una dirección pública; para responder hace falta un token de acceso |
 | Microsoft Teams, LINE | Sin verificar | Un bot (Azure Bot, Messaging API de LINE) que entrega a una [dirección pública](#una-dirección-pública-para-teams-y-line) |
 
 <Aside type="note">
 La terminal solo agrega bots de Telegram. Todos los demás canales se configuran en **Canales**.
 </Aside>
+
+## Comentarios en Instagram
+
+Cada persona que comenta en tus publicaciones tiene un solo chat, con su usuario como nombre, escriba en la publicación que
+escriba. Cada mensaje de ahí es un comentario suyo, con el enlace a la publicación cuando se conoce.
+
+1. En el sitio para desarrolladores de Meta, creá una app con Instagram y copiá su clave secreta. Elegí un token de
+   verificación: las palabras que quieras, que solo sepas vos.
+2. En **Canales › Nuevo canal › Instagram**, pegá el número de la cuenta, la clave secreta y el token de verificación. APX
+   te muestra la dirección para darle a Meta; suscribila a **comments**.
+3. Para publicar respuestas, generá en la misma app de Meta un token de acceso de la cuenta, con permiso para administrar
+   comentarios, y pegalo en **Token de acceso**. Dura unos 60 días. Podés agregarlo o cambiarlo después en los ajustes.
+
+**Comentarios**, en los ajustes de la cuenta, dice qué pasa con cada uno:
+
+- **Te muestra antes de publicar**: la respuesta espera en el chat de esa persona. La **Publicás**, la **Editás** antes o la
+  descartás.
+- **Publica sin preguntarte**: la respuesta sale sola.
+- **No contesta**: el comentario queda para leer.
+
+Sin el token de acceso no se publica nada: las respuestas quedan para que las copies y el agente no sabe qué dice la
+publicación. De los mensajes privados y los comentarios en vivo solo te avisa, no los contesta.
 
 ## Una dirección pública para Teams y LINE
 

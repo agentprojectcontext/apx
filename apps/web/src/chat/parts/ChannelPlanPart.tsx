@@ -133,15 +133,36 @@ function Plan({ part, threadId, messageId }: Props) {
     />
   );
   const names = part.called_by?.names;
+  const comments = part.comments && (
+    <Line
+      key="comments"
+      icon={
+        part.comments === "alone" ? (
+          <Icons.Check size={16} />
+        ) : part.comments === "ask" ? (
+          <Icons.Hand size={16} />
+        ) : (
+          <Icons.X size={16} />
+        )
+      }
+      title={t(`chPlan.comments.${part.comments}`)}
+      detail={part.comments !== "keep" && channel?.publishes === false ? t("chPlan.comments.noToken") : undefined}
+    />
+  );
   const alone = [
     ...part.does.filter((d) => d.mode === "alone").map(row),
+    ...(part.comments === "alone" ? [comments] : []),
     ...(a?.how === "book" ? [booking] : []),
     ...(web && part.web?.who !== "off" ? [web] : []),
     ...(part.knowledge
       ? [<Words key="knowledge" icon={<Icons.BookOpen size={16} />} title={t("chPlan.knows")} text={part.knowledge} />]
       : []),
   ];
-  const asks = [...part.does.filter((d) => d.mode === "ask").map(row), ...(a?.how === "note" ? [booking] : [])];
+  const asks = [
+    ...part.does.filter((d) => d.mode === "ask").map(row),
+    ...(part.comments === "ask" ? [comments] : []),
+    ...(a?.how === "note" ? [booking] : []),
+  ];
 
   return (
     <div ref={box} className="inputcard chplan">
@@ -175,6 +196,7 @@ function Plan({ part, threadId, messageId }: Props) {
       )}
       <Lane title={t("chPlan.cannot")}>
         {part.web?.who === "off" && web}
+        {part.comments === "keep" && comments}
         {part.cannot.map((c) => (
           <Line key={c.what} icon={<Icons.X size={16} />} title={c.what} detail={c.why} />
         ))}

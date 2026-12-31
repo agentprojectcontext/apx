@@ -27,14 +27,12 @@ export function MakeForm({
   project,
   tool,
   onDone,
-  onBack,
 }: {
   who: Holder;
   project: string | undefined;
   tool: OwnTool | undefined;
   /** With the one made or changed; without, it was removed. */
   onDone(slug?: string): void;
-  onBack(): void;
 }) {
   const t = useT();
   const projects = useData((s) => s.projects);
@@ -253,9 +251,6 @@ export function MakeForm({
         </p>
       )}
       <div className="others__actions">
-        <Button variant="ghost" disabled={busy} onClick={onBack}>
-          {t("others.back")}
-        </Button>
         {tool && (
           <Button variant="ghost" disabled={busy} onClick={() => void remove()}>
             {t("others.delete")}

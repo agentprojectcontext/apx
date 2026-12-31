@@ -45,6 +45,7 @@ import { GUIDES_3D_NEWS } from "./guides-3d.ts";
 import { HELPER_MODEL_NEWS } from "./helper-model.ts";
 import { HERMES_IMPORT_NEWS } from "./hermes-import.ts";
 import { HOME_CHANNEL_SWITCH_NEWS } from "./home-channel-switch.ts";
+import { INSTAGRAM_PEOPLE_NEWS } from "./instagram-people.ts";
 import { KEYS_ANYWHERE_NEWS } from "./keys-anywhere.ts";
 import { LOCAL_MODELS_NEWS } from "./local-models.ts";
 import { MARKETPLACE_NEWS } from "./marketplace.ts";
@@ -269,6 +270,7 @@ export const NEWS: readonly NewsEntry[] = [
       },
     ],
   },
+  INSTAGRAM_PEOPLE_NEWS,
   KEYS_ANYWHERE_NEWS,
   BLOCKED_LIST_NEWS,
   SIMPLE_CHANNELS_NEWS,

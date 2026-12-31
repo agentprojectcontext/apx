@@ -37,7 +37,7 @@ normalization. Only a Flow's GET reads the query, decoded with `URLSearchParams`
 ([D-182](DECISIONS.md#d-182)); every other route ignores it. Reverse proxies must preserve the request target and enforce equally
 strict normalization; a proxy that rewrites an ambiguous request into a different canonical route changes this boundary.
 
-Instagram uses its own app secret for HMAC-SHA256 on raw bytes and a separate verification token for GET. The stored account ID scopes every entry. Comments go to one draft-only room; live events and private notices are read-only. Private message contents are not stored.
+Instagram uses its own app secret for HMAC-SHA256 on raw bytes and a separate verification token for GET. The stored account ID scopes every entry. Each commenter has one chat; a reply is published only with the account's own access token, by the owner or, if they chose it, by its agent ([D-363](DECISIONS.md#d-363)). Live events and private notices are read-only. Private message contents are not stored.
 
 Instagram, LINE and Teams are deliberate exceptions to APX bearer authentication, not unauthenticated generic webhooks. LINE
 requires its HMAC over the original request bytes. Teams requires the Bot Framework JWT with its existing issuer,

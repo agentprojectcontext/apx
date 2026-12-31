@@ -1661,6 +1661,8 @@ export const MIGRATIONS: readonly string[] = [
   // Which of them go on until they are stopped; the rest sound once.
   `ALTER TABLE alarms ADD COLUMN insist INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE notifications ADD COLUMN insist INTEGER NOT NULL DEFAULT 0;`,
+  // The public comment a drafted reply is published under (DECISIONS.md#d-363).
+  "ALTER TABLE suggestions ADD COLUMN reply_to TEXT;",
   // Only messages that can carry task cards need checking for inbox reminders, including older chats.
   `CREATE INDEX messages_task_cards ON messages(thread_id, seq DESC) WHERE instr(parts, '"task_id"') > 0;`,
 ];

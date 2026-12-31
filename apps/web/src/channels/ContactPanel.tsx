@@ -11,7 +11,7 @@ import { forgetChanges } from "./account/answerer.ts";
 import { ChatCard } from "./ChatCard.tsx";
 import { ContactFields } from "./ContactFields.tsx";
 import { useContactDraft } from "./contactDraft.ts";
-import { isChannelKind } from "./kinds.ts";
+import { hasComments, isChannelKind } from "./kinds.ts";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { initials } from "./people.ts";
 import { claimAddress, setPersonRole } from "./personWrites.ts";
@@ -81,7 +81,7 @@ export function ContactPanel({
           {channel.type !== "email" && <BlockSwitch person={person} />}
         </>
       )}
-      <ItsMine person={person} onDone={onClose} />
+      {!hasComments(channel.type) && <ItsMine person={person} onDone={onClose} />}
     </ChatCard>
   );
 }

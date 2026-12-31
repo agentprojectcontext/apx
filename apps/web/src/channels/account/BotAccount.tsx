@@ -5,6 +5,7 @@ import { PublicAddress } from "../../config/PublicAddress.tsx";
 import { notify } from "../../data/notices.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
 import { VariablePicker } from "../../resources/VariablePicker.tsx";
+import { ACCESS_TOKEN, PublishKey } from "./PublishKey.tsx";
 import { ConnectionCard, OwnerLink } from "./parts.tsx";
 import type { Create, PaneProps } from "./types.ts";
 
@@ -29,7 +30,15 @@ export type BotKind =
  * One field of the secret; `plain` ones (a server's address, a number) are not hidden as they are typed, `multiline`
  * ones take a pasted file (a JSON key).
  */
-type TokenSpec = { label: MessageKey; placeholder: string; pattern: RegExp; plain?: boolean; multiline?: boolean };
+type TokenSpec = {
+  label: MessageKey;
+  placeholder: string;
+  pattern: RegExp;
+  plain?: boolean;
+  multiline?: boolean;
+  /** May be left empty and added later. */
+  optional?: boolean;
+};
 
 /**
  * What each bot channel needs: the steps to make the bot, and its token(s). Slack takes two (the bot's and the app's,
@@ -161,11 +170,12 @@ const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSp
   },
   instagram: {
     name: "Instagram",
-    steps: ["ig.start", "ig.subscribe", "ig.local"],
+    steps: ["ig.start", "ig.subscribe", "ig.publishStep"],
     tokens: [
       { label: "ig.account", placeholder: "178…", plain: true, pattern: /^\d{1,32}$/ },
       { label: "ig.secret", placeholder: "0123456789abcdef…", pattern: /^[a-f0-9]{32}$/i },
       { label: "ig.verify", placeholder: "16–128", pattern: /^[\w.-]{16,128}$/ },
+      { label: "ig.access", placeholder: "IGAA…", pattern: ACCESS_TOKEN, optional: true },
     ],
   },
   line: {
@@ -202,6 +212,7 @@ export function useTokens(kind: BotKind, connecting = false) {
   const ok =
     specs.every((s, i) => {
       const v = (values[i] ?? "").trim();
+      if (!v && s.optional) return true;
       return v.startsWith("secret://") ? connecting && !s.plain && !!refName(v) : s.pattern.test(v);
     }) &&
     (kind !== "instagram" || values[1]?.trim() !== values[2]?.trim());
@@ -405,12 +416,12 @@ export function BotAccount({ kind, ...pane }: PaneProps & { kind: BotKind }) {
         )}
       </ConnectionCard>
       {!fixToken && (
-        <SettingRow title={t("tg.token")} description={t("tg.tokenStored")}>
+        <SettingRow title={t(kind === "instagram" ? "ig.keys" : "tg.token")} description={t("tg.tokenStored")}>
           <StoredToken channel={channel} kind={kind} onSave={saveNow} />
         </SettingRow>
       )}
       {kind === "instagram" ? (
-        <p className="pform__hint">{t("ig.local")}</p>
+        !fixToken && <PublishKey key={String(channel.publishes)} channel={channel} onSave={saveNow} />
       ) : (
         <OwnerLink channelId={channel.id} type={channel.type} name={name} />
       )}

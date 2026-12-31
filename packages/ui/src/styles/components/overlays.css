@@ -208,6 +208,27 @@
   background: var(--apx-fill);
   color: var(--apx-fg);
 }
+.apx-dialog__back {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 32px;
+  margin: -6px 0 6px -8px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--apx-control-radius);
+  background: none;
+  color: var(--apx-fg-muted);
+  font: inherit;
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-medium);
+}
+.apx-dialog__back:hover {
+  background: var(--apx-fill);
+  color: var(--apx-fg);
+}
 .apx-dialog__desc {
   margin: 6px 0 0;
   color: var(--apx-fg-muted);

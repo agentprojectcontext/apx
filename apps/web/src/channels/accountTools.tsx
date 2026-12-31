@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { openSetup } from "../data/channelSetup.ts";
 import type { T } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
-import { isChannelKind, isRoomsKind, roomsOpenKey } from "./kinds.ts";
+import { hasComments, isChannelKind, isRoomsKind, roomsOpenKey } from "./kinds.ts";
 
 /** One of an account's own tools: the chat that sets it up, its rooms, its contacts, its settings. */
 export type AccountTool = { key: string; label: string; icon: ReactNode; onSelect(): void };
@@ -31,7 +31,7 @@ export function accountTools(channel: ChannelInfo, t: T, settingsLabel = t("ch.s
           {
             key: "rooms",
             label: t(roomsOpenKey(kind)),
-            icon: <Icons.Hash size={14} />,
+            icon: hasComments(kind) ? <Icons.MessageCircle size={14} /> : <Icons.Hash size={14} />,
             onSelect: () => go.channelSettings(kind, channel.id, "rooms"),
           },
         ]

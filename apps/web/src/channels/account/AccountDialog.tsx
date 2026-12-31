@@ -16,11 +16,12 @@ import { accountName } from "../accountName.ts";
 import { answerNames } from "../answerers.ts";
 import { useAccountCounts } from "../counts.ts";
 import { KindTile } from "../KindIcon.tsx";
-import { CHANNEL_KINDS, type ChannelKind, isChannelKind, isRoomsKind, roomsWord } from "../kinds.ts";
+import { CHANNEL_KINDS, type ChannelKind, hasComments, isChannelKind, isRoomsKind, roomsWord } from "../kinds.ts";
 import { AccountPane } from "./AccountPane.tsx";
 import { ActivityPane } from "./ActivityPane.tsx";
 import { forgetChanges, openedWith } from "./answerer.ts";
 import { BehaviorPane } from "./BehaviorPane.tsx";
+import { CommentsPane } from "./CommentsPane.tsx";
 import { Confirm } from "./Confirm.tsx";
 import { ContactsPane } from "./ContactsPane.tsx";
 import { accountPeople } from "./contactLines.ts";
@@ -204,8 +205,8 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     if (!channel) return undefined;
     const c = counts.get(channel.id);
     if (p === "account") return t(`tg.status.${channel.enabled ? channel.status : "off"}`);
-    if (p === "behavior") return answerNames(draft ?? channel, agents);
-    if (p === "rooms") return channel.rooms?.rooms.length || undefined;
+    if (p === "behavior") return answerNames({ ...(draft ?? channel), type: channel.type }, agents);
+    if (p === "rooms") return (!hasComments(edit.kind) && channel.rooms?.rooms.length) || undefined;
     if (p === "contacts" && c?.waiting)
       return t(c.waiting === 1 ? "people.wait.one" : "people.wait.other", { n: c.waiting });
     return undefined;
@@ -223,7 +224,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     s.persons.some((p) => p.role === "owner" && p.addresses.some((a) => a.channel === id)),
   );
   // Mail has senders. The rooms part takes the platform's own word: Groups on WhatsApp, Spaces on Google Chat, Channels on Discord.
-  const word = roomsWord(edit.kind);
+  const word = hasComments(edit.kind) ? "comments" : roomsWord(edit.kind);
   const paneLabel = (p: Pane): string =>
     t(
       p === "rooms"
@@ -233,7 +234,13 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
           : `acct.pane.${p}`,
     );
   const paneIcon = (p: { id: Pane; icon: ReactNode }): ReactNode =>
-    p.id === "rooms" && word === "groups" ? <Icons.MessagesSquare /> : p.icon;
+    p.id !== "rooms" || word === "rooms" || word === "spaces" ? (
+      p.icon
+    ) : word === "comments" ? (
+      <Icons.MessageCircle />
+    ) : (
+      <Icons.MessagesSquare />
+    );
 
   const done = () => void (dirty ? save().then((ok) => ok && close()) : close());
   const toggle = <AdvancedSwitch on={advanced} onChange={setAdvanced} ask={(then) => ask(card !== undefined, then)} />;
@@ -253,7 +260,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
   return (
     <Dialog
       bare
-      size={advanced ? "xl" : "md"}
+      size={advanced ? "xl" : "lg"}
       title={shownName}
       closeLabel={t("common.close")}
       open
@@ -333,6 +340,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
                     onRemove={() => setAsking("remove")}
                     onCard={setCard}
                     onHours={() => show("behavior")}
+                    onToken={() => show("account")}
                     {...paneProps}
                   />
                 )}
@@ -394,6 +402,7 @@ function PaneOf({
   onRemove,
   onCard,
   onHours,
+  onToken,
   ...props
 }: PaneProps & {
   pane: Pane;
@@ -401,11 +410,13 @@ function PaneOf({
   onRemove(): void;
   onCard(card: CardDraft | undefined): void;
   onHours(): void;
+  onToken(): void;
 }) {
   const { channel, draft, set } = props;
   if (pane === "account") return <AccountPane kind={kind} onRemove={onRemove} {...props} />;
   if (pane === "behavior") return <BehaviorPane {...props} />;
   if (pane === "stickers") return <StickersPane {...props} />;
+  if (pane === "rooms" && hasComments(kind)) return <CommentsPane {...props} onToken={onToken} />;
   if (pane === "rooms")
     return isRoomsKind(kind) ? (
       <RoomsSection

@@ -80,7 +80,14 @@ const AcpAgent = z.object({
 });
 
 /** A channel as configured; how it is doing and its token are not stored here. */
-const Channel = ChannelInfo.omit({ token_set: true, token_hint: true, status: true, error: true, account: true });
+const Channel = ChannelInfo.omit({
+  token_set: true,
+  token_hint: true,
+  publishes: true,
+  status: true,
+  error: true,
+  account: true,
+});
 
 export const SETTINGS = {
   discovery: entry(DiscoverySettings, {
