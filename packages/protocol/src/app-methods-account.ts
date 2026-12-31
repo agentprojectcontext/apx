@@ -643,6 +643,7 @@ export const appAccountMethods = {
         .object({
           state: z.enum(["pending", "sent", "discarded", "superseded", "all"]).default("pending"),
           person: Id.optional(),
+          thread: Id.optional(),
           limit: z.number().int().min(1).max(200).default(50),
         })
         .strict(),

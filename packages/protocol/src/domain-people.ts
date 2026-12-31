@@ -131,11 +131,13 @@ export const ContactSuggestion = z.object(
   schemaFields({
     id: () => Id,
     person_id: () => Id,
-    /** The contact's chat, where it goes once sent. */
+    /** The chat it goes to once sent: the contact's, or the post's they commented on. */
     thread_id: () => Id,
     channel: () => z.string(),
     /** Their messages it answers, oldest first. */
     said: () => z.array(z.string()),
+    /** The public comment it answers (the platform's id): it is published under that one and no other. */
+    comment: () => z.string().optional(),
     /** The reply the agent would send; empty when it wrote none (see `error`). */
     text: () => z.string(),
     /** Why there is no draft: no model answered, or nothing needed an answer. */

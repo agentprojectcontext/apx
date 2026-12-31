@@ -22,7 +22,7 @@ import type { Store } from "../domain/store.ts";
 import { audienceOf } from "../engine/audience.ts";
 import type { RunTimers } from "../engine/engine.ts";
 import { inputPartOf } from "../engine/inputs.ts";
-import type { Draft } from "../engine/suggest.ts";
+import type { CommentToAnswer, Draft } from "../engine/suggest.ts";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
 import type { InternalCall } from "../rpc/internal.ts";
@@ -112,7 +112,7 @@ export function createChannels(deps: {
   /** The clock rooms wait on: the burst and each person's pause (tests move it). */
   roomTimers?: RunTimers;
   /** The reply a supervised contact would get, drafted with the agent's model and not sent. */
-  draft?: (threadId: string, agentId: string, signal?: AbortSignal, comment?: string) => Promise<Draft>;
+  draft?: (threadId: string, agentId: string, signal?: AbortSignal, comment?: CommentToAnswer) => Promise<Draft>;
   /** Turns waiting where only the owner is answered now never begin: asked when an account changes. */
   dropUnanswered?: () => void;
   /** How long a supervised contact's quick messages may keep coming before one draft answers them (tests shorten it). */
@@ -279,7 +279,6 @@ export function createChannels(deps: {
   });
   const comments = createComments({
     store,
-    call: deps.call,
     tell,
     suggestions,
     post: async (id, post) => live.get(id)?.adapter.post?.(post),
@@ -458,12 +457,8 @@ export function createChannels(deps: {
     // A group on the owner's own phone the agent may not speak in: its answer stays in the app. See DECISIONS.md#d-216
     const cfg = configs().find((c) => c.id === to.channel);
     if (room && cfg && roomsReadOnly(cfg)) return;
-    const onComment = audience?.kind === "contact" && Boolean(audience.comments);
-    // Everyone reads a reply to a comment: half an answer or an apology for a failure is never published.
-    if (onComment && audience?.kind === "contact" && run.state !== "completed") {
-      if (run.state === "failed") unanswered.failed(run, { name: audience.name });
-      return;
-    }
+    // Among public comments only the reply written for one of them is published, never what a turn says.
+    if (audience?.kind === "contact" && audience.post) return;
     if (!out && run.state === "failed") {
       // A contact never sees what went wrong inside APX, a public room not even that something did; the owner does.
       if (audience?.kind === "contact") {
@@ -483,19 +478,6 @@ export function createChannels(deps: {
     });
     if (!out && !attached.length) return;
     if (audience?.kind === "contact") out = guardReply(out);
-    if (onComment) {
-      const words = thread && cfg ? comments.toPublish(cfg, thread, to.message, out) : undefined;
-      if (words)
-        delivery.enqueue({
-          channel: to.channel,
-          conversation: to.conversation,
-          thread_id: run.thread_id,
-          ...(msg ? { message_id: msg.id } : {}),
-          kind: "reply",
-          body: { text: words, ...(to.message ? { reply_to: to.message } : {}) },
-        });
-      return;
-    }
     let mentions: Pick<Presentation, "mentions"> = {};
     if (room) {
       out = quietMentions(out);
@@ -668,6 +650,7 @@ export function createChannels(deps: {
     // Up: a new account is kept from now on, and contacts split across its addresses are joined.
     const up = () => {
       keptConnected(store, config.id);
+      if (config.type === "instagram") void comments.describe(config);
       void joinSplitContacts(store, config.id, adapter, log);
     };
     try {
@@ -934,6 +917,9 @@ export function createChannels(deps: {
       unsubscribe();
       unsubscribe = deps.bus.on(onEvent);
       await phase("listing who was blocked before", () => blocks.adopt());
+      await phase("putting each comment in its post's chat", () => {
+        for (const c of configs()) if (c.type === "instagram") comments.splitPosts(c);
+      });
       await phase("handling messages left from before", () => inbound.resume());
       // A new account never connected (the panel closed while it was added) is not kept across a restart.
       await phase("dropping accounts never connected", async () => {

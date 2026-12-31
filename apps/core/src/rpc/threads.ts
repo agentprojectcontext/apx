@@ -491,6 +491,8 @@ export function threadHandlers(
       if (about_task) checkAboutTask(thread, about_task, ctx);
       if (store.threads.context(thread).audience_consult_record)
         throw conflict("This consultation is a read-only record");
+      if (store.threads.context(thread).post)
+        throw conflict("Each comment here is answered with its own reply, under that comment");
       const movedTo = store.threads.context(thread).moved_to;
       if (movedTo)
         throw conflict(`This session moved to the owner's session ${movedTo}: it goes on there.`, {

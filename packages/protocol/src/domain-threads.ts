@@ -89,6 +89,16 @@ export const Thread = z.object(
             id: () => z.string(),
             conversation: () => z.string(),
             person_id: () => Id.optional(),
+            /** The chat holds the public comments on one of the owner's posts, from anyone (DECISIONS.md#d-364). */
+            post: () =>
+              z
+                .object({
+                  /** What the platform calls it: "Reel" or "Post". */
+                  kind: z.string(),
+                  caption: z.string().optional(),
+                  link: z.string().optional(),
+                })
+                .optional(),
           }),
         )
         .optional(),

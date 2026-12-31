@@ -23,6 +23,9 @@ const LOOKUP_TIMEOUT_MS = 240_000;
 
 export type Draft = { text: string; model: string };
 
+/** A public comment to answer, in its post's chat: the platform's id for it and who wrote it. */
+export type CommentToAnswer = { id: string; person: string };
+
 export function createDrafter(deps: {
   store: Store;
   llm: Llm;
@@ -49,11 +52,18 @@ export function createDrafter(deps: {
   }
 
   /**
-   * Throws when no model answered; `text` is empty when the model said nothing needs an answer. `comment`: the public
-   * comment (its platform id) it answers.
+   * Throws when no model answered; `text` is empty when the model said nothing needs an answer.
    */
-  async function draft(threadId: string, agentId: string, signal?: AbortSignal, comment?: string): Promise<Draft> {
-    const thread = store.threads.get(threadId);
+  async function draft(
+    threadId: string,
+    agentId: string,
+    signal?: AbortSignal,
+    comment?: CommentToAnswer,
+  ): Promise<Draft> {
+    const chat = store.threads.get(threadId);
+    // A post's chat is nobody's own: its reply is for who wrote the comment, with what the owner set for them.
+    const thread =
+      comment && chat?.channel ? { ...chat, channel: { ...chat.channel, person_id: comment.person } } : chat;
     const agent = store.agents.get(agentId);
     if (!thread || !agent) throw new Error("the chat or its agent is gone");
     const audience = audienceOf(store, thread);
@@ -75,7 +85,7 @@ export function createDrafter(deps: {
     const messages: ChatItem[] = [
       { role: "system", content: contactPrompt(agent, audience, lang, web, attentionLines(tools)) },
       ...history,
-      { role: "user", content: comment ? commentNote(comment) : messageNote(audience.name) },
+      { role: "user", content: comment ? commentNote(comment.id, audience.name) : messageNote(audience.name) },
     ];
     for (let round = 1; ; round++) {
       const r = await llm.complete({
@@ -103,8 +113,8 @@ const ENOUGH = "<system_note>\nNo more look-ups: write the reply now, with what 
 const messageNote = (name: string) =>
   `<system_note>\nWrite the message you would send ${name} now, answering their latest messages above. Your owner reads it before it goes out. Write only the message itself, as you would send it; nothing else.\n</system_note>`;
 
-const commentNote = (id: string) =>
-  `<system_note>\nWrite the public reply to comment #${id} above, and to no other. Your owner reads it and publishes it as it is: write only its words, with no id, no label and no quotes. If it needs no reply, answer SKIP. If you cannot answer it with what you have here, answer "REVIEW: " and why, in one line for your owner.\n</system_note>`;
+const commentNote = (id: string, name: string) =>
+  `<system_note>\nWrite the public reply to comment #${id} above, which ${name} wrote, and to no other. Your owner reads it and publishes it as it is: write only its words, with no id, no label and no quotes. If it needs no reply, answer SKIP. If you cannot answer it with what you have here, answer "REVIEW: " and why, in one line for your owner.\n</system_note>`;
 
 /**
  * The chat as words only: tool calls and results of earlier turns stay out (a call with no tools offered would be

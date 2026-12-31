@@ -1,7 +1,6 @@
-// Public comments on the owner's posts (Instagram). Each author has one chat of their own, whatever posts they comment
-// on, and each comment is answered on itself. Unless the owner lets the account publish alone, a new author is
-// supervised: the agent drafts, the owner publishes.
-// See DECISIONS.md#d-363
+// Public comments on the owner's posts (Instagram). Each post has one chat with everyone's comments, and each comment
+// gets a reply of its own, tied to it: the owner publishes, edits or drops it. Unless they let the account publish
+// alone, nothing goes out by itself. See DECISIONS.md#d-363 and #d-364
 import type { ChannelRooms, Thread } from "@apx/protocol";
 import { commentText, receivedComment } from "@apx/protocol/comment-block";
 import { COMMENTS_ROOM } from "@apx/protocol/comment-mode";
@@ -10,18 +9,23 @@ import { withinHours } from "../domain/hours.ts";
 import { answersOthers } from "../domain/others.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
-import type { PostAbout } from "../domain/threads.ts";
-import type { InternalCall } from "../rpc/internal.ts";
+import { type PostAbout, previewOf } from "../domain/threads.ts";
+import { untrusted } from "../tools/result.ts";
 import { agentProject, contactAnswerer } from "./agent-project.ts";
 import type { TellOwner } from "./owner-notices.ts";
 import { quietMessage } from "./quiet-message.ts";
-import { commentDraft, type Suggestions } from "./suggestions.ts";
+import type { Suggestions } from "./suggestions.ts";
 import { channelTexts } from "./texts.ts";
 import type { ChannelConfig } from "./types.ts";
 
 const HOUR_MS = 3600_000;
-/** The posts a chat remembers what they are about. */
-const POSTS_KEPT = 10;
+const TITLE_CHARS = 60;
+
+/** The first line of a post's text, short enough to name its chat. */
+function firstWords(caption = ""): string {
+  const line = caption.trim().split("\n")[0]?.trim() ?? "";
+  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS).trimEnd()}…` : line;
+}
 
 /**
  * The account began or stopped publishing alone: it goes for everyone who only writes there, as the owner reads it in the
@@ -44,9 +48,8 @@ export function followAccount(store: Store, id: string, before: ChannelRooms | u
 
 export function createComments(deps: {
   store: Store;
-  call: InternalCall;
   tell: TellOwner;
-  suggestions: Pick<Suggestions, "comment" | "left">;
+  suggestions: Pick<Suggestions, "comment">;
   /** What the platform says a post is about; undefined when it cannot be read. */
   post(channel: string, id: string): Promise<PostAbout | undefined>;
   /** Whether the account has what it takes to publish: without it, every reply is a draft. */
@@ -84,103 +87,172 @@ export function createComments(deps: {
     });
   }
 
-  function chatOf(cfg: ChannelConfig, m: Inbound, person: { id: string; name: string }, agent: string): Thread {
-    return (
-      store.threads.byConversation(cfg.id, m.sender.id) ??
-      store.threads.create({
-        kind: "channel",
-        title: person.name,
-        agent_ids: [agent],
-        project_id: agentProject(store, agent),
-        channel: { id: cfg.id, conversation: m.sender.id, person_id: person.id },
-      })
-    );
+  /** A post is named by its text, or by its first comment while the text is not known: "Reel" alone tells none apart. */
+  function postTitle(kind: string, about: PostAbout | undefined, comment: string): string {
+    const t = channelTexts(store);
+    return t.postTitle(kind, firstWords(about?.caption) || t.quote(firstWords(comment)));
   }
 
-  async function take(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored"> {
+  /** The post's chat, made with its first comment. */
+  function chatOf(
+    cfg: ChannelConfig,
+    post: { id: string; kind: string },
+    about: PostAbout | undefined,
+    comment: string,
+  ): Thread {
+    const room = cfg.rooms?.rooms.find((r) => r.id === COMMENTS_ROOM);
+    const agent = contactAnswerer(store, cfg, { agent_id: room?.agent_id });
+    const known = store.threads.byConversation(cfg.id, post.id);
+    if (known)
+      return known.agent_ids[0] === agent ? known : store.threads.handTo(known, agent, agentProject(store, agent));
+    return store.tx(() => {
+      const made = store.threads.create({
+        kind: "channel",
+        title: postTitle(post.kind, about, comment),
+        agent_ids: [agent],
+        project_id: agentProject(store, agent),
+        channel: { id: cfg.id, conversation: post.id },
+      });
+      store.threads.mergeContext(made.id, { post: { kind: post.kind, ...about } });
+      return store.threads.get(made.id) ?? made;
+    });
+  }
+
+  /** What a post is about, once it is known: its chat takes its name and its link. */
+  function learn(thread: Thread, about: PostAbout): void {
+    const post = store.threads.context(thread.id).post;
+    if (!post) return;
+    store.threads.mergeContext(thread.id, { post: { ...post, ...about } });
+    if (about.caption) store.threads.patch(thread.id, { title: postTitle(post.kind, about, "") }, false);
+  }
+
+  const unknown = (thread: Thread) => {
+    const post = store.threads.context(thread.id).post;
+    return Boolean(post) && post?.link === undefined && post?.caption === undefined;
+  };
+
+  async function take(cfg: ChannelConfig, m: Inbound): Promise<"done" | "ignored"> {
     const settings = cfg.rooms;
     const room = settings?.rooms.find((r) => r.id === COMMENTS_ROOM);
     if (!m.comment || !settings || settings.off || !room || !m.text.trim()) return "ignored";
-    let person = authorOf(cfg, m);
+    const person = authorOf(cfg, m);
     if (person.role !== "contact") return "ignored";
-    // Someone known from before their comments had a chat goes by the account's way too, until the owner says otherwise.
-    const first = !store.threads.byConversation(cfg.id, m.sender.id);
-    if (first && !settings.comments_alone && !person.supervised && person.addresses.every((a) => a.channel === cfg.id))
-      person = store.persons.update(person.id, { supervised: true }) ?? person;
-    const thread = chatOf(cfg, m, person, contactAnswerer(store, cfg, { agent_id: person.agent_id ?? room.agent_id }));
     const { id: post, kind, parent } = m.comment;
     const ref = m.ref ?? m.external_id;
-    const known = store.threads.context(thread.id).comments?.posts[post];
-    const about = known ?? (await deps.post(cfg.id, post));
-    const posts = store.threads.context(thread.id).comments?.posts ?? {};
-    if (about) delete posts[post];
-    const kept = Object.entries(posts).slice(about ? 1 - POSTS_KEPT : -POSTS_KEPT);
-    store.threads.mergeContext(thread.id, {
-      comments: { posts: Object.fromEntries(about ? [...kept, [post, about] as const] : kept) },
-      reply_to: { channel: cfg.id, conversation: m.sender.id, message: ref },
-    });
-    const text = commentText({ kind, post, id: ref, parent, link: about?.link, body: m.text.trim() });
-    const latest = (messageId: string) =>
-      store.threads.mergeContext(thread.id, {
-        their_last: { channel: cfg.id, conversation: m.sender.id, ref, message_id: messageId },
-      });
+    const before = store.threads.byConversation(cfg.id, post);
+    const read = !before || unknown(before) ? await deps.post(cfg.id, post) : undefined;
+    const thread = chatOf(cfg, { id: post, kind }, read, m.text);
+    if (before && read) learn(thread, read);
+    const link = read?.link ?? store.threads.context(thread.id).post?.link;
+    const said = m.text.trim();
     const quiet =
       room.mode === "read" ||
       person.muted ||
       !answersOthers(store, cfg.owner_only || settings.owner_only, person.agent_id) ||
       overLimit(cfg, settings);
-    const closed = Boolean(cfg.hours && !withinHours(cfg.hours, deps.now(), ownerTimeZone(store)));
-    // Out of hours nothing is published by itself: the owner still gets the draft.
-    if (quiet || closed || person.supervised || !deps.publishes(cfg.id)) {
-      latest(keep(thread.id, cfg.id, person, text, [], quiet ? undefined : {}));
-      if (!quiet) deps.suggestions.comment(cfg, person, m.sender.id, thread.id, { ref, said: m.text.trim() });
-      return "done";
-    }
-    const sent = await deps.call(
-      "threads.send",
-      { thread: thread.id, text, mode: "queue" },
-      {
-        actor: "agent",
-        channel: {
-          id: cfg.id,
-          conversation: m.sender.id,
-          message: ref,
-          source_message: m.external_id,
-          person_id: person.id,
-          name: person.name,
-          role: "contact",
-        },
-      },
-      `channel:${rowId}`,
+    keep(
+      thread.id,
+      cfg.id,
+      person,
+      commentText({ kind, post, id: ref, parent, link, body: said }),
+      [],
+      quiet ? undefined : {},
     );
-    latest(sent.message.id);
+    store.threads.patch(thread.id, { preview: previewOf(`${person.name}: ${said}`) });
+    if (quiet) return "done";
+    // Out of hours nothing is published by itself: the owner still gets the draft.
+    const closed = Boolean(cfg.hours && !withinHours(cfg.hours, deps.now(), ownerTimeZone(store)));
+    deps.suggestions.comment(cfg, person, m.sender.id, thread.id, {
+      ref,
+      said,
+      agent: contactAnswerer(store, cfg, { agent_id: person.agent_id ?? room.agent_id }),
+      alone: () => {
+        const now = store.settings.read("channels").find((c) => c.id === cfg.id);
+        return Boolean(
+          now?.enabled &&
+            now.rooms?.comments_alone &&
+            !closed &&
+            !store.persons.get(person.id)?.supervised &&
+            deps.publishes(cfg.id),
+        );
+      },
+    });
     return "done";
   }
 
   /**
-   * What a turn's answer publishes, or undefined when it is the owner's to see first: the agent asked for that, or left
-   * a label with nothing after it. Everyone reads it, so nothing but the reply goes out.
+   * Comments kept as one chat per person go to their posts' chats, each with its draft and its published reply, and a
+   * person's chat left with nothing is removed. Anything else in it (the owner's words to the agent) keeps it.
    */
-  function toPublish(cfg: ChannelConfig, thread: Thread, ref: string | undefined, out: string): string | undefined {
-    const { text, why } = commentDraft(out);
-    if (text) return text;
-    const { conversation = "", person_id } = thread.channel ?? {};
-    const person = person_id ? store.persons.get(person_id) : undefined;
-    const theirs = store.messages
-      .list(thread.id)
-      .flatMap((m) => m.parts.flatMap((p) => (p.type === "text" ? [receivedComment(p.text)] : [])))
-      .findLast((c) => c?.id === ref);
-    if (person && ref && theirs)
-      deps.suggestions.left(cfg, person, conversation, thread, { ref, said: theirs.body }, why);
-    return undefined;
+  function splitPosts(cfg: ChannelConfig): void {
+    for (const thread of store.threads.list({ include_archived: true, limit: null })) {
+      if (thread.channel?.id !== cfg.id || !thread.channel.person_id) continue;
+      if (!store.threads.context(thread.id).comments) continue;
+      store.tx(() => split(cfg, thread));
+    }
+  }
+
+  function split(cfg: ChannelConfig, from: Thread): void {
+    const posts = store.threads.context(from.id).comments?.posts ?? {};
+    const messages = store.messages.list(from.id, Number.MAX_SAFE_INTEGER);
+    const drafts = store.suggestions.list({ thread: from.id, limit: Number.MAX_SAFE_INTEGER });
+    const theirs = messages.filter((m) => m.author.kind === "person");
+    const unread = new Set(from.unread ? theirs.slice(-from.unread).map((m) => m.id) : []);
+    const touched = new Map<string, number>();
+    let moved = 0;
+    for (const m of messages) {
+      const text = m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
+      const c = m.author.kind === "person" ? receivedComment(text) : undefined;
+      if (!c || m.author.kind !== "person") continue;
+      const about = posts[c.post] ?? (c.link ? { link: c.link } : undefined);
+      const chat = chatOf(cfg, { id: c.post, kind: c.kind }, about, c.body);
+      if (about && unknown(chat)) learn(chat, about);
+      const its = drafts.filter((s) => s.comment === c.id);
+      const replies = its.flatMap((s) => (s.message_id ? [s.message_id] : []));
+      store.threads.takeMessages(
+        chat.id,
+        [m.id, ...replies],
+        its.map((s) => s.id),
+      );
+      store.modelLog.append(chat.id, undefined, [
+        { role: "user", content: untrusted("channel_message", { from: m.author.name, channel: cfg.id }, text) },
+      ]);
+      moved += 1 + replies.length;
+      touched.set(chat.id, (touched.get(chat.id) ?? 0) + Number(unread.has(m.id)));
+    }
+    for (const [id, fresh] of touched) {
+      const last = store.messages.list(id).findLast((m) => m.author.kind === "person");
+      const said = last?.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") ?? "";
+      if (last?.author.kind !== "person") continue;
+      store.threads.settle(
+        id,
+        last.created_at,
+        previewOf(`${last.author.name}: ${receivedComment(said)?.body ?? said}`),
+      );
+      store.threads.patch(id, { unread: (store.threads.get(id)?.unread ?? 0) + fresh }, false);
+    }
+    store.threads.mergeContext(from.id, { comments: undefined, reply_to: undefined, their_last: undefined });
+    if (moved < messages.length) return;
+    // Its turns, if it had any, are the record of what they cost: it is put away instead.
+    if (store.runs.list(from.id, 1).length) store.threads.arrange(from.id, { archived: true });
+    else store.threads.remove([from.id]);
   }
 
   return {
-    toPublish,
-    /** One author's comments are taken in the order they came, however long reading a post takes. */
-    handle(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored"> {
-      const key = `${cfg.id}\n${m.sender.id}`;
-      const next = (taking.get(key) ?? Promise.resolve()).then(() => take(cfg, m, rowId));
+    splitPosts,
+    /** The posts nothing was known about, asked again: the account may have just got its access token. */
+    async describe(cfg: ChannelConfig): Promise<void> {
+      if (!deps.publishes(cfg.id)) return;
+      for (const thread of store.threads.list({ limit: null })) {
+        if (thread.channel?.id !== cfg.id || !unknown(thread)) continue;
+        const about = await deps.post(cfg.id, thread.channel.conversation);
+        if (about) learn(thread, about);
+      }
+    },
+    /** A post's comments are taken in the order they came, however long reading what it is about takes. */
+    handle(cfg: ChannelConfig, m: Inbound): Promise<"done" | "ignored"> {
+      const key = `${cfg.id}\n${m.comment?.id}`;
+      const next = (taking.get(key) ?? Promise.resolve()).then(() => take(cfg, m));
       const settled = next.then(
         () => {},
         () => {},

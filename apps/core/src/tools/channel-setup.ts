@@ -142,7 +142,7 @@ export function channelSetupTools(
             ? {
                 comments: {
                   answers: commentsOf(account.rooms),
-                  each_person: "has one chat of their own with all their comments, whatever post they are on",
+                  each_post: "has one chat with everyone's comments on it, and each comment has its own reply under it",
                   can_publish: canPublish(account.id),
                 },
               }

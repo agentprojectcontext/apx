@@ -102,6 +102,8 @@ const es = {
     `${name} te escribió por ${label}:\n${said}\n\nLe contestaría:\n«${draft}»`,
   noSuggestion: (name: string, label: string, said: string, why: string) =>
     `${name} te escribió por ${label}:\n${said}\n\nNo te sugiero respuesta: ${why}`,
+  /** A post's chat, by its first words when they are known. */
+  postTitle: (kind: string, words: string) => `${kind === "Post" ? "Publicación" : kind}${words && ` · ${words}`}`,
   nothingToAnswer: "parece que no hace falta contestar.",
   quote: (text: string) => `«${text}»`,
   sendThis: "Mandar esta",
@@ -217,6 +219,7 @@ const en: typeof es = {
   digest: (texts) => `While your quiet hours lasted:\n\n${texts.join("\n\n—\n\n")}`,
   suggested: (name, label, said, draft) => `${name} wrote to you on ${label}:\n${said}\n\nI'd answer:\n"${draft}"`,
   noSuggestion: (name, label, said, why) => `${name} wrote to you on ${label}:\n${said}\n\nNo suggested answer: ${why}`,
+  postTitle: (kind, words) => `${kind}${words && ` · ${words}`}`,
   nothingToAnswer: "it seems to need no answer.",
   quote: (text) => `"${text}"`,
   sendThis: "Send this",

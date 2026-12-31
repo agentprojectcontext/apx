@@ -24,12 +24,13 @@ function fromContext(
   | "follows"
   | "hat"
   | "no_hats"
-> & { record?: true } {
+> & { record?: true; post?: NonNullable<Thread["channel"]>["post"] } {
   try {
     const c = JSON.parse(context) as ThreadContext;
     const flow = c.flow_step?.flow;
     return {
-      ...(c.audience_consult_record || c.hat_record ? { record: true as const } : {}),
+      ...(c.audience_consult_record || c.hat_record || c.post ? { record: true as const } : {}),
+      ...(c.post ? { post: c.post } : {}),
       ...(c.hat_record ? { former: true } : {}),
       ...(c.follows ? { follows: c.follows } : {}),
       ...(c.hat ? { hat: c.hat } : {}),
@@ -53,7 +54,7 @@ function fromContext(
 
 /**
  * Whether the owner writes in this chat: not in an agent's sub-thread (it answers the chat that opened it), where a
- * task is worked, in a consult record, nor where who answered is a hat now. The core refuses their words elsewhere and
+ * task is worked, in a consult record, among a post's public comments (each has its own reply), nor where who answered is a hat now. The core refuses their words elsewhere and
  * the apps show the chat read-only (DECISIONS.md#d-311). Which of a task's chats does take them depends on the task:
  * `ownerTalksTo`, and `talkOf` in the apps (DECISIONS.md#d-355).
  */
@@ -61,7 +62,7 @@ const ownerWrites = (t: Pick<Thread, "kind" | "parent_id" | "task_id">, record =
   !record && t.kind !== "a2a" && t.kind !== "task" && !t.parent_id && !t.task_id;
 
 export const toThread = (r: Selectable<ThreadsTable> & { routine_id?: string | null }): Thread => {
-  const { record, ...shown } = fromContext(r.context);
+  const { record, post, ...shown } = fromContext(r.context);
   return {
     id: r.id,
     kind: r.kind as Thread["kind"],
@@ -84,6 +85,7 @@ export const toThread = (r: Selectable<ThreadsTable> & { routine_id?: string | n
             id: r.channel,
             conversation: String(r.conversation),
             ...opt("person_id", r.person_id),
+            ...(post ? { post } : {}),
           },
         }
       : {}),

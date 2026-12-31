@@ -59,13 +59,14 @@ export const igComment = (
   from = "222",
   post = `9${id}`,
   field = "comments",
-  words: { username?: string; text?: string } = {},
+  words: { username?: string; text?: string; parent?: string } = {},
 ) => ({
   field,
   value: {
     from: { id: from, username: words.username ?? `visitor${from}` },
     media: { id: post, media_product_type: "REELS" },
     id,
+    ...(words.parent ? { parent_id: words.parent } : {}),
     text: words.text ?? `hello ${id}`,
   },
 });

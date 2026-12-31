@@ -53,7 +53,7 @@ export function InboxList() {
   const persons = useChannels((s) => s.persons);
   // An account's list ends with the contacts it can reach who have no chat yet.
   const contacts = useMemo(
-    () => (account ? contactsWithoutChat(persons, threads, account.id, query) : []),
+    () => (account && account.type !== "instagram" ? contactsWithoutChat(persons, threads, account.id, query) : []),
     [account, persons, threads, query],
   );
 

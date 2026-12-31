@@ -25,6 +25,7 @@ import { ContactFlags, useAccountFlags } from "./flags.tsx";
 import { KindIcon, KindTile } from "./KindIcon.tsx";
 import { isChannelKind } from "./kinds.ts";
 import { LinkMe, LinkPhone, OwnerRow, ownerOn, PairingRow } from "./StartRows.tsx";
+import { useWaitingReplies } from "./SuggestedReply.tsx";
 
 /** A saved contact picked before they have a chat: the list's selection names them instead of a chat. */
 /** Where the owner's own chat is not linked by writing to a bot: their mailbox, their own phone or Mac, their topic. */
@@ -101,6 +102,8 @@ export function ChannelScreen() {
     };
   }, [watchPresence, channelId]);
 
+  const commented = channel?.type === "instagram";
+  const waitingIn = useWaitingReplies(commented ? channelId : undefined, threads);
   const rows: Row[] = useMemo(() => {
     const byId = new Map(persons.map((p) => [p.id, p]));
     const chats = Object.values(threads)
@@ -119,12 +122,13 @@ export function ChannelScreen() {
     const talked = new Set(chats.map((r) => r.person?.id));
     const listed = (p: (typeof persons)[number]) =>
       p.role === "contact" || (p.role === "blocked" && picked === `${PERSON_PICK}${p.id}`);
+    // Whoever comments on Instagram is not written to: they are in their posts' chats.
     const others = persons
-      .filter((p) => listed(p) && !talked.has(p.id) && p.addresses.some((a) => a.channel === channelId))
+      .filter((p) => !commented && listed(p) && !talked.has(p.id) && p.addresses.some((a) => a.channel === channelId))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((p) => ({ key: `${PERSON_PICK}${p.id}`, person: p }));
     return [...chats, ...others];
-  }, [threads, persons, channelId, picked]);
+  }, [threads, persons, channelId, picked, commented]);
   // A chat with someone not in the list yet (a contact just approved): fetch the contacts again, once per person.
   const asked = useRef(new Set<string>());
   useEffect(() => {
@@ -183,8 +187,8 @@ export function ChannelScreen() {
       <ChannelHead channel={channel} />
       <div className="chan__find">
         <SearchField
-          aria-label={t("ch.search")}
-          placeholder={t("ch.search")}
+          aria-label={t(commented ? "ch.post.search" : "ch.search")}
+          placeholder={t(commented ? "ch.post.search" : "ch.search")}
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}
         />
@@ -224,6 +228,7 @@ export function ChannelScreen() {
             channel={channel}
             agent={agents[th.agent_ids[0] ?? ""]}
             selected={th.id === picked}
+            replies={waitingIn.get(th.id) ?? 0}
             onPick={() => go.channel(channel.id, th.id)}
           />
         ))}
@@ -396,15 +401,19 @@ function RoomRow({
   channel,
   agent,
   selected,
+  replies,
   onPick,
 }: {
   thread: Thread;
   channel: ChannelInfo;
   agent: Agent | undefined;
   selected: boolean;
+  /** Replies to a post's comments that wait for the owner. */
+  replies: number;
   onPick(): void;
 }) {
   const t = useT();
+  const post = thread.channel?.post;
   const preview = useThreadPreview(thread);
   const mode = channel.rooms?.rooms.find((r) => r.id === thread.channel?.conversation)?.mode;
   return (
@@ -416,7 +425,13 @@ function RoomRow({
         onClick={onPick}
       >
         <span className="chan__avatar is-owner">
-          <Icons.Hash size={16} />
+          {!post ? (
+            <Icons.Hash size={16} />
+          ) : post.kind === "Reel" ? (
+            <Icons.Film size={16} />
+          ) : (
+            <Icons.Image size={16} />
+          )}
         </span>
         <span className="chan__rowmain">
           <span className="chan__rowtop">
@@ -428,7 +443,13 @@ function RoomRow({
             {thread.unread > 0 && <span className="chan__unread">{thread.unread}</span>}
           </span>
           <span className="chan__rowtop chan__rowanswer">
-            <AnswersLine className="chan__rel" lead={[mode ? t(ROOM_MODE_KEY[mode]) : undefined]} agent={agent} />
+            {replies > 0 ? (
+              <span className="chan__rel">
+                {t(replies === 1 ? "ch.post.waiting.one" : "ch.post.waiting", { n: replies })}
+              </span>
+            ) : (
+              <AnswersLine className="chan__rel" lead={[mode ? t(ROOM_MODE_KEY[mode]) : undefined]} agent={agent} />
+            )}
           </span>
         </span>
       </button>

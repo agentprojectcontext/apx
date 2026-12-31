@@ -17,12 +17,6 @@ export type Posted = {
   at?: { channel: string; conversation: string };
 };
 
-/** In a chat of public comments, the one a message written there goes under: the last they wrote. */
-export const commentOf = (store: Store, threadId: string): string | undefined => {
-  const c = store.threads.context(threadId);
-  return c.comments ? c.their_last?.ref : undefined;
-};
-
 export function createPoster(store: Store, delivery: Pick<ReturnType<typeof createDelivery>, "enqueue">) {
   /** The end of a chat as plain lines, so an agent writing there knows what was already said. */
   function recentOf(threadId: string): Posted["recent"] {
@@ -51,7 +45,7 @@ export function createPoster(store: Store, delivery: Pick<ReturnType<typeof crea
       omit_signature?: boolean | undefined;
       /** Arrives without sound (the owner's quiet hours). */
       silent?: boolean | undefined;
-      /** The public comment it answers; none: their last one, in a chat of comments. */
+      /** The public comment it answers. */
       reply_to?: string | undefined;
     },
   ): string {
@@ -73,11 +67,13 @@ export function createPoster(store: Store, delivery: Pick<ReturnType<typeof crea
           ),
         ],
       });
-      if (o.logged) store.modelLog.append(thread.id, undefined, [{ role: "assistant", content: text }]);
+      if (o.logged)
+        store.modelLog.append(thread.id, undefined, [
+          { role: "assistant", content: o.reply_to ? `[#${o.reply_to}] ${text}` : text },
+        ]);
       store.threads.patch(thread.id, { preview: previewOf(text), preview_by_owner: !o.by });
       return m;
     });
-    const reply_to = o.reply_to ?? commentOf(store, thread.id);
     return delivery.enqueue({
       channel,
       conversation,
@@ -87,7 +83,7 @@ export function createPoster(store: Store, delivery: Pick<ReturnType<typeof crea
       body: {
         text,
         ...(o.silent ? { silent: true } : {}),
-        ...(reply_to ? { reply_to } : {}),
+        ...(o.reply_to ? { reply_to: o.reply_to } : {}),
         ...(o.omit_signature !== undefined ? { omit_signature: o.omit_signature } : {}),
         ...(o.mentions?.length ? { mentions: o.mentions } : {}),
         ...(files.length

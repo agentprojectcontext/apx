@@ -124,6 +124,11 @@ export function createBlocks(deps: {
           store.channels.outbox.withdrawThread(t.id, "they are blocked");
           for (const s of store.suggestions.pendingIn(t.id)) store.suggestions.decide(s.id, "discarded");
         }
+        // What was drafted for them among a post's comments goes too; the post's chat stays, it is everyone's.
+        if (theirs.length === addressesOn(p, cfg.id).length)
+          for (const s of store.suggestions.list({ state: "pending", person: p.id, limit: 200 }))
+            if (s.channel === cfg.id && store.suggestions.decide(s.id, "discarded"))
+              store.notifications.resolve("channel", `suggestion:${s.id}`);
         const shown = chats.filter((t) => !t.archived).map((t) => t.id);
         store.notifications.dropThreads(chats.map((t) => t.id));
         blocks.keepArchived(block.id, shown);

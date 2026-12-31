@@ -376,6 +376,8 @@ export const ComputerProgress = lazy(() =>
   import("./computers/ComputerProgress.tsx").then((m) => ({ default: m.ComputerProgress })),
 );
 export const ContactChat = lazy(() => import("./channels/ContactChat.tsx").then((m) => ({ default: m.ContactChat })));
+// One of the owner's posts with everyone's comments and each one's reply.
+export const PostChat = lazy(() => import("./channels/PostChat.tsx").then((m) => ({ default: m.PostChat })));
 // A saved contact with no chat yet, picked in their account's Inbox list, and those contacts' rows under its chats.
 export const ContactPick = lazy(() => import("./channels/ContactChat.tsx").then((m) => ({ default: m.ContactPick })));
 export const AccountContacts = lazy(() =>

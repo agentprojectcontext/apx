@@ -8,7 +8,7 @@ import type { Store } from "../domain/store.ts";
 import { publicSuggestion } from "../domain/suggestions.ts";
 import type { RunTimers } from "../engine/engine.ts";
 import { isSkip } from "../engine/routines.ts";
-import type { Draft } from "../engine/suggest.ts";
+import type { CommentToAnswer, Draft } from "../engine/suggest.ts";
 import { badRequest, conflict, errorMessage, notFound } from "../errors.ts";
 import type { Log } from "../log.ts";
 import { reactAnswer } from "./closers.ts";
@@ -35,8 +35,16 @@ const suggestionRef = (id: string) => `suggestion:${id}`;
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-/** A public comment to answer: the platform's id for it and its words. */
-type Comment = { ref: string; said: string };
+/** A public comment to answer. */
+type Comment = {
+  /** The platform's id for it, and its words. */
+  ref: string;
+  said: string;
+  /** Who answers it. */
+  agent: string;
+  /** Whether its reply is published without asking the owner, as the account stands when it is written. */
+  alone(): boolean;
+};
 
 /**
  * A comment's draft as it would be published: without the label or the comment's id some rules ask for, and none when
@@ -54,7 +62,9 @@ export function createSuggestions(deps: {
   log: Log;
   tell: TellOwner;
   /** The agent's draft for a chat; none: every notice says no draft could be written. */
-  draft?: ((threadId: string, agentId: string, signal?: AbortSignal, comment?: string) => Promise<Draft>) | undefined;
+  draft?:
+    | ((threadId: string, agentId: string, signal?: AbortSignal, comment?: CommentToAnswer) => Promise<Draft>)
+    | undefined;
   post: ReturnType<typeof createPoster>["post"];
   /** The owner's own words to a contact, kept and sent as theirs. */
   sendAsOwner(
@@ -163,11 +173,13 @@ export function createSuggestions(deps: {
     threadId: string,
     c?: Comment,
   ): Promise<void> {
-    const thread = store.threads.get(threadId);
+    const chat = store.threads.get(threadId);
+    // A post's chat is nobody's own: who may be answered there is who wrote the comment.
+    const thread = c && chat?.channel ? { ...chat, channel: { ...chat.channel, person_id: person.id } } : chat;
     if (!thread || closedTo(thread)) return;
     const waiting = () => (c ? [c.said] : unanswered(threadId));
     if (!waiting().length || overCap(person, threadId)) return;
-    const agentId = thread.agent_ids[0] ?? contactAgentOf(cfg);
+    const agentId = c?.agent ?? thread.agent_ids[0] ?? contactAgentOf(cfg);
     const t = channelTexts(store);
     let text = "";
     let error: string | undefined;
@@ -175,7 +187,7 @@ export function createSuggestions(deps: {
     if (!deps.draft) error = "no model to draft with";
     else {
       try {
-        const d = await deps.draft(threadId, agentId, ac.signal, c?.ref);
+        const d = await deps.draft(threadId, agentId, ac.signal, c && { id: c.ref, person: person.id });
         model = d.model;
         text = guardReply(d.text).trim();
         const review = c && commentDraft(text);
@@ -207,32 +219,11 @@ export function createSuggestions(deps: {
         text,
         error,
         model,
-        reply_to: c?.ref,
+        comment: c?.ref,
       });
     });
-    present(cfg, person, senderId, s);
-  }
-
-  /** The agent, answering a comment by itself, left it for the owner: it waits for their words. */
-  function left(
-    cfg: ChannelConfig,
-    person: { id: string; name: string },
-    senderId: string,
-    thread: Thread,
-    c: Comment,
-    why?: string,
-  ): void {
-    const s = store.suggestions.add({
-      person_id: person.id,
-      thread_id: thread.id,
-      channel: cfg.id,
-      agent_id: thread.agent_ids[0] ?? contactAgentOf(cfg),
-      said: [c.said],
-      text: "",
-      error: why ?? channelTexts(store).nothingToAnswer,
-      reply_to: c.ref,
-    });
-    present(cfg, person, senderId, s);
+    if (s.text && c?.alone()) send(s.id, {});
+    else present(cfg, person, senderId, s);
   }
 
   /** The notice: who wrote, all they said, and the draft with its three choices (two when there is no draft). */
@@ -286,7 +277,7 @@ export function createSuggestions(deps: {
     let outbox: string;
     let messageId: string | undefined;
     if (o.author === "owner") {
-      const sent = deps.sendAsOwner(thread.id, words, { reply_to: s.reply_to });
+      const sent = deps.sendAsOwner(thread.id, words, { reply_to: s.comment });
       if (!sent) throw badRequest("only a contact's chat takes the owner's words here");
       outbox = sent.outbox;
       messageId = sent.message_id;
@@ -294,7 +285,7 @@ export function createSuggestions(deps: {
       outbox = deps.post(thread, ch.id, ch.conversation, words, {
         by: s.agent_id,
         logged: true,
-        reply_to: s.reply_to,
+        reply_to: s.comment,
       });
       messageId = store.channels.outbox.get(outbox)?.message_id;
     }
@@ -314,7 +305,6 @@ export function createSuggestions(deps: {
   return {
     held,
     comment,
-    left,
     /** An account changed: what waited to be drafted where nobody is answered now is not, even if it is turned on again. */
     dropClosed(): void {
       for (const [id, cancel] of bursts) {

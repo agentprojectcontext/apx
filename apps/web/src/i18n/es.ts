@@ -1311,7 +1311,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "channel.email.text": "Una casilla: lee lo que llega y responde por mail.",
   "channel.sms.text": "Un número de teléfono para mensajes de texto (con Twilio).",
   "channel.instagram.name": "Instagram",
-  "channel.instagram.text": "Los comentarios de tus publicaciones y reels, con un chat por persona.",
+  "channel.instagram.text": "Los comentarios de tus publicaciones y reels, con un chat por publicación.",
   "ig.start":
     "En Meta for Developers, abrí Instagram con inicio de sesión de Instagram. Usá el ID de la cuenta profesional, no el de la app.",
   "ig.subscribe":

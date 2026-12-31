@@ -20,6 +20,7 @@ const toSuggestion = (r: Selectable<SuggestionsTable>): ContactSuggestion => ({
   thread_id: r.thread_id,
   channel: r.channel,
   said: saidOf(r.said),
+  ...opt("comment", r.reply_to),
   text: r.text,
   ...opt("error", r.error),
   ...opt("model", r.model),
@@ -29,17 +30,15 @@ const toSuggestion = (r: Selectable<SuggestionsTable>): ContactSuggestion => ({
   ...opt("message_id", r.message_id),
 });
 
-/** `reply_to`: the public comment it is published under. */
-export type SuggestionRecord = ContactSuggestion & { agent_id: string; reply_to?: string | undefined };
+export type SuggestionRecord = ContactSuggestion & { agent_id: string };
 
 const toRecord = (r: Selectable<SuggestionsTable>): SuggestionRecord => ({
   ...toSuggestion(r),
   agent_id: r.agent_id,
-  ...opt("reply_to", r.reply_to),
 });
 
-/** What clients see of a draft: not which agent wrote it (the chat's) nor the platform's id it answers. */
-export const publicSuggestion = ({ agent_id: _a, reply_to: _r, ...s }: SuggestionRecord): ContactSuggestion => s;
+/** What clients see of a draft: not which agent wrote it (the chat's). */
+export const publicSuggestion = ({ agent_id: _a, ...s }: SuggestionRecord): ContactSuggestion => s;
 
 export function suggestionsRepo({ one, all, run }: Sql) {
   const get = (id: string): SuggestionRecord | undefined => {
@@ -57,7 +56,7 @@ export function suggestionsRepo({ one, all, run }: Sql) {
       text: string;
       error?: string | undefined;
       model?: string | undefined;
-      reply_to?: string | undefined;
+      comment?: string | undefined;
     }): SuggestionRecord {
       const id = newId("sug");
       run(
@@ -71,20 +70,26 @@ export function suggestionsRepo({ one, all, run }: Sql) {
           text: s.text,
           error: s.error ?? null,
           model: s.model ?? null,
-          reply_to: s.reply_to ?? null,
+          reply_to: s.comment ?? null,
           state: "pending",
           created_at: now(),
         }),
       );
       return get(id) as SuggestionRecord;
     },
-    list(q: { state?: SuggestionState | undefined; person?: string | undefined; limit: number }): ContactSuggestion[] {
+    list(q: {
+      state?: SuggestionState | undefined;
+      person?: string | undefined;
+      thread?: string | undefined;
+      limit: number;
+    }): ContactSuggestion[] {
       return all(
         qb
           .selectFrom("suggestions")
           .selectAll()
           .$if(!!q.state, (s) => s.where("state", "=", q.state as string))
           .$if(!!q.person, (s) => s.where("person_id", "=", q.person as string))
+          .$if(!!q.thread, (s) => s.where("thread_id", "=", q.thread as string))
           .orderBy("created_at", "desc")
           .orderBy("id", "desc")
           .limit(q.limit),

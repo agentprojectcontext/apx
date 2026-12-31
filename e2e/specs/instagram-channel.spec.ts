@@ -69,6 +69,8 @@ const REPLIES: Record<string, string> = {
   "11": "¡Gracias! El circuito nuevo sale en enero.",
   "12": "Sí, anda en Mac y en Windows.",
   "15": "Podés probar la demo gratis en la página del juego.",
+  "16": "¡Gracias por la idea! La anotamos.",
+  "17": "El de este reel es Valparaíso.",
 };
 
 test.describe("comments", () => {
@@ -78,9 +80,7 @@ test.describe("comments", () => {
     [1280, "light"],
     [390, "dark"],
   ] as const)
-    test(`each person who comments has a chat, with its reply to publish or edit (${width})`, async ({
-      page,
-    }, info) => {
+    test(`each reel has a chat, with every comment and its own reply under it (${width})`, async ({ page }, info) => {
       const graph = await fakeInstagram();
       const env = await startCore({
         port: 0,
@@ -151,45 +151,75 @@ test.describe("comments", () => {
         await expect(settings).toBeVisible();
         await settings.getByRole("button", { name: "Cerrar", exact: true }).click();
 
-        // Two people on the same reel, one of them on another too: two chats, every comment a line of its author's.
+        // Three people on one reel, one of them answering another, and one of them on a second reel too.
         const juan = { username: "juancito" };
         await deliver(
           igComment("11", "222", "911", "comments", { ...juan, text: "¡Qué lujo! ¿Cuándo sale el circuito nuevo?" }),
           igComment("15", "333", "911", "comments", { username: "pedrito", text: "¿Dónde lo bajo?" }),
+          igComment("16", "444", "911", "comments", { username: "lunaa", text: "Yo haría uno de noche", parent: "15" }),
         );
-        await deliver(igComment("12", "222", "912", "comments", { ...juan, text: "¿Anda en Windows?" }));
-        await until(async () => (await pending()) === 3);
-        const thread = core.store.threads.byConversation(id, "222")?.id;
-        const other = core.store.threads.byConversation(id, "333")?.id;
-        expect(core.store.messages.list(thread ?? "")).toHaveLength(2);
-        expect(core.store.messages.list(other ?? "")).toHaveLength(1);
+        await deliver(
+          igComment("12", "222", "911", "comments", { ...juan, text: "¿Anda en Windows?" }),
+          igComment("17", "222", "912", "comments", { ...juan, text: "¿Qué cerro es este?" }),
+        );
+        await until(async () => (await pending()) === 5);
+        const thread = core.store.threads.byConversation(id, "911")?.id;
+        expect(core.store.messages.list(thread ?? "")).toHaveLength(4);
+        expect(core.store.threads.byConversation(id, "222")).toBeUndefined();
 
         await page.goto(`${core.url}/#view=channels&channel=${id}`);
-        await expect(page.getByText("Vinculá tu Instagram")).toHaveCount(0);
-        await page.getByText("@juancito").first().click();
-        const chat = page.getByRole("region", { name: "@juancito" });
-        await expect(chat.getByText("¡Qué lujo! ¿Cuándo sale el circuito nuevo?")).toBeVisible();
-        await expect(chat.getByText("¿Anda en Windows?")).toBeVisible();
-        await expect(chat.getByText("¿Dónde lo bajo?")).toHaveCount(0);
-        await expect(chat.getByText(/#11/)).toHaveCount(0);
-        const drafts = chat.locator(".chan__draft");
-        await expect(drafts).toHaveCount(2);
-        await shot("6-chat");
-        await drafts.nth(0).getByRole("button", { name: "Publicar" }).click();
-        await until(async () => graph.published.length === 1);
-        await expect(drafts).toHaveCount(1);
-        await drafts.getByRole("button", { name: "Editar" }).click();
-        await drafts.getByRole("textbox").fill("Sí, y pronto en Linux.");
-        await shot("7-edit");
-        await drafts.getByRole("button", { name: "Publicar" }).click();
-        await until(async () => graph.published.length === 2);
+        const list = page.locator(".chan__list");
+        await expect(list.getByText("4 respuestas para revisar")).toBeVisible();
+        await expect(list.getByText("1 respuesta para revisar")).toBeVisible();
+        await expect(list.locator(".chan__rowname")).toHaveText(["Reel · About post 912", "Reel · About post 911"]);
+        await shot("6-list");
+        await list.getByText("Reel · About post 911").click();
+        const chat = page.getByRole("region", { name: "Reel · About post 911" });
+        const by = (name: string) => chat.getByRole("article", { name: `Comentario de @${name}`, exact: true });
+        await expect(chat.getByRole("article")).toHaveCount(4);
+        await expect(chat.getByText("¿Qué cerro es este?")).toHaveCount(0);
+        await expect(chat.getByText(/#11|\[Reel/)).toHaveCount(0);
+        await expect(chat.getByRole("textbox")).toHaveCount(0);
+        await expect(by("lunaa").getByText("Le contesta a @pedrito")).toBeVisible();
+        // Each reply is inside its own comment.
+        const first = by("juancito").filter({ hasText: "circuito nuevo?" });
+        const second = by("juancito").filter({ hasText: "Windows?" });
+        for (const [comment, words] of [
+          [first, REPLIES["11"]],
+          [by("pedrito"), REPLIES["15"]],
+          [by("lunaa"), REPLIES["16"]],
+          [second, REPLIES["12"]],
+        ] as const) {
+          await expect(comment.locator(".chan__draft")).toHaveCount(1);
+          await expect(comment.locator(".chan__draft-text")).toHaveText(words ?? "");
+        }
+        await first.scrollIntoViewIfNeeded();
+        await shot("7-reel");
+
+        // Out of order: the last one edited, the second dropped, the first as it is; the third waits.
+        await second.getByRole("button", { name: "Editar" }).click();
+        await second.getByRole("textbox").fill("Sí, y pronto en Linux.");
+        await shot("8-edit");
+        await second.getByRole("button", { name: "Publicar" }).click();
+        await expect(second.locator(".chan__published")).toContainText("Sí, y pronto en Linux.");
+        await by("pedrito").getByRole("button", { name: "Descartar" }).click();
+        await expect(by("pedrito").locator(".chan__replies")).toHaveCount(0);
+        await first.getByRole("button", { name: "Publicar" }).click();
+        await expect(first.locator(".chan__published")).toContainText(REPLIES["11"] ?? "");
+        await expect(chat.locator(".chan__draft")).toHaveCount(1);
+        await expect(by("lunaa").locator(".chan__draft-text")).toHaveText(REPLIES["16"] ?? "");
         expect(graph.published).toEqual([
-          { comment: "11", message: REPLIES["11"] },
           { comment: "12", message: "Sí, y pronto en Linux." },
+          { comment: "11", message: REPLIES["11"] },
         ]);
-        await expect(drafts).toHaveCount(0);
-        await expect(chat.getByText("Sí, y pronto en Linux.")).toBeVisible();
-        await shot("8-published");
+        await first.scrollIntoViewIfNeeded();
+        await shot("9-published");
+
+        // It reads the same after opening it again, and beside it the list counts what is left.
+        await page.reload();
+        await expect(first.locator(".chan__published")).toContainText(REPLIES["11"] ?? "");
+        await expect(chat.locator(".chan__draft")).toHaveCount(1);
+        if (width > 640) await expect(list.getByText("1 respuesta para revisar")).toHaveCount(2);
       } finally {
         await page.goto("about:blank");
         await env.core.close();

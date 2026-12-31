@@ -10,7 +10,7 @@ import type { Services } from "../services/registry.ts";
 import { agentProject, answersInHome, contactAnswerer, openOwnersChat, ownersAgent } from "./agent-project.ts";
 import type { Blocks } from "./blocks.ts";
 import type { createDelivery } from "./delivery.ts";
-import { commentOf, type createPoster, type Posted } from "./post.ts";
+import type { createPoster, Posted } from "./post.ts";
 import { type createRooms, quietMentions, roomMentions, roomsOff, roomsReadOnly } from "./rooms.ts";
 import type { ChannelAdapter, ChannelConfig, Presence } from "./types.ts";
 
@@ -50,10 +50,14 @@ export function createOutgoing(deps: {
       post(thread, ch.id, ch.conversation, named.text, { logged: false, mentions: named.mentions });
       return undefined;
     }
-    if (!thread || !ch?.person_id || audienceOf(store, thread).kind !== "contact")
+    const audience = thread ? audienceOf(store, thread) : undefined;
+    const comment = options.reply_to;
+    if (audience?.kind === "contact" && audience.post && !comment)
+      throw new Error("each comment is answered with its own reply, under that comment");
+    if (!thread || !ch || audience?.kind !== "contact")
       throw new Error("only a contact's chat on a channel can be written to directly");
     if (deps.blocks.silenced(thread)) throw new Error("they are blocked: let them in again to write to them");
-    const name = audienceOf(store, thread).kind === "contact" ? (store.persons.get(ch.person_id)?.name ?? "them") : "";
+    const name = audience.person?.name ?? "them";
     const sent = store.tx(() => {
       const m = store.messages.add({
         thread_id: threadId,
@@ -61,12 +65,16 @@ export function createOutgoing(deps: {
         parts: [{ type: "text", text }],
       });
       store.modelLog.append(threadId, undefined, [
-        { role: "user", content: `[Your owner wrote to ${name} directly in this chat:]\n${text}` },
+        {
+          role: "user",
+          content: comment
+            ? `[Your owner answered comment #${comment}:]\n${text}`
+            : `[Your owner wrote to ${name} directly in this chat:]\n${text}`,
+        },
       ]);
       store.threads.patch(threadId, { preview: previewOf(text), preview_by_owner: true });
       return m;
     });
-    const reply_to = options.reply_to ?? commentOf(store, threadId);
     const outbox = delivery.enqueue({
       channel: ch.id,
       conversation: ch.conversation,
@@ -75,7 +83,7 @@ export function createOutgoing(deps: {
       kind: "reply",
       body: {
         text,
-        ...(reply_to ? { reply_to } : {}),
+        ...(comment ? { reply_to: comment } : {}),
         ...(options.omit_signature !== undefined ? { omit_signature: options.omit_signature } : {}),
       },
     });
@@ -99,7 +107,9 @@ export function createOutgoing(deps: {
     const wanted = exact ? channel : channel?.toLowerCase();
     const options = reachable.flatMap((a) => {
       const cfg = configs().find((c) => c.id === a.channel);
-      if (!cfg || (wanted && cfg.id !== wanted && (exact || cfg.type !== wanted))) return [];
+      // On Instagram only a comment is answered, under it: nobody is written to there.
+      if (!cfg || cfg.type === "instagram" || (wanted && cfg.id !== wanted && (exact || cfg.type !== wanted)))
+        return [];
       const chat = store.threads.byConversation(cfg.id, a.external_id);
       return [{ cfg, conversation: a.external_id, chat, running: deps.live(cfg.id)?.status === "running" }];
     });
@@ -124,12 +134,9 @@ export function createOutgoing(deps: {
         `${person.name} is on several accounts: ${accounts.map((c) => `${c.label} (${c.id})`).join(", ")}; ` +
           "say which one to write from (channel: its id)",
       );
-    const inPublic = (o: (typeof options)[number]) => Number(o.cfg.type === "instagram");
     const pick = [...(own.length ? own : options)].sort(
       (a, b) =>
-        inPublic(a) - inPublic(b) ||
-        (b.chat?.updated_at ?? "").localeCompare(a.chat?.updated_at ?? "") ||
-        Number(b.running) - Number(a.running),
+        (b.chat?.updated_at ?? "").localeCompare(a.chat?.updated_at ?? "") || Number(b.running) - Number(a.running),
     )[0] as (typeof options)[number];
     const owner = person.role === "owner";
     let thread =

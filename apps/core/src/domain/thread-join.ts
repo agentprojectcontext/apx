@@ -104,3 +104,37 @@ export function moveChatRows(
       ),
   );
 }
+
+/** Messages that go on in another chat, placed by when they were written, and what hangs from each of them. */
+export function takeRows({ all, run }: Pick<Sql, "all" | "run">, to: string, ids: string[], drafts: string[]): void {
+  if (drafts.length) {
+    run(qb.updateTable("suggestions").set({ thread_id: to }).where("id", "in", drafts));
+    const refs = drafts.map((id) => `suggestion:${id}`);
+    run(qb.updateTable("notifications").set({ thread_id: to }).where("ref", "in", refs));
+  }
+  if (!ids.length) return;
+  run(qb.updateTable("outbox").set({ thread_id: to }).where("message_id", "in", ids));
+  const order = all(
+    qb
+      .selectFrom("messages")
+      .select("id")
+      .where((eb) => eb.or([eb("thread_id", "=", to), eb("id", "in", ids)]))
+      .orderBy("created_at")
+      .orderBy("seq"),
+  );
+  // Negative first, so no two messages ever share a place while they are renumbered.
+  for (const [i, { id }] of order.entries())
+    run(
+      qb
+        .updateTable("messages")
+        .set({ thread_id: to, seq: -(i + 1) })
+        .where("id", "=", id),
+    );
+  run(
+    qb
+      .updateTable("messages")
+      .set((eb) => ({ seq: eb.neg(eb.ref("seq")) }))
+      .where("thread_id", "=", to)
+      .where("seq", "<", 0),
+  );
+}

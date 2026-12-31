@@ -1,5 +1,4 @@
 import type { ChannelInfo, Message, Person, Thread } from "@apx/protocol";
-import { receivedComment } from "@apx/protocol/comment-block";
 import { receivedMail } from "@apx/protocol/email-block";
 import {
   Button,
@@ -269,21 +268,6 @@ export function ChannelConversation(props: {
   );
 }
 
-/** Where a public comment was made, and the way there when its address is known. */
-function CommentedOn({ kind, link }: { kind: string; link: string | undefined }) {
-  const t = useT();
-  const label = t(kind === "Reel" ? "ch.comment.reel" : "ch.comment.post");
-  if (!link) return <>{label} · </>;
-  return (
-    <>
-      <a href={link} target="_blank" rel="noreferrer">
-        {label}
-      </a>
-      {" · "}
-    </>
-  );
-}
-
 const MARK_LABEL: Record<string, MessageKey> = {
   "mail.automatic": "ch.mark.automatic",
   "mail.spam": "ch.mark.spam",
@@ -298,8 +282,7 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
     .flatMap((p) => (p.type === "text" ? [p.text] : []))
     .join("\n")
     .trim();
-  const comment = m.author.kind === "person" ? receivedComment(said) : undefined;
-  const words = m.author.kind === "agent" && isSignal(said) ? "" : withoutFilesNote(m.parts, comment?.body ?? said);
+  const words = m.author.kind === "agent" && isSignal(said) ? "" : withoutFilesNote(m.parts, said);
   const media = mediaBlocks(m.parts).filter((b) => b.kind !== "part");
   // A received mail's formatted copy is the mail itself, not a file of it.
   const formatted = mail
@@ -409,7 +392,6 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
             </span>
           ) : null}
           <span className="chan__when">
-            {comment && <CommentedOn kind={comment.kind} link={comment.link} />}
             {[who, shortWhen(m.created_at)].filter(Boolean).join(" · ")}
             {out && !instruction && m.delivery && <DeliveryTicks state={m.delivery} />}
           </span>

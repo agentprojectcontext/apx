@@ -9385,6 +9385,8 @@ Docs impact: updated office/secretary and reference/cli in English and Spanish, 
 
 <a id="d-363"></a>
 ## D-363 — 2026-12-30 — On Instagram a chat is a person, and the super-agent sets an account up
+One chat per commenter is replaced by one per post in [D-364](#d-364); the rest stands.
+
 Amends D-088, D-336 and D-347. Comments shared one draft-only room per post, so the owner saw a post's chat instead of a
 person's, and a reply could be read but never published. And asked to set a channel up, the super-agent did not know how:
 the setup tools lived only in the account's own chat.
@@ -9409,3 +9411,27 @@ Rejected: a chat per post with everyone in it (nobody is remembered from one pos
 
 Docs impact: updated channels/overview in English and Spanish, the channels and variables skills, the ingress rule and
 the news entry.
+
+<a id="d-364"></a>
+## D-364 — 2026-12-31 — On Instagram a chat is a post, with each comment's reply under it
+Amends D-363. With a chat per commenter the owner had to open one chat per person to go through what was said on a single
+reel, and could not see who was answering whom.
+
+- **One chat per post.** The conversation is the post's id and the chat belongs to nobody in particular: it has no person.
+  Its title is the first line of the post's text, when Instagram gives it. The same person on two posts is in two chats,
+  and stays one contact, with one set of notes.
+- **Each comment has its own reply.** A suggestion carries the id of the comment it answers, and the panel shows it under
+  that comment, to publish, edit or discard on its own. The chat has no box to write in.
+- **Nothing is published without a comment to go under.** What a turn says in that chat never goes out, and neither does
+  anything written to the chat as a whole. Only a reply tied to a comment does.
+- **Rights are the author's.** A reply is drafted as that person's: their notes, their agent, whether they are blocked. The
+  other comments are given as context, and the agent is told to answer only the one.
+- **Shown first means everyone.** The account's choice decides, whatever was set for a person. Publishing without asking
+  sends the same written reply, and one the agent left for the owner still waits.
+- **What there was moves.** When the core starts, comments kept per person go to their posts' chats with their drafts,
+  notices and published replies. A person's chat left empty is removed; one with anything else in it stays.
+
+Rejected: keeping a chat per person beside the one per post (the same comment to answer in two places); a general box that
+answers the last comment (a reply under the wrong comment is public before anyone notices).
+
+Docs impact: updated channels/overview in English and Spanish, the channels skill, the ingress rule and the news entry.

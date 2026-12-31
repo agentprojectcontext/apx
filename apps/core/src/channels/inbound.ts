@@ -141,7 +141,7 @@ export function createInbound(deps: {
   async function route(channel: string, rowId: string, m: Inbound): Promise<"done" | "ignored" | "room_waiting"> {
     const cfg = deps.configs().find((c) => c.id === channel);
     if (!cfg) return "ignored";
-    if (m.comment) return deps.comments.handle(cfg, m, rowId);
+    if (m.comment) return deps.comments.handle(cfg, m);
     if (!m.private) return m.room ? deps.rooms.handle(cfg, m, rowId) : "ignored";
     if (m.action) {
       await action(channel, { conversation: m.conversation, sender: m.sender, data: m.action });

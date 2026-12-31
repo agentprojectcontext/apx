@@ -19,11 +19,12 @@ import {
   DelegationActions,
   FailedAnswer,
   GroupPart,
+  PostChat,
   RoomPanel,
   ScreenLive,
   TaskChat,
 } from "../lazy.ts";
-import { go, useNav } from "../shell/nav.ts";
+import { go, nav, useNav } from "../shell/nav.ts";
 import { ChatHeader } from "./ChatHeader.tsx";
 import { ChatComposer } from "./composer/ChatComposer.tsx";
 import { closeRoomCard, useGroupCard, useRoomCard } from "./roomCard.ts";
@@ -134,6 +135,15 @@ export function ChatView({
     );
   }
   // A contact's chat reads as it does in its channel, wherever it is opened.
+  if (thread.channel?.post)
+    return (
+      <Suspense fallback={<ChatSkeleton />}>
+        <PostChat
+          thread={thread}
+          onBack={() => (nav.get().view === "channels" ? go.channel(nav.get().channelId ?? "", null) : go.showList())}
+        />
+      </Suspense>
+    );
   if (contact === undefined) return <ChatSkeleton />;
   if (contact)
     return (

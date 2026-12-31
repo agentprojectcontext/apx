@@ -1333,7 +1333,7 @@ export const en = {
   "channel.sms.text": "A phone number for text messages (through Twilio).",
   "channel.line.name": "LINE",
   "channel.instagram.name": "Instagram",
-  "channel.instagram.text": "The comments on your posts and reels, with one chat per person.",
+  "channel.instagram.text": "The comments on your posts and reels, with one chat per post.",
   "ig.start":
     "In Meta for Developers, open Instagram with Instagram Login. Use the professional account ID, not the app ID.",
   "ig.subscribe":

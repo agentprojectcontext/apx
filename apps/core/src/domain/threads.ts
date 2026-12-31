@@ -8,7 +8,7 @@ import type { ThreadsTable } from "../db/schema.ts";
 import { OWNER_ID } from "./persons.ts";
 import { endNotice, INTERRUPTED } from "./run-failure.ts";
 import { newId, now, qb, type Sql } from "./sql.ts";
-import { joinModelLogs, moveChatRows } from "./thread-join.ts";
+import { joinModelLogs, moveChatRows, takeRows } from "./thread-join.ts";
 import { toThread as projectThread } from "./thread-projection.ts";
 
 /** A summary that stands for the model log up to `upto`: a new epoch of the thread's context (engine/upkeep.ts). */
@@ -84,7 +84,9 @@ export type ThreadContext = {
   their_last?: { channel: string; conversation: string; ref: string; message_id: string };
   /** A public room of a server (a Discord channel): its turns are sealed, whoever wrote. */
   room?: { name: string };
-  /** Someone's public comments on the owner's posts, by post: what is written here is published under a comment. */
+  /** The public comments on one of the owner's posts, whoever wrote them (DECISIONS.md#d-364). */
+  post?: { kind: string } & PostAbout;
+  /** One person's comments on every post, as they were kept before; splitPosts moves them. */
   comments?: { posts: Record<string, PostAbout> };
   compaction?: Epoch;
   /** A turn's blocks last sent per agent, to send one again only when it changes (engine/block-deltas.ts). */
@@ -820,6 +822,13 @@ export function threadsRepo(
       repo.remove([gone.id]);
       bus.emit({ type: "thread.updated", thread: repo.get(kept.id) as Thread });
       return "joined";
+    },
+    /**
+     * Some messages of a chat go on in another, in time order with what it has, with the drafts written for them and
+     * the sends that carried them.
+     */
+    takeMessages(to: string, ids: string[], drafts: string[]): void {
+      takeRows({ all, run }, to, ids, drafts);
     },
     /** A thread whose history was brought in: its last activity and preview are the history's own. */
     settle(id: string, at: string, preview: string): void {

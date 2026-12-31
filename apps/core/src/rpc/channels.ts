@@ -374,8 +374,8 @@ export function channelHandlers(
         return p;
       });
     },
-    "contacts.suggestions.list": ({ state, person, limit }) => ({
-      suggestions: store.suggestions.list({ state: state === "all" ? undefined : state, person, limit }),
+    "contacts.suggestions.list": ({ state, person, thread, limit }) => ({
+      suggestions: store.suggestions.list({ state: state === "all" ? undefined : state, person, thread, limit }),
     }),
     "contacts.suggestions.send": async ({ id, text, author }) => {
       const { suggestion, outbox } = channels.suggestions.send(id, { text, author });

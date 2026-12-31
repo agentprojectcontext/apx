@@ -6,7 +6,7 @@ description: APX's channels, the accounts (WhatsApp, Instagram, Telegram, Discor
 # Channels in APX
 
 A channel account is where people write: a WhatsApp number, an Instagram account, a bot, a mailbox. Each person has one
-chat of their own on it. What an account knows, may use and must not say belongs to the account, whichever agent answers.
+chat of their own on it; on Instagram, each post does. What an account knows, may use and must not say belongs to the account, whichever agent answers.
 
 Do the work yourself, in this order, and ask only what you cannot find out. Never write a list of settings for the owner
 to copy, and never send them to look for a switch you can propose.
@@ -41,9 +41,9 @@ something kept there, put that fact in `knowledge` or a public page in `web`.
 
 ## Instagram
 
-- Each person has one chat with all their comments, on any post, and each reply goes under the comment it answers. Nobody
+- Each post has one chat with everyone's comments, and each comment has its own reply, published under it. Nobody
   has to mention the account: a comment is always for it. The agent gets the post's text when Instagram gives it.
-- `comments`: `ask` (each reply is written and the owner publishes it from the chat), `alone` (it publishes by itself),
+- `comments`: `ask` (each reply is written and the owner publishes, edits or discards it under its comment), `alone` (it publishes by itself),
   `keep` (none is answered). Start with `ask` unless the owner says it should publish alone.
 - Publishing, and knowing what a post is about, needs an access token besides the first three keys. `channel_setup` says
   `can_publish`. Without it replies wait as drafts: the owner adds it in the account's settings, under Account, in

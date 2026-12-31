@@ -617,6 +617,73 @@
     width: 100%;
   }
 }
+/* A post's comments read as they do where they were made: who, what, and their replies hanging under them. */
+.chan__chathead.is-post .chan__name {
+  display: block;
+}
+.chan__postlink {
+  flex: none;
+}
+.chan__postnote {
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--apx-border);
+}
+.chan__comments {
+  display: flex;
+  width: 100%;
+  max-width: 760px;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0 auto;
+  padding: 20px 24px;
+}
+.chan__comment {
+  display: flex;
+  gap: 10px;
+}
+.chan__commentmain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.chan__commenttop,
+.chan__commentto,
+.chan__commenttext {
+  margin: 0;
+}
+.chan__commenttop {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--apx-text-sm);
+}
+.chan__commentto {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.chan__commenttext {
+  font-size: var(--apx-text-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chan__replies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding-left: 14px;
+  border-left: 2px solid var(--apx-border);
+}
+.chan__replies > .chan__draft {
+  align-self: stretch;
+  width: 100%;
+}
 .chan__consult {
   align-self: center;
   width: min(100%, 540px);
@@ -846,8 +913,15 @@
   .chan__back {
     display: inline-grid;
   }
-  .chan__msglist {
+  .chan__postlinktext {
+    display: none;
+  }
+  .chan__msglist,
+  .chan__comments {
     padding: 14px;
+  }
+  .chan__postnote {
+    padding: 8px 14px;
   }
   .chan__owner.has-consult > .chan__chat {
     display: none;
