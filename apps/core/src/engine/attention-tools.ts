@@ -62,6 +62,9 @@ export type GrantedService = (project: string | undefined, grant: AttentionGrant
 /** `goesByWord`: nobody checks whose it is but the agent, from the chat. */
 type Served = Tool & { goesByWord?: boolean };
 
+/** When drafts used each tool in each chat: they leave no steps to count. */
+const drafted = new Map<string, number[]>();
+
 type Room = { id: string; thread: string };
 type Asker = { writer?: Writer; room?: Room };
 
@@ -70,7 +73,9 @@ type Held = { by: string; account?: true };
 
 type Asked = Parameters<typeof writerIn>[2];
 
-function askerIn(store: Store, threadId: string, run: Asked): Asker | undefined {
+/** `draft`: a reply only the owner reads first gets what a crowd would, whoever the chat is with. */
+function askerIn(store: Store, threadId: string, run: Asked, draft = false): Asker | undefined {
+  if (draft) return { room: { id: "draft", thread: threadId } };
   const writer = writerIn(store, threadId, run);
   if (writer) return { writer };
   const thread = store.threads.get(threadId);
@@ -190,7 +195,15 @@ const calledIn = (g: AttentionGrant): string => {
 const titleOf = (t: ServiceTool): string =>
   typeof t.annotations?.title === "string" ? t.annotations.title : (t.title ?? t.name.replace(/[_-]+/g, " "));
 
-function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: Tool, who: Asker, held: Held): Served {
+function wrap(
+  store: Store,
+  service: GrantedService,
+  g: AttentionGrant,
+  base: Tool,
+  who: Asker,
+  held: Held,
+  draft: boolean,
+): Served {
   const asks = asksOwner(g, who);
   const parameters = visibleSchema(g.tool, g.choice.open);
   const { additionalProperties: _closed, ...loose } = parameters;
@@ -209,7 +222,7 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
   /** The grant, the contact and the service as they are now: the turn may have begun before the owner changed them. */
   const live = (threadId: string, run: Asked) => {
     const grant = attentionGrants(store).get(held.by, g.id);
-    const now = askerIn(store, threadId, run);
+    const now = askerIn(store, threadId, run, draft);
     if (!grant || !now || !serves(store, grant, now))
       throw new Error("your owner no longer lets you use this here. Do not retry it.");
     const tool = service(held.account ? grant.project : store.threads.get(threadId)?.project_id, grant);
@@ -230,6 +243,13 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
   const personOf = (a: Asker) => a.writer?.person.id;
   /** `started`: this call is already recorded, so it counts itself. */
   const within = (threadId: string, runId: string | undefined, a: Asker, started: boolean) => {
+    if (draft) {
+      const key = `${threadId}\n${base.name}`;
+      const times = (drafted.get(key) ?? []).filter((t) => Date.now() - t < DAY_MS);
+      if (times.length >= g.choice.per_day) throw new Error("this was used as many times as your owner allows today");
+      drafted.set(key, [...times, Date.now()]);
+      return;
+    }
     const since = new Date(Date.now() - DAY_MS).toISOString();
     const mine = started ? 1 : 0;
     const log = store.attentionLog;
@@ -363,7 +383,7 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
 
 /**
  * What may be used in this chat of someone who is not the owner: what the account has, whoever answers there, and what
- * this agent has of its own. Starts no service.
+ * this agent has of its own. `draft`: for a reply the owner reads before it goes out. Starts no service.
  */
 export function attentionTools(
   store: Store,
@@ -371,6 +391,7 @@ export function attentionTools(
   thread: { id: string; project_id?: string | undefined; channel?: { id: string } | undefined },
   agentId: string,
   run?: Asked,
+  draft = false,
 ): Tool[] {
   const all = attentionGrants(store);
   const holders: Held[] = [
@@ -378,14 +399,14 @@ export function attentionTools(
     { by: agentId },
   ];
   const grants = holders.flatMap((held) => all.of(held.by).map((g) => ({ g, held })));
-  const who = grants.length ? askerIn(store, thread.id, run) : undefined;
+  const who = grants.length ? askerIn(store, thread.id, run, draft) : undefined;
   if (!who) return [];
   const out = new Map<string, Tool>();
   for (const { g, held } of grants) {
     if (!serves(store, g, who)) continue;
     const base = service(held.account ? g.project : thread.project_id, g);
     // The account's goes first: how the owner allowed it there is what holds there.
-    if (base && !out.has(base.name)) out.set(base.name, wrap(store, service, g, base, who, held));
+    if (base && !out.has(base.name)) out.set(base.name, wrap(store, service, g, base, who, held, draft));
   }
   return [...out.values()];
 }

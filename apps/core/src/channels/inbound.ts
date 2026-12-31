@@ -25,6 +25,7 @@ import type { Services } from "../services/registry.ts";
 import { saveUpload } from "../services/uploads.ts";
 import { agentProject, answersInHome, contactAnswerer, openOwnersChat } from "./agent-project.ts";
 import { asksToStop } from "./closers.ts";
+import type { createComments } from "./comments.ts";
 import { createContactReporter } from "./contact-reports.ts";
 import type { Delivery } from "./delivery.ts";
 import { type Held, waitsForHours } from "./held.ts";
@@ -63,6 +64,8 @@ export function createInbound(deps: {
   ownAccount(channel: string): boolean;
   /** Messages in the public rooms the owner listed. */
   rooms: ReturnType<typeof createRooms>;
+  /** Public comments on the owner's posts. */
+  comments: ReturnType<typeof createComments>;
   /** Drafts for supervised contacts, and the owner answering one of them in their own words. */
   suggestions: Pick<Suggestions, "held" | "write" | "takeWriting">;
   stickers: Pick<Stickers, "keep">;
@@ -92,7 +95,7 @@ export function createInbound(deps: {
    * groups are never stored nor answered.
    */
   function receive(channel: string, m: Inbound): void {
-    if (!m.private && !m.room) return;
+    if (!m.private && !m.room && !m.comment) return;
     const cfg = deps.configs().find((c) => c.id === channel);
     if (cfg && !m.private && roomsOff(cfg)) return;
     if (cfg && deps.drops(cfg, m.sender)) return;
@@ -138,6 +141,7 @@ export function createInbound(deps: {
   async function route(channel: string, rowId: string, m: Inbound): Promise<"done" | "ignored" | "room_waiting"> {
     const cfg = deps.configs().find((c) => c.id === channel);
     if (!cfg) return "ignored";
+    if (m.comment) return deps.comments.handle(cfg, m, rowId);
     if (!m.private) return m.room ? deps.rooms.handle(cfg, m, rowId) : "ignored";
     if (m.action) {
       await action(channel, { conversation: m.conversation, sender: m.sender, data: m.action });

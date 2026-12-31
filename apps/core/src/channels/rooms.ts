@@ -324,8 +324,8 @@ export function createRooms(deps: {
       if (!settings || settings.off || !room || !m.text.trim()) return Promise.resolve("ignored");
       const thread = roomThread(cfg, room);
       const who = authorOf(cfg, m);
-      // Live and private alerts are read-only, even if a room is reconfigured.
-      if (cfg.type === "instagram" && room.id !== "comments") {
+      // Live and private alerts are read-only, even if a room is reconfigured; comments are not a room (comments.ts).
+      if (cfg.type === "instagram") {
         keep(cfg, thread, m);
         return Promise.resolve("done");
       }
@@ -345,12 +345,6 @@ export function createRooms(deps: {
       if (decision === "keep") {
         keep(cfg, thread, m);
         return Promise.resolve("done");
-      }
-      // Each comment has its own target, even in a batch by the same author. Queue in the same sealed chat.
-      if (cfg.type === "instagram" && decision === "reply") {
-        if (limited(cfg, settings, room.id, room.name || room.id, m.sender.id)) keep(cfg, thread, m);
-        else await send(cfg, room, thread, who, m, rowId);
-        return "done";
       }
       // One person's quick messages are one question: the earlier ones are kept, the last one is answered.
       const key = `${cfg.id}|${room.id}|${m.sender.id}`;

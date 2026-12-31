@@ -1,5 +1,6 @@
 // The two tools of the chat that sets up how an account answers people: one looks at what there is, the other shows the
-// owner how it would go. Neither changes anything: only the owner's button does (DECISIONS.md#d-347).
+// owner how it would go. Neither changes anything: only the owner's button does (DECISIONS.md#d-347). The super-agent has
+// them in its chats with the owner too, for whichever account they name (DECISIONS.md#d-362).
 import {
   AppointmentMinutes,
   CHANNEL_DEFAULTS,
@@ -8,6 +9,7 @@ import {
   ChannelResearch,
   type ChannelSites,
 } from "@apx/protocol";
+import { commentsOf } from "@apx/protocol/comment-mode";
 import { siteOf } from "@apx/protocol/web-sites";
 import { z } from "zod";
 import type { AttentionOffers } from "../attention-offers.ts";
@@ -15,7 +17,7 @@ import { accountHolder, attentionGrants } from "../domain/attention-grants.ts";
 import { accountBase, plansIn, setPlan } from "../domain/channel-plans.ts";
 import { OWN_SERVICE } from "../domain/own-tools.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
-import { setupOf } from "../domain/serving-agents.ts";
+import { setsUp, setupOf } from "../domain/serving-agents.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
@@ -38,6 +40,12 @@ const toLook = (o: Offer, mode: Does["mode"]): boolean =>
   o.params.some((p) => p.required && o.doubts.includes(p.name)) ||
   (mode === "alone" && (o.cannot_undo || o.suggested.data === "told"));
 
+const Account = z
+  .string()
+  .max(120)
+  .optional()
+  .describe("The account's id. Not needed in the chat opened to set one up; left out elsewhere, it lists them");
+
 const Sites = z.array(z.string().trim().min(3).max(300)).max(20).default([]);
 
 /** The sites of a proposal as they are kept; one that is not a site is said, never dropped. */
@@ -55,12 +63,25 @@ function sitesOf(web: ChannelSites): { sites?: ChannelSites } {
   return sites.only.length || sites.never.length ? { sites } : {};
 }
 
-export function channelSetupTools(store: Store, google: Google | undefined, offers: () => AttentionOffers): Tool[] {
-  const when = (thread: { id: string }) => setupOf(store, thread.id) !== undefined;
-  const accountIn = (thread: string) => {
-    const id = setupOf(store, thread);
-    const account = id ? store.settings.read("channels").find((c) => c.id === id) : undefined;
-    if (!account) throw new Error("this chat no longer sets up an account");
+export function channelSetupTools(
+  store: Store,
+  google: Google | undefined,
+  offers: () => AttentionOffers,
+  /** Whether an Instagram account has the access token that publishes. */
+  canPublish: (channel: string) => boolean,
+): Tool[] {
+  const when = (thread: { id: string }) => setsUp(store, thread.id);
+  const accountIn = (thread: string, asked: string | undefined) => {
+    const own = setupOf(store, thread);
+    if (!own && !setsUp(store, thread)) throw new Error("this chat no longer sets up an account");
+    const all = store.settings.read("channels");
+    const id = own ?? asked;
+    const account = all.find((c) => c.id === id);
+    if (!account) {
+      const there = all.map((c) => ({ account: c.id, name: c.label, type: c.type }));
+      if (!there.length) throw new Error("no account is connected: the owner connects one in Channels › New channel");
+      throw new Error(`say which account, by its id: ${JSON.stringify(there)}`);
+    }
     const agent = store.agents.get(account.contacts_agent_id ?? account.agent_id);
     return { account, calendar: Boolean(google?.usable("google-calendar", agent?.project_id)) };
   };
@@ -68,14 +89,17 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
     defineTool({
       name: CHANNEL_SETUP,
       description:
-        "What the account this chat sets up has now: what it knows, its rules, hours, appointments, web search, what calls it in groups, the tools allowed for people and the services that could give more. With `service`, that service's tools and how each can be allowed.",
-      args: z.object({ service: z.string().max(300).optional().describe('A service\'s id from here, or "own"') }),
+        "What an account that answers people has now, a WhatsApp, Instagram, Telegram, mail…: what it knows, its rules, hours, appointments, web search, what calls it in groups, the tools allowed for people and the services that could give more. With `service`, that service's tools and how each can be allowed.",
+      args: z.object({
+        account: Account,
+        service: z.string().max(300).optional().describe('A service\'s id from here, or "own"'),
+      }),
       effect: "none",
       deadlineMs: 60_000,
       when,
       title: () => "Looked at the account",
-      async run({ service }, ctx) {
-        const { account, calendar } = accountIn(ctx.thread.id);
+      async run({ account: asked, service }, ctx) {
+        const { account, calendar } = accountIn(ctx.thread.id, asked);
         const holder = offers().holderOf({ channel: account.id });
         if (service) {
           const { tools, error } = await offers().offers(holder, service);
@@ -98,7 +122,12 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
         }
         const own = offers().offers(holder, OWN_SERVICE);
         return JSON.stringify({
-          account: { name: account.label, type: account.type, answers_people: account.enabled && !account.owner_only },
+          account: {
+            id: account.id,
+            name: account.label,
+            type: account.type,
+            answers_people: account.enabled && !account.owner_only,
+          },
           knows: account.knowledge ?? "",
           rules: account.rules ?? "",
           hours: account.hours ?? "any time",
@@ -109,7 +138,16 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
             calendar_connected: calendar,
           },
           web: { who: account.research ?? CHANNEL_DEFAULTS.research, ...account.web_sites },
-          ...(account.rooms
+          ...(account.type === "instagram"
+            ? {
+                comments: {
+                  answers: commentsOf(account.rooms),
+                  each_person: "has one chat of their own with all their comments, whatever post they are on",
+                  can_publish: canPublish(account.id),
+                },
+              }
+            : {}),
+          ...(account.rooms && account.type !== "instagram"
             ? {
                 called_by: {
                   names: account.rooms.names,
@@ -128,8 +166,9 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
     defineTool({
       name: CHANNEL_PROPOSE,
       description:
-        "Shows the owner a card with how people would be answered on this account, with a button to turn it on. Send the whole of it each time: it replaces the card before. Tools come from channel_setup. `knowledge` and `rules` replace what the account has, so keep what still holds. After it, say in one line that they can turn it on or tell you what to change.",
+        "Shows the owner a card with how people would be answered on an account, with a button to turn it on. Send the whole of it each time: it replaces the card before. Tools come from channel_setup. `knowledge` and `rules` replace what the account has, so keep what still holds. After it, say in one line that they can turn it on or tell you what to change.",
       args: z.object({
+        account: Account,
         tools: z
           .array(
             z.object({
@@ -167,6 +206,12 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
           .describe(
             "In its groups and channels, answer only when called: an @mention or a reply always counts, and these names when said. Empty: only a real @mention or a reply",
           ),
+        comments: z
+          .enum(["ask", "alone", "keep"])
+          .optional()
+          .describe(
+            "Instagram only, its public comments. ask: you write each reply and the owner publishes it. alone: you publish it yourself. keep: none is answered. Do not choose alone unless the owner says so",
+          ),
         cannot: z
           .array(z.object({ what: z.string().max(200), why: z.string().max(300).optional() }))
           .max(12)
@@ -178,7 +223,7 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
       when,
       title: () => "Showed how it would answer",
       async run(a, ctx) {
-        const { account, calendar } = accountIn(ctx.thread.id);
+        const { account, calendar } = accountIn(ctx.thread.id, a.account);
         const holder = offers().holderOf({ channel: account.id });
         const booking = a.appointments;
         if (booking?.how === "book" && !(booking.hours ?? account.hours))
@@ -220,11 +265,15 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
         const clean = (text: string | undefined) => (text === undefined ? undefined : onlyVisible(text).trim());
         const knowledge = clean(a.knowledge);
         const rules = clean(a.rules);
+        if (a.called_by && account.type === "instagram")
+          throw new Error("called_by is for groups: a comment on Instagram is always for this account");
         if (a.called_by && !account.rooms?.rooms.length)
           throw new Error("this account answers in no group or channel: called_by has nothing to change");
+        if (a.comments && account.type !== "instagram")
+          throw new Error("comments is for Instagram: this account has none");
         const web = a.web && { who: a.web.who, ...sitesOf(a.web) };
         const names = a.called_by?.names.map((n) => onlyVisible(n).trim().toLowerCase()).filter(Boolean);
-        if (!does.length && !booking && !web && !names && knowledge === undefined && rules === undefined)
+        if (!does.length && !booking && !web && !names && !a.comments && knowledge === undefined && rules === undefined)
           throw new Error("nothing to turn on: say what it will do or know");
         const plan: ChannelPlan = {
           type: "channel_plan",
@@ -237,6 +286,7 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
           ...(knowledge === undefined ? {} : { knowledge }),
           ...(rules === undefined ? {} : { rules }),
           ...(web ? { web } : {}),
+          ...(a.comments ? { comments: a.comments } : {}),
           ...(names ? { called_by: { names: [...new Set(names)] } } : {}),
           cannot: a.cannot.map((c) => ({
             what: onlyVisible(c.what),
@@ -254,6 +304,11 @@ export function channelSetupTools(store: Store, google: Google | undefined, offe
           ...(look.length ? [`They decide first, on the card, whose things these show: ${JSON.stringify(look)}.`] : []),
           ...(booking?.how === "book" && !calendar
             ? ["Google Calendar is not connected: until they connect it nothing is booked. Tell them."]
+            : []),
+          ...(a.comments && a.comments !== "keep" && !canPublish(account.id)
+            ? [
+                "Instagram's access token is missing: replies wait as drafts and none can be published until the owner adds it in this account's settings (Account › Publish replies). Tell them; never ask for it here.",
+              ]
             : []),
         ].join(" ");
       },

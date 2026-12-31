@@ -114,6 +114,15 @@ export function setupOf(store: Store, threadId: string): string | undefined {
   return answers && store.threads.get(threadId)?.agent_ids[0] === answers ? account.id : undefined;
 }
 
+/** Whether an account may be set up from this chat: the one opened for it, or any chat of the owner with the super-agent. */
+export function setsUp(store: Store, threadId: string, channel?: string): boolean {
+  const own = setupOf(store, threadId);
+  if (own) return channel === undefined || own === channel;
+  const thread = store.threads.get(threadId);
+  if (!thread || store.threads.context(threadId).channel_setup) return false;
+  return store.agents.get(thread.agent_ids[0] ?? "")?.kind === "secretary";
+}
+
 /** An account taken out: its id may be used again by another. */
 export function forgetSetup(store: Store, channel: string): void {
   const { [channel]: gone, ...rest } = store.settings.read("channel_setups");

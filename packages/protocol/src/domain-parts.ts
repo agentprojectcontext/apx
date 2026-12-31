@@ -185,6 +185,8 @@ export const ChannelPlan = z.object(
     web: () => z.object(schemaFields({ who: () => ChannelResearch, sites: () => ChannelSites.optional() })).optional(),
     /** In its groups and channels it answers only when called: by an @mention, a reply, or one of these names. */
     called_by: () => z.object({ names: z.array(z.string().min(1).max(40)).max(10) }).optional(),
+    /** Instagram's comments: `ask` drafts each reply for the owner to publish, `alone` publishes it, `keep` answers none. */
+    comments: () => z.enum(["ask", "alone", "keep"]).optional(),
     cannot: () => z.array(z.object({ what: z.string().max(200), why: z.string().max(300).optional() })).max(12),
   }),
 );

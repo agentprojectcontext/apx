@@ -17,12 +17,16 @@ export type RestoreMail = (message: Inbound) => Promise<"stored" | "already_seen
 
 import type { Inbound, InboundAction, InboundReaction, Presentation } from "../domain/channels.ts";
 import type { EmailSignature } from "../domain/email-signature.ts";
+import type { PostAbout } from "../domain/threads.ts";
 import type { Log } from "../log.ts";
 import type { Sender } from "./block-keys.ts";
 
 export type InboundFile = NonNullable<Inbound["files"]>[number];
 
-export type ChannelConfig = Omit<ChannelInfo, "token_set" | "token_hint" | "status" | "error" | "account">;
+export type ChannelConfig = Omit<
+  ChannelInfo,
+  "token_set" | "token_hint" | "publishes" | "status" | "error" | "account"
+>;
 
 /** Who answers a channel's contacts and rooms: its own agent when it has one, else the channel's. */
 export const contactAgentOf = (cfg: Pick<ChannelConfig, "agent_id" | "contacts_agent_id">): string =>
@@ -139,6 +143,8 @@ export interface ChannelAdapter {
   webhook?(req: HookRequest, signal?: AbortSignal): Promise<HookResponse>;
   /** Of these addresses, those the platform knows as another one (a private id and its number): `from` is `to`. */
   sameAs?(addresses: string[]): Promise<Array<{ from: string; to: string }>>;
+  /** What one of the owner's posts is about, as everyone sees it (Instagram); undefined when it cannot be read. */
+  post?(id: string): Promise<PostAbout | undefined>;
   /** Text, then `files` (the presentation's media, already read). */
   /** `address`: the conversation's address as the platform uses it, when it is not the one given (a number fixed). */
   send(

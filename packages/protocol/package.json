@@ -43,6 +43,8 @@
     "./task-groups": "./src/task-groups.ts",
     "./delegation": "./src/delegation.ts",
     "./email-block": "./src/email-block.ts",
+    "./comment-block": "./src/comment-block.ts",
+    "./comment-mode": "./src/comment-mode.ts",
     "./inline-ui": "./src/inline-ui.ts",
     "./inline-map": "./src/inline-map.ts",
     "./flow-graph": "./src/flow-graph.ts",

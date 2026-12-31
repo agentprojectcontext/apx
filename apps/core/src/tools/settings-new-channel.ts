@@ -40,7 +40,7 @@ const accountOf = (d: SettingsDeps, id: unknown) => d.store.settings.read("chann
 
 export const NEW_CHANNEL: Readonly<Record<string, Setting>> = {
   "channels.add": {
-    does: "connect a new account of a chat app (type, label, email: its address and servers, token: its sign-in as secret://NAME, or secret://~PROJECT_ID/NAME for an exact project variable; never its value; an app that takes several parts has one on each line, in the order Channels › New channel asks for them). Instagram takes numeric Instagram account ID, app secret variable, verification token variable on separate lines. Local drafts only. Then channels.finish. WhatsApp and iMessage are connected by the owner in Channels › New channel",
+    does: "connect a new account of a chat app (type, label, email: its address and servers, token: its sign-in as secret://NAME, or secret://~PROJECT_ID/NAME for an exact project variable; never its value; an app that takes several parts has one on each line, in the order Channels › New channel asks for them). Instagram takes numeric Instagram account ID, app secret variable, verification token variable on separate lines, and optionally the access token variable that publishes replies. Then channels.finish. WhatsApp and iMessage are connected by the owner in Channels › New channel",
     asks: "card",
     named: ["token"],
     whole: true,
@@ -76,15 +76,16 @@ export const NEW_CHANNEL: Readonly<Record<string, Setting>> = {
       if (token.split("\n").some((line) => line.trim().startsWith("secret://") && !namedKeys(line).length))
         return "invalid variable reference: use secret://NAME or secret://~PROJECT_ID/NAME";
       if (p.type === "instagram") {
-        const [id, app, verify, extra] = token.split("\n");
+        const [id, app, verify, access, extra] = token.split("\n");
         if (
           !/^\d{1,32}$/.test(id ?? "") ||
           !namedKeys(app ?? "").length ||
           !namedKeys(verify ?? "").length ||
+          (access !== undefined && !namedKeys(access).length) ||
           extra !== undefined ||
           app?.trim() === verify?.trim()
         )
-          return "Instagram needs an account ID and two distinct saved variables on separate lines";
+          return "Instagram needs an account ID and two distinct saved variables on separate lines, and may take a third with its access token";
       }
       for (const ref of names) {
         const { name, project_id } = splitSecretName(ref);

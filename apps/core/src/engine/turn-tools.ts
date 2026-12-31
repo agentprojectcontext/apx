@@ -9,8 +9,10 @@ import { asksSessionPeer, projectSession } from "../domain/project-followup.ts";
 import { harnessOf } from "../domain/refs.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import { answersChecked, chromeReach, type Origin, reachIn, taskOrigin } from "../domain/runs.ts";
+import { setupOf } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerSaid } from "../domain/task-asked.ts";
+import { CHANNEL_SETUP_TOOLS } from "../tools/channel-setup.ts";
 import { CONTACT_TOOLS, contactHolder, contactToolNames } from "../tools/contact.ts";
 import { STICKER_TOOL, stickersFor } from "../tools/directory.ts";
 import { IMESSAGE_TOOLS } from "../tools/imessage.ts";
@@ -269,11 +271,14 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
     !choice.router &&
     !(choice.fallbacks ?? turn.agent.model_choice?.fallbacks)?.length &&
     deps.compactLocal?.(choice.model);
+  const setsUpHere = setupOf(deps.store, turn.thread.id) !== undefined;
   const apps = only
     ? []
     : tools.filter((t) => {
         if (!bridgeable) return appOf(t.name);
         if (compact) return ![TOOL_SEARCH, TOOL_RUN, "ask_owner", "make_image", "video_transcript"].includes(t.name);
+        // The chat that sets up an account is for that: its two tools are at hand.
+        if (setsUpHere && (CHANNEL_SETUP_TOOLS as readonly string[]).includes(t.name)) return false;
         return foundLater(t.name) || !policy.focus(t.name);
       });
   if (!apps.length) return { policy, tools, mcpLate };
