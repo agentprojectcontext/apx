@@ -1,3 +1,4 @@
+import { COMMENTS_ROOM } from "@apx/protocol/comment-mode";
 import "../styles/screens.css";
 import type { Agent, ChannelInfo, RoomMode, Thread } from "@apx/protocol";
 import { Button, EmptyState, IconButton, Icons, Menu, ProjectTile, SearchField } from "@apx/ui";
@@ -150,11 +151,13 @@ export function ChannelScreen() {
           .toLowerCase()
           .includes(query.toLowerCase())),
   );
-  // A room's chat is the one chat with no person behind it: everyone there writes into it.
+  // A room's chat is the one chat with no person behind it: everyone there writes into it. The one chat an account's
+  // comments once shared is put away when they go to their posts' chats: there is nothing left in it to read.
   const rooms = useMemo(
     () =>
       Object.values(threads)
         .filter((th) => th.channel?.id === channelId && !th.channel?.person_id)
+        .filter((th) => !(th.archived && th.channel?.conversation === COMMENTS_ROOM))
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
     [threads, channelId],
   );

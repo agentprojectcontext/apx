@@ -168,6 +168,15 @@ test.describe("comments", () => {
         expect(core.store.messages.list(thread ?? "")).toHaveLength(4);
         expect(core.store.threads.byConversation(id, "222")).toBeUndefined();
 
+        // The one chat every comment once shared, put away once they left it, is not listed.
+        const shared = core.store.threads.create({
+          kind: "channel",
+          title: "Every comment",
+          agent_ids: core.store.threads.get(thread ?? "")?.agent_ids ?? [],
+          channel: { id, conversation: "comments" },
+        });
+        core.store.threads.arrange(shared.id, { archived: true });
+
         await page.goto(`${core.url}/#view=channels&channel=${id}`);
         const list = page.locator(".chan__list");
         await expect(list.getByText("4 respuestas para revisar")).toBeVisible();
