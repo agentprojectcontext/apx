@@ -34,9 +34,16 @@ test("a work proposal in chat is created from its card and starts one responsibl
     expect(task).toBeDefined();
     if (!task) throw new Error("Missing proposal");
     expect(env.core.store.threads.byTask(task.id)).toHaveLength(0);
-    // Nobody is on it yet: Options opens on its own to pick who does it before it can be created.
+    // Nobody is on it yet. Expand the destination, not the separate description, to pick who does it.
     await expect(open).toBeDisabled();
-    await card.getByRole("combobox", { name: "Agente", exact: true }).click();
+    const destination = card.getByRole("button", { name: /Sin agente/ });
+    const agent = card.getByRole("combobox", { name: "Agente", exact: true });
+    await expect(destination).toHaveAttribute("aria-expanded", "false");
+    await expect(agent).toHaveCount(0);
+    await destination.click();
+    await expect(destination).toHaveAttribute("aria-expanded", "true");
+    await expect(card.getByRole("button", { name: "Ver todo" })).toHaveAttribute("aria-expanded", "false");
+    await agent.click();
     await page.getByRole("option", { name: /^Scout/ }).click();
     await page.screenshot({ path: info.outputPath("chat-accept-es-390.png") });
     await open.click();
@@ -50,8 +57,8 @@ test("a work proposal in chat is created from its card and starts one responsibl
       proposal_updated_at: task.updated_at,
     });
     expect(env.core.store.threads.byTask(task.id)).toHaveLength(1);
-  } finally {
     await page.goto("about:blank");
+  } finally {
     await env.core.close();
     await env.cleanup();
   }
