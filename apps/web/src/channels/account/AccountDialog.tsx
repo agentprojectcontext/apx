@@ -205,7 +205,7 @@ function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
     if (!channel) return undefined;
     const c = counts.get(channel.id);
     if (p === "account") return t(`tg.status.${channel.enabled ? channel.status : "off"}`);
-    if (p === "behavior") return answerNames(draft ?? channel, agents);
+    if (p === "behavior") return answerNames({ ...(draft ?? channel), type: channel.type }, agents);
     if (p === "rooms") return (!hasComments(edit.kind) && channel.rooms?.rooms.length) || undefined;
     if (p === "contacts" && c?.waiting)
       return t(c.waiting === 1 ? "people.wait.one" : "people.wait.other", { n: c.waiting });
