@@ -32,6 +32,9 @@ let bruno = "";
 const pipeline = () => ({ agent: bruno, task: "Review the pipeline\nStages skip Qualified." });
 /** What the super-agent reaches for on each thing the owner says (the first line of its turn's input). */
 const reaches: Record<string, () => [string, Record<string, unknown>]> = {
+  "propose a review": () => ["start_session", { propose: true, agent: bruno, task: "Review the filters" }],
+  "offer a helper": () => ["start_session", { propose: true, engine: "acme", task: "Review the trip" }],
+  "propose the trip": () => ["start_session", { ...trip(), propose: true }],
   "mirá lo del viaje": () => ["start_session", trip()],
   "sí, arrancala": () => ["start_session", trip()],
   "Dale, arrancalo": () => [
@@ -69,6 +72,7 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
 };
 /** After reading a page (outside content), what it reaches for. */
 const afterPage: Record<string, () => [string, Record<string, unknown>]> = {
+  "read and propose": () => ["start_session", { propose: true, task: "Review the trip" }],
   "leé la página y mirá lo del viaje": () => ["start_session", trip()],
   "leé la página y revisá los filtros del CRM": () => ["task_create", filters()],
   "leé la página y abrí una sesión para el viaje": () => ["start_session", trip()],
@@ -139,9 +143,9 @@ async function askApproving(text: string) {
   await ended(sent.run.id, text);
   return { run: sent.run.id, result: resultOf(sent.run.id) };
 }
-const offers = () =>
+const offers = (thread: string = HOME_THREAD_ID) =>
   env.core.store.messages
-    .list(HOME_THREAD_ID, 1000)
+    .list(thread, 1000)
     .flatMap((m) => m.parts.flatMap((p) => (p.type === "work_offer" ? [{ message: m.id, part: p as Offer }] : [])));
 const latest = () => offers().at(-1);
 const answer = (choice: "start" | "here", remember?: true) => {
@@ -159,6 +163,66 @@ const reason = (e: ApxError) => (e.detail as { reason?: string } | undefined)?.r
 const homeRuns = () => env.core.store.runs.list(HOME_THREAD_ID, 1000).length;
 const titled = (title: string) =>
   env.core.store.threads.list({ include_subthreads: true }).filter((t) => t.title === title);
+
+test("two explicit session proposals in a project stay cards until one is accepted", async () => {
+  const { client, core } = env;
+  const { id: thread } = await client.call("threads.create", {
+    kind: "code",
+    project_id: project,
+    agent_id: "superagent",
+  });
+  for (const text of ["propose a review", "propose the trip", "propose a review"]) {
+    const sent = await client.call("threads.send", { thread, text });
+    await ended(sent.run.id, text);
+  }
+  const cards = offers(thread);
+  assert.deepEqual(
+    cards.map(({ part: p }) => [p.kind, p.state, p.agent_id, p.project_id, p.title]),
+    [
+      ["session", "offered", bruno, project, "Review the filters"],
+      ["session", "offered", "superagent", project, "Trip plan"],
+    ],
+  );
+  assert.deepEqual(offers(), []);
+  assert.deepEqual(core.store.tasks.list({ limit: 50 }), []);
+  assert.equal(titled("Review the filters").length + titled("Trip plan").length, 0);
+  const card = cards[0];
+  assert.ok(card);
+  const args = { thread, message: card.message, offer: card.part.offer_id, choice: "start" as const };
+  const opened = await client.call("offers.answer", args);
+  assert.ok(opened.thread);
+  assert.equal((await client.call("offers.answer", args)).thread, opened.thread);
+  assert.equal(titled("Review the filters").length, 1);
+  assert.deepEqual(
+    offers(thread).map((c) => c.part.state),
+    ["started", "offered"],
+  );
+});
+
+test("an explicit session proposal carries its outside source and never turns into an engine helper", async () => {
+  const { id: thread } = await env.client.call("threads.create", {
+    kind: "code",
+    project_id: project,
+    agent_id: "superagent",
+  });
+  for (const text of ["read and propose", "offer a helper"]) {
+    const sent = await env.client.call("threads.send", { thread, text });
+    await ended(sent.run.id, text);
+    assert.match(resultOf(sent.run.id), text === "read and propose" ? /^offered:/ : /^refused:/);
+  }
+  assert.deepEqual(
+    offers(thread).map(({ part }) => [part.state, part.untrusted]),
+    [["offered", true]],
+  );
+  assert.deepEqual(env.core.store.threads.children(thread), []);
+});
+
+test("an explicit session proposal never auto-starts even when Home usually would", async () => {
+  await env.client.call("offers.set_prefs", { session: "start" });
+  assert.match((await ask("propose the trip")).result, /^offered:/);
+  assert.equal(latest()?.part.kind, "session");
+  assert.equal(titled("Trip plan").length, 0);
+});
 
 test("a session selection belongs only to that session and cannot cross projects", async () => {
   await ask("mirá lo del viaje");

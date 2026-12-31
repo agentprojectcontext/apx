@@ -121,6 +121,12 @@ function live(store: Store, o: OfferAt): OfferAt[] {
   return [{ ...o, part: setOffer(store, o, { state: "started", thread_id: task.thread_id }) }];
 }
 
+/** An explicit request for a card, not a start: neither a saved preference nor a yes can turn it into execution. */
+export function proposeSession(store: Store, ctx: Ctx, draft: Draft): string {
+  const open = offersIn(store, ctx.thread.id).some((o) => o.part.state === "offered" && sameWork(o.part, draft));
+  return open ? WAITS : offerCard(ctx, draft);
+}
+
 /** Puts the card in the agent's message and returns what the agent reads. */
 export function offerCard(ctx: Ctx, draft: Draft): string {
   const offer_id = newId("off");

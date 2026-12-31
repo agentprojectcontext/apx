@@ -17,6 +17,7 @@ import {
   homeDecision,
   offerCard,
   onlyCard,
+  proposeSession,
 } from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -35,7 +36,7 @@ type StartArgs = {
   task: string;
 };
 type Write = z.infer<typeof WritePolicy>;
-type OwnersArgs = StartArgs & { write?: Write | undefined };
+type OwnersArgs = StartArgs & { write?: Write | undefined; propose?: true | undefined };
 
 /** What a yes in words starts: the work its card showed, never what this call says now (DECISIONS.md#d-322). */
 function offeredOn(home: Extract<HomeDecision, { way: "start" }> | undefined): OwnersArgs | undefined {
@@ -72,8 +73,7 @@ async function ownersSession(
     return `refused: ${other.name} cannot work in that project now`;
   const agentId = other?.id ?? ctx.agent.id;
   const title = asked.title?.trim() || titleOf(asked.task);
-  // From Home, a session nobody asked for is asked on a card first (DECISIONS.md#d-322).
-  const home = fromHome(store, ctx, {
+  const draft: Draft = {
     kind: "session",
     title,
     agent_id: agentId,
@@ -84,7 +84,8 @@ async function ownersSession(
     ...(asked.model ? { model: asked.model } : {}),
     ...(project && asked.cwd !== undefined ? { cwd: asked.cwd } : {}),
     ...(asked.write ? { write: asked.write } : {}),
-  });
+  };
+  const home = sessionDecision(store, ctx, draft, asked.propose);
   if (typeof home === "string") return home;
   const accepted = await acceptTaskCard(store, ctx, home);
   if (accepted) return accepted;
@@ -165,19 +166,19 @@ export function homeSessionConfirm(
     : "untrusted";
 }
 
-/**
- * In Home, what to do before starting a session: a string is the call's answer (a card now asks, or the owner keeps it
- * here); otherwise it starts, settling its card if one was open. Outside Home it always starts.
- */
-function fromHome(
+/** A string ends the call before any start. A proposal is always card-only; automatic decisions belong to Home. */
+function sessionDecision(
   store: Store,
   ctx: ToolContext,
-  draft: Draft,
+  work: Draft,
+  propose = false,
 ): string | Extract<HomeDecision, { way: "start" }> | undefined {
+  const draft: Draft = ctx.untrusted() ? { ...work, untrusted: true } : work;
+  if (propose) return proposeSession(store, ctx, draft);
   if (ctx.thread.kind !== "home") return undefined;
-  const d = homeDecision(store, ctx, { ...draft, ...(ctx.untrusted() ? { untrusted: true } : {}) });
+  const d = homeDecision(store, ctx, draft);
   if (d.way === "done") return d.result;
-  if (d.way === "offer") return offerCard(ctx, { ...draft, ...(ctx.untrusted() ? { untrusted: true } : {}) });
+  if (d.way === "offer") return offerCard(ctx, draft);
   return d;
 }
 
@@ -201,19 +202,24 @@ export function externalSessionTools(store: Store): Tool[] {
         title: z.string().max(80).optional().describe("short name of the work"),
         task: z.string().min(1).max(50_000),
         owner: z.literal(true).optional(),
+        propose: z.literal(true).optional().describe("only show a session card in this chat; never start"),
       }),
       effect: "external",
       // Its calls pass the same policy in the caller's mode and its write is never more than the caller's: like a
       // delegation it runs in Auto, unless outside content in the turn could have asked for it (DECISIONS.md#d-266).
-      // From Home a call that can only leave a card needs no other: the card is the owner's OK (DECISIONS.md#d-322).
-      confirm: (_a, ctx) => homeSessionConfirm(store, ctx),
+      // A call that can only leave a card needs no other: the card is the owner's OK (DECISIONS.md#d-322).
+      confirm: (a, ctx) => (a.propose ? "never" : homeSessionConfirm(store, ctx)),
       deadlineMs: 15_000,
-      title: (a) => (a.engine ? `Started a ${a.engine} session` : "Started a session"),
+      title: (a) =>
+        a.propose ? "Proposed a session" : a.engine ? `Started a ${a.engine} session` : "Started a session",
       async run(a, ctx) {
-        if (!a.engine && !a.owner)
+        if (a.propose && (!worksForOwner(store, ctx.thread) || !["home", "code", "loose"].includes(ctx.thread.kind)))
+          return "refused: session proposals belong in the owner's chat";
+        if (a.propose && a.engine && !a.owner) return "refused: only an owner's session can be proposed (owner:true)";
+        if (!a.engine && !a.owner && !a.propose)
           return "refused: without an engine a session is the owner's (owner:true); to ask another agent for help use delegate";
-        // From Home a card asks instead (fromHome); elsewhere the super-agent offers it in words (DECISIONS.md#d-322).
-        if (ctx.thread.kind !== "home" && offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
+        if (!a.propose && ctx.thread.kind !== "home" && offerFirst(store, ctx.agent.id, ctx.run.id))
+          return OFFER_INSTEAD;
         // The owner's session without an engine needs no project: from a chat with none it is a loose chat of theirs.
         if (!a.engine && !a.project && !ctx.thread.project_id) return ownersSession(store, a, undefined, ctx);
         const matches = store.projects
@@ -236,7 +242,7 @@ export function externalSessionTools(store: Store): Tool[] {
           return "refused: this agent cannot start a session in another project";
         if (a.model && engineOf(a.model) !== a.engine)
           return a.engine ? `refused: model must belong to ${a.engine}` : "refused: a model goes with an engine";
-        if (a.owner) return ownersSession(store, a, project, ctx);
+        if (a.owner || a.propose) return ownersSession(store, a, project, ctx);
         const engine = a.engine;
         if (!engine) return "refused: no engine";
         let write = a.write ?? ctx.thread.write ?? "ask";
@@ -254,7 +260,7 @@ export function externalSessionTools(store: Store): Tool[] {
         );
         const title = a.title?.trim() || titleOf(a.task);
         // Started from Home on its card, an engine session is the owner's (DECISIONS.md#d-322).
-        const home = fromHome(store, ctx, {
+        const home = sessionDecision(store, ctx, {
           kind: "session",
           title,
           agent_id: ctx.agent.id,
