@@ -27,7 +27,7 @@ export function offerFirst(store: Store, agentId: string, runId: string): boolea
 
 /** What the super-agent reads when it reached for work apart the owner did not ask for. */
 export const OFFER_INSTEAD =
-  "not started: the owner did not ask for another agent, a task or a session. Do it yourself here, or offer it: task_create with propose:true (the agent that should do it as assignee) puts a card in this chat for them to accept; say so in one line. Even if they just said yes to an offer in words, propose it: its card is what they accept.";
+  "not started: the owner did not ask for another agent, a task or a session. Do it yourself here, or offer it: start_session for a session or task_create for a task (with its assignee), with propose:true, puts a card in this chat for them to accept; say so in one line. Even if they just said yes to an offer in words, propose it: its card is what they accept.";
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
