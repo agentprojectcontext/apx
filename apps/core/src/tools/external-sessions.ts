@@ -1,7 +1,7 @@
 import { DEFAULT_AUTONOMY, ModelRef, type Thread, WritePolicy } from "@apx/protocol";
 import { z } from "zod";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
-import { canFollowUpFromHome, projectSession, sessionPeer } from "../domain/project-followup.ts";
+import { canFollowUpFromHome, openSession, sessionPeer } from "../domain/project-followup.ts";
 import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
 import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
@@ -310,18 +310,20 @@ export function externalSessionTools(store: Store): Tool[] {
     defineTool({
       name: "continue_session",
       description:
-        "Message an existing session by exact ID. Use reply:true to get one answer back in this chat; otherwise just send. From Home the owner must ask; from a project use Home (home) or a chat in the same project. Also continues an external session opened here.",
+        "Message another of the owner's sessions, in any project: an agent's, Claude Code's, Codex's or Home (home). It arrives signed by you, with this chat's name. reply:true brings one answer back here; without it, just sends. Also continues an external session opened here.",
       args: z.object({
-        session: z.string().min(1).max(60).describe("the chat ID, or a local session name (list_sessions)"),
+        session: z.string().min(1).max(60).describe("chat ID or local session name (list_sessions)"),
         task: z.string().min(1).max(50_000),
         reply: z.boolean().optional().describe("bring one answer back here; do not poll"),
       }),
-      effect: "external",
-      confirm: "untrusted",
+      effect: "message",
+      // Between the owner's own sessions it stays on this machine, told apart when outside content is behind it
+      // (DECISIONS.md#d-362); one opened from here takes the brief as its order.
+      confirm: (a, ctx) => (ctx && sessionOf(store, ctx.thread.id, String(a.session)) ? "untrusted" : "never"),
       deadlineMs: 15_000,
       when: (thread) =>
         thread.kind === "home" ||
-        projectSession(store, thread) ||
+        openSession(store, thread) ||
         store.threads.sessions(thread.id).some((t) => t.kind === "code" && Boolean(t.engine)),
       title: (a) => `Continued session ${String(a.session ?? "").slice(0, 60)}`,
       async run(a, ctx) {
@@ -331,11 +333,11 @@ export function externalSessionTools(store: Store): Tool[] {
         if (!sub)
           return home
             ? `refused: no session "${a.session}". Use list_sessions with the project to find existing chats, including archived ones. If no chat can be recovered, use start_session once if the owner asked for a replacement.`
-            : `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+            : `refused: no session "${a.session}" (see list_sessions with project)`;
         if (!local && !sessionPeer(store, ctx.thread, sub))
           return home
             ? "refused: this chat can't be continued from Home. Do not open a replacement to bypass that boundary."
-            : `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+            : "refused: this chat can't be messaged from here (see list_sessions with project)";
         if (local && a.reply)
           return "refused: use reply only for a direct session message; this local session already reports to its opener.";
         const gone = movedSession(store, sub);

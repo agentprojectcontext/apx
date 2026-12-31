@@ -2,16 +2,9 @@ import type { Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { canReadChat } from "../domain/chat-access.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
-import {
-  asksSessionPeer,
-  canFollowUpFromHome,
-  sessionPeer,
-  sessionSender,
-  sessionStopped,
-} from "../domain/project-followup.ts";
+import { canFollowUpFromHome, sessionPeer, sessionSender, sessionStopped } from "../domain/project-followup.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerSaid } from "../domain/task-asked.ts";
 import { agentTripped, tripped } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
 import { holderOf } from "../engine/task-freeze.ts";
@@ -49,18 +42,12 @@ export function sendProjectFollowup(
     store.agentMigrationPending.blocked(recipient.id, target.id)
   )
     throw unauthorized("This chat is not available for a direct session message");
-  if (
-    ctx.sessionFollowup?.outside ||
-    !ownerSaid(store, parent.id) ||
-    ((fromHome || source.engine === "claude") && !asksSessionPeer(store, parent.input?.text ?? "", target))
-  )
-    throw unauthorized("A direct session message needs an owner-led turn without unapproved outside content");
   if (ctx.sessionFollowup?.reply && !sessionPeer(store, target, source))
     throw unauthorized("This chat cannot send a reply back across its project boundary");
   if (target.archived && !fromHome) throw conflict("This chat is archived; ask the owner to reopen it first");
 
   const task = holderOf(store, target.id);
-  if (task && (task.paused_at || task.state !== "open" || task.proposed))
+  if (task && (task.paused_at || task.proposed))
     throw conflict("This task is not running; the owner must let it go on first");
   if (sessionStopped(store, target)) throw conflict("This chat was stopped; the owner must continue it first");
   const sourcePause = tripped(store, source.id) ?? agentTripped(store, source.id, sender.id, sender.name);
@@ -83,6 +70,8 @@ export function sendProjectFollowup(
         thread_id: source.id,
         run_id: parent.id,
         session_followup: true,
+        // Written after reading outside content: it goes on, told as such (DECISIONS.md#d-362).
+        ...(ctx.sessionFollowup?.outside ? { outside: true as const } : {}),
         ...(ctx.sessionFollowup?.reply ? { session_reply_requested: true as const } : {}),
       },
       depth: parent.depth + 1,

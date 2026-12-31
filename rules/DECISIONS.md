@@ -7493,11 +7493,9 @@ in one turn, most of APX's a copy of what the engine already does.
   `recall`). Claude Code also gets `make_image`; Codex has its own image tool. Each still only when the turn offers it
   (memory on, a channel set up, a device connected). Nothing else, and no `tool_search`: a tool not offered is refused
   by name. A one-shot CLI keeps the turn's tools as before.
-- **Talking to existing APX chats** is an exception for Claude Code in an eligible project chat, only on the owner's
-  explicit request. `list_sessions` and `continue_session` use the same policy and router as Home. The core takes
-  the displayed name from the source session's engine, not the words it sent or the agent carrying its permissions.
-  A peer message or its one requested reply is not an owner instruction, cannot send another peer message, and does
-  not by itself authorize strong actions. This does not attach CLI sessions running outside APX.
+- **Talking to the owner's other sessions**: `list_sessions` and `continue_session`, in a chat of the owner's own, for
+  every engine ([D-362](#d-362)). The core takes the displayed name from the source session's engine, not the words it
+  sent or the agent carrying its permissions.
 - **Its own checklist and subagents**: Claude Code keeps `Agent` and its task list (`TaskCreate`, `TaskGet`,
   `TaskUpdate`, `TaskList`), asking nothing for them; its subagents' own tools still go through APX's policy. Its
   tasks show as its own steps, not mirrored ([D-199](#d-199) found their ids stateful). `AskUserQuestion` and plan mode
@@ -9350,3 +9348,30 @@ a chat they could no longer see in the Inbox. They asked for a notice, and to un
 - A contact's chat and a task's keep their own box: there the owner writes to a person, or to who works the task.
 
 Docs impact: updated office/chat and devices/phone in English and Spanish.
+
+<a id="d-362"></a>
+## D-362 — 2026-12-30 — Sessions message each other, whatever the owner's words
+Amends D-313. A message from Home or Claude Code to another session needed the owner's current message to match a list
+of phrasings in Spanish and English, and no outside content in the turn. "Probá hablar con las otras sesiones" did not
+match, any other language never did, and in total Home could not send at all, since something from outside is nearly
+always in its context. The owner asked that any agent message any session and that each message say who sent it.
+
+- **The model decides, the core checks facts.** No wording is read. The core still refuses a chat that is a contact's,
+  a room's, an outside app's, a delegated worker's or a task's record, one being moved, a stopped task and a chat the
+  owner stopped. An agent whose rules keep it from acting outside stays in its project.
+- **Any project.** Home and every chat of the owner's reach each other, with or without a project. `list_sessions`
+  takes a project or `all`.
+- **Outside content is told, not blocked.** A message written after reading some reaches the other session as untrusted
+  (`origin.outside`), as a session's brief already did ([D-322](#d-322)). It gives nothing the sender did not have: the
+  receiving turn is a teammate's, never the owner's, and asks before strong actions as its mode says.
+- **One round trip.** The turn that answers a message, and the one that hears the reply, have no session tools: two
+  agents cannot keep a conversation going. One message per chat and turn.
+- **Who and from where.** The author carries the sender's name, its chat's name and project, and the way into it.
+- **Apps outside APX** (Claude Code or Codex in a terminal or their own app) write with `apx message`, which connects as
+  an agent client and signs with `threads.send` `from`. The words arrive as an outside app's, never the owner's. The
+  answer is printed there. APX cannot start a conversation with a session that runs outside it.
+
+Rejected: more phrases, or a model that classifies the request (a second guess at what the agent already understood);
+a card per message (the owner would carry the conversation themselves).
+
+Docs impact: updated office/secretary and reference/cli in English and Spanish, rules/PROMPT_SIZE.md and the `apx` skill.

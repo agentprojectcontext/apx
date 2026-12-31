@@ -121,6 +121,7 @@ settings ~/.apx/v2/core.env (none yet)`}</Terminal>
 | `apx chat "<text>"` | Talk to Home (the secretary) and print the answer as it builds: tool steps, sub-threads, widgets, questions. |
 | `apx chat "<text>" --agent <id>` | Talk to an agent, in its latest conversation with you (`--new` starts another). |
 | `apx chat "<text>" --thread <id>` | Write in a specific thread. |
+| `apx message "<text>"` | From Claude Code, Codex or another agent outside APX: write to Home as itself, not as you, and print the answer. `--thread <id>` or `--agent <id>` picks another chat, `--session "<name>"` says which session writes, `--from <app>` names an app APX does not recognize, `--timeout <s>` waits longer than 5 minutes, `--detach` does not wait. |
 | `apx chat "<text>" --code` | A code thread in the registered project that holds the current folder (`--cwd <folder>` for another, `--write ask`, `auto` or `read-only`, `--agent <id>`). |
 | `apx threads [list]` | Threads with their state and kind. |
 | `apx threads get <thread>` | A thread's last 20 messages. |

@@ -12,7 +12,7 @@ const text = (t: string, isError = false): CallToolResult => ({ content: [{ type
 const failed = (err: unknown) => text(err instanceof ApxError ? `${err.code}: ${err.message}` : String(err), true);
 
 /** The words of a run's answer, once it ended (or why it has not). */
-async function answerOf(client: ApxClient, thread: string, runId: string, until: number): Promise<string> {
+export async function answerOf(client: ApxClient, thread: string, runId: string, until: number): Promise<string> {
   for (;;) {
     const r = await client.call("threads.get", { thread });
     const run = r.runs.find((x) => x.id === runId);
@@ -24,7 +24,7 @@ async function answerOf(client: ApxClient, thread: string, runId: string, until:
       return run.state === "completed" ? `${cut}${words || "(no answer)"}` : `The run ${run.state}: ${run.error ?? ""}`;
     }
     if (run?.state === "input-required") return `Waiting for the owner to approve something in APX (thread ${thread}).`;
-    if (Date.now() > until) return `Still working; read it later with apx_read (thread ${thread}).`;
+    if (Date.now() > until) return `Still working; read it later in thread ${thread}.`;
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
 }

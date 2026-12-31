@@ -11,7 +11,7 @@ import { say, scriptedLlm, startCore } from "./testkit.ts";
  * name and a project. Before D-313 a session got 25 of APX's tools (15,449 chars) and Claude Code a line steering it
  * to APX's plan; rules/PROMPT_SIZE.md keeps the numbers.
  */
-const BUDGET = { system: 600, tools: 4_000 };
+const BUDGET = { system: 600, tools: 5_200 };
 
 const seen: Partial<Record<string, TurnIO>> = {};
 const engine = (id: "claude" | "codex"): Harness => ({
@@ -64,7 +64,15 @@ for (const id of ["claude", "codex"] as const)
   test(`a ${id} session gets who the owner is and only APX's tools it has none of`, async (t) => {
     const { io, done } = await sessionTurn(id);
     const names = io.tools.map((s) => s.function.name).sort();
-    assert.deepEqual(names, ["ask_owner", "notify_owner", "recall", "remember", "send_file"]);
+    assert.deepEqual(names, [
+      "ask_owner",
+      "continue_session",
+      "list_sessions",
+      "notify_owner",
+      "recall",
+      "remember",
+      "send_file",
+    ]);
     for (const own of [
       "plan",
       "delegate",

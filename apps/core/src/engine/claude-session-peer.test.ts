@@ -119,7 +119,12 @@ test("Roby contacts an existing Claude Code session and its single authenticated
   assert.deepEqual(reply.author, {
     kind: "agent",
     id: "superagent",
-    from_session: { name: "Claude Code", project: f.core.store.projects.get(f.project)?.name },
+    from_session: {
+      name: "Claude Code",
+      project: f.core.store.projects.get(f.project)?.name,
+      title: "Build session",
+      thread: f.thread.id,
+    },
   });
   const message = claude.messages.find((m) => hasText(m, "Is the build green?"));
   assert.deepEqual(message?.author, { kind: "agent", id: "superagent", from_home: { name: "Home helper" } });
@@ -137,10 +142,6 @@ test("Roby contacts an existing Claude Code session and its single authenticated
 
 test("Claude Code contacts Roby as Claude Code and receives one answer in its original resumed session", async (t) => {
   const f = await fixture(t);
-  assert.equal(
-    f.turns[0]?.tools.some((s) => peerNames.includes(s.function.name)),
-    false,
-  );
   await f.client.call("threads.send", { thread: f.thread.id, text: "Message Home and ask for a reply." });
   const reply = await f.message(f.thread.id, "Home says the release is ready.");
   const claude = await f.settle(f.thread.id);
@@ -162,7 +163,12 @@ test("Claude Code contacts Roby as Claude Code and receives one answer in its or
   assert.deepEqual(home.messages.find((m) => hasText(m, "The build passed. Is the release ready?"))?.author, {
     kind: "agent",
     id: "superagent",
-    from_session: { name: "Claude Code", project: f.core.store.projects.get(f.project)?.name },
+    from_session: {
+      name: "Claude Code",
+      project: f.core.store.projects.get(f.project)?.name,
+      title: "Build session",
+      thread: f.thread.id,
+    },
   });
   const inbound = f.llm.calls.find((req) => String(req.messages.at(-1)?.content).includes("<agent_message"));
   assert.match(String(inbound?.messages.at(-1)?.content), /from="Claude Code".*trust="team"/);

@@ -7,7 +7,7 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { strictApproval } from "../domain/approvals.ts";
 import { canReadChat } from "../domain/chat-access.ts";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
-import { canFollowUpFromHome, projectSession } from "../domain/project-followup.ts";
+import { canFollowUpFromHome, openSession, sessionPeer } from "../domain/project-followup.ts";
 import { type ProjectRecord, worksIn } from "../domain/projects.ts";
 import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
@@ -277,36 +277,37 @@ export function agentTools(store: Store): Tool[] {
     defineTool({
       name: "list_sessions",
       description:
-        "List sessions opened here. Give a project name or ID to find existing chats for continue_session (from Home or inside that project). Home can also find archived chats.",
-      args: z.object({ project: z.string().min(1).max(500).optional().describe("project name or ID") }),
+        "List sessions opened here. With project: the chats you can message with continue_session, newest first (from Home, archived ones too).",
+      args: z.object({ project: z.string().min(1).max(500).optional().describe('name or ID; "all": every project') }),
       effect: "none",
       deadlineMs: 5_000,
       title: () => "Looked up sessions",
       async run(a, ctx) {
         if (a.project) {
           const fromHome = canFollowUpFromHome(ctx.agent, ctx.thread.id);
-          if (!fromHome && !projectSession(store, ctx.thread)) return "Project chat lookup is not available here.";
-          const project = projectOf(store, a.project, ctx.agent);
+          if (!fromHome && !openSession(store, ctx.thread)) return "Other chats cannot be reached from here.";
+          const named = a.project.trim().toLowerCase();
+          const project =
+            named === "all"
+              ? undefined
+              : (store.projects.list().find((p) => p.id === named || p.name.toLowerCase() === named) ??
+                projectOf(store, a.project, ctx.agent));
           if (typeof project === "string") return project;
-          if (!fromHome && project.id !== ctx.thread.project_id)
-            return "Only chats in this project are available here.";
           const rows = store.threads
-            .list({ project_id: project.id, include_archived: fromHome, limit: null })
-            .filter(
-              (thread) =>
-                thread.id !== ctx.thread.id && projectSession(store, thread) && canReadChat(store, ctx.agent, thread),
-            )
+            .list({ ...(project ? { project_id: project.id } : {}), include_archived: fromHome, limit: null })
+            .filter((thread) => sessionPeer(store, ctx.thread, thread) && canReadChat(store, ctx.agent, thread))
             .slice(0, 40)
             .map((thread) => ({
               id: thread.id,
               title: thread.title,
+              agent: store.agents.get(thread.agent_ids[0] ?? "")?.name,
               ...(thread.engine ? { engine: engineLabel(store, thread.engine) } : {}),
+              ...(project ? {} : { project: store.projects.get(thread.project_id ?? "")?.name }),
               state: thread.state,
               archived: !!thread.archived,
+              updated: thread.updated_at,
             }));
-          return rows.length
-            ? fromTeam("project_sessions", {}, JSON.stringify(rows))
-            : "No eligible chats in this project.";
+          return rows.length ? fromTeam("project_sessions", {}, JSON.stringify(rows)) : "No chats to message there.";
         }
         const rows = store.threads.sessions(ctx.thread.id).map((t) => {
           const who = store.agents.get(t.agent_ids[0] ?? "")?.name ?? t.agent_ids[0];

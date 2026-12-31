@@ -193,8 +193,20 @@ export const Author = z.discriminatedUnion("kind", [
       id: () => Id,
       /** An authenticated follow-up sent by the owner’s assistant from Home. */
       from_home: () => z.object({ name: z.string() }).optional(),
-      /** An authenticated message from an existing project session. */
-      from_session: () => z.object({ name: z.string(), project: z.string() }).optional(),
+      /**
+       * An authenticated message from another session: who, in which project (empty: none) and its chat's name and id.
+       * `outside`: a session of an app outside APX (Claude Code, Codex…), which has no chat here to open.
+       */
+      from_session: () =>
+        z
+          .object({
+            name: z.string(),
+            project: z.string(),
+            title: z.string().optional(),
+            thread: Id.optional(),
+            outside: z.literal(true).optional(),
+          })
+          .optional(),
     }),
   ),
   z.object(

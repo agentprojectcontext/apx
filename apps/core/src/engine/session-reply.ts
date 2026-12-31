@@ -54,7 +54,7 @@ export function deliverSessionReply(store: Store, admit: AdmitFn, finished: RunR
     if (
       destination.archived ||
       sessionStopped(store, destination) ||
-      (task && (task.paused_at || task.state !== "open" || task.proposed)) ||
+      (task && (task.paused_at || task.proposed)) ||
       tripped(store, destination.id) ||
       agentTripped(store, destination.id, receiver.id, receiver.name)
     ) {

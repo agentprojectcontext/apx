@@ -23,6 +23,14 @@
 .transcript__agent-event[open] > summary > svg:first-child {
   transform: rotate(90deg);
 }
+.transcript__event-place {
+  min-width: 0;
+  color: var(--apx-fg-muted);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .transcript__event-body {
   padding: 0 12px 12px;
 }

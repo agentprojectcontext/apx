@@ -24,6 +24,7 @@ import { logsCommand } from "./commands/logs.ts";
 import { mcpCommand } from "./commands/mcp.ts";
 import { image, say, transcribe } from "./commands/media.ts";
 import { memory } from "./commands/memory.ts";
+import { message } from "./commands/message.ts";
 import { agentEdit, agentModel, models } from "./commands/models.ts";
 import { news } from "./commands/news.ts";
 import { notifications } from "./commands/notifications.ts";
@@ -79,6 +80,8 @@ Usage:
   apx browser import <source> <domain,…> [--profile shared|agent:<id>]
 
   apx chat "<text>" [--agent <id> | --thread <id>] [--new] [--detach] [--interrupt | --steer]
+  apx message "<text>" [--thread <id> | --agent <id>] [--session "<name>"] [--from <app>] [--timeout s] [--detach]
+                           From Claude Code, Codex or another agent: write to a session as yourself, not as the owner
   apx chat "<text>" --code [--cwd <folder>] [--write ask|auto|read-only] [--agent <id>]   Code thread
   apx jobs [list] | get <job> | cancel <job>   Background work: agents' runs and terminal commands
   apx skills [list] [project]   Skills agents can load ("off" marks one turned off there)
@@ -236,6 +239,8 @@ function argumentsOf() {
       by: { type: "string" },
       submit: { type: "boolean" },
       thread: { type: "string" },
+      session: { type: "string" },
+      from: { type: "string" },
       agent: { type: "string" },
       new: { type: "boolean" },
       detach: { type: "boolean" },
@@ -379,6 +384,9 @@ try {
       break;
     case "chat":
       await chat(client, rest.join(" "), values);
+      break;
+    case "message":
+      await message(agentClient, rest.join(" "), values);
       break;
     case "threads":
       if (rest[0] === "hat") await threadHat(client, rest.slice(1));

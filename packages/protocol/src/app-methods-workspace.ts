@@ -517,6 +517,18 @@ export const appWorkspaceMethods = {
            * proposal: that is its card's (DECISIONS.md#d-326).
            */
           about_task: Id.optional(),
+          /**
+           * An agent client outside APX (Claude Code, Codex…) says who writes: its name, its session and the folder it
+           * works in. Shown on the message; it never speaks as the owner (DECISIONS.md#d-362).
+           */
+          from: z
+            .object({
+              name: z.string().trim().min(1).max(60),
+              session: z.string().trim().min(1).max(160).optional(),
+              place: z.string().trim().min(1).max(120).optional(),
+            })
+            .strict()
+            .optional(),
         })
         .strict(),
     /** `steered`: the text went into the running turn `run` instead of starting a new one. */
