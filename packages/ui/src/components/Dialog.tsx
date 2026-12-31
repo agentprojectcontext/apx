@@ -1,5 +1,5 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { cx } from "../cx";
 import { useApx } from "./ApxProvider";
@@ -26,6 +26,11 @@ export interface DialogProps {
   required?: boolean;
   /** Accessible name of the close button. */
   closeLabel?: string;
+  /**
+   * A step inside something else (a part of settings, a wizard's page): a labelled button over the title goes back, and
+   * takes the place of the close button, which would read as closing everything. Escape still closes the dialog.
+   */
+  back?: { label: string; onClick: () => void };
   className?: string;
   style?: CSSProperties;
 }
@@ -44,6 +49,7 @@ export function Dialog({
   bare = false,
   required = false,
   closeLabel = "Close",
+  back,
   className,
   style,
 }: DialogProps) {
@@ -52,7 +58,8 @@ export function Dialog({
     <BaseDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={(o) => !required && onOpenChange?.(o)}>
       {trigger && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={portalRef}>
-        <BaseDialog.Backdrop className="apx-dialog__backdrop" />
+        {/* A step over another dialog dims it, so it reads as inside it and not as one more piece of it. */}
+        <BaseDialog.Backdrop className="apx-dialog__backdrop" forceRender={Boolean(back)} />
         <BaseDialog.Popup
           className={cx("apx-dialog", `apx-dialog--${size}`, bare && "apx-dialog--bare", className)}
           style={style}
@@ -67,9 +74,15 @@ export function Dialog({
             </>
           ) : (
             <>
+              {back && (
+                <button type="button" className="apx-dialog__back" onClick={back.onClick}>
+                  <ChevronLeft size={16} aria-hidden="true" />
+                  {back.label}
+                </button>
+              )}
               <div className="apx-dialog__head">
                 <BaseDialog.Title className="apx-dialog__title">{title}</BaseDialog.Title>
-                {!required && (
+                {!required && !back && (
                   <BaseDialog.Close className="apx-dialog__close" aria-label={closeLabel}>
                     <X size={16} />
                   </BaseDialog.Close>

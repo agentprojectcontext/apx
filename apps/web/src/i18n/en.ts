@@ -1332,15 +1332,24 @@ export const en = {
   "channel.sms.text": "A phone number for text messages (through Twilio).",
   "channel.line.name": "LINE",
   "channel.instagram.name": "Instagram",
-  "channel.instagram.text": "Social channel · Post and reel comments in one conversation.",
+  "channel.instagram.text": "The comments on your posts and reels, with one chat per person.",
   "ig.start":
     "In Meta for Developers, open Instagram with Instagram Login. Use the professional account ID, not the app ID.",
   "ig.subscribe":
     "Choose a verification token different from the secret. Once connected, copy the public URL to Meta and subscribe to comments, live_comments and messages.",
-  "ig.local":
-    "Local drafts only. Live comments and DM notices are kept separately, without private message text. Nothing is posted.",
   "ig.account": "Instagram account ID",
   "ig.secret": "Instagram app secret",
+  "ig.publishStep":
+    "To let it publish the replies too, generate an access token for your account there. You can add it later.",
+  "ig.access": "Access token (to publish)",
+  "ig.keys": "App keys",
+  "ig.publish": "Publish replies",
+  "ig.publish.ready": "It can publish replies on Instagram.",
+  "ig.publish.missing": "The access token is missing. Without it, replies stay written and unpublished.",
+  "ig.publish.help":
+    "In Meta for Developers, open your app, go to Instagram and choose Generate token on your account. Copy it and paste it here. It lasts about 60 days: once it expires, the message that does not go out will say so.",
+  "ig.publish.wrong": "That is not the access token: it starts with IG.",
+  "ig.publish.saved": "Done: it can publish now",
   "ig.verify": "Verification token",
   "channel.line.text": "A LINE official account.",
   "channel.whatsapp.name": "WhatsApp",

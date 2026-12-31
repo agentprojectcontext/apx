@@ -9,7 +9,15 @@ import { clock } from "../format";
 import { engineName } from "../hooks/chatSelectors";
 import type { Agent, Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { type ApxClient, canReact, displayHatNotice, isRestartNotice, type Message, receivedMail } from "../protocol";
+import {
+  type ApxClient,
+  canReact,
+  displayHatNotice,
+  isRestartNotice,
+  type Message,
+  receivedComment,
+  receivedMail,
+} from "../protocol";
 import { PassedWords, TaskChips } from "../tasks/TaskChips";
 import { stepTasks, wordsPassed } from "../tasks/taskLists";
 import { ActionGroup } from "./ActionGroup";
@@ -271,7 +279,12 @@ export function ChatMessage({
             {mine ? (
               <Text style={s.mineText}>{part.text}</Text>
             ) : (
-              <Markdown text={part.text} selectable={false} onAsk={send} openTask={openTask} />
+              <Markdown
+                text={(author.kind === "person" && receivedComment(part.text)?.body) || part.text}
+                selectable={false}
+                onAsk={send}
+                openTask={openTask}
+              />
             )}
           </Pressable>
         );

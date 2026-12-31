@@ -1,11 +1,14 @@
 import type { Agent, ChannelInfo, Person, Thread } from "@apx/protocol";
 import type { T } from "../i18n/index.ts";
+import { hasComments } from "./kinds.ts";
 
 /** Who answers on an account: the agent the owner talks to, and the one for contacts only when it is another. */
 export type Answerers = { owner: Agent | undefined; contacts: { agent: Agent | undefined } | undefined };
 
 export function answerersOf(channel: ChannelInfo, agents: Record<string, Agent>): Answerers {
   const contactsId = channel.contacts_agent_id;
+  // The owner has no chat of their own where people only comment: who answers them is who answers.
+  if (hasComments(channel.type)) return { owner: agents[contactsId ?? channel.agent_id], contacts: undefined };
   return {
     owner: agents[channel.agent_id],
     contacts: contactsId && contactsId !== channel.agent_id ? { agent: agents[contactsId] } : undefined,
@@ -30,10 +33,16 @@ export const answerNames = (
   account: Pick<ChannelInfo, "agent_id"> & {
     contacts_agent_id?: string | undefined;
     owner_only?: boolean | undefined;
+    type?: string | undefined;
   },
   agents: Record<string, Agent>,
 ): string =>
-  [...new Set([account.agent_id, account.owner_only ? undefined : account.contacts_agent_id])]
+  [
+    ...new Set([
+      account.type && hasComments(account.type) && account.contacts_agent_id ? undefined : account.agent_id,
+      account.owner_only ? undefined : account.contacts_agent_id,
+    ]),
+  ]
     .flatMap((id) => (id && agents[id]?.name) || [])
     .join(" · ");
 

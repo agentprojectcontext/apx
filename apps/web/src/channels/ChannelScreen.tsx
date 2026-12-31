@@ -28,7 +28,7 @@ import { LinkMe, LinkPhone, OwnerRow, ownerOn, PairingRow } from "./StartRows.ts
 
 /** A saved contact picked before they have a chat: the list's selection names them instead of a chat. */
 /** Where the owner's own chat is not linked by writing to a bot: their mailbox, their own phone or Mac, their topic. */
-const NO_LINK: ReadonlySet<string> = new Set(["email", "whatsapp", "imessage", "ntfy"]);
+const NO_LINK: ReadonlySet<string> = new Set(["email", "whatsapp", "imessage", "ntfy", "instagram"]);
 const PERSON_PICK = "person:";
 
 /** What a mailbox's list shows: people (the default), everything, or the chats of one kind of marked mail. */

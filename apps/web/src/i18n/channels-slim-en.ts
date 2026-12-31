@@ -14,6 +14,7 @@ export const enChannelsSlim = {
   "ch.acctFlag.rules": "Has rules for its contacts",
   "chs.contactsOf": "Contacts of {name}",
   "ch.rooms.open": "Channels",
+  "ch.comments.open": "Comments",
   "ch.groups.open": "Groups",
   "ch.spaces.open": "Spaces",
   "room.card.answersPick": "Agent that answers in {name}",

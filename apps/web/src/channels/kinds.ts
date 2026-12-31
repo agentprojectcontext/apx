@@ -70,8 +70,12 @@ const ONE_KEY = { groups: "ch.card.group", spaces: "ch.card.space", rooms: "ch.c
   MessageKey
 >;
 
-/** The button to an account's rooms, in the app's word ("Groups", "Spaces", "Channels"). */
-export const roomsOpenKey = (kind: string): MessageKey => OPEN_KEY[roomsWord(kind)];
+/** Whether the account's public side is comments on its posts: each person has a chat, there are no rooms to list. */
+export const hasComments = (kind: string): boolean => kind === "instagram";
+
+/** The button to an account's rooms, in the app's word ("Groups", "Spaces", "Channels", "Comments"). */
+export const roomsOpenKey = (kind: string): MessageKey =>
+  hasComments(kind) ? "ch.comments.open" : OPEN_KEY[roomsWord(kind)];
 
 /** One group's or room's chat, in the app's word ("Group", "Space", "Channel"). */
 export const roomWord = (channel: ChannelInfo): MessageKey => ONE_KEY[roomsWord(channel.type)];

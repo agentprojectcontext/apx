@@ -44,3 +44,10 @@ test("a contact's chat is answered by its own agent, not the account's", () => {
   // Once handed over, the chat's own agent wins.
   assert.equal(chatAgentId(ch, { agent_id: "a3" }, { agent_ids: ["a4"] }), "a4");
 });
+
+test("where people only comment, only who answers them is named", () => {
+  const ig = { ...account("a1", "a2"), type: "instagram" } as ChannelInfo;
+  assert.equal(answersLine(answerersOf(ig, agents), t), "Bruno answers");
+  assert.equal(answerNames(ig, agents), "Bruno");
+  assert.equal(answerNames({ type: "instagram", agent_id: "a1" }, agents), "Ada");
+});

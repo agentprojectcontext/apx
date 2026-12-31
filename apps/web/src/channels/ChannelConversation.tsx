@@ -1,4 +1,5 @@
 import type { ChannelInfo, Message, Person, Thread } from "@apx/protocol";
+import { receivedComment } from "@apx/protocol/comment-block";
 import { receivedMail } from "@apx/protocol/email-block";
 import {
   Button,
@@ -12,7 +13,7 @@ import {
   Tag,
   Tooltip,
 } from "@apx/ui";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { FilePart } from "../chat/parts/FilePart.tsx";
 import { AudioPart } from "../chat/parts/lazyAudio.tsx";
 import { bubbleFiles, mediaBlocks, withoutFilesNote } from "../chat/parts/mediaGroups.ts";
@@ -32,6 +33,7 @@ import { KindIcon } from "./KindIcon.tsx";
 import { CHANNEL_KINDS } from "./kinds.ts";
 import { DeliveryTicks, ReactionList } from "./MessageMarks.tsx";
 import { RELATION_KEY } from "./people.ts";
+import { SuggestedReply, useSuggested } from "./SuggestedReply.tsx";
 import { isSignal } from "./signal.ts";
 
 /** What a file that never arrived left in its message (the core asks for it again: channels.recover). */
@@ -82,6 +84,7 @@ export function ChannelConversation(props: {
     if (thread && thread.unread > 0 && load === "ready") void markRead(thread.id);
   }, [thread, load]);
   const count = messages?.length ?? 0;
+  const suggested = useSuggested(thread, messages);
 
   const submit = async () => {
     const words = text.trim();
@@ -196,12 +199,25 @@ export function ChannelConversation(props: {
         ) : (
           <>
             {(messages ?? []).map((m) => (
-              <Bubble
-                key={m.id}
-                m={m}
-                agentName={m.author.kind === "agent" ? (agents[m.author.id]?.name ?? agentName) : agentName}
-                mail={channel.type === "email"}
-              />
+              <Fragment key={m.id}>
+                <Bubble
+                  m={m}
+                  agentName={m.author.kind === "agent" ? (agents[m.author.id]?.name ?? agentName) : agentName}
+                  mail={channel.type === "email"}
+                />
+                {suggested.of(m).map((s) => (
+                  <SuggestedReply
+                    key={s.id}
+                    suggestion={s}
+                    channel={channel}
+                    agentName={agentName}
+                    onDone={() => {
+                      suggested.reload();
+                      void loadThread(threadId);
+                    }}
+                  />
+                ))}
+              </Fragment>
             ))}
             {thread && (
               <FailedAnswer
@@ -253,6 +269,21 @@ export function ChannelConversation(props: {
   );
 }
 
+/** Where a public comment was made, and the way there when its address is known. */
+function CommentedOn({ kind, link }: { kind: string; link: string | undefined }) {
+  const t = useT();
+  const label = t(kind === "Reel" ? "ch.comment.reel" : "ch.comment.post");
+  if (!link) return <>{label} · </>;
+  return (
+    <>
+      <a href={link} target="_blank" rel="noreferrer">
+        {label}
+      </a>
+      {" · "}
+    </>
+  );
+}
+
 const MARK_LABEL: Record<string, MessageKey> = {
   "mail.automatic": "ch.mark.automatic",
   "mail.spam": "ch.mark.spam",
@@ -267,7 +298,8 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
     .flatMap((p) => (p.type === "text" ? [p.text] : []))
     .join("\n")
     .trim();
-  const words = m.author.kind === "agent" && isSignal(said) ? "" : withoutFilesNote(m.parts, said);
+  const comment = m.author.kind === "person" ? receivedComment(said) : undefined;
+  const words = m.author.kind === "agent" && isSignal(said) ? "" : withoutFilesNote(m.parts, comment?.body ?? said);
   const media = mediaBlocks(m.parts).filter((b) => b.kind !== "part");
   // A received mail's formatted copy is the mail itself, not a file of it.
   const formatted = mail
@@ -377,6 +409,7 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
             </span>
           ) : null}
           <span className="chan__when">
+            {comment && <CommentedOn kind={comment.kind} link={comment.link} />}
             {[who, shortWhen(m.created_at)].filter(Boolean).join(" · ")}
             {out && !instruction && m.delivery && <DeliveryTicks state={m.delivery} />}
           </span>
