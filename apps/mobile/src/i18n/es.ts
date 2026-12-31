@@ -853,6 +853,8 @@ export const es: Record<Key, string> = {
   livePage: "Página: {title}",
   liveLost: "No se pudo mostrar la página",
   liveLostBody: "Revisá la conexión con tu computadora.",
+  liveUpdate:
+    "Esta versión de APX en tu computadora no puede mostrar la pestaña. Actualizá y reiniciá APX ahí, y volvé a entrar.",
   tkSeeTask: "Ver la tarea",
   tkPassed: "Le pasé esto, tal cual",
   tkApprove: "Aprobar",

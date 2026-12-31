@@ -3,14 +3,32 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
-import type { ApxClient } from "../src/protocol";
+import { type ApxClient, ApxError } from "../src/protocol";
 import { BrowserCard } from "../src/ui/chat/BrowserCard";
 import { InputCard } from "../src/ui/chat/InputCard";
+import { LiveBrowser } from "../src/ui/chat/LiveBrowser";
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "key" }));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const URL = "http://127.0.0.1:9000/login";
+
+test("an older desktop that cannot stream calls for an update, not a connection check", async () => {
+  const call = jest
+    .fn()
+    .mockRejectedValue(new ApxError({ code: "unknown_method", message: "browser node does not serve browser.frame" }));
+  const ui = await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <LiveBrowser client={{ call } as never} tab="t1" title="Acme" onClose={jest.fn()} />
+    </SafeAreaProvider>,
+  );
+  const page = await ui.findByLabelText(t("livePage", { title: "Acme" }));
+  await fireEvent(page, "layout", { nativeEvent: { layout: { width: 390, height: 700 } } });
+  expect(await ui.findByText(t("liveUpdate"))).toBeTruthy();
+  expect(ui.queryByText(t("liveLostBody"))).toBeNull();
+  expect(call).toHaveBeenCalledTimes(1);
+  await ui.unmount();
+});
 
 function fakeClient() {
   let frames = 0;

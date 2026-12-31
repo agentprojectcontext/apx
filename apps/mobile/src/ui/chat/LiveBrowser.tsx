@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyPress, pointOn, tapAt, typed } from "../../chat/liveHand";
 import { t } from "../../i18n";
-import type { ApxClient, LiveInput } from "../../protocol";
+import { type ApxClient, ApxError, type LiveInput } from "../../protocol";
 import { Button, EmptyState, IconButton, Spinner } from "../kit";
 import { makeStyles } from "../theme";
 
@@ -138,11 +138,7 @@ export function LiveBrowser({
               />
             ))}
           </View>
-          {shown ? null : lost ? (
-            <EmptyState icon="TriangleAlert" title={t("liveLost")} body={t("liveLostBody")} />
-          ) : (
-            <Spinner />
-          )}
+          {shown ? null : lost ? <EmptyState icon="TriangleAlert" title={t("liveLost")} body={t(lost)} /> : <Spinner />}
         </View>
         <Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={s.keys}>
           <TextInput
@@ -173,7 +169,7 @@ export function LiveBrowser({
 function usePictures(client: ApxClient, tab: string, box: { width: number; height: number } | undefined) {
   const [shown, setShown] = useState<Picture>();
   const [next, setNext] = useState<Picture>();
-  const [lost, setLost] = useState(false);
+  const [lost, setLost] = useState<false | "liveUpdate" | "liveLostBody">(false);
   const width = box && Math.round(box.width);
   const height = box && Math.round(box.height);
   useEffect(() => {
@@ -202,9 +198,13 @@ function usePictures(client: ApxClient, tab: string, box: { width: number; heigh
           setNext(picture);
         }
         void pull();
-      } catch {
+      } catch (error) {
         if (!live) return;
-        if (++misses >= 3) setLost(true);
+        if (error instanceof ApxError && error.code === "unknown_method") {
+          setLost("liveUpdate");
+          return;
+        }
+        if (++misses >= 3) setLost("liveLostBody");
         timer = setTimeout(() => void pull(), RETRY_MS);
       }
     };
