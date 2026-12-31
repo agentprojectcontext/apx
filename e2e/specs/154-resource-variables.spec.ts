@@ -75,22 +75,44 @@ test("a project's variable moves to another project, then to every project, keep
 
 test("text can be typed after a variable chip inserted into an empty value, and before it", async ({ page }) => {
   await rpc("setup.finish", {});
+  const name = "northwind-typed";
+  const command = "npx -y @acme/mcp-server";
   await rpc("secrets.set", { name: "NORTHWIND_BEARER", value: "nw-bearer-0123456789" });
-  await open(page, "#view=resources");
-  await page.getByRole("button", { name: "Recursos", exact: true }).first().click();
-  await page.getByRole("radio", { name: /^MCP/ }).click();
-  await page.getByRole("button", { name: "MCP", exact: true }).first().click();
+  const list = Promise.withResolvers<void>();
+  await page.route(
+    "**/rpc/mcp.list",
+    async (route) => {
+      await list.promise;
+      await route.fulfill({ json: { ok: true, result: { servers: [] } } });
+    },
+    { times: 1 },
+  );
   const dialog = page.getByRole("dialog", { name: "Nuevo servidor MCP" });
-  await dialog.getByRole("textbox", { name: "Nombre" }).fill("northwind-typed");
-  await dialog.getByRole("textbox", { name: "Comando" }).fill("npx -y @acme/mcp-server");
-  await dialog.getByRole("textbox", { name: "Clave" }).fill("AUTH");
-  await dialog.getByRole("button", { name: "Usar una variable" }).click();
-  await page.getByRole("option", { name: "NORTHWIND_BEARER" }).click();
+  const nameField = dialog.getByRole("textbox", { name: "Nombre" });
+  const commandField = dialog.getByRole("textbox", { name: "Comando" });
   const value = dialog.getByRole("textbox", { name: "Valor" });
-  await expect(value).toBeFocused();
-  await page.keyboard.type("/v1");
-  await page.keyboard.press("Home");
-  await page.keyboard.type("Bearer ");
+  try {
+    await open(page, "#view=resources");
+    await page.getByRole("button", { name: "Recursos", exact: true }).first().click();
+    await page.getByRole("radio", { name: /^MCP/ }).click();
+    await page.getByRole("button", { name: "MCP", exact: true }).first().click();
+    await nameField.fill(name);
+    await commandField.fill(command);
+    await dialog.getByRole("textbox", { name: "Clave" }).fill("AUTH");
+    await dialog.getByRole("button", { name: "Usar una variable" }).click();
+    await page.getByRole("option", { name: "NORTHWIND_BEARER" }).click();
+    await expect(value).toBeFocused();
+    await page.keyboard.type("/v1");
+    await page.keyboard.press("Home");
+    await page.keyboard.type("Bearer ");
+    await expect(value).toHaveText("Bearer NORTHWIND_BEARER×/v1");
+  } finally {
+    list.resolve();
+  }
+  // The server list can finish loading after the owner starts adding their first server.
+  await expect(page.getByText("No hay servidores MCP.", { exact: true })).toBeVisible();
+  await expect(nameField).toHaveValue(name);
+  await expect(commandField).toHaveValue(command);
   await expect(value).toHaveText("Bearer NORTHWIND_BEARER×/v1");
   await page.screenshot({ path: test.info().outputPath("chip-typing.png") });
   await dialog.getByRole("button", { name: "Crear" }).click();

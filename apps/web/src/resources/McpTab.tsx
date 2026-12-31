@@ -191,24 +191,21 @@ export function McpTab({ projectId, query, scope, adding, setAdding, res, ownOnl
       }}
     />
   );
-  // None at all yet: the invitation alone, no empty list beside it.
-  if (all && !all.length && !projectId)
-    return (
-      <div className="resvars">
-        <EmptyState
-          variant="dashed"
-          icon={<Icons.Server />}
-          title={t("res.noMcp")}
-          action={
-            <Button size="sm" leadingIcon={<Icons.Plus size={14} />} onClick={() => setAdding(true)}>
-              {t("res.add.mcp")}
-            </Button>
-          }
-        />
-        {newServer}
-      </div>
-    );
-  return (
+  const invitation = (
+    <div className="resvars">
+      <EmptyState
+        variant="dashed"
+        icon={<Icons.Server />}
+        title={t("res.noMcp")}
+        action={
+          <Button size="sm" leadingIcon={<Icons.Plus size={14} />} onClick={() => setAdding(true)}>
+            {t("res.add.mcp")}
+          </Button>
+        }
+      />
+    </div>
+  );
+  const list = (
     <>
       <MasterDetail
         resizeKey="mcp"
@@ -294,6 +291,12 @@ export function McpTab({ projectId, query, scope, adding, setAdding, res, ownOnl
           </p>
         </Dialog>
       )}
+    </>
+  );
+  // Keep the draft mounted while loading replaces the list with the first-server invitation.
+  return (
+    <>
+      {all && !all.length && !projectId ? invitation : list}
       {newServer}
     </>
   );
