@@ -94,6 +94,7 @@ test("native webhook authenticates query or exact wire bytes before admission, n
     assert.deepEqual(await (await post("[ ]")).json(), { state: "duplicate" });
     assert.equal(env.core.store.flows.events(id, 10).length, 2);
   } finally {
+    await env.core.close();
     await env.cleanup();
   }
 });
@@ -138,6 +139,7 @@ test("one address answers a challenge without a run, then waits for the selected
     }
     assert.equal(env.core.store.flows.events(id, 10).length, 1);
   } finally {
+    await env.core.close();
     await env.cleanup();
   }
 });
@@ -164,6 +166,7 @@ test("immediate reply accepts native POST without awaiting later work", async ()
     assert.equal(res.status, 200);
     assert.equal(await res.text(), "EVENT_RECEIVED");
   } finally {
+    await env.core.close();
     await env.cleanup();
   }
 });
