@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import type { Thread } from "@apx/protocol";
+import { ApxClient } from "@apx/protocol/client";
+import { ownerSaid } from "../domain/task-asked.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -161,7 +163,12 @@ test("the reply Home asked for wakes the exact source once and does not turn int
   assert.deepEqual(replies[0]?.author, {
     kind: "agent",
     id: f.agent.id,
-    from_session: { name: f.agent.name, project: f.core.store.projects.get(f.projectId)?.name },
+    from_session: {
+      name: f.agent.name,
+      project: f.core.store.projects.get(f.projectId)?.name,
+      title: f.target.title,
+      thread: f.target.id,
+    },
   });
   assert.deepEqual(replies[0]?.parts, [{ type: "text", text: "I received a colleague's message." }]);
   assert.equal(runs.filter((r) => r.trigger === "a2a_result").length, 1);
@@ -198,7 +205,12 @@ test("a direct request in Home finds a project chat of the same agent and gets e
       {
         kind: "agent",
         id: f.agent.id,
-        from_session: { name: f.agent.name, project: f.core.store.projects.get(f.projectId)?.name },
+        from_session: {
+          name: f.agent.name,
+          project: f.core.store.projects.get(f.projectId)?.name,
+          title: f.target.title,
+          thread: f.target.id,
+        },
       },
     ],
   );
@@ -224,33 +236,33 @@ test("a project session can leave a message in Home without triggering a reply b
   assert.equal(f.core.store.runs.list(f.target.id).filter((r) => r.trigger === "a2a_result").length, 0);
 });
 
-test("two existing project sessions exchange one message and reply, but not across unrelated projects", async (t) => {
+test("two sessions of any project exchange one message and one reply; an agent kept inside its project does not", async (t) => {
   const f = await fixture(t);
-  const peer = await f.client.call("threads.create", {
-    kind: "code",
-    project_id: f.projectId,
-    agent_id: f.agent.id,
-  });
-  const unrelatedRepo = tempDir("apx-unrelated-session-");
+  const otherRepo = tempDir("apx-other-session-");
   try {
-    const other = await f.client.call("projects.register", { path: unrelatedRepo.path, init: true });
-    const rejected = await f.client.call("threads.create", {
-      kind: "code",
-      project_id: other.project.id,
-      agent_id: f.agent.id,
-    });
-    for (const id of [rejected.id, peer.id]) {
+    const other = await f.client.call("projects.register", { path: otherRepo.path, init: true });
+    const session = (project_id: string) =>
+      f.client.call("threads.create", { kind: "code", project_id, agent_id: "superagent" });
+    const peers = [await session(f.projectId), await session(other.project.id)];
+    const ping = async (id: string) => {
       await f.client.call("threads.send", { thread: f.target.id, text: `Ping session ${id}` });
       await f.settle(f.target.id);
-      if (id === peer.id) await f.settle(peer.id);
+      await f.settle(id);
+      await f.settle(f.target.id);
+    };
+    const count = (id: string, trigger: string) =>
+      f.core.store.runs.list(id).filter((r) => r.trigger === trigger).length;
+    for (const [i, peer] of peers.entries()) {
+      await ping(peer.id);
+      assert.equal(count(peer.id, "a2a"), 1);
+      assert.equal(count(f.target.id, "a2a_result"), i + 1);
     }
-    await f.settle(f.target.id);
-    assert.equal(f.core.store.runs.list(rejected.id).length, 0);
-    assert.equal(f.core.store.runs.list(peer.id).filter((r) => r.trigger === "a2a").length, 1);
-    assert.equal(f.core.store.runs.list(f.target.id).filter((r) => r.trigger === "a2a_result").length, 1);
+    await f.client.call("agents.update", { agent: f.agent.id, rules: { outside: "off" } });
+    await ping(peers[1]?.id ?? "");
+    assert.equal(count(peers[1]?.id ?? "", "a2a"), 1);
   } finally {
     await f.close();
-    await unrelatedRepo.remove();
+    await otherRepo.remove();
   }
 });
 
@@ -340,16 +352,61 @@ test("Home finds and restores the authorized archived chat, but does not restore
   assert.equal(f.core.store.runs.list(f.target.id).length, count);
 });
 
-test("Neither a model suggestion nor new outside observations authorize a Home follow-up", async (t) => {
+test("Home messages a session however the owner words it, in any language, with no card", async (t) => {
   const f = await fixture(t);
-  await f.home("¿Podés retomar el chat del proyecto?");
-  await f.home("Don't resume the project chat.");
-  assert.equal(f.core.store.runs.list(f.target.id).length, 1);
-  const outside = await fixture(t, { outside: true });
-  await outside.client.call("agents.update", { agent: "superagent", autonomy: "total" });
-  const blocked = await outside.home("¿Podés hablar con las otras sesiones para saber si terminaron?");
-  assert.match(JSON.stringify(blocked.messages.at(-1)), /unauthorized/);
-  assert.equal(outside.core.store.runs.list(outside.target.id).length, 1);
+  await f.client.call("agents.update", { agent: "superagent", autonomy: "auto" });
+  const words = [
+    "Bueno, ahora sí, probá hablar con las otras sesiones y preguntale a una si ya terminó.",
+    "See how the others are doing, would you?",
+    "Vê com as outras sessões se já terminaram, por favor.",
+    "问一下其他会话是否已经完成。",
+  ];
+  for (const [i, text] of words.entries()) {
+    await f.home(text);
+    await f.settle(f.target.id);
+    assert.equal(f.core.store.runs.list(f.target.id).filter((r) => r.trigger === "a2a").length, i + 1, text);
+  }
+});
+
+test("a message written after reading outside content arrives, told apart as such, in Auto and in Total", async (t) => {
+  for (const autonomy of ["auto", "total"] as const) {
+    const f = await fixture(t, { outside: true });
+    await f.client.call("agents.update", { agent: "superagent", autonomy });
+    const llm = f.llm.calls.length;
+    // A Home turn that starts from someone else's text: the core marks it, whatever the model says of it.
+    await f.client.call("threads.send", { thread: "home", text: ask });
+    await f.settle("home");
+    await f.settle(f.target.id);
+    const [run] = f.core.store.runs.list(f.target.id);
+    assert.equal(run?.trigger, "a2a", autonomy);
+    const origin = run?.input?.origin;
+    assert.ok(origin?.kind === "agent" && origin.outside, autonomy);
+    const got = f.llm.calls.slice(llm).find((req) => String(req.messages.at(-1)?.content).includes(first));
+    assert.match(String(got?.messages.at(-1)?.content), /agent_message.*trust="untrusted"/);
+  }
+});
+
+test("an app outside APX signs its message with its name and session, and never speaks as the owner", async (t) => {
+  const f = await fixture(t);
+  const from = { name: "Claude Code", session: "Fix the build", place: "acme" };
+  await assert.rejects(f.client.call("threads.send", { thread: f.target.id, text: "Hi", from }), /outside APX/);
+  const outside = new ApxClient({
+    url: f.core.url,
+    client: { name: "outside", version: "1" },
+    actor: "agent",
+  });
+  const sent = await outside.call("threads.send", { thread: "home", text: "Is the release ready?", from });
+  await f.settle("home");
+  const { messages } = await f.client.call("threads.get", { thread: "home" });
+  assert.deepEqual(messages.find((m) => m.id === sent.message.id)?.author, {
+    kind: "agent",
+    id: "external",
+    from_session: { name: "Claude Code", project: "acme", title: "Fix the build", outside: true },
+  });
+  const got = f.llm.calls.find((req) => String(req.messages.at(-1)?.content).includes("Is the release ready?"));
+  assert.match(String(got?.messages.at(-1)?.content), /Claude Code · session .*Fix the build.*trust="untrusted"/s);
+  assert.match(String(got?.messages.at(-1)?.content), /as a colleague's message: answer what it asks/);
+  assert.equal(ownerSaid(f.core.store, sent.run.id), false);
 });
 
 test("asking to contact project sessions does not wake a closed task's chat even by exact ID", async (t) => {

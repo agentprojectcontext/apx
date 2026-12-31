@@ -122,6 +122,7 @@ settings ~/.apx/v2/core.env (none yet)`}</Terminal>
 | `apx chat "<text>"` | Hablale a Home (la secretaria) y mirá la respuesta mientras se arma: pasos de herramientas, subhilos, widgets, preguntas. |
 | `apx chat "<text>" --agent <id>` | Hablale a un agente, en su última conversación con vos (`--new` arranca otra). |
 | `apx chat "<text>" --thread <id>` | Escribí en un hilo puntual. |
+| `apx message "<text>"` | Desde Claude Code, Codex u otro agente de afuera de APX: escribe a Home con su propio nombre, no con el tuyo, y muestra la respuesta. `--thread <id>` o `--agent <id>` elige otro chat, `--session "<nombre>"` dice qué sesión escribe, `--from <app>` nombra una app que APX no reconoce, `--timeout <s>` espera más de 5 minutos, `--detach` no espera. |
 | `apx chat "<text>" --code` | Un hilo de código en el proyecto registrado que contiene la carpeta actual (`--cwd <folder>` para otra, `--write ask`, `auto` o `read-only`, `--agent <id>`). |
 | `apx threads [list]` | Los hilos con su estado y tipo. |
 | `apx threads get <thread>` | Los últimos 20 mensajes de un hilo. |

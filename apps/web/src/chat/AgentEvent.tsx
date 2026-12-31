@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { blobOf } from "../data/identity.ts";
 import { useT } from "../i18n/index.ts";
 import { go, nav } from "../shell/nav.ts";
-import { responseOf } from "./agentEvent.ts";
+import { responseOf, senderPlace } from "./agentEvent.ts";
 import { failedLine, responseStatus } from "./responseStatus.ts";
 import { useUnfolded } from "./unfolded.ts";
 
@@ -43,16 +43,31 @@ export function AgentEvent({
       </div>
     );
   if (response) return <AnswerCard message={message} agent={agent} asker={asker} />;
+  const place = senderPlace(message);
+  const from = fromHome ? "home" : fromSession?.thread;
   return (
     <details className="transcript__agent-event" open>
       <summary>
         <Icons.ChevronRight size={14} />
         <Icons.Bot size={14} />
-        <span>
-          {fromSession
-            ? t("chat.agentFromProject", { name, project: fromSession.project })
-            : t(fromHome ? "chat.agentFromHome" : "chat.agentMessage", { name })}
-        </span>
+        <span>{t(place === undefined ? "chat.agentMessage" : "chat.agentReceived", { name })}</span>
+        {place &&
+          (from ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="transcript__event-place"
+              aria-label={t("chat.openSender", { title: place })}
+              onClick={(e) => {
+                e.preventDefault();
+                go.thread(from);
+              }}
+            >
+              {place}
+            </Button>
+          ) : (
+            <span className="transcript__event-place">{place}</span>
+          ))}
       </summary>
       <div className="transcript__event-body">{children}</div>
     </details>

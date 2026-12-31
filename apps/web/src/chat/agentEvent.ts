@@ -15,6 +15,17 @@ export function isAgentEvent(thread: Thread, message: Message): boolean {
   );
 }
 
+/**
+ * Where a message between sessions came from, in the owner's words: Home, or its chat's name and project. Undefined for
+ * any other message.
+ */
+export function senderPlace(message: Message): string | undefined {
+  if (message.author.kind !== "agent") return undefined;
+  const { from_home: home, from_session: session } = message.author;
+  if (home) return "Home";
+  return session && [session.title, session.project].filter(Boolean).join(" · ");
+}
+
 export function responseOf(message: Message) {
   return message.parts.flatMap((p) => (p.type === "text" && p.response ? [p.response] : []))[0];
 }

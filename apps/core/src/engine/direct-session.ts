@@ -22,6 +22,8 @@ const DEVICES = [
   "browser_click",
   "browser_type",
 ];
+/** Messages between the owner's sessions, only in a chat of the owner's own (DECISIONS.md#d-362). */
+const PEERS = new Set(["list_sessions", "continue_session"]);
 /** Notes shared with the owner's other agents. */
 const MEMORY = ["remember", "recall"];
 
@@ -48,11 +50,8 @@ export function directTools(
   const offered = DIRECT_TOOLS[harness];
   if (!offered) return undefined;
   const plan = harness === "claude" ? undefined : allowed.find((t) => t.name === "plan");
-  const connects = harness === "claude" && peer;
   return {
-    tools: allowed.filter(
-      (t) => offered.has(t.name) || (connects && (t.name === "list_sessions" || t.name === "continue_session")),
-    ),
+    tools: allowed.filter((t) => offered.has(t.name) || (peer && PEERS.has(t.name))),
     ...(plan ? { mirror: plan } : {}),
   };
 }
@@ -69,7 +68,7 @@ export function directPrompt(store: Store, projectId: string | null | undefined)
     `You are running inside APX, the owner's local assistant app${name ? `; the owner is ${name}` : ""}. They talk to you directly in this chat: work as you always do, with your own tools.`,
     project ? `This chat is in their project ${project.name}.` : "",
     `Answer in ${languageName(owner.language)} unless they write in another.`,
-    "APX's tools (apx) are only for what yours cannot do: reach the owner when they are not watching this chat, their channels and devices, notes shared with their other agents.",
+    "APX's tools (apx) are only for what yours cannot do: reach the owner when they are not watching this chat, their channels and devices, their other sessions and agents, and the notes they share.",
   ]
     .filter(Boolean)
     .join("\n");

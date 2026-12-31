@@ -1,19 +1,17 @@
 import type { Thread } from "@apx/protocol";
 import { engineLabel } from "../harness/labels.ts";
 import type { AgentRecord } from "./agents.ts";
-import { asksToContinueSession } from "./owner-intent.ts";
 import { HOME_THREAD_ID } from "./seed.ts";
 import type { Store } from "./store.ts";
 
 export const canFollowUpFromHome = (agent: AgentRecord, thread: string): boolean =>
   agent.kind === "secretary" && thread === HOME_THREAD_ID;
 
-/** An owner's individual project chat, not a delegated worker or a channel's conversation. */
-export function projectSession(store: Store, thread: Thread): boolean {
+/** An owner's individual chat, in a project or in none: not a delegated worker, a channel's or a task's conversation. */
+export function openSession(store: Store, thread: Thread): boolean {
   const ctx = store.threads.context(thread.id);
   return Boolean(
-    thread.project_id &&
-      !thread.parent_id &&
+    !thread.parent_id &&
       !thread.channel &&
       thread.owner_writes !== false &&
       ["code", "agent", "loose"].includes(thread.kind) &&
@@ -27,14 +25,16 @@ export function projectSession(store: Store, thread: Thread): boolean {
   );
 }
 
+/**
+ * Whether an agent in `source` may message `target`: Home and any of the owner's sessions, in any project
+ * (DECISIONS.md#d-362). An agent the owner keeps from acting outside stays in its project.
+ */
 export function sessionPeer(store: Store, source: Thread, target: Thread): boolean {
   if (source.id === target.id) return false;
-  if (source.id === HOME_THREAD_ID) return projectSession(store, target);
-  return (
-    projectSession(store, source) &&
-    ((target.id === HOME_THREAD_ID && store.agents.get(source.agent_ids[0] ?? "")?.rules?.outside !== "off") ||
-      (source.project_id === target.project_id && projectSession(store, target)))
-  );
+  const reaches = (thread: Thread) => thread.id === HOME_THREAD_ID || openSession(store, thread);
+  if (!reaches(source) || !reaches(target)) return false;
+  if (source.id === HOME_THREAD_ID || (source.project_id && source.project_id === target.project_id)) return true;
+  return store.agents.get(source.agent_ids[0] ?? "")?.rules?.outside !== "off";
 }
 
 export function sessionSender(store: Store, source: Thread, agent: AgentRecord) {
@@ -46,19 +46,16 @@ export function sessionSender(store: Store, source: Thread, agent: AgentRecord) 
       id: agent.id,
       ...(source.id === HOME_THREAD_ID
         ? { from_home: { name } }
-        : { from_session: { name, project: store.projects.get(source.project_id ?? "")?.name ?? source.title } }),
+        : {
+            from_session: {
+              name,
+              project: store.projects.get(source.project_id ?? "")?.name ?? "",
+              title: source.title,
+              thread: source.id,
+            },
+          }),
     },
   };
-}
-
-/** The words for a named recipient don't authorize sending to another kind of session. */
-export function asksSessionPeer(store: Store, text: string, target?: Thread): boolean {
-  if (!target || target.id === HOME_THREAD_ID) {
-    const home = target ?? store.threads.get(HOME_THREAD_ID);
-    const homeName = store.agents.get(home?.agent_ids[0] ?? "")?.name;
-    return asksToContinueSession(text, { homeName });
-  }
-  return asksToContinueSession(text, target.engine === "claude" ? { claude: true } : undefined);
 }
 
 export function sessionStopped(store: Store, thread: Thread): boolean {

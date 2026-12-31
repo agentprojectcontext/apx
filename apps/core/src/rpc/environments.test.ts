@@ -35,6 +35,8 @@ function fakeLifecycle(state = { running: true }, modes: string[] = []) {
 
 /** The core's own tools a chat on the computer keeps beside the guest's (DECISIONS.md#d-154). */
 const KEPT = [
+  // Any chat of the owner's may message another of their sessions (DECISIONS.md#d-362).
+  "continue_session",
   "delegate",
   "forget",
   "list_agents",

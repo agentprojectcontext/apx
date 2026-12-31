@@ -216,58 +216,6 @@ export function asksSeparateWork(words: string[], otherAgents: string[]): boolea
   return false;
 }
 
-// A request to contact existing sessions, not a question about what APX can do.
-const SESSION = "(?:chats?|sesion(?:es)?|hilos?|sessions?|threads?)(?![\\w-]| (?:list|manager|token|cookie|id)\\b)";
-const RECIPIENT = `(?:(?:el|la|los|las|ese|esa|esos|esas|tus|the|this|that|these|those|your|all) )?(?:(?:otras?|otros?|activas?|activos?|existentes?|other|existing|active|project) )?${SESSION}`;
-const CONTINUE = "(?:retoma|reanuda|continua|segui|desarchiva|continue|resume|unarchive)~?(?: (?:con|with))?";
-const ASK_SESSION = "(?:(?:consulta(?:r)?|pregunta(?:r)?)(?:le|les)?~? a|ask)";
-const CONTACT = any(
-  ASK_SESSION,
-  "(?:habla|hablar|conversa|conversar)~? con",
-  "(?:escribi(?:r)?|avisa(?:r)?)(?:le|les)?~? (?:a|al)",
-  "(?:manda|mandar|envia|enviar|deja|dejar)~?(?: (?:un|una|el|la|este|esta)(?: \\S+){1,4}?)? (?:a|al|en)",
-  "(?:talk|speak|reach out|write) to|contact|message|send (?:a|the|this)(?: \\S+){1,4}? to",
-);
-const PURPOSE = "(?:para|sobre|y (?:hacer|preguntar|consultar)|for|to|about|and (?:ask|find out|check|get|have))";
-const TOPIC = "(?:si|que|cual(?:es)?|como|cuand[oa]|donde|quien|whether|if|what|when|where|which|who|how|why)";
-const namedRecipient = (peer: string) => `(?:${peer})(?=$| (?:${TOPIC}|para|sobre|y|for|to|about|that|and) )`;
-const sessionPatterns = (recipient: string) => ({
-  order: new RegExp(`^(?:${CONTINUE}|${CONTACT}) ${recipient}`, "u"),
-  request: new RegExp(
-    `^(?:podes|puedes|podrias|can you|could you|would you) (?:${ASK_SESSION} ${recipient}(?: \\S+){0,6}? ${TOPIC}|(?:${CONTACT}|${CONTINUE}|retomar|continuar|reanudar) ${recipient}(?: \\S+){0,6}? ${PURPOSE})(?= \\S)`,
-    "u",
-  ),
-});
-const DEFAULT_SESSION = sessionPatterns(RECIPIENT);
-const CLAUDE_SESSION = sessionPatterns(any(RECIPIENT, namedRecipient("claude(?: code)?")));
-const SESSION_LEAD =
-  /^(?:genial|perfecto|dale|bueno|ok(?:ay)?|great|perfect|yes|cuando puedas|when you can)(?: (?:hacer|do) a2a)?(?: |$)/u;
-const SESSION_VETO =
-  /(?:^|\b(?:y|and) )(?:(?:pero|but) )?(?:mejor |todavia |por ahora |not yet |please )?(?:(?:no|not|not yet)$|(?:no|never|do not|don't) (?:(?:le|les|lo|la|los|las|yet) )*(?:hagas|hables|escribas|contactes|preguntes|consultes|mandes|envies|avises|retomes|reanudes|continues|do (?:it|that)|talk|speak|contact|message|ask|send|write|resume|continue)\b)/u;
-const SESSION_UNCERTAIN =
-  /\b(?:(?:solo|solamente|unicamente) si|only if|unless|o (?:(?:todavia |aun )?no se puede|solo|solamente|es algo que no se puede)|or (?:only|can you not|is it possible|is that not possible))\b/u;
-
-export function asksToContinueSession(
-  text: string,
-  peer?: { claude: true } | { homeName: string | undefined },
-): boolean {
-  const { order, request } = !peer
-    ? DEFAULT_SESSION
-    : "claude" in peer
-      ? CLAUDE_SESSION
-      : sessionPatterns(any(RECIPIENT, namedRecipient(any("home", escaped(plain(peer.homeName ?? "Home"))))));
-  if (/^\s*[>?]/u.test(text) || /(?:^|\n)(?: {4}|\t|[ \t]*(?:>|```|~~~))/u.test(text)) return false;
-  const said = text.replace(QUOTED, " … ");
-  const clauses = clausesOf(said);
-  const words = clauses.join(" ");
-  if (SESSION_UNCERTAIN.test(words) || clauses.some((c) => SESSION_VETO.test(c))) return false;
-  for (let clause of clauses) {
-    while (SESSION_LEAD.test(clause)) clause = clause.replace(SESSION_LEAD, "");
-    if (clause) return (!said.includes("¿") && unnegated(clause, order)) || unnegated(clause, request);
-  }
-  return false;
-}
-
 // --- Stopping a task and letting it go on ----------------------------------------------------------------------------
 
 export type HoldAsk = "go_on" | "stop";
