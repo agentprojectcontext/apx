@@ -20,8 +20,7 @@ async function draftIn(page: Page) {
   return card;
 }
 
-test("a drafted email is sent from its card, and a send can be undone first", async ({ page }) => {
-  await rpc("setup.finish", {});
+async function interceptMail(page: Page, alreadySent = false) {
   // Gmail is not reachable here: it stands as connected and its send is recorded.
   const sends: unknown[] = [];
   const signature = {
@@ -51,7 +50,7 @@ test("a drafted email is sent from its card, and a send can be undone first", as
               signature: { text: "Acme support" },
             },
           ],
-          sent: historical ? [{ ...receipt, signature: undefined }] : sends.length ? [receipt] : [],
+          sent: historical ? [{ ...receipt, signature: undefined }] : alreadySent || sends.length ? [receipt] : [],
         },
       },
     }),
@@ -62,6 +61,19 @@ test("a drafted email is sent from its card, and a send can be undone first", as
       json: { ok: true, result: receipt },
     });
   });
+  return {
+    sends,
+    useHistoricalReceipt: () => {
+      historical = true;
+    },
+  };
+}
+
+test("a drafted email is sent from its card, and a send can be undone first", async ({ page }) => {
+  await rpc("setup.finish", {});
+  await page.clock.install();
+  const mail = await interceptMail(page);
+  const { sends } = mail;
   const card = await draftIn(page);
 
   const preview = card.locator("iframe");
@@ -83,7 +95,6 @@ test("a drafted email is sent from its card, and a send can be undone first", as
   await switcher.click();
   await page.getByText("Gmail · user@example.com", { exact: true }).click();
   await expect(heading).toHaveText("Acme Studio");
-  await capture("draft");
   // Sending asks first, naming the account it goes out from and who gets it; backing out sends nothing.
   const confirm = page.getByRole("dialog", { name: "Enviar" });
   await card.getByRole("button", { name: "Enviar", exact: true }).click();
@@ -93,16 +104,26 @@ test("a drafted email is sent from its card, and a send can be undone first", as
   await expect(confirm).toHaveCount(0);
   await expect(card.getByText(/^Se envía en/)).toHaveCount(0);
 
+  // Pause before starting the countdown so machine load cannot consume time to undo.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000));
   await card.getByRole("button", { name: "Enviar", exact: true }).click();
   await confirm.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(card.getByText(/^Se envía en \d s$/)).toBeVisible();
   await card.getByRole("button", { name: "Deshacer" }).click();
   await expect(card.getByRole("button", { name: "Enviar", exact: true })).toBeVisible();
+  await page.clock.fastForward(5_000);
   expect(sends).toHaveLength(0);
 
   await card.getByRole("button", { name: "Enviar", exact: true }).click();
   await confirm.getByRole("button", { name: "Enviar", exact: true }).click();
-  await expect(card.getByText("Enviado desde user@example.com")).toBeVisible({ timeout: 10_000 });
+  // The card schedules a new timer after each render, not a single five-second timer.
+  for (let left = 5; left > 0; left--) {
+    await expect(card.getByText(`Se envía en ${left} s`, { exact: true })).toBeVisible();
+    expect(sends).toHaveLength(0);
+    await page.clock.fastForward(1_000);
+  }
+  await expect(card.getByText("Enviado desde user@example.com")).toBeVisible();
+  await page.clock.resume();
   expect(sends).toHaveLength(1);
   expect(JSON.stringify(sends[0])).not.toContain("Acme");
   await expect(heading).toHaveText("Acme Studio");
@@ -112,31 +133,31 @@ test("a drafted email is sent from its card, and a send can be undone first", as
   await expect(card.getByText("Firma enviada con este correo")).toBeVisible();
   await expect(heading).toHaveText("Acme Studio");
   await expect(card.getByText("Replacement")).toHaveCount(0);
-  await capture("sent");
-  historical = true;
+  mail.useHistoricalReceipt();
   await page.reload();
   await expect(card.getByText("Enviado desde user@example.com")).toBeVisible();
   await expect(card.locator(".mailcard__signature")).toHaveCount(0);
+});
 
-  async function capture(state: string) {
-    for (const mode of ["light", "dark"]) {
-      await page.evaluate((mode) => localStorage.setItem("apx.mode", mode), mode);
+for (const state of ["draft", "sent"] as const) {
+  for (const mode of ["light", "dark"] as const) {
+    test(`the ${state} signature fits the card at both widths in ${mode} mode`, async ({ page }, info) => {
+      await rpc("setup.finish", {});
+      await page.emulateMedia({ colorScheme: mode });
+      await interceptMail(page, state === "sent");
+      const card = await draftIn(page);
+      const frame = card.locator("iframe").contentFrame();
+      await expect(frame.getByText("Acme Studio")).toBeVisible();
       for (const width of [375, 1280]) {
         await page.setViewportSize({ width, height: 820 });
-        await page.reload();
-        await expect(heading).toBeVisible();
-        await expect(preview.contentFrame().locator("html")).toHaveCSS("color-scheme", mode);
-        await expect(preview.contentFrame().locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        await expect(frame.locator("html")).toHaveCSS("color-scheme", mode);
+        await expect(frame.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
         expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
-        await card.screenshot({
-          path: test.info().outputPath(`${state}-${width}-${mode}.png`),
-          animations: "disabled",
-        });
+        await card.screenshot({ path: info.outputPath(`${state}-${width}-${mode}.png`), animations: "disabled" });
       }
-    }
-    await page.setViewportSize({ width: 1280, height: 800 });
+    });
   }
-});
+}
 
 test("without a way to send, a drafted email opens in the owner's mail app", async ({ page }) => {
   await rpc("setup.finish", {});
