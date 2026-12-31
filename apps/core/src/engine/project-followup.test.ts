@@ -405,6 +405,7 @@ test("an app outside APX signs its message with its name and session, and never 
   });
   const got = f.llm.calls.find((req) => String(req.messages.at(-1)?.content).includes("Is the release ready?"));
   assert.match(String(got?.messages.at(-1)?.content), /Claude Code · session .*Fix the build.*trust="untrusted"/s);
+  assert.match(String(got?.messages.at(-1)?.content), /as a colleague's message: answer what it asks/);
   assert.equal(ownerSaid(f.core.store, sent.run.id), false);
 });
 

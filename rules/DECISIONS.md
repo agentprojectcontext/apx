@@ -9373,8 +9373,10 @@ always in its context. The owner asked that any agent message any session and th
   agents cannot keep a conversation going. One message per chat and turn.
 - **Who and from where.** The author carries the sender's name, its chat's name and project, and the way into it.
 - **Apps outside APX** (Claude Code or Codex in a terminal or their own app) write with `apx message`, which connects as
-  an agent client and signs with `threads.send` `from`. The words arrive as an outside app's, never the owner's. The
-  answer is printed there. APX cannot start a conversation with a session that runs outside it.
+  an agent client and signs with `threads.send` `from`. The words are never the owner's and stay marked as outside
+  content, so strong actions still ask; but the agent answers them as a colleague's, since the owner runs that session
+  on this computer. An app with a key of its own (`client:`) stays an outside app's request. The answer is printed
+  there. APX cannot start a conversation with a session that runs outside it.
 
 Rejected: more phrases, or a model that classifies the request (a second guess at what the agent already understood);
 a card per message (the owner would carry the conversation themselves).
