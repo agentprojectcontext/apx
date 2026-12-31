@@ -566,6 +566,7 @@ export const en = {
   "inbox.offline.body": "Chats show up when the core is back.",
   "inbox.noResults": "No results",
   "inbox.empty": "No chats yet",
+  "inbox.account.empty": "No messages in this channel yet",
   "inbox.noMatch": "Nothing matches “{query}”.",
   "inbox.emptyBody": "Write to an agent to get started.",
   "inbox.groupRunning": "· {n} running",
