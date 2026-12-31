@@ -7900,12 +7900,17 @@ because the owner wanted their memory, model and face; all three are kept below,
 
 **Work apart, outside Home**
 
+- **A request for a card is not a request to start** (2026-12-30). In the owner's Home, project or loose chat,
+  `start_session` with `propose: true` shows the session card in that chat, even with a saved automatic start. It
+  opens no thread, creates no task and never sends the work to another chat before the owner accepts. Repeating the
+  same proposal reuses its open card. `task_create` with `propose: true` remains the task equivalent.
+
 - **Offered unless asked** (`offerFirst` in `domain/separate-work.ts`). In a turn carrying on the owner's order,
   the super-agent's `delegate`, `start_session` and `workflow` do not start when the owner's words in that order
   (their message and up to two before it, what they said mid-turn, or their answer) neither ask for work apart
   ("delegalo", "en paralelo", "abrí una tarea", "una sesión aparte", "hand it over", "open a new session"…) nor give
-  it to another of their agents ("que lo haga Vera", "ask Vera", "@vera"). The tool answers how to offer it: `task_create` with
-  `propose: true` and the agent as assignee, whose card ([D-315](#d-315)) starts it on Accept. A `task_create` with
+  it to another of their agents ("que lo haga Vera", "ask Vera", "@vera"). The tool explains how to offer a session or a task
+  with `propose: true` as above, whose card ([D-315](#d-315)) starts it on Accept. A `task_create` with
   an assignee and no later start in such a turn is a proposal on its own. Asking an agent again whose session is
   open in the chat goes on, and so does a resumed workflow. Routines, Flows, checks and tasks the super-agent was
   given keep their way, and so do other agents: a project's lead hands work to its team.

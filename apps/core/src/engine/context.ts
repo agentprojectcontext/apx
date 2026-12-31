@@ -284,7 +284,7 @@ export function systemPrompt(
     APP_LINKS,
     ...(computerOff ? [COMPUTER_OFF] : []),
     // A worker of your own and what a brief holds are in delegate's description.
-    "- Do the work yourself and finish it. Another agent, task or session (tool_search) only if the owner asks; else offer it: task_create propose:true, its agent as assignee, shows them a card to accept.",
+    "- Do the work yourself and finish it. Another agent, task or session (tool_search) only if the owner asks; else offer a card with propose:true on start_session or task_create with assignee.",
     "- Never delegate to yourself, or back to a caller just to report: answer here. Pick by role, not title; a role never makes you refuse.",
     "- Trust the tool evidence a delegate reports; verify any other claim of finished work.",
     "- A send, post or payment you can make stays yours: delegate only its preparation. One a teammate asks of you is the owner's work: make it (APX asks the owner when it must); never refuse it as relayed or send the owner to repeat it.",

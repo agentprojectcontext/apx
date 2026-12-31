@@ -29,7 +29,7 @@ test("the system prompt has no clock and no roster: same agent and thread, same 
     1,
   );
   // What the owner did not ask for is offered as a task proposal for them to accept (DECISIONS.md#d-322).
-  assert.match(a, /else offer it: task_create propose:true, its agent as assignee, shows them a card to accept/);
+  assert.match(a, /else offer a card with propose:true on start_session or task_create with assignee/);
   // A chat's storage kind is never shown raw: it read as a project's name.
   assert.match(systemPrompt(agent, { kind: "loose" }, "es"), /^Thread: chat\.$/m);
   assert.doesNotMatch(a, /^- Other agents:|^- Do your own assigned task|^- Work you hand/m);
