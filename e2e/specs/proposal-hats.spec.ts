@@ -92,6 +92,19 @@ for (const width of [1280, 390]) {
           .toBe(true);
         expect(h.store.threads.context(thread).hat).toBeUndefined();
       }
+      const projectChat = await h.chat();
+      for (const title of ["Un saludo", "Dos nombres"]) {
+        h.llm.next = {
+          name: "start_session",
+          args: { propose: true, agent: "writer", title, task: `Solo texto: ${title}` },
+        };
+        await h.send(projectChat, title);
+      }
+      await page.goto(`${h.env.core.url}/#thread=${projectChat}`);
+      const proposals = page.locator(".workoffer");
+      await expect(proposals.locator(".workoffer__kind")).toHaveText(["Sesión propuesta", "Sesión propuesta"]);
+      await expect(proposals.getByRole("button", { name: "Nueva sesión", exact: true })).toHaveCount(2);
+      await page.screenshot({ path: info.outputPath(`project-sessions-${width}.png`) });
       h.llm.next = {
         name: "start_session",
         args: {
