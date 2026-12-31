@@ -340,10 +340,14 @@ export function externalSessionTools(store: Store): Tool[] {
           return home
             ? `refused: no session "${a.session}". Use list_sessions with the project to find existing chats, including archived ones. If no chat can be recovered, use start_session once if the owner asked for a replacement.`
             : `refused: no session "${a.session}" (see list_sessions with project)`;
-        if (!local && !sessionPeer(store, ctx.thread, sub))
+        if (!local && !sessionPeer(store, ctx.thread, sub)) {
+          const task = store.tasks.byThread(sub.id)?.id ?? sub.task_id;
+          if (task)
+            return `refused: this chat can't be continued: it belongs to task ${task}. Read where it stands with task_get.`;
           return home
             ? "refused: this chat can't be continued from Home. Do not open a replacement to bypass that boundary."
             : "refused: this chat can't be messaged from here (see list_sessions with project)";
+        }
         if (local && a.reply)
           return "refused: use reply only for a direct session message; this local session already reports to its opener.";
         const gone = movedSession(store, sub);

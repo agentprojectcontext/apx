@@ -412,7 +412,7 @@ test("an app outside APX signs its message with its name and session, and never 
 test("asking to contact project sessions does not wake a closed task's chat even by exact ID", async (t) => {
   const f = await fixture(t, { reply: true, closedTask: true });
   const blocked = await f.home("Preguntales a las otras sesiones si terminaron.");
-  assert.match(JSON.stringify(blocked.messages.at(-1)), /can't be continued/);
+  assert.match(JSON.stringify(blocked.messages.at(-1)), /can't be continued: it belongs to task task_\w+/);
   assert.equal(f.core.store.runs.list(f.target.id).length, 0);
 });
 

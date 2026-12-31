@@ -6,8 +6,9 @@
 }
 .transcript__agent-event > summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 10px 12px;
   cursor: pointer;
   list-style: none;
@@ -17,19 +18,27 @@
 .transcript__agent-event > summary::-webkit-details-marker {
   display: none;
 }
+.transcript__agent-event > summary > svg {
+  flex: none;
+}
 .transcript__agent-event > summary > svg:first-child {
   transition: transform 0.15s;
 }
 .transcript__agent-event[open] > summary > svg:first-child {
   transform: rotate(90deg);
 }
-.transcript__event-place {
-  min-width: 0;
+/* The sender's session: beside the title when it fits, on a line of its own when it does not. */
+.transcript__agent-event .transcript__event-place {
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
   color: var(--apx-fg-muted);
+  font-size: inherit;
   font-weight: 400;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .transcript__event-body {
   padding: 0 12px 12px;
