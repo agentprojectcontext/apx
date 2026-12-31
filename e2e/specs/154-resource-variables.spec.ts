@@ -19,6 +19,25 @@ test("a link to a variable opens Variables with it found and picked", async ({ p
   await expect(page).not.toHaveURL(/variable=/);
 });
 
+test("copy a variable's scoped value without revealing it on the page", async ({ page, context }) => {
+  await rpc("setup.finish", {});
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const name = "NORTHWIND_COPY";
+  const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Northwind clipboard" });
+  await rpc("secrets.set", { name, value: "global-example-value" });
+  await rpc("secrets.set", { name, project: project.id, value: "scoped-example-value" });
+  await open(page, `#view=resources&variable=${name}`);
+  for (const [scope, expected] of [
+    ["Northwind clipboard", "scoped-example-value"],
+    ["Global", "global-example-value"],
+  ] as const) {
+    const row = page.getByRole("row", { name: `${name} ${scope}` });
+    await row.getByRole("button", { name: `Copiar valor de ${name}` }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+    await expect(page.locator("body")).not.toContainText(expected);
+  }
+});
+
 test("a project's variable moves to another project, then to every project, keeping its value", async ({ page }) => {
   await rpc("setup.finish", {});
   // Its own names, so a retry on the same core starts clean.
