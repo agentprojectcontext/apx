@@ -342,16 +342,27 @@ function Reveal({ row }: { row: Row }) {
     }, SHOWN_MS);
     return () => clearTimeout(hide);
   }, [value]);
+  const read = () =>
+    client.call("secrets.reveal", {
+      name: row.name,
+      ...(row.project ? { project: row.project } : {}),
+    });
+  const copy = async () => {
+    try {
+      const current = await read();
+      await navigator.clipboard.writeText(current.value);
+      notify(t("res.valueCopied"));
+    } catch {
+      notify(t("res.copyValueFailed"));
+    }
+  };
   const toggle = async () => {
     if (value !== undefined) {
       setUsername(undefined);
       return setValue(undefined);
     }
     try {
-      const r = await client.call("secrets.reveal", {
-        name: row.name,
-        ...(row.project ? { project: row.project } : {}),
-      });
+      const r = await read();
       setUsername(r.username);
       setValue(r.value);
     } catch (e) {
@@ -369,6 +380,14 @@ function Reveal({ row }: { row: Row }) {
         icon={value !== undefined ? <Icons.EyeOff size={13} /> : <Icons.Eye size={13} />}
         onClick={() => void toggle()}
       />
+      {!row.system && fieldOf(row) !== "login" && fieldOf(row) !== "otp" && (
+        <IconButton
+          size="sm"
+          label={t("res.copyValue", { name: row.name })}
+          icon={<Icons.Copy size={13} />}
+          onClick={() => void copy()}
+        />
+      )}
     </span>
   );
 }
