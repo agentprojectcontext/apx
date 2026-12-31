@@ -17,7 +17,7 @@ const TAGS: Record<string, ComponentType<any>> = {
 };
 
 export const isChannelBrand = (type: string | undefined): type is ChannelBrand =>
-  Boolean(type && type in CHANNEL_MARKS);
+  type !== undefined && Object.hasOwn(CHANNEL_MARKS, type);
 
 /** A chat app's own mark (Telegram, WhatsApp…), as on the web; an unknown app, a chat bubble. */
 export function ChannelMark({ type, size = 16 }: { type: string | undefined; size?: number }) {

@@ -333,6 +333,8 @@ export const en = {
   routinesFailedOne: "1 failed",
   connectedTo: "Paired with {host}",
   nothingHere: "Nothing here yet.",
+  channelNoChats: "No chats in this channel yet",
+  channelShowAllChats: "Show all chats",
   channelsHow: "Connect Telegram, WhatsApp, Discord or Slack from APX on your computer.",
   agent: "Agent",
   filesChanged: "{n} files changed",

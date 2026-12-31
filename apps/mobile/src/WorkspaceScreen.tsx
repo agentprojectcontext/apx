@@ -11,7 +11,7 @@ import { isNewChat, newChatThread } from "./chat/newChat";
 import type { Creds } from "./creds";
 import type { HatForm } from "./hats/hats";
 import { useHats } from "./hats/useHats";
-import { inboxThreads, ofTask, taskTalked } from "./hooks/chatSelectors";
+import { channelName, inboxThreads, ofTask, taskTalked } from "./hooks/chatSelectors";
 import { inboxItems } from "./hooks/inboxItems";
 import { useCallsReady } from "./hooks/useCallsReady";
 import { useConnection } from "./hooks/useConnection";
@@ -67,7 +67,7 @@ import { BottomNav, type NavItem } from "./ui/kit/BottomNav";
 import { MediaClient } from "./ui/media/context";
 import { LinkClient } from "./ui/openLink";
 import { makeStyles, useTheme } from "./ui/theme";
-import { useChatFilter } from "./viewPrefs";
+import { ALL_CHATS, useChatFilter } from "./viewPrefs";
 import { boss, callAgent, useNativeVoice } from "./voice";
 
 /** Kept mounted once opened, so each keeps its scroll and state while another place is shown. */
@@ -78,6 +78,7 @@ const isKept = (place: Place): place is Kept => (KEPT as readonly Place[]).inclu
 /** What opens over a place, with the bar still under it: a chat, an app, a routine, a task, the archived chats. */
 type Page =
   | { kind: "chat"; thread: Thread; focus?: ChatSpot; write?: boolean }
+  | { kind: "channelInbox"; id: string; title: string }
   | { kind: "surface"; surface: Surface }
   | { kind: "archived" }
   | { kind: "deletedTasks" }
@@ -149,6 +150,7 @@ export function WorkspaceScreen({
   const [find, setFind] = useState(0);
   const stack = usePageStack<Page>();
   const [chatFilter, setChatFilter] = useChatFilter();
+  const [chatListKey, setChatListKey] = useState(0);
   const { threads, tasks } = workspace.data;
   const unreadChats = useMemo(
     () =>
@@ -334,8 +336,24 @@ export function WorkspaceScreen({
     clear();
     go(next);
   };
+  const showAllChats = () => {
+    setChatFilter({ ...ALL_CHATS, byChannel: chatFilter.byChannel });
+    setFind(0);
+    setChatListKey((key) => key + 1);
+    goTo("chats");
+  };
   const page = (item: StackPage<Page>) => {
     switch (item.kind) {
+      case "channelInbox":
+        return (
+          <ChatsPage
+            data={workspace.data}
+            open={showChat}
+            refresh={workspace.refresh}
+            menu={setMenu}
+            account={{ id: item.id, title: item.title, back, clear: showAllChats }}
+          />
+        );
       case "surface":
         return <SurfaceView surface={item.surface} client={workspace.client} onBack={back} />;
       case "chat":
@@ -533,6 +551,9 @@ export function WorkspaceScreen({
             id={id}
             data={workspace.data}
             openProject={toChats}
+            openChannel={(channel) =>
+              push({ kind: "channelInbox", id: channel.id, title: channel.label || channelName(channel.type) })
+            }
             chatWith={(agent) => showChat(newChatThread({ agent: agent.id }, t("newChat")))}
             newProject={() => push({ kind: "newProject" })}
           />
@@ -558,6 +579,7 @@ export function WorkspaceScreen({
       case "chats":
         return (
           <ChatsPage
+            key={chatListKey}
             data={workspace.data}
             find={find}
             open={on.showChat}
@@ -612,7 +634,18 @@ export function WorkspaceScreen({
   // biome-ignore lint/correctness/useExhaustiveDependencies: keptPage reads only these and the stable `on` handlers
   const kept = useMemo(
     () => shown.map((id) => ({ id, page: keptPage(id) })),
-    [place, visited, find, workspace.data, inbox, chatFilter, taskActions, tripNow.active, tripNow.waiting],
+    [
+      place,
+      visited,
+      find,
+      workspace.data,
+      inbox,
+      chatFilter,
+      chatListKey,
+      taskActions,
+      tripNow.active,
+      tripNow.waiting,
+    ],
   );
   if (workspace.data.threads.length === 0) {
     if (connection.offline)

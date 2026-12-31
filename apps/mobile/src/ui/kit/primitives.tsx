@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -358,13 +358,21 @@ export function Dot({ color: tint, size = 7, style }: { color?: string; size?: n
 }
 
 /** A rounded square tinted with a tone, holding a row's icon. */
-export function IconTile({ icon, tone = "neutral", size = 34 }: { icon: IconName; tone?: Tone; size?: number }) {
+export function IconTile({
+  icon,
+  tone = "neutral",
+  size = 34,
+}: {
+  icon: IconName | ReactElement;
+  tone?: Tone;
+  size?: number;
+}) {
   const t = useTheme();
   const s = useStyles();
   const c = t.tones[tone];
   return (
     <View style={[s.tile, { width: size, height: size, backgroundColor: c.bg }]}>
-      <Icon name={icon} size={Math.round(size * 0.53)} color={c.fg} />
+      {typeof icon === "string" ? <Icon name={icon} size={Math.round(size * 0.53)} color={c.fg} /> : icon}
     </View>
   );
 }

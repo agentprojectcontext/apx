@@ -7,9 +7,9 @@ import { t } from "../i18n";
 import { NO_FILTER, sortLists } from "../tasks/taskLists";
 import { ChatFilterSheet } from "../ui/ChatFilterSheet";
 import { Icon } from "../ui/Icon";
-import { BottomSheet, EmptyState, Fab, ListRow, Page, PageHead, PillTabs, Spinner, TopBar } from "../ui/kit";
+import { BottomSheet, Button, EmptyState, Fab, ListRow, Page, PageHead, PillTabs, Spinner, TopBar } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
-import { type ChatFilter, filtering } from "../viewPrefs";
+import { ALL_CHATS, type ChatFilter, filtering } from "../viewPrefs";
 import { InboxRow, inboxTitle, ThreadAvatar } from "./InboxRows";
 import { SessionsPage } from "./SessionsPage";
 import { KeptRow } from "./TasksPage";
@@ -30,8 +30,9 @@ export function ChatsPage({
   open,
   create,
   refresh,
-  filter,
+  filter = ALL_CHATS,
   setFilter,
+  account,
   menu,
   openTask,
   openArchived,
@@ -41,11 +42,7 @@ export function ChatsPage({
 }: {
   data: Workspace;
   open: (thread: Thread) => void;
-  create: () => void;
   refresh: () => Promise<void>;
-  /** Whose chats are listed (channels, agents, projects); the filter button changes it. */
-  filter: ChatFilter;
-  setFilter: (next: ChatFilter) => void;
   /** A long press on a chat: its own actions. */
   menu?: (thread: Thread) => void;
   /** What a task at work opens from the strip on top. */
@@ -61,13 +58,32 @@ export function ChatsPage({
   };
   /** Each new number opens the search in the first list, for whoever asks for it from outside. */
   find?: number;
-}) {
+} & (
+  | {
+      /** Whose chats the main list shows; the filter button changes it. */
+      filter: ChatFilter;
+      setFilter: (next: ChatFilter) => void;
+      create: () => void;
+      account?: never;
+    }
+  | {
+      account: { id: string; title: string; back: () => void; clear: () => void };
+      filter?: never;
+      setFilter?: never;
+      create?: never;
+    }
+)) {
   const theme = useTheme();
   const s = useStyles();
   const [query, setQuery] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [filters, setFilters] = useState(false);
-  const working = useMemo(() => workingNow(data.threads, data.jobs.running), [data.threads, data.jobs.running]);
+  const accountId = account?.id;
+  const scoped = accountId !== undefined;
+  const working = useMemo(
+    () => (scoped ? [] : workingNow(data.threads, data.jobs.running)),
+    [scoped, data.threads, data.jobs.running],
+  );
   const [tab, setTab] = useState<Tab>("chats");
   // Search and filters belong to the lists; Sessions keeps the last list's.
   const [listTab, setListTab] = useState<ListTab>("chats");
@@ -85,8 +101,15 @@ export function ChatsPage({
   /** The tab whose options a long press opened. */
   const [held, setHeld] = useState<ListTab>();
   const tree = useMemo(
-    () => inboxTree(data.threads, { ...filter, routines: true, tasks: false }, data.tasks),
-    [data.threads, data.tasks, filter],
+    () =>
+      inboxTree(
+        data.threads,
+        scoped
+          ? { accountId, byChannel: false, routines: false, tasks: false }
+          : { ...filter, routines: true, tasks: false },
+        data.tasks,
+      ),
+    [data.threads, data.tasks, filter, scoped, accountId],
   );
   const rows = useMemo(() => {
     const shown = tree.filter((node) => tabOf(node) === listTab);
@@ -125,44 +148,56 @@ export function ChatsPage({
   return (
     <Page>
       <TopBar
-        title={t("navChats")}
-        {...(!onList
-          ? {}
-          : {
-              search: { value: query, set: setQuery, label: t(SEARCH[listTab]) },
-              actions: [
+        title={account?.title ?? t("navChats")}
+        back={account?.back}
+        search={onList ? { value: query, set: setQuery, label: t(SEARCH[listTab]) } : undefined}
+        actions={
+          onList && !account
+            ? [
                 {
-                  icon: "ListFilter" as const,
+                  icon: "ListFilter",
                   label: t(filtered ? "filterChatsOn" : "filterChats"),
                   dot: filtered,
                   onPress: () => setFilters(true),
                 },
-              ],
-            })}
+              ]
+            : []
+        }
       />
       <PageHead>
-        <PillTabs
-          value={tab}
-          onChange={pick}
-          onLongPress={(which) => {
-            pick(which);
-            if (isList(which)) setHeld(which);
-          }}
-          options={[
-            { value: "chats", label: t(TAB_TITLE.chats), news: news("chats") },
-            { value: "routines", label: t(TAB_TITLE.routines), news: news("routines") },
-            ...(openTask
-              ? [
-                  {
-                    value: "tasks" as const,
-                    label: t("chatsOfTasks"),
-                    news: waiting ? t("tasksWaiting", { n: waiting }) : undefined,
-                  },
-                ]
-              : []),
-            ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
-          ]}
-        />
+        {account ? (
+          <Button
+            label={t("channelShowAllChats")}
+            onPress={account.clear}
+            icon="X"
+            size="sm"
+            variant="ghost"
+            style={s.clearAccount}
+          />
+        ) : (
+          <PillTabs
+            value={tab}
+            onChange={pick}
+            onLongPress={(which) => {
+              pick(which);
+              if (isList(which)) setHeld(which);
+            }}
+            options={[
+              { value: "chats", label: t(TAB_TITLE.chats), news: news("chats") },
+              { value: "routines", label: t(TAB_TITLE.routines), news: news("routines") },
+              ...(openTask
+                ? [
+                    {
+                      value: "tasks" as const,
+                      label: t("chatsOfTasks"),
+                      news: waiting ? t("tasksWaiting", { n: waiting }) : undefined,
+                    },
+                  ]
+                : []),
+              ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
+            ]}
+          />
+        )}
       </PageHead>
       {tab === "tasks" && openTask ? <OpenTasks tasks={tasks} data={data} open={openTask} refresh={refresh} /> : null}
       {tab === "sessions" && sessions ? (
@@ -192,6 +227,8 @@ export function ChatsPage({
           ListEmptyComponent={
             filtered || searching ? (
               <EmptyState title={t("filterNone")} icon="ListFilter" />
+            ) : account ? (
+              <EmptyState title={t("channelNoChats")} icon="MessageCircle" />
             ) : listTab === "routines" ? (
               <EmptyState title={t("emptyRoutineChats")} icon="Clock" />
             ) : (
@@ -233,7 +270,7 @@ export function ChatsPage({
         />
       </View>
       {/* Sessions has its own way to start one. */}
-      {tab === "sessions" ? null : <Fab icon="SquarePen" label={t("newChat")} onPress={create} />}
+      {tab !== "sessions" && create ? <Fab icon="SquarePen" label={t("newChat")} onPress={create} /> : null}
       {held ? (
         <BottomSheet title={t(TAB_TITLE[held])} onClose={() => setHeld(undefined)}>
           {(dismiss) => [
@@ -259,7 +296,7 @@ export function ChatsPage({
           ]}
         </BottomSheet>
       ) : null}
-      {filters ? (
+      {filters && setFilter ? (
         <ChatFilterSheet
           filter={filter}
           agents={listedAgents}
@@ -352,6 +389,7 @@ function WorkChip({ thread, job, data, onPress }: { thread: Thread; job?: Job; d
 }
 
 const useStyles = makeStyles((theme) => ({
+  clearAccount: { alignSelf: "flex-start", marginHorizontal: 12 },
   strip: { gap: 6, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 6 },
   work: {
     height: 36,

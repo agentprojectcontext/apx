@@ -90,6 +90,83 @@ const toChat = async (ui: Awaited<ReturnType<typeof mount>>["ui"]) => {
 };
 const chats = new RegExp(`^${t("navChats")}`);
 
+test("a channel opens only its account's chats and can return or show all chats", async () => {
+  mockStored.set("apx.view.agents", "agent_a");
+  mockStored.set("apx.view.projects", "default");
+  mockStored.set("apx.view.hiddenChannels", "email_a");
+  mockStored.set("apx.view.byChannel", "off");
+  const channels = [
+    { id: "email_a", label: "Acme mail", type: "email", agent_id: "agent_b", enabled: true },
+    { id: "email_b", label: "Northwind mail", type: "email", agent_id: "agent_b", enabled: true },
+    { id: "social", label: "Acme Social", type: "instagram", agent_id: "agent_a", enabled: false },
+  ];
+  const data = inboxFixtures();
+  const conversation = (id: string, title: string, account: string, patch?: Partial<Thread>): Thread => ({
+    id,
+    title,
+    kind: "channel",
+    state: "idle",
+    agent_ids: ["agent_b"],
+    project_id: "project_b",
+    updated_at: "2026-10-19T10:00:00Z",
+    preview: "",
+    unread: 0,
+    channel: { id: account, conversation: id },
+    ...patch,
+  });
+  Object.assign(net.responses, {
+    "channels.list": { channels },
+    "threads.list": {
+      threads: [
+        ...data.threads,
+        conversation("invoice", "Acme invoice", "email_a"),
+        conversation("quote", "Northwind quote", "email_b", { parent_id: "invoice", state: "running" }),
+        conversation("old", "Archived invoice", "email_a", { archived: true }),
+      ],
+    },
+  });
+  const handlers: Array<Parameters<typeof BackHandler.addEventListener>[1]> = [];
+  const androidBack = jest.spyOn(BackHandler, "addEventListener").mockImplementation((_, handler) => {
+    handlers.push(handler);
+    return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+  });
+  const { ui, press, toSection } = await mount();
+  await press("tab", t("chatsOfRoutines"));
+  await toSection(t("channels"));
+  await press("button", /^Acme mail/);
+  await seen(() => ui.getByRole("header", { name: "Acme mail" }));
+  await seen(() => ui.getByRole("button", { name: "Acme invoice" }));
+  expect(ui.queryByText("Northwind quote")).toBeNull();
+  expect(ui.queryByText("Archived invoice")).toBeNull();
+  expect(ui.queryByText("Launch planning")).toBeNull();
+  expect(ui.queryByRole("tab", { name: t("chatsOfRoutines") })).toBeNull();
+  await press("button", "Acme invoice");
+  await seen(() => ui.getByText("Conversation: Acme invoice"));
+  await press("button", "Leave the chat");
+  await seen(() => ui.getByRole("header", { name: "Acme mail" }));
+  await press("button", t("back"));
+  await seen(() => ui.getByRole("header", { name: t("channels") }));
+
+  await press("button", /^Northwind mail/);
+  await seen(() => ui.getByRole("button", { name: "Northwind quote" }));
+  expect(ui.queryByText("Acme invoice")).toBeNull();
+  const event = {} as Parameters<(typeof handlers)[number]>[0];
+  await act(async () => expect(handlers.at(-1)?.(event)).toBe(true));
+  androidBack.mockRestore();
+  await seen(() => ui.getByRole("header", { name: t("channels") }));
+  await press("button", /^Acme Social/);
+  await seen(() => ui.getByRole("header", { name: "Acme Social" }));
+  await seen(() => ui.getByText(t("channelNoChats")));
+  expect(mockStored.get("apx.view.hiddenChannels")).toBe("email_a");
+  await press("button", t("channelShowAllChats"));
+  await seen(() => ui.getByRole("header", { name: t("navChats") }));
+  await seen(() => ui.getByRole("button", { name: "Acme invoice" }));
+  await seen(() => ui.getByRole("button", { name: "Launch planning" }));
+  expect(ui.getByRole("button", { name: t("filterChats") })).toBeVisible();
+  expect(mockStored.get("apx.view.byChannel")).toBe("off");
+  await ui.unmount();
+});
+
 test("a section opens from the menu, keeps its place in the bar, and Chats is one tap back", async () => {
   const { ui, bar, toSection } = await mount();
   expect(bar().getByRole("tab", { name: t("navTasks") })).toBeVisible();

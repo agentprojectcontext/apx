@@ -339,6 +339,8 @@ export const es: Record<Key, string> = {
   routinesFailedOne: "1 falló",
   connectedTo: "Vinculado a {host}",
   nothingHere: "Todavía no hay nada acá.",
+  channelNoChats: "Todavía no hay chats en este canal",
+  channelShowAllChats: "Ver todos los chats",
   channelsHow: "Conectá Telegram, WhatsApp, Discord o Slack desde APX en tu computadora.",
   agent: "Agente",
   filesChanged: "{n} archivos cambiados",
