@@ -35,15 +35,33 @@ const suggestionRef = (id: string) => `suggestion:${id}`;
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
+/** A public comment to answer: the platform's id for it and its words. */
+type Comment = { ref: string; said: string };
+
+/**
+ * A comment's draft as it would be published: without the label or the comment's id some rules ask for, and none when
+ * the agent left it for the owner ("REVIEW: why").
+ */
+export function commentDraft(raw: string): { text: string; why?: string } {
+  const text = raw.replace(/^\s*(?:\[[^\]\n]*#\d{6,}[^\]\n]*\]|#?\d{6,})\s*[·:—–-]?\s*/, "").trim();
+  const review = /^[*_\s«"]*(?:review|revisar)\b[*_»"]*\s*[:.—–-]*\s*([\s\S]*)$/i.exec(text);
+  if (review) return { text: "", ...(review[1]?.trim() ? { why: review[1].trim().slice(0, 300) } : {}) };
+  return { text: text.replace(/^[*_]*(?:draft|borrador)[*_]*\s*:[*_]*\s*/i, "").trim() };
+}
+
 export function createSuggestions(deps: {
   store: Store;
   log: Log;
   tell: TellOwner;
   /** The agent's draft for a chat; none: every notice says no draft could be written. */
-  draft?: ((threadId: string, agentId: string, signal?: AbortSignal) => Promise<Draft>) | undefined;
+  draft?: ((threadId: string, agentId: string, signal?: AbortSignal, comment?: string) => Promise<Draft>) | undefined;
   post: ReturnType<typeof createPoster>["post"];
   /** The owner's own words to a contact, kept and sent as theirs. */
-  sendAsOwner(threadId: string, text: string): { outbox: string; message_id: string } | undefined;
+  sendAsOwner(
+    threadId: string,
+    text: string,
+    o?: { reply_to?: string | undefined },
+  ): { outbox: string; message_id: string } | undefined;
   /** Whether nothing may go out in this chat: its person is blocked. */
   silenced(thread: Thread): boolean;
   burstMs?: number | undefined;
@@ -72,16 +90,32 @@ export function createSuggestions(deps: {
     bursts.get(threadId)?.();
     const cancel = deps.timers.after(burstMs, () => {
       bursts.delete(threadId);
-      const before = drafting.get(threadId) ?? Promise.resolve();
-      const next = before
-        .then(() => suggest(cfg, person, senderId, threadId))
-        .catch((err: unknown) => log.warn({ thread: threadId, err: errorMessage(err, 200) }, "no suggestion made"))
-        .finally(() => {
-          if (drafting.get(threadId) === next) drafting.delete(threadId);
-        });
-      drafting.set(threadId, next);
+      inTurn(threadId, () => suggest(cfg, person, senderId, threadId));
     });
     bursts.set(threadId, cancel);
+  }
+
+  /** A chat's drafts are written one at a time. */
+  function inTurn(threadId: string, write: () => Promise<void>): void {
+    const before = drafting.get(threadId) ?? Promise.resolve();
+    const next = before
+      .then(write)
+      .catch((err: unknown) => log.warn({ thread: threadId, err: errorMessage(err, 200) }, "no suggestion made"))
+      .finally(() => {
+        if (drafting.get(threadId) === next) drafting.delete(threadId);
+      });
+    drafting.set(threadId, next);
+  }
+
+  /** A public comment was kept: it gets a draft of its own, beside those of their other comments. */
+  function comment(
+    cfg: ChannelConfig,
+    person: { id: string; name: string },
+    senderId: string,
+    threadId: string,
+    c: Comment,
+  ): void {
+    if (!ac.signal.aborted) inTurn(threadId, () => suggest(cfg, person, senderId, threadId, c));
   }
 
   /**
@@ -127,10 +161,12 @@ export function createSuggestions(deps: {
     person: { id: string; name: string },
     senderId: string,
     threadId: string,
+    c?: Comment,
   ): Promise<void> {
     const thread = store.threads.get(threadId);
     if (!thread || closedTo(thread)) return;
-    if (!unanswered(threadId).length || overCap(person, threadId)) return;
+    const waiting = () => (c ? [c.said] : unanswered(threadId));
+    if (!waiting().length || overCap(person, threadId)) return;
     const agentId = thread.agent_ids[0] ?? contactAgentOf(cfg);
     const t = channelTexts(store);
     let text = "";
@@ -139,23 +175,26 @@ export function createSuggestions(deps: {
     if (!deps.draft) error = "no model to draft with";
     else {
       try {
-        const d = await deps.draft(threadId, agentId, ac.signal);
+        const d = await deps.draft(threadId, agentId, ac.signal, c?.ref);
         model = d.model;
         text = guardReply(d.text).trim();
+        const review = c && commentDraft(text);
+        if (review) ({ text, why: error } = review);
         // A turn's signals (SKIP, REACT ❤️) are not words to send.
         if (!text || isSkip(text) || reactAnswer(text)) {
           text = "";
-          error = t.nothingToAnswer;
+          error ??= t.nothingToAnswer;
         }
       } catch (err) {
         error = errorMessage(err, 200);
       }
     }
     // Stopping, or someone answered or blocked them or turned their account off meanwhile: there is nothing left to answer.
-    const said = unanswered(threadId);
+    const said = waiting();
     if (ac.signal.aborted || !said.length || closedTo(thread)) return;
     const s = store.tx(() => {
-      for (const old of store.suggestions.pendingIn(threadId)) {
+      // A newer comment does not take the place of an older one: each waits for its own reply.
+      for (const old of c ? [] : store.suggestions.pendingIn(threadId)) {
         store.suggestions.decide(old.id, "superseded");
         store.notifications.resolve("channel", suggestionRef(old.id));
       }
@@ -168,7 +207,30 @@ export function createSuggestions(deps: {
         text,
         error,
         model,
+        reply_to: c?.ref,
       });
+    });
+    present(cfg, person, senderId, s);
+  }
+
+  /** The agent, answering a comment by itself, left it for the owner: it waits for their words. */
+  function left(
+    cfg: ChannelConfig,
+    person: { id: string; name: string },
+    senderId: string,
+    thread: Thread,
+    c: Comment,
+    why?: string,
+  ): void {
+    const s = store.suggestions.add({
+      person_id: person.id,
+      thread_id: thread.id,
+      channel: cfg.id,
+      agent_id: thread.agent_ids[0] ?? contactAgentOf(cfg),
+      said: [c.said],
+      text: "",
+      error: why ?? channelTexts(store).nothingToAnswer,
+      reply_to: c.ref,
     });
     present(cfg, person, senderId, s);
   }
@@ -224,12 +286,16 @@ export function createSuggestions(deps: {
     let outbox: string;
     let messageId: string | undefined;
     if (o.author === "owner") {
-      const sent = deps.sendAsOwner(thread.id, words);
+      const sent = deps.sendAsOwner(thread.id, words, { reply_to: s.reply_to });
       if (!sent) throw badRequest("only a contact's chat takes the owner's words here");
       outbox = sent.outbox;
       messageId = sent.message_id;
     } else {
-      outbox = deps.post(thread, ch.id, ch.conversation, words, { by: s.agent_id, logged: true });
+      outbox = deps.post(thread, ch.id, ch.conversation, words, {
+        by: s.agent_id,
+        logged: true,
+        reply_to: s.reply_to,
+      });
       messageId = store.channels.outbox.get(outbox)?.message_id;
     }
     const done = store.suggestions.decide(id, "sent", messageId) ?? s;
@@ -247,6 +313,8 @@ export function createSuggestions(deps: {
 
   return {
     held,
+    comment,
+    left,
     /** An account changed: what waited to be drafted where nobody is answered now is not, even if it is turned on again. */
     dropClosed(): void {
       for (const [id, cancel] of bursts) {

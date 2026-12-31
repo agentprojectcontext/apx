@@ -29,6 +29,7 @@ import { actionLabel, CHAT_ACTIONS, chatText } from "./car/wording.ts";
 import { builtinFactories } from "./channels/builtin-factories.ts";
 import { retireConsult } from "./channels/consult-retired.ts";
 import { settleContactRights } from "./channels/contact-rights-settled.ts";
+import { canPublish } from "./channels/instagram-secret.ts";
 import { createChannels } from "./channels/manager.ts";
 import { carPresentation } from "./channels/notices.ts";
 import type { AdapterFactory } from "./channels/types.ts";
@@ -50,6 +51,7 @@ import { announceRelease } from "./domain/whats-new.ts";
 import { createAlarms } from "./engine/alarms.ts";
 import { createAside } from "./engine/aside.ts";
 import { createAttention } from "./engine/attention.ts";
+import type { GrantedService } from "./engine/attention-tools.ts";
 import { keepAwake, sleepWatch } from "./engine/awake.ts";
 import { calendarReminders } from "./engine/calendar-reminders.ts";
 import { createCalls } from "./engine/calls.ts";
@@ -133,7 +135,7 @@ import { createRouter, type Dispatch } from "./rpc/router.ts";
 import { taskAssets } from "./rpc/task-assets.ts";
 import { PURGE_EVERY_MS, purgeDeletedTasks } from "./rpc/task-hold.ts";
 import { useLocalModel } from "./rpc/transcription.ts";
-import { systemSecretOwner } from "./secret-names.ts";
+import { channelSecret, systemSecretOwner } from "./secret-names.ts";
 import { createSecrets, splitSecretName } from "./secrets.ts";
 import {
   appPorts,
@@ -179,6 +181,7 @@ import { hatWriteTool } from "./tools/hat-write.ts";
 import { imessageTools } from "./tools/imessage.ts";
 import { toolMeaning } from "./tools/tool-meaning.ts";
 import type { Tool } from "./tools/types.ts";
+import { WEB_TOOLS } from "./tools/web.ts";
 import { listenHooks } from "./transport/hooks.ts";
 import { createUpdates, type Runner } from "./updates.ts";
 import { createUsage, type UsageOptions } from "./usage.ts";
@@ -576,7 +579,12 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       ...googleTools(google),
       ...bookingTools(store, google),
       hatWriteTool(store),
-      ...channelSetupTools(store, google, () => attentionOffers),
+      ...channelSetupTools(
+        store,
+        google,
+        () => attentionOffers,
+        (id) => canPublish(secrets.resolve(`secret://${channelSecret(id)}`)),
+      ),
       ...projectReadingTools(store, google),
       ...asanaTools(asana, store),
       ...(opts.extraTools ?? []),
@@ -773,6 +781,8 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const ownTools = createOwnTools({ store, flows, home: config.home });
   const attentionOffers = createAttentionOffers(store, mcp, ownTools);
   const publicCredentials = createPublicCredentials({ store, secrets, endpoints: flows.publicEndpoints });
+  const grantedService: GrantedService = (project, grant) =>
+    grant.service_id === OWN_SERVICE ? ownTools.granted(grant) : mcp.grantedTool(project, grant);
   const channels = createChannels({
     store,
     home: config.home,
@@ -787,7 +797,12 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     attention: attention.add,
     judge: upkeep.judge,
     see: upkeep.see,
-    draft: createDrafter({ store, llm, fallbackModels: upkeep.auxModels }).draft,
+    draft: createDrafter({
+      store,
+      llm,
+      fallbackModels: upkeep.auxModels,
+      lookup: { web: tools.filter((t) => WEB_TOOLS.has(t.name)), granted: grantedService },
+    }).draft,
     dropUnanswered: () => engine.dropUnanswered(),
     ...(opts.clock ? { now: opts.clock } : {}),
     ...(opts.roomBurstMs !== undefined ? { roomBurstMs: opts.roomBurstMs } : {}),
@@ -852,8 +867,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     ...(opts.fanoutTimers ? { fanoutTimers: opts.fanoutTimers } : {}),
     mcpTools: mcp.toolsFor,
     mcpServers: mcp.serversFor,
-    grantedService: (project, grant) =>
-      grant.service_id === OWN_SERVICE ? ownTools.granted(grant) : mcp.grantedTool(project, grant),
+    grantedService,
     hasCap: (cap) => Boolean(broker.withCap(cap)) || (cap === BROWSER_CAP && Boolean(headless?.available())),
     desktopLinked: () => Boolean(broker.withCap(BROWSER_CAP)),
     afterRun: (run, signal) => {

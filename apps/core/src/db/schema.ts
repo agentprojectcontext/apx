@@ -845,6 +845,7 @@ export interface SuggestionsTable {
   created_at: string;
   decided_at: string | null;
   message_id: string | null;
+  reply_to: string | null;
 }
 
 export interface SurfacesTable {

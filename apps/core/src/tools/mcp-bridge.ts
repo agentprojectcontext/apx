@@ -45,6 +45,10 @@ const OWN_GROUPS: Record<string, string[]> = {
   "Alarms and reminders that ring on the owner's phone and computer": ["alarm"],
   "Timers and event follow-ups": ["chat_followup"],
   "Settings and team": ["apx_settings", "apx_flow", "agent_set", "agent_limits", "grant_tool", "voice_replies"],
+  "How an account (WhatsApp, Instagram, mail…) answers people: look at it and propose its setup": [
+    "channel_setup",
+    "channel_propose",
+  ],
   "Hats: write or change one": ["hat_write"],
   "Owner and attention": ["notify_owner", "attention_hours", "suggest_connection", "commitment_settle"],
   "Tasks and memory": ["forget"],

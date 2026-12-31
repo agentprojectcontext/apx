@@ -44,6 +44,8 @@ export type Inbound = {
   private: boolean;
   /** A message in a server's room the owner listed: whether it called the bot (an @mention or a reply to it). */
   room?: { called: boolean } | undefined;
+  /** A public comment on a post of the owner's: kept in its author's own chat and answered on it (`ref`). */
+  comment?: { id: string; kind: "Reel" | "Post"; parent?: string | undefined } | undefined;
   /**
    * Downloaded attachments, persisted in the inbox before the platform confirms delivery. `sticker`: the file is one
    * (`hint`: the emoji the platform says it stands for).

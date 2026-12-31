@@ -65,6 +65,25 @@
   display: flex;
   flex-direction: column;
 }
+.others__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.others__grouptitle {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-medium);
+}
+/* What each one does is read here, not guessed: two lines before it is cut. */
+.others__dialog .apx-pickrow__desc {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .others__footstart {
   margin-right: auto;
 }
@@ -129,6 +148,15 @@
 .others__pickedtext {
   flex: 1;
   min-width: 0;
+}
+@media (max-width: 560px) {
+  .apx-dialog.others__dialog {
+    width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
 }
 @media (max-width: 760px) {
   .others__lanes {

@@ -165,8 +165,8 @@ export function RoomList({
           )}
           <Select
             label={t("rooms.mode", { room: shown(r) })}
-            value={readOnly || (kind === "instagram" && r.id !== "comments") ? "read" : r.mode}
-            disabled={readOnly || (kind === "instagram" && r.id !== "comments")}
+            value={readOnly ? "read" : r.mode}
+            disabled={readOnly}
             onValueChange={(v) =>
               v && set({ rooms: cur.rooms.map((x) => (x.id === r.id ? { ...x, mode: v as RoomMode } : x)) })
             }

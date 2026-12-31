@@ -10,7 +10,7 @@ import type { Services } from "../services/registry.ts";
 import { agentProject, answersInHome, contactAnswerer, openOwnersChat, ownersAgent } from "./agent-project.ts";
 import type { Blocks } from "./blocks.ts";
 import type { createDelivery } from "./delivery.ts";
-import type { createPoster, Posted } from "./post.ts";
+import { commentOf, type createPoster, type Posted } from "./post.ts";
 import { type createRooms, quietMentions, roomMentions, roomsOff, roomsReadOnly } from "./rooms.ts";
 import type { ChannelAdapter, ChannelConfig, Presence } from "./types.ts";
 
@@ -40,7 +40,7 @@ export function createOutgoing(deps: {
   function sendAsOwner(
     threadId: string,
     text: string,
-    options: { omit_signature?: boolean | undefined } = {},
+    options: { omit_signature?: boolean | undefined; reply_to?: string | undefined } = {},
   ): { outbox: string; message_id: string } | undefined {
     const thread = store.threads.get(threadId);
     const ch = thread?.channel;
@@ -66,13 +66,18 @@ export function createOutgoing(deps: {
       store.threads.patch(threadId, { preview: previewOf(text), preview_by_owner: true });
       return m;
     });
+    const reply_to = options.reply_to ?? commentOf(store, threadId);
     const outbox = delivery.enqueue({
       channel: ch.id,
       conversation: ch.conversation,
       thread_id: threadId,
       message_id: sent.id,
       kind: "reply",
-      body: { text, ...(options.omit_signature !== undefined ? { omit_signature: options.omit_signature } : {}) },
+      body: {
+        text,
+        ...(reply_to ? { reply_to } : {}),
+        ...(options.omit_signature !== undefined ? { omit_signature: options.omit_signature } : {}),
+      },
     });
     return { outbox, message_id: sent.id };
   }
@@ -119,9 +124,12 @@ export function createOutgoing(deps: {
         `${person.name} is on several accounts: ${accounts.map((c) => `${c.label} (${c.id})`).join(", ")}; ` +
           "say which one to write from (channel: its id)",
       );
+    const inPublic = (o: (typeof options)[number]) => Number(o.cfg.type === "instagram");
     const pick = [...(own.length ? own : options)].sort(
       (a, b) =>
-        (b.chat?.updated_at ?? "").localeCompare(a.chat?.updated_at ?? "") || Number(b.running) - Number(a.running),
+        inPublic(a) - inPublic(b) ||
+        (b.chat?.updated_at ?? "").localeCompare(a.chat?.updated_at ?? "") ||
+        Number(b.running) - Number(a.running),
     )[0] as (typeof options)[number];
     const owner = person.role === "owner";
     let thread =
@@ -166,6 +174,11 @@ export function createOutgoing(deps: {
     },
   ): Posted {
     const { person, pick, owner, thread } = chatWith(personId, o.channel, o.exact, o.by);
+    // A message meant for one person must not come out in public: only the owner writes there, from that chat.
+    if (store.threads.context(thread.id).comments)
+      throw new Error(
+        `${person.name} only wrote public comments there: anything sent would be published. Your owner answers them from that chat`,
+      );
     // The chat's agent answers the contact's reply knowing it wrote this first (the owner's own chat logs its turns).
     const recent = recentOf(thread.id);
     // To the owner on a chat app it is a notice like any other: without sound in their quiet hours.

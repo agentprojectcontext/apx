@@ -19,6 +19,8 @@ export function accountBase(store: Store, channel: string): string {
     c?.web_sites,
     c?.rooms?.names,
     c?.rooms?.rooms.map((r) => [r.id, r.mode]),
+    // Only where it is on, so a card made before it existed still applies.
+    ...(c?.rooms?.comments_alone ? ["comments_alone"] : []),
   ];
   return digest(kept.map((v) => v ?? null));
 }

@@ -495,6 +495,13 @@
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-2xs);
 }
+.chan__when a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.chan__when a:hover {
+  color: var(--apx-fg);
+}
 .chan__note {
   display: flex;
   align-items: center;
@@ -561,6 +568,54 @@
   gap: 4px;
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
+}
+/* A reply that waits for the owner: on the side it would go out from, and plainly not sent. */
+.chan__draft {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(86%, 480px);
+  padding: 12px 14px;
+  border: 1px dashed var(--apx-border-strong, var(--apx-border));
+  border-radius: var(--apx-radius-lg);
+  background: var(--apx-surface);
+  font-size: var(--apx-text-sm);
+}
+.chan__draft-title,
+.chan__draft-text,
+.chan__draft-why,
+.chan__draft-hint {
+  margin: 0;
+}
+.chan__draft-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.chan__draft-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chan__draft-why,
+.chan__draft-hint {
+  color: var(--apx-fg-muted);
+}
+.chan__draft-hint {
+  font-size: var(--apx-text-xs);
+}
+.chan__draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .chan__draft {
+    width: 100%;
+  }
 }
 .chan__consult {
   align-self: center;
@@ -1088,6 +1143,14 @@
   background: var(--apx-sidebar);
   border-right: 1px solid var(--apx-border);
 }
+/* A section's name is whole; what it holds now gives way. */
+.acct__side .apx-nav__label {
+  flex: 1 0 auto;
+}
+.acct__side .apx-nav__trailing {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .acct__side .config__nav {
   flex: 1;
   width: auto;
@@ -1143,8 +1206,7 @@
 .acct__trail {
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-xs);
-  /* Two long names give way before the section's own. */
-  max-width: 104px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

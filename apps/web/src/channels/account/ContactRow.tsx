@@ -13,6 +13,7 @@ import { blockSeen, loadBlocks, unblock } from "../blocks.ts";
 import { ContactFields } from "../ContactFields.tsx";
 import { useContactDraft } from "../contactDraft.ts";
 import { howOf } from "../contactEdits.ts";
+import { hasComments } from "../kinds.ts";
 import { PersonAvatar } from "../PersonAvatar.tsx";
 import { phoneOf } from "../PhoneForm.tsx";
 import { initials, RELATION_KEY, RELATIONS } from "../people.ts";
@@ -64,15 +65,17 @@ export function ContactRow({
     else for (const id of line.lifts) await unblock(channel.id, id);
   };
   const handle = line.address ? phoneOf(line.address) : undefined;
+  // The owner does not talk to the agent where people only comment.
+  const mineHere = !hasComments(channel.type);
   const menu =
     state === "owner"
       ? [{ label: t("acct.notMine"), onSelect: () => setAsking("notMine") }]
       : person || line.seen
         ? [
-            { label: t("ch.claim"), onSelect: () => setAsking("mine") },
+            ...(mineHere ? [{ label: t("ch.claim"), onSelect: () => setAsking("mine") }] : []),
             ...(person
               ? [
-                  { type: "separator" as const },
+                  ...(mineHere ? [{ type: "separator" as const }] : []),
                   { label: t("tg.forget"), danger: true, onSelect: () => setAsking("forget") },
                 ]
               : []),

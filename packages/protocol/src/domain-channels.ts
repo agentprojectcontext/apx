@@ -69,6 +69,11 @@ export const ChannelRooms = z.object(
     as_owner: () => z.boolean().optional(),
     /** Every room is dropped: nothing said there is kept or answered, and the list stays for when they are on again. */
     off: () => z.boolean().optional(),
+    /**
+     * Instagram's comments: published without the owner reading each reply first. Unset: they are drafts the owner
+     * publishes. One person's own choice (`supervised`) wins. See DECISIONS.md#d-363
+     */
+    comments_alone: () => z.boolean().optional(),
     /** What it can do and answer there: written by the owner, public. */
     knowledge: () => z.string().max(12_000).default(""),
     /** Hard rules for what it says there; they go last and win. */

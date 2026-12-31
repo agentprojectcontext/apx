@@ -10,8 +10,9 @@ import { useChannels } from "../../data/channels.ts";
 import { useData, useShownAgents } from "../../data/state.ts";
 import { type T, useT } from "../../i18n/index.ts";
 import type { AccountPane } from "../../shell/nav.ts";
-import { type ChannelKind, isRoomsKind, type RoomsKind, roomsWord } from "../kinds.ts";
+import { type ChannelKind, hasComments, isRoomsKind, type RoomsKind, roomsWord } from "../kinds.ts";
 import { AnswererNote, AnswererSelect } from "./AnswererSelect.tsx";
+import { CommentsRow } from "./CommentsRow.tsx";
 import { NameRow } from "./NameRow.tsx";
 import { AgentPersonality } from "./Personality.tsx";
 import { NO_ROOMS, RoomList, roomName } from "./RoomList.tsx";
@@ -77,6 +78,9 @@ export function SimpleAccount({ kind, channel, draft, set, leave, people, waitin
       {!alone && (
         <>
           <WhomRow channel={channel} draft={draft} set={set} />
+          {hasComments(kind) && (
+            <CommentsRow channel={channel} draft={draft} set={set} onToken={() => open("account")} />
+          )}
           <WhenRow channel={channel} draft={draft} set={set} />
           <WebRow draft={draft} set={set} />
           <ToolsRow
@@ -100,7 +104,9 @@ export function SimpleAccount({ kind, channel, draft, set, leave, people, waitin
           <See onClick={() => open("contacts")} what={t(kind === "email" ? "acct.pane.senders" : "simple.people")} />
         </SettingRow>
       )}
-      {isRoomsKind(kind) && <PlacesRow kind={kind} channel={channel} draft={draft} set={set} open={open} />}
+      {isRoomsKind(kind) && !hasComments(kind) && (
+        <PlacesRow kind={kind} channel={channel} draft={draft} set={set} open={open} />
+      )}
       {kind === "email" && <SendersRow draft={draft} set={set} />}
     </div>
   );

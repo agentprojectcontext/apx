@@ -1,16 +1,5 @@
 import type { AttentionOffer, AttentionTool, OwnTool, Result } from "@apx/protocol";
-import {
-  Badge,
-  Button,
-  Dialog,
-  EmptyState,
-  Icons,
-  IntegrationIcon,
-  PickRow,
-  SearchField,
-  Skeleton,
-  Tag,
-} from "@apx/ui";
+import { Button, Dialog, EmptyState, Icons, IntegrationIcon, PickRow, SearchField, Skeleton } from "@apx/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { client } from "../../../data/client.ts";
 import { useT } from "../../../i18n/index.ts";
@@ -19,7 +8,10 @@ import { type Holder, ownOf } from "./holder.ts";
 import { MadeOf } from "./MadeOf.tsx";
 import { MakeForm } from "./MakeForm.tsx";
 import { ToolForm } from "./ToolForm.tsx";
+import { ToolList } from "./ToolList.tsx";
 
+/** From this many services on, there is a box to search in. */
+const MANY = 7;
 /** The service id of what the owner made (`attention.offers`). */
 const MADE = "own";
 
@@ -68,6 +60,11 @@ export function ToolDialog({
   // Only the last service opened answers: a slow one does not land over it.
   const asked = useRef("");
 
+  const loadServices = () =>
+    void client
+      .call("attention.services", who)
+      .then(setServices)
+      .catch((e) => setProblem(errorText(e)));
   const open = (service: Service, tool?: string) => {
     setStep({ at: "tools", service });
     setOffers(undefined);
@@ -98,11 +95,7 @@ export function ToolDialog({
   useEffect(() => {
     if (had) open({ id: had.service_id, name: had.service }, had.tool);
     else if (start) open(start.service, start.tool);
-    else
-      client
-        .call("attention.services", who)
-        .then(setServices)
-        .catch((e) => setProblem(errorText(e)));
+    else loadServices();
   }, []);
 
   const save = async () => {
@@ -155,41 +148,14 @@ export function ToolDialog({
   const list = (service: Service): ReactNode => {
     if (!offers) return <Skeleton shape="block" height={160} />;
     if (offers.error) return <EmptyState variant="plain">{t("others.failed")}</EmptyState>;
-    const words = q.trim().toLowerCase();
-    const shown = offers.tools.filter((x) => `${x.title} ${x.description ?? ""}`.toLowerCase().includes(words));
     return (
       <>
-        {offers.tools.length > 7 && (
-          <SearchField
-            aria-label={t("others.search")}
-            placeholder={t("others.search")}
-            value={q}
-            onChange={(e) => setQ(e.currentTarget.value)}
-          />
-        )}
-        {!shown.length && (
-          <EmptyState variant="plain">
-            {t(offers.tools.length ? "others.noMatch" : service.id === MADE ? "others.madeNone" : "others.empty")}
-          </EmptyState>
-        )}
-        <div className="others__list">
-          {shown.map((x) => (
-            <PickRow
-              key={x.tool}
-              title={x.title}
-              description={x.blocked ? t("others.blocked") : x.description}
-              muted={Boolean(x.blocked)}
-              trailing={
-                x.allowed ? (
-                  <Badge tone="brand">{t("others.has")}</Badge>
-                ) : (
-                  <Tag>{t(x.reads ? "others.reads" : "others.changes")}</Tag>
-                )
-              }
-              {...(x.blocked ? {} : { onClick: () => pick(service, x) })}
-            />
-          ))}
-        </div>
+        <ToolList
+          key={service.id}
+          tools={offers.tools}
+          empty={t(service.id === MADE ? "others.madeNone" : "others.empty")}
+          onPick={(x) => pick(service, x)}
+        />
         {service.id === MADE && (
           <Button variant="secondary" leadingIcon={<Icons.Plus />} onClick={() => setStep({ at: "make" })}>
             {t("others.make")}
@@ -206,7 +172,6 @@ export function ToolDialog({
           project={project}
           tool={step.tool}
           onDone={(slug) => (slug ? open(made, slug) : open(made))}
-          onBack={() => open(made)}
         />
       );
     if (step.at === "tools") return list(step.service);
@@ -219,20 +184,35 @@ export function ToolDialog({
         </>
       );
     if (!services) return problem ? null : <Skeleton shape="block" height={160} />;
+    const words = q.trim().toLowerCase();
+    const shown = [{ ...made, about: t("others.madeHint") }, ...services.services].filter((x) =>
+      `${x.name} ${x.project ?? ""}`.toLowerCase().includes(words),
+    );
     return (
-      <div className="others__list">
-        {[{ ...made, about: t("others.madeHint") }, ...services.services].map((x) => (
-          <PickRow
-            key={x.id}
-            leading={icon(x)}
-            title={x.name}
-            description={"about" in x ? x.about : x.project}
-            trailing={<Icons.ChevronRight size={16} aria-hidden="true" />}
-            onClick={() => open(x)}
+      <>
+        {services.services.length > MANY && (
+          <SearchField
+            aria-label={t("others.search")}
+            placeholder={t("others.search")}
+            value={q}
+            onChange={(e) => setQ(e.currentTarget.value)}
           />
-        ))}
+        )}
+        {!shown.length && <EmptyState variant="plain">{t("others.noMatch")}</EmptyState>}
+        <div className="others__list">
+          {shown.map((x) => (
+            <PickRow
+              key={x.id}
+              leading={icon(x)}
+              title={x.name}
+              description={"about" in x ? x.about : x.project}
+              trailing={<Icons.ChevronRight size={16} aria-hidden="true" />}
+              onClick={() => open(x)}
+            />
+          ))}
+        </div>
         {!services.services.length && <p className="config__hint">{t("others.noServices")}</p>}
-      </div>
+      </>
     );
   };
 
@@ -250,44 +230,42 @@ export function ToolDialog({
         : step.at === "make"
           ? t("others.makeHint")
           : undefined;
+  /** One step back; from where it opened, back to what opened it. */
   const back = () => {
-    if (step.at === "form") setStep({ at: "tools", service: step.service });
-    else {
-      asked.current = "";
-      setStep({ at: "services" });
-    }
+    if (step.at === "services" || (step.at === "form" && (had || start))) return onClose();
+    if (step.at === "form") return setStep({ at: "tools", service: step.service });
+    if (step.at === "make") return open(made);
+    asked.current = "";
+    setQ("");
+    setProblem("");
+    setStep({ at: "services" });
+    if (!services) loadServices();
   };
   return (
     <Dialog
       open
-      size="md"
+      size="lg"
       className="others__dialog"
+      back={{ label: t("others.back"), onClick: back }}
       title={title}
       {...(description ? { description } : {})}
-      closeLabel={t("common.close")}
       onOpenChange={(o) => !o && onClose()}
       footer={
-        step.at === "services" || step.at === "make" ? undefined : (
+        step.at !== "form" ? undefined : (
           <>
-            {had ? (
+            {had && (
               <Button variant="ghost" className="others__footstart" disabled={saving} onClick={() => void remove()}>
                 {t("others.remove")}
               </Button>
-            ) : (
-              <Button variant="ghost" className="others__footstart" onClick={back}>
-                {t("others.back")}
-              </Button>
             )}
-            {step.at === "form" && own && (
+            {own && (
               <Button variant="secondary" disabled={saving} onClick={() => setStep({ at: "make", tool: own })}>
                 {t("others.edit")}
               </Button>
             )}
-            {step.at === "form" && (
-              <Button loading={saving} disabled={Boolean(gap)} onClick={() => void save()}>
-                {t(had ? "common.save" : "others.addThis")}
-              </Button>
-            )}
+            <Button loading={saving} disabled={Boolean(gap)} onClick={() => void save()}>
+              {t(had ? "common.save" : "others.addThis")}
+            </Button>
           </>
         )
       }

@@ -16,6 +16,7 @@ export const esChannelsSlim: Partial<Record<MessageKey, string>> = {
   "ch.acctFlag.rules": "Tiene reglas para sus contactos",
   "chs.contactsOf": "Contactos de {name}",
   "ch.rooms.open": "Canales",
+  "ch.comments.open": "Comentarios",
   "ch.groups.open": "Grupos",
   "ch.spaces.open": "Espacios",
   "room.card.answersPick": "Agente que contesta en {name}",

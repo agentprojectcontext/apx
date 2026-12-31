@@ -917,16 +917,15 @@
   gap: 8px;
   min-width: 0;
 }
+/* A place is told by its name: it goes on another line before it is cut. */
 .rooms__name {
-  flex: 0 1 160px;
+  flex: 1 1 180px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-weight: var(--apx-weight-medium);
 }
 .rooms__id {
-  flex: 1;
+  flex: 0 1 140px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

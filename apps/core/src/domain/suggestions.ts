@@ -29,15 +29,22 @@ const toSuggestion = (r: Selectable<SuggestionsTable>): ContactSuggestion => ({
   ...opt("message_id", r.message_id),
 });
 
-export type SuggestionRecord = ContactSuggestion & { agent_id: string };
+/** `reply_to`: the public comment it is published under. */
+export type SuggestionRecord = ContactSuggestion & { agent_id: string; reply_to?: string | undefined };
 
-/** What clients see of a draft: not which agent wrote it (the chat's). */
-export const publicSuggestion = ({ agent_id: _a, ...s }: SuggestionRecord): ContactSuggestion => s;
+const toRecord = (r: Selectable<SuggestionsTable>): SuggestionRecord => ({
+  ...toSuggestion(r),
+  agent_id: r.agent_id,
+  ...opt("reply_to", r.reply_to),
+});
+
+/** What clients see of a draft: not which agent wrote it (the chat's) nor the platform's id it answers. */
+export const publicSuggestion = ({ agent_id: _a, reply_to: _r, ...s }: SuggestionRecord): ContactSuggestion => s;
 
 export function suggestionsRepo({ one, all, run }: Sql) {
   const get = (id: string): SuggestionRecord | undefined => {
     const r = one(qb.selectFrom("suggestions").selectAll().where("id", "=", id));
-    return r ? { ...toSuggestion(r), agent_id: r.agent_id } : undefined;
+    return r ? toRecord(r) : undefined;
   };
   return {
     get,
@@ -50,6 +57,7 @@ export function suggestionsRepo({ one, all, run }: Sql) {
       text: string;
       error?: string | undefined;
       model?: string | undefined;
+      reply_to?: string | undefined;
     }): SuggestionRecord {
       const id = newId("sug");
       run(
@@ -63,6 +71,7 @@ export function suggestionsRepo({ one, all, run }: Sql) {
           text: s.text,
           error: s.error ?? null,
           model: s.model ?? null,
+          reply_to: s.reply_to ?? null,
           state: "pending",
           created_at: now(),
         }),
@@ -85,7 +94,7 @@ export function suggestionsRepo({ one, all, run }: Sql) {
     pendingIn(threadId: string): SuggestionRecord[] {
       return all(
         qb.selectFrom("suggestions").selectAll().where("thread_id", "=", threadId).where("state", "=", "pending"),
-      ).map((r) => ({ ...toSuggestion(r), agent_id: r.agent_id }));
+      ).map(toRecord);
     },
     /** When the latest draft of a chat the owner decided on (sent or dropped) was made: what came before is dealt with. */
     lastDecided(threadId: string): string | undefined {

@@ -34,12 +34,14 @@ import { addedUnconnected, dropUnconnected, finished, keptConnected, kindFixed, 
 import { agentProject, ownersAgent, roomAnswerer } from "./agent-project.ts";
 import { createBlocks } from "./blocks.ts";
 import { createChannelMail } from "./channel-mail.ts";
+import { createComments, followAccount } from "./comments.ts";
 import { createDelivery } from "./delivery.ts";
 import { createDiscordHours } from "./discord-hours.ts";
 import { guardReply } from "./guard.ts";
 import { createHeld } from "./held.ts";
 import { createInbound, pairingRef } from "./inbound.ts";
 import { createInputCards } from "./input-cards.ts";
+import { canPublish, joinedSignIn } from "./instagram-secret.ts";
 import { buttonId } from "./notices.ts";
 import { createOutgoing } from "./outgoing.ts";
 import { createOwnerNotices } from "./owner-notices.ts";
@@ -110,7 +112,7 @@ export function createChannels(deps: {
   /** The clock rooms wait on: the burst and each person's pause (tests move it). */
   roomTimers?: RunTimers;
   /** The reply a supervised contact would get, drafted with the agent's model and not sent. */
-  draft?: (threadId: string, agentId: string, signal?: AbortSignal) => Promise<Draft>;
+  draft?: (threadId: string, agentId: string, signal?: AbortSignal, comment?: string) => Promise<Draft>;
   /** Turns waiting where only the owner is answered now never begin: asked when an account changes. */
   dropUnanswered?: () => void;
   /** How long a supervised contact's quick messages may keep coming before one draft answers them (tests shorten it). */
@@ -275,6 +277,15 @@ export function createChannels(deps: {
     delivery,
     stickers,
   });
+  const comments = createComments({
+    store,
+    call: deps.call,
+    tell,
+    suggestions,
+    post: async (id, post) => live.get(id)?.adapter.post?.(post),
+    publishes: (id) => canPublish(secrets.resolve(`secret://${tokenName(id)}`)),
+    now: clock,
+  });
   const inbound = createInbound({
     store,
     bus: deps.bus,
@@ -289,6 +300,7 @@ export function createChannels(deps: {
     attention: notices.attention,
     ownAccount: (id) => Boolean(live.get(id)?.adapter.caps.ownAccount),
     rooms,
+    comments,
     suggestions,
     stickers,
     answeredHere: cards.answeredHere,
@@ -428,8 +440,6 @@ export function createChannels(deps: {
     const chat = store.threads.get(run.thread_id);
     // They were blocked while it was being written: it goes nowhere.
     if ((chat && blocks.silenced(chat)) || blocks.askerBlocked(run.input?.origin)) return;
-    // A social draft stays in the conversation, never in the delivery queue.
-    if (to && configs().some((c) => c.id === to.channel && c.type === "instagram")) return;
     const checkRoom = roomHoursReply(run);
     const msg = run.message_id ? store.messages.get(run.message_id) : undefined;
     let out = (msg?.parts ?? [])
@@ -448,6 +458,12 @@ export function createChannels(deps: {
     // A group on the owner's own phone the agent may not speak in: its answer stays in the app. See DECISIONS.md#d-216
     const cfg = configs().find((c) => c.id === to.channel);
     if (room && cfg && roomsReadOnly(cfg)) return;
+    const onComment = audience?.kind === "contact" && Boolean(audience.comments);
+    // Everyone reads a reply to a comment: half an answer or an apology for a failure is never published.
+    if (onComment && audience?.kind === "contact" && run.state !== "completed") {
+      if (run.state === "failed") unanswered.failed(run, { name: audience.name });
+      return;
+    }
     if (!out && run.state === "failed") {
       // A contact never sees what went wrong inside APX, a public room not even that something did; the owner does.
       if (audience?.kind === "contact") {
@@ -467,6 +483,19 @@ export function createChannels(deps: {
     });
     if (!out && !attached.length) return;
     if (audience?.kind === "contact") out = guardReply(out);
+    if (onComment) {
+      const words = thread && cfg ? comments.toPublish(cfg, thread, to.message, out) : undefined;
+      if (words)
+        delivery.enqueue({
+          channel: to.channel,
+          conversation: to.conversation,
+          thread_id: run.thread_id,
+          ...(msg ? { message_id: msg.id } : {}),
+          kind: "reply",
+          body: { text: words, ...(to.message ? { reply_to: to.message } : {}) },
+        });
+      return;
+    }
     let mentions: Pick<Presentation, "mentions"> = {};
     if (room) {
       out = quietMentions(out);
@@ -757,6 +786,7 @@ export function createChannels(deps: {
         token_set: token !== undefined,
         // A mailbox's password, a Google key (JSON, cut anywhere) and a Teams secret show none of their characters.
         ...(token ? { token_hint: MASKED.has(c.type) ? "••••••••" : hintOf(token) } : {}),
+        ...(c.type === "instagram" ? { publishes: canPublish(token) } : {}),
         status: l?.status ?? "off",
         ...(l?.error ? { error: l.error } : {}),
         ...(l?.account ? { account: l.account } : {}),
@@ -843,7 +873,11 @@ export function createChannels(deps: {
       await serially(id, async () => {
         const before = configs().find((c) => c.id === id);
         const config = make(before);
-        if (token) secrets.set(tokenName(id), token);
+        if (token)
+          secrets.set(
+            tokenName(id),
+            config?.type === "instagram" ? joinedSignIn(secrets.resolve(`secret://${tokenName(id)}`), token) : token,
+          );
         const rest = configs().filter((c) => c.id !== id);
         store.tx(() => {
           store.settings.write("channels", config ? [...rest, kindFixed({ ...config, id })] : rest);
@@ -857,6 +891,7 @@ export function createChannels(deps: {
           )
             store.channels.inbox.roomCancel(id);
           if (before && config) moveAnswerers(id, before, config);
+          if (before && config?.type === "instagram") followAccount(store, id, before.rooms, config.rooms);
           if (!config) {
             finished(store, id);
             attentionGrants(store).forget(accountHolder(id));

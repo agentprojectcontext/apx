@@ -1311,15 +1311,24 @@ export const es: Partial<Record<MessageKey, string>> = {
   "channel.email.text": "Una casilla: lee lo que llega y responde por mail.",
   "channel.sms.text": "Un número de teléfono para mensajes de texto (con Twilio).",
   "channel.instagram.name": "Instagram",
-  "channel.instagram.text": "Canal social · Comentarios de reels y publicaciones en una sola conversación.",
+  "channel.instagram.text": "Los comentarios de tus publicaciones y reels, con un chat por persona.",
   "ig.start":
     "En Meta for Developers, abrí Instagram con inicio de sesión de Instagram. Usá el ID de la cuenta profesional, no el de la app.",
   "ig.subscribe":
     "Elegí un token de verificación distinto de la clave. Después de conectar, copiá la URL pública a Meta y suscribite a comments, live_comments y messages.",
-  "ig.local":
-    "Solo borradores en APX. Los vivos y los avisos de privados se guardan aparte, sin el texto de los privados. No se publica nada.",
   "ig.account": "ID de la cuenta de Instagram",
   "ig.secret": "Clave secreta de la app de Instagram",
+  "ig.publishStep":
+    "Para que además publique las respuestas, generá ahí mismo un token de acceso para tu cuenta. Podés agregarlo más tarde.",
+  "ig.access": "Token de acceso (para publicar)",
+  "ig.keys": "Claves de la app",
+  "ig.publish": "Publicar respuestas",
+  "ig.publish.ready": "Puede publicar las respuestas en Instagram.",
+  "ig.publish.missing": "Falta el token de acceso. Sin él, las respuestas quedan escritas sin publicar.",
+  "ig.publish.help":
+    "En Meta for Developers, abrí tu app, entrá a Instagram y tocá Generar token en tu cuenta. Copialo y pegalo acá. Dura unos 60 días: cuando venza, el mensaje que no salga te lo va a decir.",
+  "ig.publish.wrong": "Ese no es el token de acceso: empieza con IG.",
+  "ig.publish.saved": "Listo: ya puede publicar",
   "ig.verify": "Token de verificación",
   "channel.line.text": "Una cuenta oficial de LINE.",
   "channel.whatsapp.text":

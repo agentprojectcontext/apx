@@ -116,6 +116,13 @@ export function ChannelPlanCard({
   ) : null;
   const searches = web !== undefined && web.who !== "off";
   const names = plan.called_by?.names;
+  const comments = plan.comments;
+  const commentsLine = comments ? (
+    <PlanLine
+      icon={comments === "alone" ? "Check" : comments === "ask" ? "Hand" : "X"}
+      title={t(`chPlanComments_${comments}`)}
+    />
+  ) : null;
   const alone = plan.does.filter((d) => d.mode === "alone");
   const asks = plan.does.filter((d) => d.mode === "ask");
   return (
@@ -127,17 +134,19 @@ export function ChannelPlanCard({
       <Text accessibilityRole="header" style={s.title}>
         {t("chPlanTitle")}
       </Text>
-      {alone.length || a?.how === "book" || searches || plan.knowledge ? (
+      {alone.length || comments === "alone" || a?.how === "book" || searches || plan.knowledge ? (
         <Lane title={t("chPlanAlone")}>
           {alone.map(line)}
+          {comments === "alone" ? commentsLine : null}
           {a?.how === "book" ? booking : null}
           {searches ? webLine : null}
           {plan.knowledge ? <PlanLine icon="Check" title={t("chPlanKnows")} words={plan.knowledge} /> : null}
         </Lane>
       ) : null}
-      {asks.length || a?.how === "note" ? (
+      {asks.length || comments === "ask" || a?.how === "note" ? (
         <Lane title={t("chPlanAsks")}>
           {asks.map(line)}
+          {comments === "ask" ? commentsLine : null}
           {a?.how === "note" ? booking : null}
         </Lane>
       ) : null}
@@ -155,6 +164,7 @@ export function ChannelPlanCard({
       ) : null}
       <Lane title={t("chPlanCannot")}>
         {web?.who === "off" ? webLine : null}
+        {comments === "keep" ? commentsLine : null}
         {plan.cannot.map((c) => (
           <PlanLine key={c.what} icon="X" title={c.what} detail={c.why} />
         ))}
