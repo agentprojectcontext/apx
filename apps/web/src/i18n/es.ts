@@ -545,6 +545,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "inbox.offline.body": "Los chats aparecen cuando vuelva el core.",
   "inbox.noResults": "Sin resultados",
   "inbox.empty": "No hay chats todavía",
+  "inbox.account.empty": "Todavía no hay mensajes en este canal",
   "inbox.noMatch": "Nada coincide con “{query}”.",
   "inbox.emptyBody": "Escribile a un agente para empezar.",
   "inbox.groupRunning": "· {n} en curso",
