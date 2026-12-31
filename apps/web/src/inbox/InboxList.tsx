@@ -151,13 +151,16 @@ export function InboxList() {
       },
     };
   }, [tabs]);
+  const accountId = account?.id;
   const archived = useMemo(
     () =>
-      archivedThreads(threads, { projectId, query, taskHomes }).filter(
-        (th) => Boolean(th.channel) === (tab === "channels"),
+      archivedThreads(threads, { projectId, query, taskHomes }).filter((th) =>
+        accountId ? th.channel?.id === accountId : Boolean(th.channel) === (tab === "channels"),
       ),
-    [threads, projectId, query, taskHomes, tab],
+    [threads, projectId, query, taskHomes, tab, accountId],
   );
+  const noExtras = archived.length === 0 && contacts.length === 0;
+  const accountQuery = query.trim();
   const title = projectId
     ? t("inbox.projectChats", { project: findProject(projects, projectId)?.name ?? t("project.fallback") })
     : t("nav.inbox");
@@ -341,7 +344,11 @@ export function InboxList() {
           <Suspense fallback={<InboxSkeleton />}>
             <InboxTasks tasks={tabs.tasks} words={query} />
           </Suspense>
-        ) : allListed.length === 0 && archived.length === 0 && contacts.length === 0 ? (
+        ) : account && tabs.channels.length === 0 && noExtras ? (
+          <EmptyState icon={<Icons.Send />} title={t(accountQuery ? "inbox.noResults" : "inbox.account.empty")}>
+            {accountQuery ? t("inbox.noMatch", { query: accountQuery }) : null}
+          </EmptyState>
+        ) : allListed.length === 0 && noExtras ? (
           <EmptyState
             icon={<Icons.Inbox />}
             title={query ? t("inbox.noResults") : t("inbox.empty")}
