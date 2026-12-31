@@ -9356,8 +9356,8 @@ a chat they could no longer see in the Inbox. They asked for a notice, and to un
 
 Docs impact: updated office/chat and devices/phone in English and Spanish.
 
-<a id="d-362"></a>
-## D-362 — 2026-12-30 — On Instagram a chat is a person, and the super-agent sets an account up
+<a id="d-363"></a>
+## D-363 — 2026-12-30 — On Instagram a chat is a person, and the super-agent sets an account up
 Amends D-088, D-336 and D-347. Comments shared one draft-only room per post, so the owner saw a post's chat instead of a
 person's, and a reply could be read but never published. And asked to set a channel up, the super-agent did not know how:
 the setup tools lived only in the account's own chat.

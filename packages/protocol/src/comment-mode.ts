@@ -1,5 +1,5 @@
 // How an Instagram account answers its public comments, as its settings keep it: one choice, read and written the same
-// way by the core, the panel and the agent that proposes it. See DECISIONS.md#d-362
+// way by the core, the panel and the agent that proposes it. See DECISIONS.md#d-363
 import type { ChannelRooms } from "./domain-channels.ts";
 
 export const COMMENTS_ROOM = "comments";

@@ -1,6 +1,6 @@
 // The two tools of the chat that sets up how an account answers people: one looks at what there is, the other shows the
 // owner how it would go. Neither changes anything: only the owner's button does (DECISIONS.md#d-347). The super-agent has
-// them in its chats with the owner too, for whichever account they name (DECISIONS.md#d-362).
+// them in its chats with the owner too, for whichever account they name (DECISIONS.md#d-363).
 import {
   AppointmentMinutes,
   CHANNEL_DEFAULTS,

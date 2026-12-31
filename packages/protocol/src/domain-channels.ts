@@ -71,7 +71,7 @@ export const ChannelRooms = z.object(
     off: () => z.boolean().optional(),
     /**
      * Instagram's comments: published without the owner reading each reply first. Unset: they are drafts the owner
-     * publishes. One person's own choice (`supervised`) wins. See DECISIONS.md#d-362
+     * publishes. One person's own choice (`supervised`) wins. See DECISIONS.md#d-363
      */
     comments_alone: () => z.boolean().optional(),
     /** What it can do and answer there: written by the owner, public. */

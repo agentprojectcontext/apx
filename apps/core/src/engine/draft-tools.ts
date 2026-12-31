@@ -1,5 +1,5 @@
 // What a drafted reply may look up before it is written: the web, where its channel lets everyone, and the owner's
-// services anyone may read. Nothing that changes, asks or is about one person. See DECISIONS.md#d-362
+// services anyone may read. Nothing that changes, asks or is about one person. See DECISIONS.md#d-363
 import type { AgentRecord } from "../domain/agents.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";

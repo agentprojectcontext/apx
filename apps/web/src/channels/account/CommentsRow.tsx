@@ -1,5 +1,5 @@
 // Instagram's public comments, in both views of its settings: one choice, with what each means, and what it still needs
-// to publish (DECISIONS.md#d-362).
+// to publish (DECISIONS.md#d-363).
 import { type CommentMode, commentsOf, withComments } from "@apx/protocol/comment-mode";
 import { Button, Select, SettingRow } from "@apx/ui";
 import { useT } from "../../i18n/index.ts";

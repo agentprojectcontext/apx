@@ -1661,6 +1661,6 @@ export const MIGRATIONS: readonly string[] = [
   // Which of them go on until they are stopped; the rest sound once.
   `ALTER TABLE alarms ADD COLUMN insist INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE notifications ADD COLUMN insist INTEGER NOT NULL DEFAULT 0;`,
-  // The public comment a drafted reply is published under (DECISIONS.md#d-362).
+  // The public comment a drafted reply is published under (DECISIONS.md#d-363).
   "ALTER TABLE suggestions ADD COLUMN reply_to TEXT;",
 ];

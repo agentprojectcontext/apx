@@ -1,7 +1,7 @@
 // Public comments on the owner's posts (Instagram). Each author has one chat of their own, whatever posts they comment
 // on, and each comment is answered on itself. Unless the owner lets the account publish alone, a new author is
 // supervised: the agent drafts, the owner publishes.
-// See DECISIONS.md#d-362
+// See DECISIONS.md#d-363
 import type { ChannelRooms, Thread } from "@apx/protocol";
 import { commentText, receivedComment } from "@apx/protocol/comment-block";
 import { COMMENTS_ROOM } from "@apx/protocol/comment-mode";
