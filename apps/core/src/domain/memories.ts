@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import type { Memory, MemoryEvidence, MemoryScope } from "@apx/protocol";
 import { type ExpressionBuilder, sql as raw, type Selectable } from "kysely";
 import type { Database, MemoriesTable } from "../db/schema.ts";
-import { absoluteDates, duplicateMemory, memoryKey, sameMemory } from "./memory-content.ts";
+import { absoluteDates, duplicateMemory, memoryKey, memoryText, sameMemoryText } from "./memory-content.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 
 // The column `pending` holds what the protocol calls `apart`: never standing. An earlier version set it on the notes
@@ -504,18 +504,37 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
           ),
       );
     },
-    excluded(view: MemoryView, text: string, source?: { message_id?: string; run_id?: string }): boolean {
-      return repo.exclusions(view).some((m) => {
+    /** What the owner asked to forget in this view, read once to check many texts against it. */
+    excluder(view: MemoryView): (text: string, source?: { message_id?: string; run_id?: string }) => boolean {
+      const rows = repo.exclusions(view).map((m) => {
         const evidence = JSON.parse(m.evidence ?? "[]") as MemoryEvidence[];
-        return (
-          (source?.run_id !== undefined && source.run_id === m.run_id) ||
-          (source?.message_id !== undefined && evidence.some((e) => e.message_id === source.message_id)) ||
-          (m.text.startsWith("sha256:")
-            ? m.text === `sha256:${createHash("sha256").update(memoryKey(text)).digest("hex")}`
-            : sameMemory(m.text, text)) ||
-          evidence.some((e) => sameMemory(e.quote, text))
-        );
+        const hashed = m.text.startsWith("sha256:");
+        return {
+          run_id: m.run_id,
+          messages: new Set(evidence.map((e) => e.message_id)),
+          hash: hashed ? m.text : undefined,
+          texts: [...(hashed ? [] : [m.text]), ...evidence.map((e) => e.quote)].map(memoryText),
+        };
       });
+      return (text, source) => {
+        if (!rows.length) return false;
+        if (
+          rows.some(
+            (m) =>
+              (source?.run_id !== undefined && source.run_id === m.run_id) ||
+              (source?.message_id !== undefined && m.messages.has(source.message_id)),
+          )
+        )
+          return true;
+        const said = memoryText(text);
+        const hash = rows.some((m) => m.hash)
+          ? `sha256:${createHash("sha256").update(memoryKey(text)).digest("hex")}`
+          : undefined;
+        return rows.some((m) => (m.hash && m.hash === hash) || m.texts.some((t) => sameMemoryText(t, said)));
+      };
+    },
+    excluded(view: MemoryView, text: string, source?: { message_id?: string; run_id?: string }): boolean {
+      return repo.excluder(view)(text, source);
     },
     consolidate(refs: Array<{ id: string; revision: number }>, view: MemoryView, shelf: Shelf = "notebook"): boolean {
       return tx(() => {

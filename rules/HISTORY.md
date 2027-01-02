@@ -341,6 +341,14 @@ step throughout.
 
 ## Memory
 
+<a id="forgotten-notes-cost"></a>
+### A long history is checked against the forgotten notes in one pass
+**Rule:** code that checks many texts against what the owner asked to forget takes one `memories.excluder(view)` and
+reuses it; `excluded` is for a single text. **Why:** each of a chat's 2,000 entries read every forgotten note again and
+cleaned both texts for each pair. With some 60 forgotten notes a turn held the event loop for seconds: chats opened
+empty, lists and messages waited, and the panel's calls timed out. **Where:** `apps/core/src/domain/memories.ts`,
+`apps/core/src/engine/memory-projection.ts`; the test counts how many texts are cleaned.
+
 <a id="memory-capture-cleanup"></a>
 ### A one-time startup cleanup retires v2.7.0's noisy captured notes
 **Rule:** on its first start, a core retires each captured note (agent scope, evidence, not a procedure, still at

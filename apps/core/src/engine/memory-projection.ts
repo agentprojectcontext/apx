@@ -100,6 +100,43 @@ function legacySnapshot(
   };
 }
 
+/** Whether a chat fragment shown to `agentId` may no longer be read there. Each message is looked up once. */
+function staleSources(
+  store: Store,
+  agentId: string,
+  projectId: string | undefined,
+  excluded?: ReturnType<Store["memories"]["excluder"]>,
+): (messageId: string) => boolean {
+  const agent = store.agents.get(agentId);
+  const known = new Map<string, boolean>();
+  const check = (id: string): boolean => {
+    const message = store.messages.get(id);
+    const thread = message && store.threads.get(message.thread_id);
+    if (
+      !agent ||
+      !message ||
+      message.author.kind !== "user" ||
+      !thread ||
+      thread.project_id !== projectId ||
+      !thread.agent_ids.includes(agentId) ||
+      !memoryEligibleChat(store, thread)
+    )
+      return true;
+    const run_id = store.memorySources.runFor(id);
+    // Read only when a fragment gets this far: most summaries show none.
+    excluded ??= store.memories.excluder({ agent_id: agentId, project_id: projectId });
+    return (
+      !run_id ||
+      excluded(message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n"), { message_id: id, run_id })
+    );
+  };
+  return (id) => {
+    const stale = known.get(id) ?? check(id);
+    known.set(id, stale);
+    return stale;
+  };
+}
+
 /** Whether notes shown to `agentId` in a chat of `projectId` may no longer be read there as they were shown. */
 function notesStale(
   store: Store,
@@ -107,9 +144,9 @@ function notesStale(
   agentId: string,
   projectId: string | undefined,
   settings: MemorySettings,
+  sourceStale = staleSources(store, agentId, projectId),
 ): boolean {
   const view = { agent_id: agentId, project_id: projectId };
-  const agent = store.agents.get(agentId);
   return (
     settings.mode === "off" ||
     (settings.auto_recall === false && shown.sources.length > 0) ||
@@ -119,25 +156,7 @@ function notesStale(
       const note = store.memories.get(ref.id);
       return !note || note.forgotten_at || note.revision !== ref.revision || !canSee(view, note);
     }) ||
-    shown.sources.some((id) => {
-      const message = store.messages.get(id);
-      const thread = message && store.threads.get(message.thread_id);
-      const sourceRun = store.memorySources.runFor(id);
-      return (
-        !agent ||
-        !message ||
-        message.author.kind !== "user" ||
-        !sourceRun ||
-        !thread ||
-        !memoryEligibleChat(store, thread) ||
-        thread.project_id !== projectId ||
-        !thread.agent_ids.includes(agentId) ||
-        store.memories.excluded(view, message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n"), {
-          message_id: id,
-          ...(sourceRun ? { run_id: sourceRun } : {}),
-        })
-      );
-    })
+    shown.sources.some(sourceStale)
   );
 }
 
@@ -195,22 +214,25 @@ export function memoryHistory(store: Store, entries: LogEntry[], agentId: string
   const view = { agent_id: agentId, project_id: projectId };
   const settings = memorySettings(store);
   const excluded = store.memories.exclusions(view);
+  const forgotten = store.memories.excluder(view);
   const banned = new Set<string | undefined>([...unsafe, ...excluded.flatMap((e) => (e.run_id ? [e.run_id] : []))]);
   for (const entry of entries) {
-    if (!entry.run_id) continue;
+    // A turn already left out needs no second look.
+    if (!entry.run_id || banned.has(entry.run_id)) continue;
     const item = entry.item as ChatItem;
     const snapshot = entry.memory;
     const content =
       typeof item.content === "string" && snapshot
         ? item.content.slice(0, snapshot.start) + item.content.slice(snapshot.start + snapshot.length)
         : item.content;
-    if (typeof content === "string" && store.memories.excluded(view, content)) banned.add(entry.run_id);
+    if (typeof content === "string" && forgotten(content)) banned.add(entry.run_id);
   }
   const stale = new Set<string>();
+  const sourceStale = staleSources(store, agentId, projectId, forgotten);
   for (const entry of entries) {
     const snapshot = entry.memory;
-    if (!snapshot || !entry.run_id) continue;
-    const invalid = notesStale(store, snapshot, agentId, projectId, settings);
+    if (!snapshot || !entry.run_id || banned.has(entry.run_id)) continue;
+    const invalid = notesStale(store, snapshot, agentId, projectId, settings, sourceStale);
     if (invalid) stale.add(entry.run_id);
   }
   return entries.flatMap((entry) => {

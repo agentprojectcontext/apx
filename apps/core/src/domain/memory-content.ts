@@ -6,21 +6,46 @@ export const memoryPlain = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** Conservative overlap also catches a forgotten quote inside a longer source message. */
-export function sameMemory(a: string, b: string): boolean {
-  const x = memoryPlain(a),
-    y = memoryPlain(b);
-  if (!x || !y) return false;
-  if (x === y || (Math.min(x.length, y.length) >= 18 && (` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `))))
-    return true;
-  if ((x.match(/\d+/g) ?? []).join(",") !== (y.match(/\d+/g) ?? []).join(",")) return false;
-  if (/\b(no|not|never|nunca|sin|without)\b/.test(x) !== /\b(no|not|never|nunca|sin|without)\b/.test(y)) return false;
+/** A text ready to be compared with many others: cleaning it is the slow part, so it is done once. */
+type MemoryText = { plain: string; spaced: string; digits(): string; negated(): boolean; words(): Set<string> };
 
-  const words = (s: string) => new Set(s.split(" ").filter((w) => w.length > 3));
-  const left = words(x),
-    right = words(y);
-  const shared = [...left].filter((w) => right.has(w)).length;
-  return shared >= 3 && shared / Math.max(left.size, right.size) >= 0.75;
+const once = <T>(make: () => T): (() => T) => {
+  let made: { value: T } | undefined;
+  return () => {
+    made ??= { value: make() };
+    return made.value;
+  };
+};
+
+export function memoryText(text: string): MemoryText {
+  const plain = memoryPlain(text);
+  return {
+    plain,
+    spaced: ` ${plain} `,
+    digits: once(() => (plain.match(/\d+/g) ?? []).join(",")),
+    negated: once(() => /\b(no|not|never|nunca|sin|without)\b/.test(plain)),
+    words: once(() => new Set(plain.split(" ").filter((w) => w.length > 3))),
+  };
+}
+
+/** Conservative overlap also catches a forgotten quote inside a longer source message. */
+export function sameMemoryText(a: MemoryText, b: MemoryText): boolean {
+  const x = a.plain,
+    y = b.plain;
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const [long, short] = x.length > y.length ? [a, b] : [b, a];
+  if (short.plain.length >= 18 && long.spaced.includes(short.spaced)) return true;
+  if (a.digits() !== b.digits() || a.negated() !== b.negated()) return false;
+
+  const left = a.words(),
+    right = b.words();
+  const most = Math.max(left.size, right.size);
+  // Not enough words in the smaller one to reach the share below.
+  if (Math.min(left.size, right.size) < 0.75 * most) return false;
+  let shared = 0;
+  for (const w of left) if (right.has(w)) shared++;
+  return shared >= 3 && shared / most >= 0.75;
 }
 
 /** Automatic deduplication must not collapse corrections with the same bag of words. */

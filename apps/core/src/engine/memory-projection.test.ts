@@ -108,3 +108,45 @@ test("unverifiable legacy framing removes its whole run, preserving unrelated hi
     await env.cleanup();
   }
 });
+
+test("a long history is checked against many forgotten notes by cleaning each text once", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("ok")) });
+  const normalize = String.prototype.normalize;
+  try {
+    const { memories } = env.core.store;
+    for (let i = 0; i < 40; i++) {
+      const note = await env.client.call("memory.add", {
+        scope: "global",
+        text: `Acme warehouse ${i} keeps its spare keys in cabinet ${i}`,
+      });
+      await env.client.call("memory.remove", { id: note.id });
+    }
+    assert.equal(memories.exclusions({ agent_id: "superagent" }).length, 40);
+    const entries: LogEntry[] = Array.from({ length: 300 }, (_, i) => ({
+      seq: i + 1,
+      run_id: `run_${i}`,
+      item: {
+        role: "user",
+        content:
+          i === 7 ? "Acme warehouse 3 keeps its spare keys in cabinet 3, right?" : `Review order ${i} for Northwind.`,
+      },
+    }));
+    let cleaned = 0;
+    String.prototype.normalize = function (form?: string) {
+      cleaned++;
+      return normalize.call(this, form);
+    };
+    const projected = memoryHistory(env.core.store, entries, "superagent");
+    String.prototype.normalize = normalize;
+    assert.deepEqual(
+      entries.filter((e) => !projected.includes(e)).map((e) => e.run_id),
+      ["run_7"],
+    );
+    // Linear in notes plus entries, never one cleaning per pair (12,000 here).
+    assert.ok(cleaned <= 2 * (40 + 300), `cleaned ${cleaned} texts`);
+  } finally {
+    String.prototype.normalize = normalize;
+    await env.core.close();
+    await env.cleanup();
+  }
+});

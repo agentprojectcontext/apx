@@ -166,12 +166,14 @@ export function approvalsRepo(q: Sql) {
     loadSessions();
   } catch {}
   const saveSessions = () => settings.set("tool_session_grants", JSON.stringify([...sessions.values()]));
+  // One list of servers asks this once per tool: the same saved text is parsed once.
+  let parsed: { saved: string; rows: readonly ToolApproval[] } | undefined;
   const read = (): ToolApproval[] => {
     try {
+      const saved = settings.get("tool_approvals") ?? "[]";
+      if (parsed?.saved !== saved) parsed = { saved, rows: ToolApproval.array().parse(JSON.parse(saved)) };
       // A grant past its date is gone: the next call asks again.
-      return ToolApproval.array()
-        .parse(JSON.parse(settings.get("tool_approvals") ?? "[]"))
-        .filter(live);
+      return parsed.rows.filter(live);
     } catch {
       return [];
     }
