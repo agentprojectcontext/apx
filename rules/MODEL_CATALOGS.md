@@ -191,6 +191,23 @@ The LLM uses the prompt ceiling for its estimated input check; history budgeting
 window as the fallback, with a provider-reported window still taking precedence. No catalog eligibility, vision
 classification, saved selection or account access is changed or inferred.
 
+### Kimi K3.2 Flash, Hy4.1 Flash and Savant 1.5 on OpenRouter
+
+On the global OpenRouter Chat Completions base `https://openrouter.ai/api/v1` (optional trailing slash), APX
+uses these exact context fallbacks and recognizes image input:
+
+| Ref | Context fallback | OpenRouter endpoints |
+| --- | ---: | --- |
+| `openrouter/moonshotai/kimi-k3.2-flash` | 1,048,576 | [Kimi K3.2 Flash](https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.2-flash/endpoints) |
+| `openrouter/tencent/hy4.1-flash` | 262,144 | [Hy4.1 Flash](https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints) |
+| `openrouter/subquadratic/subq-savant-1.5` | 4,194,304 | [Savant 1.5](https://openrouter.ai/api/v1/models/subquadratic/subq-savant-1.5/endpoints) |
+
+Image input describes what the global model ID accepts, not every individual upstream backend. Hy4.1 Flash uses
+its lowest listed context because not all backends list 1,048,576. These are combined windows, not separate
+prompt or output limits. No fallback is inferred for `:tee`, other variants, gateways, other transports, Zen,
+direct APIs or OpenCode ACP. Catalog eligibility and saved selections are unchanged; the fallback does not
+establish access or successful inference for an account.
+
 The exact `groq/allam-2-7b` ref (including an effort suffix) has a 4,096-token context fallback and is text-only,
 per the [Groq model card](https://console.groq.com/docs/model/allam-2-7b). Neighboring IDs and other providers do
 not inherit these fallbacks. JSON Object Mode is not evidence of tool calling: these metadata do not change

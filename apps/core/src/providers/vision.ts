@@ -1,3 +1,5 @@
+import { type EndpointLookup, openRouterImageChatWindow } from "./openrouter-models.ts";
+
 // Whether a model reads images, by name, like windows.ts. Unknown models get no answer: callers pick the safe side.
 const TEXT_ONLY: readonly RegExp[] = [
   /deepseek(?!.*vl)/,
@@ -27,7 +29,8 @@ export function imageLimit(model: string): number | undefined {
 }
 
 /** True when a model ref ("provider/model") is known to read images, false when known not to, else undefined. */
-export function readsImages(model: string): boolean | undefined {
+export function readsImages(model: string, endpoint?: EndpointLookup): boolean | undefined {
+  if (openRouterImageChatWindow(model, endpoint) !== undefined) return true;
   if (/^cerebras\/inkling-2-small(?:#|$)/i.test(model)) return true;
   if (/^groq\/allam-2-7b(?:#|$)/i.test(model)) return false;
   const name = (model.split("/").at(-1) ?? model).toLowerCase();

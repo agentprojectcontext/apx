@@ -1,8 +1,7 @@
-import type { ProviderConfig } from "../config.ts";
 import { parseRef } from "../domain/refs.ts";
+import { type EndpointLookup, openRouterImageChatWindow } from "./openrouter-models.ts";
 
-type Endpoint = Pick<ProviderConfig, "base_url" | "transport">;
-type EndpointLookup = () => Endpoint | undefined;
+type Endpoint = ReturnType<EndpointLookup>;
 type ContextLimits = { window: number | undefined; maxInput?: number };
 export type WindowLookup = (model: string) => number | undefined;
 
@@ -53,7 +52,11 @@ const WINDOWS: ReadonlyArray<[RegExp, number]> = [
 
 /** The total window and, where documented separately, the prompt ceiling for this API route. */
 export function contextLimits(model: string, endpoint?: EndpointLookup): ContextLimits {
-  return officialGptApiLimits(model, endpoint) ?? { window: fallbackWindow(model, endpoint) };
+  return (
+    officialGptApiLimits(model, endpoint) ?? {
+      window: openRouterImageChatWindow(model, endpoint) ?? fallbackWindow(model, endpoint),
+    }
+  );
 }
 
 export function contextWindow(model: string, endpoint?: EndpointLookup): number | undefined {
